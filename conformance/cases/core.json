@@ -1,5 +1,13 @@
 [
   {
+    "name": "table rows with nested fields and an omitted trailing column",
+    "schema": {"type":"object","properties":{"orders":{"type":"array","items":{"type":"object","required":["id","total","items"],"properties":{"id":{"type":"integer"},"total":{"type":"number"},"note":{"type":"string"},"items":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string"},"qty":{"type":"integer"}}}}}}}}},
+    "options": {"tables":true},
+    "value": {"orders":[{"id":1,"total":19.9,"note":"gift wrap","items":[{"sku":"A-1","qty":2},{"sku":"B-7","qty":1}]},{"id":2,"total":5,"items":[]}]},
+    "text": "orders\n  id 1\n  total 19.9\n  note gift wrap\n  items\n    sku  qty\n    A-1  2\n    B-7  1\n\n  id 2\n  total 5\n  items\n",
+    "input": "orders\n id  total  note\n 1   19.9 \"gift wrap\"\n   items\n     sku  qty\n     A-1  2\n     B-7  1\n\n 2 5\n   items []\n"
+  },
+  {
     "name": "ordered keys and integral floats",
     "schema": {"type":"object","additionalProperties":{"type":"number"}},
     "value": {"2":1.0,"1":900719925474099300001},

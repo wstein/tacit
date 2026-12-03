@@ -205,7 +205,12 @@ export class Decoder {
     const item = this.resolver.item(s);
     const first = this.lines[start];
     if (marker(first.text)) return this.marked(start, end, indent, item);
-    if (only(item, "object") && !tableHeader(first.text)) return this.groups(start, end, indent, item);
+    if (only(item, "object")) {
+      if (!tableHeader(first.text)) return this.groups(start, end, indent, item);
+      if (this.lines.slice(start + 1, end).some(line => line.text && line.indent > indent)) {
+        return this.extendedTable(start + 1, end, indent, item, this.cells(first));
+      }
+    }
     const rows = this.lines.slice(start, end).filter(line => line.text);
     for (const line of rows) {
       this.requireIndent(line, indent);
@@ -232,6 +237,36 @@ export class Decoder {
       }
     }
     return values;
+  }
+
+  private extendedTable(start: number, end: number, indent: number, item: Effective, keys: string[]): Json[] {
+    const header = this.lines[start - 1];
+    if (new Set(keys).size !== keys.length) {
+      throw new TacitError("duplicate table key", header.number);
+    }
+    const rows: Json[] = [];
+    for (let index = start; index < end;) {
+      const line = this.lines[index++];
+      if (!line.text) continue;
+      this.requireIndent(line, indent);
+      const tokens = simpleListTokens(line.text, line.number);
+      if (marker(line.text) || !tokens || tokens.length > keys.length) {
+        throw new TacitError("invalid table row", line.number);
+      }
+      const next = this.blockEnd(index, end, indent);
+      rows.push(this.at(rows.length, line, () => {
+        const record: JsonObject = new Map();
+        this.assign(record, tokens.map((token, column) => [keys[column], token]), item, line);
+        if (next > index) {
+          let child = index;
+          while (!this.lines[child].text) child++;
+          this.object(child, next, this.lines[child].indent, item, record);
+        }
+        return record;
+      }));
+      index = next;
+    }
+    return rows;
   }
 
   private marked(start: number, end: number, indent: number, item: Effective): Json[] {

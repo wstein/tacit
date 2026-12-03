@@ -1116,7 +1116,12 @@ module Tacit
       if marker?(first.text)
         decode_marked(lo, hi, ind, is)
       elsif only?(is, "object")
-        return decode_table(lo, hi, ind, is) if table_header?(first)
+        if table_header?(first)
+          if (lo + 1...hi).any? { |i| @lines[i].text && @lines[i].indent > ind }
+            return decode_extended_table(lo + 1, hi, ind, is, cells(first))
+          end
+          return decode_table(lo, hi, ind, is)
+        end
         groups(lo, hi, ind, item_schema: is).map { |a, b| decode_object(a, b, ind, is, record: true) }
       elsif only?(is, "array")
         iis = item_schema(is)
@@ -1211,6 +1216,32 @@ module Tacit
         raise Error, "line #{l.no}: #{vals.size} cells, header has #{keys.size}" unless vals.size == keys.size
         keys.zip(vals).to_h { |k, v| [k, inline_value(v, prop_schema(is, k), l)] }
       end
+    end
+
+    def decode_extended_table(lo, hi, ind, schema, keys)
+      raise Error, "line #{@lines[lo - 1].no}: duplicate table key" unless keys.uniq.size == keys.size
+      rows = []
+      i = lo
+      while i < hi
+        line = @lines[i]
+        i += 1
+        next unless line.text
+        raise Error, "line #{line.no}: expected indent #{ind}, got #{line.indent}" unless line.indent == ind
+        tokens = simple_list_tokens(line.text, line)
+        raise Error, "line #{line.no}: invalid table row" if marker?(line.text) || !tokens || tokens.size > keys.size
+
+        record = keys.take(tokens.size).zip(tokens).to_h do |key, token|
+          [key, inline_value(token, prop_schema(schema, key), line)]
+        end
+        finish = block_end(i, ind)
+        if finish > i
+          child = first_content(i, finish)
+          decode_object(child, finish, @lines[child].indent, schema, record)
+        end
+        rows << record
+        i = finish
+      end
+      rows
     end
 
     def cells(l)

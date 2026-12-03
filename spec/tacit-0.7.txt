@@ -114,13 +114,15 @@ bio
 
 5 Arrays
 
-There are four forms. For unmarked arrays, the item schema I determines the form. For marked arrays, each item can take a different form.
+Arrays can use the following forms. For unmarked arrays, the item schema I determines the form. For marked arrays, each item can take a different form.
 
 5.1 List (T(I) is neither {object} nor {array}): each line contains an inline value under I.
 
 5.2 Objects (T(I) = {object}):
 • Groups (Variant A): objects appear consecutively. A blank line followed by a line at the block's indentation separates them. The decoder also starts a new object when a key repeats.
-• Table (Variant B): the first line is the header if it does not start with a quoted string and the first word is followed by two or more spaces. The header cells are the keys. Each subsequent line is an object with the same number of cells. Each cell contains an inline value under its property schema.
+• Table (Variant B): the first line is the header if it does not start with a quoted string and the first word is followed by two or more spaces. The header cells are the keys. In a flat table, each subsequent line is an object with the same number of cells. Each cell contains an inline value under its property schema.
+
+• Table with nested fields: use the same header as Variant B, with two or more spaces between column names. When at least one row has an indented object block, each row uses one or more spaces between scalar tokens, with JSON quotes for values containing spaces. Rows may omit trailing columns, subject to schema validation. An explicit null is a value. The indented object block adds named fields to the preceding row. Duplicate fields are errors. Blank and comment lines do not delimit rows. The encoder continues to use the existing table and group forms.
 
 5.3 Rows (T(I) = {array}): each line is an inner array whose cells contain inline values under the item schema of I.
 
