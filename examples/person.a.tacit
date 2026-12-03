@@ -3,7 +3,6 @@ name Anna Schmidt
 age 34
 score 98.5
 active true
-nick null
 bio
   Backend developer.
   Likes Ruby and long walks.
@@ -21,7 +20,7 @@ orders
 
     sku=B-7 qty=1
 
-  id=2 total=5 note=null
+  id=2 total=5
   items
 points
   sku=X-1 qty=10

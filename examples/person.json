@@ -3,7 +3,6 @@
   "age": 34,
   "score": 98.5,
   "active": true,
-  "nick": null,
   "bio": "Backend developer.\nLikes Ruby and long walks.\n\nBased in Berlin.",
   "tags": ["admin", "dev", "on call"],
   "address": {
@@ -13,7 +12,7 @@
   },
   "orders": [
     { "id": 1, "total": 19.9, "note": "gift wrap", "items": [{ "sku": "A-1", "qty": 2 }, { "sku": "B-7", "qty": 1 }] },
-    { "id": 2, "total": 5, "note": null, "items": [] }
+    { "id": 2, "total": 5, "items": [] }
   ],
   "points": [
     { "sku": "X-1", "qty": 10 },
