@@ -10,7 +10,7 @@ node dist/cli.js decode ../../examples/person.b.tacit
 node dist/cli.js format ../../examples/person.b.tacit --tables
 ```
 
-The CLI accepts JSON and Tacit schemas. It supports `--tables`, `--inline-lists`, `--inline-maps`, `--comments`,
+The CLI accepts JSON and Tacit schemas. It supports `--tables`, `--inline-lists`, `--inline-maps`, `--list-width N`, `--comments`,
 `--header REF`, `--registry DIR` and `--draft DRAFT`. A document can refer to a
 local schema relative to its own path, or to a URL resolved from the local
 registry. Registry resolution makes no HTTP requests. Pass `inlineLists: true` or `inlineMaps: true` to
@@ -62,7 +62,8 @@ repository root and run Prettier from there:
   "plugins": ["./implementations/typescript/dist/prettier.js"],
   "tacitTables": true,
   "tacitInlineLists": true,
-  "tacitInlineMaps": true
+  "tacitInlineMaps": true,
+  "tacitListWidth": 80
 }
 ```
 
@@ -78,6 +79,8 @@ The plugin preserves structural comments by attaching them to the next value.
 If relocating comments would change the decoded value or comment order, it
 keeps the original layout. Tacit's encoder controls indentation and wrapping,
 so Prettier's `tabWidth` and `printWidth` do not affect Tacit layout.
+Use `tacitListWidth` for wrapped lists whose item schema disallows strings
+and containers.
 
 ## Extended suite
 

@@ -36,6 +36,18 @@ Both reference CLIs decode [the full example](examples/inline.schema.tacit) with
 Use `--inline-lists --inline-maps` to emit both forms.
 Use a block for nested values or values containing spaces.
 
+Flat lists whose items disallow strings and containers can wrap across lines:
+
+```text
+values
+  1 2 3 4
+  8 4 2 2
+  4 5
+```
+
+All ten numbers belong to the same array. Use `--list-width 9` to emit this
+layout for these values. The width includes indentation.
+
 ## Example formats
 
 The same person data and JSON Schema are available side by side.

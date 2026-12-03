@@ -209,6 +209,29 @@ Encoders MAY offer an option to emit this form for eligible objects. Use
 the ordinary block form for objects that contain nested values, require
 quoting, or have child annotations to emit.
 
+5.7 Wrapped simple lists
+
+When an unmarked list's item schema disallows strings and containers, a block
+line may contain multiple bare tokens separated by ASCII spaces. Decode each
+token under the item schema and append the values to the same flat array,
+in line and token order. Bare tokens follow the rules in Section 5.5.
+Other list lines continue to use the usual single-value rules.
+
+values
+  1 2 3 4
+  8 4 2 2
+  4 5
+
+The example represents the flat array [1, 2, 3, 4, 8, 4, 2, 2, 4, 5] under
+an integer item schema. Arrays of arrays still use rows. A list that allows
+strings still reads one value per line, so on call remains one item.
+
+Encoders MAY pack eligible bare tokens onto indented lines to a specified
+display width, including indentation. They MAY exceed that width for a single
+token that cannot be split. The reference CLIs expose this option as
+--list-width. When inline lists are also enabled, they emit the entire list
+on the key line only if it fits within the requested width.
+
 6 Quoting
 
 The encoder writes a string raw unless it could be read differently, in which case it writes a quoted string. A decoder MUST accept any valid quoted string, including where quoting is optional.

@@ -2,12 +2,13 @@ import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, type Effective } from "./schema.js";
-import { compact, jsonContainer, literal, marker, simpleListSchema, simpleListWord, simpleMapKey, tableHeader, TacitError, validJson } from "./syntax.js";
+import { canWrapList, compact, jsonContainer, literal, marker, simpleListSchema, simpleListWord, simpleMapKey, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
   inlineLists?: boolean;
   inlineMaps?: boolean;
+  listWidth?: number;
   comments?: boolean;
   schemaRef?: string;
 }
@@ -42,7 +43,12 @@ function blockString(text: string): string[] | undefined {
 }
 
 export class Encoder {
-  constructor(private readonly resolver: Resolver, private readonly options: EncodeOptions) {}
+  constructor(private readonly resolver: Resolver, private readonly options: EncodeOptions) {
+    const width = options.listWidth;
+    if (width !== undefined && (!Number.isSafeInteger(width) || width < 1)) {
+      throw new TacitError("list width must be a positive integer");
+    }
+  }
 
   encode(data: Json): string {
     const schema = this.resolver.resolve(this.resolver.root);
@@ -107,26 +113,27 @@ export class Encoder {
   private object(data: JsonObject, schema: Effective, indent: number, annotate: boolean): string[] {
     return [...data].flatMap(([key, child], index) => {
       const property = this.resolver.property(schema, key);
-      const compactValue = this.simpleList(child, property) ?? this.simpleMap(child, property, annotate);
-      const form = compactValue === undefined
-        ? this.value(child, property, indent + 2, annotate)
-        : { inline: compactValue };
       let token = keyToken(key);
       if ((indent === 0 && key === "$schema" && !this.resolver.schemaKeyIsData()) ||
           (index === 0 && (literal(token, schema) || jsonContainer(token)))) token = JSON.stringify(key);
       const head = pad(indent) + token;
+      const compactValue = this.simpleList(child, property, head) ?? this.simpleMap(child, property, annotate);
+      const form = compactValue === undefined
+        ? this.value(child, property, indent + 2, annotate)
+        : { inline: compactValue };
       const lines = "inline" in form ? [head + " " + form.inline] : [head, ...form.block];
       return [...this.notes(property, indent, annotate), ...lines];
     });
   }
 
-  private simpleList(value: Json, schema: Effective): string | undefined {
+  private simpleList(value: Json, schema: Effective, head: string): string | undefined {
     if (!this.options.inlineLists || !simpleListSchema(schema) || !Array.isArray(value) ||
         !value.length || !value.every(scalar)) return;
     const item = this.resolver.item(schema);
     if (container(item)) return;
     const words = value.map(child => this.token(child, item));
     const text = words.join(" ");
+    if (this.options.listWidth !== undefined && displayWidth(head + " " + text) > this.options.listWidth) return;
     if (words.every(simpleListWord) && !literal(text, schema)) return text;
   }
 
@@ -157,7 +164,11 @@ export class Encoder {
           return this.rows(data.map(row => row.map(value => this.token(value, cell, true))), indent);
         }
       } else if (!only(item, "object") && data.every(scalar)) {
-        return data.map(value => pad(indent) + this.token(value, item, false, true));
+        const words = data.map(value => this.token(value, item, false, true));
+        if (this.options.listWidth !== undefined && canWrapList(item) && words.every(simpleListWord)) {
+          return this.wrappedList(words, indent, this.options.listWidth);
+        }
+        return words.map(word => pad(indent) + word);
       }
     }
 
@@ -203,6 +214,28 @@ export class Encoder {
       : [];
     const rows = data.map(row => keys.map(key => this.token(row.get(key)!, this.resolver.property(item, key), true)));
     return [...annotations, ...this.rows([keys, ...rows], indent)];
+  }
+
+  private wrappedList(words: string[], indent: number, width: number): string[] {
+    const lines: string[] = [];
+    let line = "";
+    let used = indent;
+    for (const word of words) {
+      const size = displayWidth(word);
+      if (line && used + 1 + size > width) {
+        lines.push(pad(indent) + line);
+        line = "";
+        used = indent;
+      }
+      if (line) {
+        line += " ";
+        used++;
+      }
+      line += word;
+      used += size;
+    }
+    if (line) lines.push(pad(indent) + line);
+    return lines;
   }
 
   private rows(rows: string[][], indent: number): string[] {

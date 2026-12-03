@@ -8,6 +8,7 @@ for (const fixture of parseJson(readFileSync(new URL("core.json", path), "utf8")
   test(fixture.get("name"), () => {
     const schema = fixture.get("schema");
     const options = Object.fromEntries(fixture.get("options") ?? []);
+    if (options.listWidth) options.listWidth = Number(options.listWidth.source);
     const input = fixture.get("input") ?? fixture.get("text");
     if (fixture.has("errorLine")) {
       assert.throws(() => decode(input, schema, options), error =>

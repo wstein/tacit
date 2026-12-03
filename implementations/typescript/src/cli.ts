@@ -7,10 +7,10 @@ import { decode, encode, format, parseJson, schemaReference, stringifyJson } fro
 import { loadReference, loadRegistry, loadSchema } from "./schema-files.js";
 
 const usage = `Usage:
-  tacit encode SCHEMA [DATA.json] [--tables] [--inline-lists] [--inline-maps] [--comments] [--header REF]
+  tacit encode SCHEMA [DATA.json] [--tables] [--inline-lists] [--inline-maps] [--list-width N] [--comments] [--header REF]
   tacit decode SCHEMA [DATA.tacit]
   tacit decode DATA.tacit   # resolve the schema from the document header
-  tacit format SCHEMA [DATA.tacit] [--tables] [--inline-lists] [--inline-maps] [--comments] [--header REF]
+  tacit format SCHEMA [DATA.tacit] [--tables] [--inline-lists] [--inline-maps] [--list-width N] [--comments] [--header REF]
   tacit format DATA.tacit   # resolve the schema from the document header
   tacit COMMAND ... [--registry DIR] [--draft DRAFT]`;
 
@@ -23,6 +23,7 @@ function main(): void {
       "tables": { type: "boolean" },
       "inline-lists": { type: "boolean" },
       "inline-maps": { type: "boolean" },
+      "list-width": { type: "string" },
       "comments": { type: "boolean" },
       "header": { type: "string" },
       "registry": { type: "string" },
@@ -34,9 +35,13 @@ function main(): void {
   if (flags.help) { process.stdout.write(usage + "\n"); return; }
   if (!schema || rest.length || (command !== "encode" && command !== "decode" && command !== "format")) throw new Error(usage);
   const options = { draft: flags.draft, registry: flags.registry ? loadRegistry(flags.registry) : [] };
+  if (flags["list-width"] !== undefined && !/^[0-9]+$/.test(flags["list-width"])) {
+    throw new Error("list width must be a positive integer");
+  }
   const rendering = {
     ...options, tables: flags.tables, inlineLists: flags["inline-lists"],
-    inlineMaps: flags["inline-maps"], comments: flags.comments, schemaRef: flags.header,
+    inlineMaps: flags["inline-maps"], listWidth: flags["list-width"] === undefined ? undefined : Number(flags["list-width"]),
+    comments: flags.comments, schemaRef: flags.header,
   };
   if (command === "encode") {
     process.stdout.write(encode(parseJson(read(data)), loadSchema(schema, options), rendering));

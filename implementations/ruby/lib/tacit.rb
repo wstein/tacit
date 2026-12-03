@@ -32,9 +32,9 @@ module Tacit
   # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
   # comments:   write title/description from the schema as comment lines above keys.
   # schema_ref: write a first line "$schema <ref>" naming the document's schema.
-  def self.dump(data, schema, tables: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false)
+  def self.dump(data, schema, tables: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
     Encoder.new(schema, tables: tables, registry: registry, draft: draft, comments: comments,
-                        schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps).encode(data)
+                        schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width).encode(data)
   end
 
   def self.load(text, schema, registry: [], draft: nil)
@@ -377,6 +377,10 @@ module Tacit
       v.nil? || v == true || v == false || v.is_a?(Numeric) || v.is_a?(String)
     end
 
+    def wrap_list?(item)
+      !allows?(item, "string") && !container?(item)
+    end
+
     def simple_list_word?(text)
       !text.empty? && !text.start_with?('"', "[", "{") && !text.match?(/[ \x00-\x1f\x7f]/)
     end
@@ -414,11 +418,15 @@ module Tacit
   class Encoder
     include SchemaUtil
 
-    def initialize(schema, tables: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false)
+    def initialize(schema, tables: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
       init_schema(schema, registry, draft)
       @tables = tables
       @inline_lists = inline_lists
       @inline_maps = inline_maps
+      if !list_width.nil? && (!list_width.is_a?(Integer) || list_width < 1)
+        raise Error, "list width must be a positive integer"
+      end
+      @list_width = list_width
       @comments = comments
       @schema_ref = schema_ref
       @ann = true # false inside the 2nd+ item of an array: annotate the first one only
@@ -520,8 +528,6 @@ module Tacit
     def object_lines(obj, s, ind)
       obj.each_with_index.flat_map do |(k, v), i|
         ps = prop_schema(s, k.to_s)
-        compact_value = simple_list(v, ps) || simple_map(v, ps)
-        kind, x = compact_value ? [:inline, compact_value] : value(v, ps, ind + INDENT)
         note = notes(ps, ind)
         tok = key_token(k)
         # a data key "$schema" in column 0 would read as the header line
@@ -529,17 +535,20 @@ module Tacit
         # a first key could end up after "- ": keep it from reading as a value
         tok = JSON.generate(k.to_s) if i.zero? && (literal_for?(tok, s) || tok.start_with?("[", "{"))
         head = pad(ind) + tok
+        compact_value = simple_list(v, ps, head) || simple_map(v, ps)
+        kind, x = compact_value ? [:inline, compact_value] : value(v, ps, ind + INDENT)
         note + (kind == :inline ? ["#{head} #{x}"] : [head, *x])
       end
     end
 
-    def simple_list(value, schema)
+    def simple_list(value, schema, head)
       return unless @inline_lists && simple_list_schema?(schema) && value.is_a?(Array) &&
                     !value.empty? && value.all? { |item| scalar?(item) }
       item = item_schema(schema)
       return if container?(item)
       words = value.map { |child| scalar(child, item) }
       text = words.join(" ")
+      return if @list_width && Tacit.width("#{head} #{text}") > @list_width
       text if words.all? { |word| simple_list_word?(word) } && !literal_for?(text, schema)
     end
 
@@ -588,8 +597,32 @@ module Tacit
         return nil unless arr.all? { |a| a.is_a?(Array) && !a.empty? && a.all? { |v| scalar?(v) } }
         row_lines(arr.map { |a| a.map { |v| scalar(v, iis, cell: true) } }, ind)
       elsif arr.all? { |v| scalar?(v) }
-        arr.map { |v| pad(ind) + scalar(v, is, line_start: true) } # one inline value per line
+        words = arr.map { |v| scalar(v, is, line_start: true) }
+        return wrapped_list(words, ind) if @list_width && wrap_list?(is) && words.all? { |word| simple_list_word?(word) }
+        words.map { |word| pad(ind) + word }
       end
+    end
+
+    def wrapped_list(words, ind)
+      lines = []
+      line = +""
+      used = ind
+      words.each do |word|
+        size = Tacit.width(word)
+        if !line.empty? && used + 1 + size > @list_width
+          lines << pad(ind) + line
+          line = +""
+          used = ind
+        end
+        unless line.empty?
+          line << " "
+          used += 1
+        end
+        line << word
+        used += size
+      end
+      lines << pad(ind) + line unless line.empty?
+      lines
     end
 
     def separated(groups) = groups.each_with_index.flat_map { |g, i| (i.zero? ? [] : [""]) + g }
@@ -858,7 +891,11 @@ module Tacit
         iis = item_schema(is)
         lines_at(lo, hi, ind).map { |l| cells(l).map { |c| inline_value(c, iis, l) } }
       else
-        lines_at(lo, hi, ind).map { |l| inline_value(l.text, is, l) }
+        lines_at(lo, hi, ind).flat_map do |line|
+          words = wrap_list?(is) ? line.text.split(/ +/, -1) : [line.text]
+          words = [line.text] unless words.all? { |word| simple_list_word?(word) }
+          words.map { |word| inline_value(word, is, line) }
+        end
       end
     end
 

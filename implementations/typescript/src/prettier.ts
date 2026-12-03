@@ -15,6 +15,7 @@ export interface TacitPrettierOptions {
   tacitTables?: boolean;
   tacitInlineLists?: boolean;
   tacitInlineMaps?: boolean;
+  tacitListWidth?: number;
 }
 
 const category = "Tacit";
@@ -27,6 +28,7 @@ const plugin: Plugin<Document> = {
     tacitDraft: { type: "string", category, description: "Default JSON Schema draft for Tacit reference resolution." },
     tacitTables: { type: "boolean", category, description: "Render eligible object arrays as tables.", default: false },
     tacitInlineLists: { type: "boolean", category, description: "Render eligible lists inline.", default: false },
+    tacitListWidth: { type: "int", category, description: "Maximum display width for wrapped scalar lists." },
     tacitInlineMaps: { type: "boolean", category, description: "Render eligible maps inline.", default: false },
   },
   parsers: {
@@ -52,6 +54,7 @@ const plugin: Plugin<Document> = {
           tables: flags.tacitTables,
           inlineLists: flags.tacitInlineLists,
           inlineMaps: flags.tacitInlineMaps,
+          listWidth: flags.tacitListWidth,
           preserveComments: true,
         });
         return { end: text.length, output };

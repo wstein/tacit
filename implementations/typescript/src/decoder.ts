@@ -1,7 +1,7 @@
 import { type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, type Effective } from "./schema.js";
 import {
-  compact, empty, headerLine, inline, jsonContainer, literal, marker, readHeader,
+  canWrapList, compact, empty, headerLine, inline, jsonContainer, literal, marker, readHeader,
   scan, simpleListSchema, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
 } from "./syntax.js";
 
@@ -161,7 +161,14 @@ export class Decoder {
       const cell = this.resolver.item(item);
       return rows.map((line, index) => this.at(index, line, () => this.cells(line).map(text => inline(text, cell, line.number))));
     }
-    return rows.map((line, index) => this.at(index, line, () => inline(line.text, item, line.number)));
+    const values: Json[] = [];
+    for (const line of rows) {
+      const words = canWrapList(item) ? line.text.split(/ +/) : [line.text];
+      for (const word of words.every(simpleListWord) ? words : [line.text]) {
+        values.push(this.at(values.length, line, () => inline(word, item, line.number)));
+      }
+    }
+    return values;
   }
 
   private marked(start: number, end: number, indent: number, item: Effective): Json[] {

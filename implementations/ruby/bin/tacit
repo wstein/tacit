@@ -19,6 +19,13 @@ tables = ARGV.delete("--tables")
 inline_lists = ARGV.delete("--inline-lists")
 inline_maps = ARGV.delete("--inline-maps")
 comments = ARGV.delete("--comments")
+list_width = nil
+if (i = ARGV.index("--list-width"))
+  value = ARGV[i + 1]
+  abort "error: list width must be a positive integer" unless value&.match?(/\A[0-9]+\z/) && value.to_i.positive?
+  list_width = value.to_i
+  ARGV.slice!(i, 2)
+end
 registry = []
 if (i = ARGV.index("--registry"))
   registry = Tacit.load_registry(ARGV[i + 1])
@@ -46,7 +53,7 @@ abort usage unless %w[encode decode format].include?(cmd) && schema_path && rest
 begin
   options = { registry: registry, draft: draft }
   rendering = options.merge(tables: !!tables, comments: !!comments, schema_ref: header,
-                            inline_lists: !!inline_lists, inline_maps: !!inline_maps)
+                            inline_lists: !!inline_lists, inline_maps: !!inline_maps, list_width: list_width)
   if cmd != "encode" && file.nil? && schema_path.end_with?(".tacit")
     document = File.read(schema_path)
     ref = Tacit.schema_ref(document)

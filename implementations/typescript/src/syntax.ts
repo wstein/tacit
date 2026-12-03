@@ -15,6 +15,8 @@ export const literal = (text: string, s: Effective) =>
   ((text === "true" || text === "false") && allows(s, "boolean")) ||
   (numberPattern.test(text) && allows(s, "integer"));
 
+export const canWrapList = (item: Effective) => !allows(item, "string") && !container(item);
+
 export const simpleListWord = (text: string) =>
   text.length > 0 && !text.startsWith('"') && !jsonContainer(text) && !/[ \x00-\x1f\x7f]/.test(text);
 
