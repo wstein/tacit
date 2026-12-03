@@ -4,6 +4,7 @@
   "$defs": {
     "schema": {
       "type": ["object", "boolean"],
+      "x-tacit-schema-syntax": "subschema",
       "properties": {
         "$schema": { "type": "string" },
         "$id": { "type": "string" },
@@ -41,7 +42,7 @@
         "oneOf": { "$ref": "#/$defs/schemaArray" },
         "prefixItems": { "$ref": "#/$defs/schemaArray" },
 
-        "type": { "type": ["string", "array"], "items": { "type": ["string", "object"] } },
+        "type": { "x-tacit-schema-syntax": "type", "type": ["string", "array"], "items": { "type": ["string", "object"] } },
         "enum": { "type": "array" },
         "examples": { "type": "array" },
         "required": { "type": ["array", "boolean"], "items": { "type": "string" } },

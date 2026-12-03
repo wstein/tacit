@@ -2,7 +2,7 @@ import { FormatConfig, type FormatLayout } from "./format-config.js";
 import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
-import { allows, container, emptyType, only, Resolver, type Effective } from "./schema.js";
+import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, compact, jsonContainer, literal, marker, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
@@ -156,6 +156,26 @@ export class Encoder {
           (index === 0 && (literal(token, schema) || jsonContainer(token)))) token = JSON.stringify(key);
       const colon = this.formatConfig?.keyColon === "prefer" && key !== "$schema" ? ":" : "";
       const head = pad(indent) + token + colon;
+      if (this.compactProfile && (child instanceof Map || Array.isArray(child)) && this.layout(child) !== "block") {
+        const type = child instanceof Map ? child.get("type") : undefined;
+        if (property.schemaSyntax === "subschema" && child instanceof Map && type !== undefined && schemaTypeName(type) &&
+            child.keys().next().value === "type" && !this.constraints.commentBoundaries?.get(child)?.has("type") &&
+            this.fits(head + " " + type)) {
+          flush();
+          output.push(...this.notes(property, indent, annotate), head + " " + type,
+            ...this.object(child, property, indent + 2, annotate, false, 1));
+          continue;
+        }
+        if (property.schemaSyntax === "type" && Array.isArray(child) && child.length > 1 &&
+            child.every(schemaTypeName) && !this.constraints.commentBoundaries?.has(child)) {
+          const line = head + " " + child.map(type => type === "null" ? JSON.stringify(type) : type).join(" ");
+          if (this.fits(line)) {
+            flush();
+            output.push(...this.notes(property, indent, annotate), line);
+            continue;
+          }
+        }
+      }
       const positional = child instanceof Map ? this.positionalLines(child, property, head, indent, annotate) : undefined;
       if (positional) {
         flush();

@@ -263,6 +263,8 @@ module Tacit
     def own_part(s)
       part = s.slice("properties", "patternProperties", "additionalProperties", "items", "prefixItems")
       %w[title description].each { |k| part[k] = s[k] if s[k].is_a?(String) }
+      syntax = s["x-tacit-schema-syntax"]
+      part["x-tacit-schema-syntax"] = syntax if %w[subschema type].include?(syntax)
       positions = s["x-tacit-positional"]
       if positions.is_a?(Array) && positions.length > 1 && positions.all?(String) && positions.uniq.length == positions.length
         part["x-tacit-positional"] = positions
@@ -320,7 +322,7 @@ module Tacit
           out[kw] = out[kw] ? { "allOf" => [out[kw], p[kw]] } : p[kw]
         end
         out["prefixItems"] = true if p.key?("prefixItems")
-        %w[title description x-tacit-positional].each { |k| out[k] ||= p[k] if p[k] } # own first, then $ref, then allOf
+        %w[title description x-tacit-positional x-tacit-schema-syntax].each { |k| out[k] ||= p[k] if p[k] } # own first, then $ref, then allOf
       end
       out.delete("type") if out["type"].nil?
       out
@@ -607,6 +609,24 @@ module Tacit
         tok = JSON.generate(k.to_s) if i == skip && (literal_for?(tok, s) || tok.start_with?("[", "{"))
         colon = @format_config&.key_colon == "prefer" && k.to_s != "$schema" ? ":" : ""
         head = pad(ind) + tok + colon
+        if @compact && @layouts&.[](v) != "block"
+          case ps["x-tacit-schema-syntax"]
+          when "subschema"
+            if v.is_a?(Hash) && v.keys.first == "type" && ALL_TYPES.include?(v["type"])
+              flush.call
+              output.concat(note) << "#{head} #{v["type"]}"
+              output.concat(object_lines(v, ps, ind + INDENT, skip: 1))
+              next
+            end
+          when "type"
+            if v.is_a?(Array) && v.size > 1 && v.all? { |type| ALL_TYPES.include?(type) }
+              flush.call
+              words = v.map { |type| type == "null" ? JSON.generate(type) : type }
+              output.concat(note) << "#{head} #{words.join(" ")}"
+              next
+            end
+          end
+        end
         if v.is_a?(Hash) && (positional = positional_lines(v, ps, head, ind))
           flush.call
           output.concat(note).concat(positional)
@@ -975,6 +995,16 @@ module Tacit
 
     def member_value(tok, lo, hi, s, l, keyed: false)
       if tok
+        if keyed && s["x-tacit-schema-syntax"] == "type" && tok.include?(" ") && !tok.start_with?("[", "{") && !json?(tok)
+          words = simple_list_tokens(tok, l)
+          if words && words.size > 1
+            values = words.map { |word| inline_value(word, { "type" => "string" }, l) }
+            if values.all? { |type| ALL_TYPES.include?(type) }
+              raise Error, "line #{l.no}: value and indented block" if hi > lo
+              return values
+            end
+          end
+        end
         if keyed && allows?(s, "object")
           pairs = assignment_pairs(tok, compact?(s) ? 1 : 2)
           if !pairs && !tok.start_with?("[", "{") && !QUOTED_JSON_STRING.match?(tok)
@@ -993,6 +1023,7 @@ module Tacit
               map = decode_simple_map(tok, s, l)
             end
           end
+          map = { "type" => tok } if s["x-tacit-schema-syntax"] == "subschema" && ALL_TYPES.include?(tok)
           map = add_assignments({}, pairs, s, l) if pairs
           if map
             start = first_content(lo, hi)

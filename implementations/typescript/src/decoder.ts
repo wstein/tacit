@@ -1,5 +1,5 @@
 import { type Json, type JsonObject, quotedLength } from "./json.js";
-import { allows, container, only, Resolver, type Effective } from "./schema.js";
+import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
   assignmentPairs, bareMapKey, canWrapList, compact, empty, headerLine, inline, jsonContainer, literal, mapValueToken, marker, readHeader,
   scan, simpleListSchema, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
@@ -66,6 +66,17 @@ export class Decoder {
 
   private member(token: string | undefined, start: number, end: number, s: Effective, line: Line, keyed = false): Json {
     if (token !== undefined) {
+      if (keyed && s.schemaSyntax === "type" && token.includes(" ") && !jsonContainer(token) && !validJson(token)) {
+        const words = simpleListTokens(token, line.number);
+        if (words && words.length > 1) {
+          const values = words.map(word => inline(word, { types: new Set(["string"]) }, line.number));
+          if (values.every(schemaTypeName)) {
+            if (start < end) throw new TacitError("value and indented block", line.number);
+            return values;
+          }
+        }
+      }
+
       if (keyed && allows(s, "object")) {
         const prefix = token.split(" ", 1)[0];
         let pairs = assignmentPairs(token, compact(s) ? 1 : 2);
@@ -81,6 +92,9 @@ export class Decoder {
           } else if (compact(s) && token.includes(" ") && !token.startsWith('"')) {
             map = this.simpleMap(token, s, line);
           }
+        }
+        if (s.schemaSyntax === "subschema" && schemaTypeName(token)) {
+          map = new Map([["type", this.at("type", line, () => token)]]);
         }
         if (pairs) {
           map = new Map();

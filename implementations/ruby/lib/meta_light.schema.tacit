@@ -5,6 +5,7 @@ $defs
     type
       object
       boolean
+    x-tacit-schema-syntax subschema
     properties
       $schema
         type string
@@ -73,6 +74,7 @@ $defs
       prefixItems
         $ref #/$defs/schemaArray
       type
+        x-tacit-schema-syntax type
         type
           string
           array

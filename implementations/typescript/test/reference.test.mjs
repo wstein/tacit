@@ -73,3 +73,15 @@ test("CLI uses inline lists and maps together under the bundled meta-schema", ()
   ], { encoding: "utf8", input: decoded });
   assert.equal(text, readFileSync(path, "utf8"));
 });
+
+test("compact JSON Schema syntax is scoped to annotated meta-schema positions", () => {
+  const schema = readFileSync("assets/meta_light.schema.json", "utf8");
+  const meta = parseJson(schema);
+  const input = 'properties\n  name string\n  nick\n    type string "null"\n  tags array\n    items string\n';
+  const expected = '{"properties":{"name":{"type":"string"},"nick":{"type":["string","null"]},"tags":{"type":"array","items":{"type":"string"}}}}';
+  const data = decode(input, meta);
+  assert.equal(stringifyJson(data), expected);
+  assert.equal(encode(data, meta, { compact: true }), input);
+  assert.throws(() => decode("properties\n  name string\n    type boolean\n", meta), /duplicate key/);
+  assert.equal(stringifyJson(decode('name string\ntype string "null"\n')), '{"name":"string","type":"string \\"null\\""}');
+});

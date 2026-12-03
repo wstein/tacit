@@ -12,8 +12,10 @@ export interface Effective {
   title?: string;
   description?: string;
   positional?: string[];
+  schemaSyntax?: "subschema" | "type";
 }
 const kinds: Kind[] = ["null", "boolean", "integer", "number", "string", "object", "array"];
+export const schemaTypeName = (value: Json): value is Kind => kinds.includes(value as Kind);
 export const allows = (s: Effective, kind: Kind) =>
   !s.types || s.types.has(kind) || (kind === "integer" && s.types.has("number"));
 export const only = (s: Effective, kind: Kind) => s.types?.size === 1 && s.types.has(kind);
@@ -69,6 +71,7 @@ function merge(parts: Effective[]): Effective {
     result.title ??= part.title;
     result.description ??= part.description;
     result.positional ??= part.positional;
+    result.schemaSyntax ??= part.schemaSyntax;
   }
   return result;
 }
@@ -218,6 +221,8 @@ export class Resolver {
       const value = node.get(key);
       if (typeof value === "string") own[key] = value;
     }
+    const syntax = node.get("x-tacit-schema-syntax");
+    if (syntax === "subschema" || syntax === "type") own.schemaSyntax = syntax;
     const positions = node.get("x-tacit-positional");
     if (Array.isArray(positions) && positions.length > 1 && positions.every(value => typeof value === "string") &&
         new Set(positions).size === positions.length) own.positional = positions;

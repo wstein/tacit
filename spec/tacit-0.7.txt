@@ -417,7 +417,12 @@ lines
 
 8 Schemas in Tacit, example and open questions
 
-A *.schema.tacit file is a JSON Schema written in Tacit. Read it with a meta-schema: either the default lite meta-schema, a flat document covering keywords from draft-03 through 2020-12 and treating unknown keywords as untyped, or the official 2020-12 meta-schema supplied through a registry. Both yield the same text for 2020-12 schemas. The lite meta-schema also exists as a self-readable .tacit file. Headers form a chain in which a data document names its schema and the schema names the meta-schema.
+A *.schema.tacit file is a JSON Schema written in Tacit. Read it with a meta-schema: either the default lite meta-schema, a flat document covering keywords from draft-03 through 2020-12 and treating unknown keywords as untyped, or the official 2020-12 meta-schema supplied through a registry. The expanded schema forms work with either meta-schema. The lite meta-schema also exists as a self-readable .tacit file. Headers form a chain in which a data document names its schema and the schema names the meta-schema.
+
+The lite meta-schema enables two shortcuts through the x-tacit-schema-syntax annotation. Other meta-schemas may opt in by annotating the equivalent schema nodes.
+
+• With the "subschema" annotation, a keyed subschema can begin with a bare JSON Schema type name. "name string" expands to a subschema whose first keyword is "type": "string". Indented keywords extend that subschema. An indented "type" is a duplicate key.
+• With the "type" annotation, two or more space-separated JSON Schema type names form an array of strings. Bare and JSON-quoted names are allowed. The compact encoder writes type "null" as a quoted token inside this list, as in 'type string "null"'. A single type still produces a string. JSON arrays and block forms remain available.
 
 Example schema (using an inline list for required and inline maps for id and total):
 
