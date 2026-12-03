@@ -1,9 +1,9 @@
 #!/usr/bin/env ruby
 # Usage:
-#   tacit encode SCHEMA [FILE.json] [--tables] [--markers] [--inline-lists] [--inline-maps] [--header REF]   JSON  -> Tacit
+#   tacit encode SCHEMA [FILE.json] [--compact] [--tables] [--markers] [--inline-lists] [--inline-maps] [--header REF]   JSON  -> Tacit
 #   tacit decode SCHEMA [FILE.tacit]                            Tacit -> JSON
 #   tacit decode FILE.tacit             schema taken from the file's "$schema" line
-#   tacit format SCHEMA [FILE.tacit] [--tables] [--markers] [--inline-lists] [--inline-maps] [--comments]
+#   tacit format SCHEMA [FILE.tacit] [--compact] [--tables] [--markers] [--inline-lists] [--inline-maps] [--comments]
 #   tacit format FILE.tacit             schema taken from the file's "$schema" line
 #   SCHEMA is a .json or .tacit file
 #   --header REF     write "$schema REF" as first line (a URL or a path relative to the output)
@@ -16,6 +16,7 @@ Encoding.default_external = Encoding::UTF_8
 require_relative "../lib/tacit"
 
 tables = ARGV.delete("--tables")
+compact = ARGV.delete("--compact")
 markers = ARGV.delete("--markers")
 inline_lists = ARGV.delete("--inline-lists")
 inline_maps = ARGV.delete("--inline-maps")
@@ -53,7 +54,7 @@ abort usage unless %w[encode decode format].include?(cmd) && schema_path && rest
 
 begin
   options = { registry: registry, draft: draft }
-  rendering = options.merge(tables: !!tables, markers: !!markers, comments: !!comments, schema_ref: header,
+  rendering = options.merge(compact: !!compact, tables: !!tables, markers: !!markers, comments: !!comments, schema_ref: header,
                             inline_lists: !!inline_lists, inline_maps: !!inline_maps, list_width: list_width)
   if cmd != "encode" && file.nil? && schema_path.end_with?(".tacit")
     document = File.read(schema_path)

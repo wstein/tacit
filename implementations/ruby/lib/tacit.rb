@@ -34,8 +34,8 @@ module Tacit
   # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
   # comments:   write title/description from the schema as comment lines above keys.
   # schema_ref: write a first line "$schema <ref>" naming the document's schema.
-  def self.dump(data, schema, tables: false, markers: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
-    Encoder.new(schema, tables: tables, markers: markers, registry: registry, draft: draft, comments: comments,
+  def self.dump(data, schema, tables: false, markers: false, compact: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
+    Encoder.new(schema, tables: tables, markers: markers, compact: compact, registry: registry, draft: draft, comments: comments,
                         schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width).encode(data)
   end
 
@@ -461,10 +461,11 @@ module Tacit
   class Encoder
     include SchemaUtil
 
-    def initialize(schema, tables: false, markers: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
+    def initialize(schema, tables: false, markers: false, compact: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
       init_schema(schema, registry, draft)
       @tables = tables
       @markers = markers
+      @compact = compact
       @inline_lists = inline_lists
       @inline_maps = inline_maps
       if !list_width.nil? && (!list_width.is_a?(Integer) || list_width < 1)
@@ -542,7 +543,7 @@ module Tacit
 
     def empty(v, s)
       t = v.is_a?(Hash) ? "object" : "array"
-      empty_type(s) == t ? [:block, []] : [:inline, JSON.generate(v)]
+      !@compact && empty_type(s) == t ? [:block, []] : [:inline, JSON.generate(v)]
     end
 
     # ---- annotations (comments: true)
@@ -592,7 +593,9 @@ module Tacit
         compact_value = simple_list(v, ps, head) || simple_map(v, ps)
         kind, x = compact_value ? [:inline, compact_value] : value(v, ps, ind + INDENT)
         lines = kind == :inline ? ["#{head} #{x}"] : [head, *x]
-        assignment = map_token(v, ps) if pack && @inline_maps && note.empty? && k.is_a?(String) && bare_assignment_key?(k)
+        can_pack = (@compact || (pack && @inline_maps)) && kind == :inline && note.empty? &&
+                   k.is_a?(String) && bare_assignment_key?(k) && !(ind.zero? && k == "$schema")
+        assignment = can_pack ? map_token(v, ps) : nil
         if assignment
           pending << ["#{k}=#{assignment}", lines.first]
         else
@@ -605,7 +608,7 @@ module Tacit
     end
 
     def simple_list(value, schema, head)
-      return unless @inline_lists && simple_list_schema?(schema) && value.is_a?(Array) &&
+      return unless (@inline_lists || @compact) && simple_list_schema?(schema) && value.is_a?(Array) &&
                     !value.empty? && value.all? { |item| scalar?(item) }
       item = item_schema(schema)
       return if container?(item)
@@ -619,7 +622,7 @@ module Tacit
     end
 
     def simple_map(value, schema)
-      return unless @inline_maps && allows?(schema, "object") && value.is_a?(Hash) && !value.empty?
+      return unless (@inline_maps || @compact) && allows?(schema, "object") && value.is_a?(Hash) && !value.empty?
       return unless value.keys.all?(String)
       explicit = !compact?(schema) || value.keys.any? { |key| !bare_assignment_key?(key) }
       return if !compact?(schema) && value.size < 2
@@ -755,7 +758,7 @@ module Tacit
       return true unless allows?(s, "string")
       return true if str.empty? || str != str.strip || str.start_with?('"') || marker?(str)
       return true if str.match?(/[\x00-\x1f\x7f]/) # newlines, tabs, control chars
-      return true if cell && str.include?("  ")    # would split a table cell
+      return true if cell && str.include?(@compact ? " " : "  ")
       return true if line_start && str.start_with?("#") # would read as a comment line
       return true if str == "null" && allows?(s, "null")
       return true if %w[true false].include?(str) && allows?(s, "boolean")

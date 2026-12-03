@@ -7,10 +7,10 @@ npm ci
 npm test
 node dist/cli.js encode ../../examples/person.schema.json ../../examples/person.json --tables
 node dist/cli.js decode ../../examples/person.b.tacit
-node dist/cli.js format ../../examples/person.b.tacit --tables --inline-lists --inline-maps
+node dist/cli.js format ../../examples/person.b.tacit --compact --tables
 ```
 
-The CLI accepts JSON and Tacit schemas. It supports `--tables`, `--markers`, `--inline-lists`, `--inline-maps`, `--list-width N`, `--comments`,
+The CLI accepts JSON and Tacit schemas. It supports `--compact`, `--tables`, `--markers`, `--inline-lists`, `--inline-maps`, `--list-width N`, `--comments`,
 `--header REF`, `--registry DIR` and `--draft DRAFT`. A document can refer to a
 local schema relative to its own path, or to a URL resolved from the local
 registry. Registry resolution makes no HTTP requests. Pass `inlineLists: true` or `inlineMaps: true` to
@@ -51,7 +51,7 @@ the local plugin:
 cd implementations/typescript
 npm ci
 npm run build
-npx prettier --plugin ./dist/prettier.js --tacit-inline-lists --tacit-inline-maps --check ../../examples/person.a.tacit
+npx prettier --plugin ./dist/prettier.js --tacit-compact --check ../../examples/person.a.tacit
 ```
 
 For editor or project integration, add this configuration at the Tacit
@@ -60,10 +60,8 @@ repository root and run Prettier from there:
 ```json
 {
   "plugins": ["./implementations/typescript/dist/prettier.js"],
+  "tacitCompact": true,
   "tacitTables": true,
-  "tacitMarkers": false,
-  "tacitInlineLists": true,
-  "tacitInlineMaps": true,
   "tacitListWidth": 80
 }
 ```

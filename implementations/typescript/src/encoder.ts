@@ -6,6 +6,7 @@ import { assignmentPairs, bareAssignmentKey, canWrapList, compact, jsonContainer
 
 export interface EncodeOptions {
   tables?: boolean;
+  compact?: boolean;
   markers?: boolean;
   inlineLists?: boolean;
   inlineMaps?: boolean;
@@ -81,7 +82,7 @@ export class Encoder {
         return { inline: stringifyJson(v) };
       }
       if (!(v instanceof Map ? v.size : v.length)) {
-        return emptyType(s) === kind ? { block: [] } : { inline: stringifyJson(v) };
+        return !this.options.compact && emptyType(s) === kind ? { block: [] } : { inline: stringifyJson(v) };
       }
       return { block: v instanceof Map ? this.object(v, s, indent, annotate, pack) : this.array(v, s, indent, annotate) };
     }
@@ -93,7 +94,7 @@ export class Encoder {
   private token(value: Json, s: Effective, cell = false, first = cell): string {
     if (typeof value === "string") {
       const quote = !allows(s, "string") || !value || value !== value.trim() || value.startsWith('"') ||
-        marker(value) || control.test(value) || (cell && value.includes("  ")) ||
+        marker(value) || control.test(value) || (cell && value.includes(this.options.compact ? " " : "  ")) ||
         (first && value.startsWith("#")) || literal(value, s) || (jsonContainer(value) && container(s)) ||
         (allows(s, "object") && assignmentPairs(value, 2));
       return quote ? JSON.stringify(value) : value;
@@ -132,8 +133,9 @@ export class Encoder {
         : { inline: compactValue };
       const lines = "inline" in form ? [head + " " + form.inline] : [head, ...form.block];
       const notes = this.notes(property, indent, annotate);
-      const assignment = pack && this.options.inlineMaps && !notes.length && bareAssignmentKey(key)
-        ? this.mapToken(child, property)
+      const canPack = (this.options.compact || (pack && this.options.inlineMaps)) && "inline" in form &&
+        !notes.length && bareAssignmentKey(key) && !(indent === 0 && key === "$schema");
+      const assignment = canPack ? this.mapToken(child, property)
         : undefined;
       if (assignment !== undefined) pending.push({ assignment: key + "=" + assignment, ordinary: lines[0] });
       else {
@@ -146,7 +148,7 @@ export class Encoder {
   }
 
   private simpleList(value: Json, schema: Effective, head: string): string | undefined {
-    if (!this.options.inlineLists || !simpleListSchema(schema) || !Array.isArray(value) ||
+    if (!(this.options.inlineLists || this.options.compact) || !simpleListSchema(schema) || !Array.isArray(value) ||
         !value.length || !value.every(scalar)) return;
     const item = this.resolver.item(schema);
     if (container(item)) return;
@@ -160,7 +162,7 @@ export class Encoder {
   }
 
   private simpleMap(value: Json, schema: Effective, annotate: boolean): string | undefined {
-    if (!this.options.inlineMaps || !allows(schema, "object") || !(value instanceof Map) || !value.size) return;
+    if (!(this.options.inlineMaps || this.options.compact) || !allows(schema, "object") || !(value instanceof Map) || !value.size) return;
     const explicit = !compact(schema) || [...value.keys()].some(key => !bareAssignmentKey(key));
     if (!compact(schema) && value.size < 2) return;
     const words: string[] = [];

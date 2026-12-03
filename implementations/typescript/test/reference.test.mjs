@@ -54,7 +54,7 @@ test("CLI reproduces both compact person examples and resolves their schema head
   for (const [variant, layout] of [["a", []], ["b", ["--tables"]]]) {
     const file = dir + `person.${variant}.tacit`;
     const text = run("encode", dir + "person.schema.tacit", dir + "person.json",
-      "--header", "person.schema.tacit", "--inline-lists", "--inline-maps", ...layout);
+      "--header", "person.schema.tacit", "--compact", ...layout);
     assert.equal(text, readFileSync(file, "utf8"));
     assert.equal(normalize(run("decode", file)), source);
   }

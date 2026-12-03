@@ -418,6 +418,12 @@ for tables, inline lists and inline maps select the corresponding encoder
 layouts. Formatting the result again with the same options yields the same
 layout.
 
+The reference CLIs offer --compact as a presentation profile. It enables
+inline maps and lists, packs eligible scalar runs in ordinary objects, uses
+explicit empty collections, and quotes multiword cells. Text blocks remain
+blocks. The tables option still controls whether eligible object arrays
+are rendered as tables.
+
 A comment-preserving formatter may use the decoded value to choose the layout
 and retain structural comments separately. If it repositions comments, they
 must remain structural comments and the decoded value must remain the same.

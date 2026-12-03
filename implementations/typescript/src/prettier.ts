@@ -13,6 +13,7 @@ export interface TacitPrettierOptions {
   tacitRegistry?: string;
   tacitDraft?: string;
   tacitTables?: boolean;
+  tacitCompact?: boolean;
   tacitMarkers?: boolean;
   tacitInlineLists?: boolean;
   tacitInlineMaps?: boolean;
@@ -28,6 +29,7 @@ const plugin: Plugin<Document> = {
     tacitRegistry: { type: "path", category, description: "Directory of registry schemas, relative to the working directory." },
     tacitDraft: { type: "string", category, description: "Default JSON Schema draft for Tacit reference resolution." },
     tacitMarkers: { type: "boolean", category, description: "Use markers for object arrays that are not formatted as tables.", default: false },
+    tacitCompact: { type: "boolean", category, description: "Use compact layouts with explicit empty collections and quoted multiword cells.", default: false },
     tacitTables: { type: "boolean", category, description: "Render eligible object arrays as tables.", default: false },
     tacitInlineLists: { type: "boolean", category, description: "Render eligible lists inline.", default: false },
     tacitListWidth: { type: "int", category, description: "Maximum display width for wrapped scalar lists." },
@@ -54,6 +56,7 @@ const plugin: Plugin<Document> = {
         const output = format(text, schema, {
           ...settings,
           tables: flags.tacitTables,
+          compact: flags.tacitCompact,
           markers: flags.tacitMarkers,
           inlineLists: flags.tacitInlineLists,
           inlineMaps: flags.tacitInlineMaps,

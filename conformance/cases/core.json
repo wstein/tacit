@@ -569,5 +569,12 @@
     "schema": {"type": "object", "properties": {"labels": {"type": "object", "additionalProperties": {"type": "string"}}}},
     "input": "labels en=Hello \"en\"=Hi\n",
     "errorLine": 1
+  },
+  {
+    "name": "compact profiles keep data schema headers readable",
+    "schema": {"type": "object", "properties": {"$schema": {"type": "string"}}},
+    "options": {"compact": true},
+    "value": {"$schema": "local.schema.json", "type": "object", "required": true},
+    "text": "$schema local.schema.json\ntype=object required=true\n"
   }
 ]
