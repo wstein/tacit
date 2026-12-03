@@ -64,16 +64,21 @@ export class Decoder {
     return last;
   }
 
+  private schemaTypeList(token: string, line: Line): string[] | undefined {
+    if (!token.includes(" ") || jsonContainer(token) || validJson(token)) return;
+    const words = simpleListTokens(token, line.number);
+    if (!words || words.length < 2) return;
+    const values = words.map(word => inline(word, { types: new Set(["string"]) }, line.number));
+    if (values.every(schemaTypeName)) return values;
+  }
+
   private member(token: string | undefined, start: number, end: number, s: Effective, line: Line, keyed = false): Json {
     if (token !== undefined) {
-      if (keyed && s.schemaSyntax === "type" && token.includes(" ") && !jsonContainer(token) && !validJson(token)) {
-        const words = simpleListTokens(token, line.number);
-        if (words && words.length > 1) {
-          const values = words.map(word => inline(word, { types: new Set(["string"]) }, line.number));
-          if (values.every(schemaTypeName)) {
-            if (start < end) throw new TacitError("value and indented block", line.number);
-            return values;
-          }
+      if (keyed && s.schemaSyntax === "type") {
+        const types = this.schemaTypeList(token, line);
+        if (types) {
+          if (start < end) throw new TacitError("value and indented block", line.number);
+          return types;
         }
       }
 
@@ -81,7 +86,12 @@ export class Decoder {
         const prefix = token.split(" ", 1)[0];
         let pairs = assignmentPairs(token, compact(s) ? 1 : 2);
         let map: JsonObject | undefined;
-        if (!pairs && !jsonContainer(token) && !(token.startsWith('"') && validJson(token))) {
+        if (s.schemaSyntax === "subschema") {
+          const type = schemaTypeName(token) ? token
+            : prefix === "type" ? this.schemaTypeList(token.slice(5).trimStart(), line) : undefined;
+          if (type !== undefined) map = new Map([["type", this.at("type", line, () => type)]]);
+        }
+        if (!map && !pairs && !jsonContainer(token) && !(token.startsWith('"') && validJson(token))) {
           const fields = this.resolver.positional(s);
           if (fields && !s.properties?.has(bareMapKey(prefix))) {
             const words = simpleListTokens(token, line.number);
@@ -92,9 +102,6 @@ export class Decoder {
           } else if (compact(s) && token.includes(" ") && !token.startsWith('"')) {
             map = this.simpleMap(token, s, line);
           }
-        }
-        if (s.schemaSyntax === "subschema" && schemaTypeName(token)) {
-          map = new Map([["type", this.at("type", line, () => token)]]);
         }
         if (pairs) {
           map = new Map();

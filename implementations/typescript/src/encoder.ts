@@ -46,6 +46,12 @@ function keyToken(key: string): string {
     key === "-" || assignmentPairs(key, 1) || (key.length > 1 && key.endsWith(":")) ? JSON.stringify(key) : key;
 }
 
+function schemaTypeWords(value: Json | undefined): string | undefined {
+  if (Array.isArray(value) && value.length > 1 && value.every(schemaTypeName)) {
+    return value.map(type => type === "null" ? JSON.stringify(type) : type).join(" ");
+  }
+}
+
 function blockString(text: string): string[] | undefined {
   const lines = text.split("\n");
   if (lines.length < 2 || text !== text.trim() || /^ *#/.test(lines.at(-1)!)) return;
@@ -157,21 +163,24 @@ export class Encoder {
       const colon = this.formatConfig?.keyColon === "prefer" && key !== "$schema" ? ":" : "";
       const head = pad(indent) + token + colon;
       if (this.compactProfile && (child instanceof Map || Array.isArray(child)) && this.layout(child) !== "block") {
-        const type = child instanceof Map ? child.get("type") : undefined;
-        if (property.schemaSyntax === "subschema" && child instanceof Map && type !== undefined && schemaTypeName(type) &&
-            child.keys().next().value === "type" && !this.constraints.commentBoundaries?.get(child)?.has("type") &&
-            this.fits(head + " " + type)) {
-          flush();
-          output.push(...this.notes(property, indent, annotate), head + " " + type,
-            ...this.object(child, property, indent + 2, annotate, false, 1));
-          continue;
-        }
-        if (property.schemaSyntax === "type" && Array.isArray(child) && child.length > 1 &&
-            child.every(schemaTypeName) && !this.constraints.commentBoundaries?.has(child)) {
-          const line = head + " " + child.map(type => type === "null" ? JSON.stringify(type) : type).join(" ");
-          if (this.fits(line)) {
+        if (property.schemaSyntax === "subschema" && child instanceof Map && child.keys().next().value === "type" &&
+            !this.constraints.commentBoundaries?.get(child)?.has("type")) {
+          const type = child.get("type")!;
+          const words = Array.isArray(type) && (this.layout(type) === "block" || this.constraints.commentBoundaries?.has(type))
+            ? undefined : schemaTypeWords(type);
+          const suffix = schemaTypeName(type) ? type : words && "type " + words;
+          if (suffix && this.fits(head + " " + suffix)) {
             flush();
-            output.push(...this.notes(property, indent, annotate), line);
+            output.push(...this.notes(property, indent, annotate), head + " " + suffix,
+              ...this.object(child, property, indent + 2, annotate, false, 1));
+            continue;
+          }
+        }
+        if (property.schemaSyntax === "type" && Array.isArray(child) && !this.constraints.commentBoundaries?.has(child)) {
+          const words = schemaTypeWords(child);
+          if (words && this.fits(head + " " + words)) {
+            flush();
+            output.push(...this.notes(property, indent, annotate), head + " " + words);
             continue;
           }
         }

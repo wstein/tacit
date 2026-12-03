@@ -587,6 +587,11 @@ module Tacit
       @ann = old
     end
 
+    def schema_type_words(value)
+      return unless value.is_a?(Array) && value.size > 1 && value.all? { |type| ALL_TYPES.include?(type) }
+      value.map { |type| type == "null" ? JSON.generate(type) : type }.join(" ")
+    end
+
     def object_lines(obj, s, ind, pack: false, skip: 0)
       output = []
       pending = []
@@ -612,17 +617,21 @@ module Tacit
         if @compact && @layouts&.[](v) != "block"
           case ps["x-tacit-schema-syntax"]
           when "subschema"
-            if v.is_a?(Hash) && v.keys.first == "type" && ALL_TYPES.include?(v["type"])
-              flush.call
-              output.concat(note) << "#{head} #{v["type"]}"
-              output.concat(object_lines(v, ps, ind + INDENT, skip: 1))
-              next
+            if v.is_a?(Hash) && v.keys.first == "type"
+              type = v["type"]
+              words = schema_type_words(type) unless @layouts&.[](type) == "block"
+              suffix = ALL_TYPES.include?(type) ? type : ("type #{words}" if words)
+              if suffix
+                flush.call
+                output.concat(note) << "#{head} #{suffix}"
+                output.concat(object_lines(v, ps, ind + INDENT, skip: 1))
+                next
+              end
             end
           when "type"
-            if v.is_a?(Array) && v.size > 1 && v.all? { |type| ALL_TYPES.include?(type) }
+            if (words = schema_type_words(v))
               flush.call
-              words = v.map { |type| type == "null" ? JSON.generate(type) : type }
-              output.concat(note) << "#{head} #{words.join(" ")}"
+              output.concat(note) << "#{head} #{words}"
               next
             end
           end
@@ -993,21 +1002,31 @@ module Tacit
       [key, rest.empty? ? nil : rest[1..]]
     end
 
+    def schema_type_list(text, line)
+      return unless text.include?(" ") && !text.start_with?("[", "{") && !json?(text)
+      words = simple_list_tokens(text, line)
+      return unless words && words.size > 1
+      values = words.map { |word| inline_value(word, { "type" => "string" }, line) }
+      values if values.all? { |type| ALL_TYPES.include?(type) }
+    end
+
     def member_value(tok, lo, hi, s, l, keyed: false)
       if tok
-        if keyed && s["x-tacit-schema-syntax"] == "type" && tok.include?(" ") && !tok.start_with?("[", "{") && !json?(tok)
-          words = simple_list_tokens(tok, l)
-          if words && words.size > 1
-            values = words.map { |word| inline_value(word, { "type" => "string" }, l) }
-            if values.all? { |type| ALL_TYPES.include?(type) }
-              raise Error, "line #{l.no}: value and indented block" if hi > lo
-              return values
-            end
-          end
+        if keyed && s["x-tacit-schema-syntax"] == "type" && (types = schema_type_list(tok, l))
+          raise Error, "line #{l.no}: value and indented block" if hi > lo
+          return types
         end
         if keyed && allows?(s, "object")
           pairs = assignment_pairs(tok, compact?(s) ? 1 : 2)
-          if !pairs && !tok.start_with?("[", "{") && !QUOTED_JSON_STRING.match?(tok)
+          if s["x-tacit-schema-syntax"] == "subschema"
+            type = if ALL_TYPES.include?(tok)
+                     tok
+                   elsif tok.start_with?("type ")
+                     schema_type_list(tok[5..].lstrip, l)
+                   end
+            map = { "type" => type } if type
+          end
+          if !map && !pairs && !tok.start_with?("[", "{") && !QUOTED_JSON_STRING.match?(tok)
             fields = positional_fields(s)
             prefix = bare_map_key(tok.partition(" ").first)
             if fields && !s["properties"].key?(prefix)
@@ -1023,7 +1042,6 @@ module Tacit
               map = decode_simple_map(tok, s, l)
             end
           end
-          map = { "type" => tok } if s["x-tacit-schema-syntax"] == "subschema" && ALL_TYPES.include?(tok)
           map = add_assignments({}, pairs, s, l) if pairs
           if map
             start = first_content(lo, hi)
