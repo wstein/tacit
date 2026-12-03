@@ -1,0 +1,12 @@
+baseURL = 'https://wstein.github.io/tacit/'
+languageCode = 'en'
+title = 'Tacit'
+disableKinds = ['taxonomy', 'term']
+
+[params]
+description = 'An experimental low-punctuation, schema-driven text representation for JSON.'
+repository = 'https://github.com/wstein/tacit'
+
+[markup.highlight]
+noClasses = true
+style = 'github'

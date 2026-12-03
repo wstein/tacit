@@ -1,0 +1,9 @@
+{{ define "main" }}
+<article class="prose{{ if eq .Title "Format specification" }} spec{{ end }}">
+  {{ with .Parent }}{{ if not .IsHome }}<a class="breadcrumb" href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}{{ end }}
+  <h1>{{ .Title }}</h1>
+  {{ with .Params.fixtureStatus }}<p class="fixture-status">{{ . }}</p>{{ end }}
+  {{ .Content }}
+  {{ with .Params.source }}<p class="source"><a href="{{ $.Site.Params.repository }}/blob/main/{{ . }}">View the source file</a></p>{{ end }}
+</article>
+{{ end }}

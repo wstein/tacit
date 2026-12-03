@@ -138,6 +138,21 @@ for layout rules and the native printer design, and the
 [Markdown fixtures](docs/fixtures.md) for before-and-after cases tested by
 `npm test`. [Build and configure the plugin](implementations/typescript/README.md#prettier-plugin).
 
+## Documentation site
+
+The Hugo site includes the language specification, formatting guide, and
+[Markdown fixtures](docs/fixtures.md). It builds those pages from the
+repository sources. Use Node.js 24 and Hugo 0.154.5:
+
+```sh
+node scripts/build-site.mjs
+```
+
+The generated site is in `site/public/`. To use a Hugo binary outside
+your PATH, set `HUGO` to its path. GitHub Actions verifies the fixtures
+and builds the site on pull requests. After the repository's Pages
+source is set to **GitHub Actions**, pushes to `main` deploy the site.
+
 ## Repository decisions
 
 Scores reflect suitability for the current format-development stage.

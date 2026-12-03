@@ -1,0 +1,22 @@
+{{ define "main" }}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">Schema-driven text for JSON</p>
+    <h1>Tacit<span aria-hidden="true">.</span></h1>
+    <p class="lead">{{ .Site.Params.description }} The schema supplies types, and indentation shows the structure.</p>
+    <div class="actions">
+      <a class="button" href="{{ relref . "using-tacit.md" }}">Get started</a>
+      <a class="text-link" href="{{ relref . "specification.md" }}">Read the spec <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+  <figure class="example">
+    <figcaption>person.b.tacit</figcaption>
+    <pre tabindex="0"><code>{{ readFile "static/examples/person.b.tacit" }}</code></pre>
+  </figure>
+</section>
+<section class="home-links" aria-label="Documentation">
+  <a href="{{ relref . "formatting.md" }}"><strong>Formatting guide</strong><span>Compact maps, record summaries, tables, and comments.</span></a>
+  <a href="{{ relref . "fixtures/_index.md" }}"><strong>Fixture catalog</strong><span>Before-and-after examples checked by the Prettier tests.</span></a>
+  <a href="{{ relref . "using-tacit.md" }}"><strong>Reference implementations</strong><span>Run the Ruby or TypeScript codec and compare equivalent files.</span></a>
+</section>
+{{ end }}

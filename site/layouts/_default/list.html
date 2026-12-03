@@ -1,0 +1,12 @@
+{{ define "main" }}
+<section class="prose">
+  {{ with .Parent }}{{ if not .IsHome }}<a class="breadcrumb" href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}{{ end }}
+  <h1>{{ .Title }}</h1>
+  {{ .Content }}
+  <ul class="catalog">
+    {{ range .Pages.ByTitle }}
+      <li><a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ with .Params.fixtureStatus }}<span>{{ . }}</span>{{ end }}</li>
+    {{ end }}
+  </ul>
+</section>
+{{ end }}

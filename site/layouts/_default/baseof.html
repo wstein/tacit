@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{{ .Description | default .Site.Params.description }}">
+  <title>{{ if not .IsHome }}{{ .Title }} · {{ end }}{{ .Site.Title }}</title>
+  <link rel="canonical" href="{{ .Permalink }}">
+  <link rel="stylesheet" href="{{ "css/site.css" | relURL }}">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header frame">
+    <a class="brand" href="{{ .Site.Home.RelPermalink }}">Tacit<span aria-hidden="true">.</span></a>
+    <nav aria-label="Main navigation">
+      <a href="{{ relref . "formatting.md" }}">Formatting</a>
+      <a href="{{ relref . "specification.md" }}">Specification</a>
+      <a href="{{ relref . "fixtures/_index.md" }}">Fixtures</a>
+      <a href="{{ .Site.Params.repository }}">GitHub</a>
+    </nav>
+  </header>
+  <main id="content" class="frame">
+    {{ block "main" . }}{{ end }}
+  </main>
+  <footer class="frame site-footer">
+    <span>Tacit · Experimental format</span>
+    <a href="{{ .Site.Params.repository }}">View source on GitHub</a>
+  </footer>
+</body>
+</html>
