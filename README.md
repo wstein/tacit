@@ -52,7 +52,10 @@ address city=Berlin zip=10115
   geo lat=52.53 lon=13.38
 ```
 
-All keys must be distinct across the inline pairs and the block. Use `--markers` to mark
+All keys must be distinct across the inline pairs and the block. Packed
+summaries in grouped arrays can continue into a deeper block in the same
+way. In the person example, each order's `items` sits under its packed
+summary. Use `--markers` to mark
 records explicitly, or omit `--inline-maps` for one key per line.
 
 Flat lists whose items disallow strings and containers can wrap across lines:

@@ -682,7 +682,15 @@ module Tacit
         return nil unless arr.all? { |o| o.is_a?(Hash) && !o.empty? }
         return table_lines(arr, is, ind) if @tables && tableable?(arr, ind)
         return nil if @markers
-        separated(arr.each_with_index.map { |o, i| quietly(i.positive?) { object_lines(o, is, ind, pack: true) } })
+        groups = arr.each_with_index.map do |o, i|
+          lines = quietly(i.positive?) { object_lines(o, is, ind, pack: true) }
+          if @compact && lines.length > 1 && assignment_pairs(lines.first[ind..], 2)
+            [lines.first, *lines.drop(1).map { |line| line.empty? ? line : pad(INDENT) + line }]
+          else
+            lines
+          end
+        end
+        separated(groups)
       elsif only?(is, "array")
         # Arrays of scalar arrays: one row per inner array (cells as in tables).
         # Deeper nesting uses "- " markers for the outer levels, rows innermost.
@@ -1001,7 +1009,7 @@ module Tacit
       end
     end
 
-    def decode_object(lo, hi, ind, s, obj = {})
+    def decode_object(lo, hi, ind, s, obj = {}, record: false)
       i = lo
       while i < hi
         l = @lines[i]
@@ -1013,8 +1021,12 @@ module Tacit
         raise Error, "line #{l.no}: list item where an object was expected" if marker?(l.text)
         cend = block_end(i + 1, ind)
         if (pairs = packed_pairs(l, s))
-          raise Error, "line #{l.no}: value and indented block" if cend > i + 1
+          raise Error, "line #{l.no}: value and indented block" if cend > i + 1 && !record
           add_assignments(obj, pairs, s, l)
+          if cend > i + 1
+            child = first_content(i + 1, cend)
+            decode_object(child, cend, @lines[child].indent, s, obj)
+          end
         else
           key, tok = split_key(l)
           raise Error, "line #{l.no}: duplicate key #{key.inspect}" if obj.key?(key)
@@ -1045,7 +1057,7 @@ module Tacit
         decode_marked(lo, hi, ind, is)
       elsif only?(is, "object")
         return decode_table(lo, hi, ind, is) if table_header?(first)
-        groups(lo, hi, ind, item_schema: is).map { |a, b| decode_object(a, b, ind, is) }
+        groups(lo, hi, ind, item_schema: is).map { |a, b| decode_object(a, b, ind, is, record: true) }
       elsif only?(is, "array")
         iis = item_schema(is)
         lines_at(lo, hi, ind).map { |l| cells(l).map { |c| inline_value(c, iis, l) } }

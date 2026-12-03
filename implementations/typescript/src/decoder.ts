@@ -157,7 +157,9 @@ export class Decoder {
     throw new TacitError("block not allowed for this schema", parent.number);
   }
 
-  private object(start: number, end: number, indent: number, s: Effective, result: JsonObject = new Map()): JsonObject {
+  private object(
+    start: number, end: number, indent: number, s: Effective, result: JsonObject = new Map(), record = false,
+  ): JsonObject {
     for (let index = start; index < end;) {
       const line = this.lines[index++];
       if (!line.text) continue;
@@ -166,8 +168,13 @@ export class Decoder {
       const next = this.blockEnd(index, end, indent);
       const pairs = this.packedPairs(line, s);
       if (pairs) {
-        if (next > index) throw new TacitError("value and indented block", line.number);
+        if (next > index && !record) throw new TacitError("value and indented block", line.number);
         this.assign(result, pairs, s, line);
+        if (next > index) {
+          let child = index;
+          while (!this.lines[child].text) child++;
+          this.object(child, next, this.lines[child].indent, s, result);
+        }
       } else {
         const [key, token] = splitKey(line);
         if (result.has(key)) throw new TacitError(`duplicate key ${JSON.stringify(key)}`, line.number);
@@ -252,13 +259,13 @@ export class Decoder {
       while (previous >= group && this.lines[previous].comment) previous--;
       const blank = previous >= group && !this.lines[previous].text;
       if (index > group && (blank || keys.some(key => seen.has(key)))) {
-        result.push(this.at(result.length, this.lines[group], () => this.object(group, index, indent, item)));
+        result.push(this.at(result.length, this.lines[group], () => this.object(group, index, indent, item, new Map(), true)));
         group = index;
         seen = new Set();
       }
       for (const key of keys) seen.add(key);
     }
-    result.push(this.at(result.length, this.lines[group], () => this.object(group, end, indent, item)));
+    result.push(this.at(result.length, this.lines[group], () => this.object(group, end, indent, item, new Map(), true)));
     return result;
   }
 

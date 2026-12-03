@@ -233,10 +233,27 @@ and note="null" is a string. Separate assignments with ASCII spaces.
 
 A line qualifies as explicit assignments only when every token is an
 assignment. Inside an object block, two or more complete assignments form
-a packed line. A packed line cannot have a child block. Other properties
-can follow on sibling lines. In an array of objects a packed line is a
-group line even with multiple spaces between assignments. Ordinary group
-separators and explicit array markers both remain available.
+a packed line. Other properties can follow on sibling lines. In a grouped
+array of objects, a packed line may also introduce a deeper block of members
+that continues the same record:
+
+orders
+  id=1 total=19.9 note="gift wrap"
+    items
+      sku  qty
+      A-1  2
+      B-7  1
+
+  id=2 total=5
+    items []
+
+Read the packed pairs before the indented members and reject duplicate keys
+in the combined record. The ordinary group boundary rules still apply:
+a blank separator or a repeated key at the array's indentation starts a
+new record. A packed line in a grouped array remains a group line even
+with multiple spaces between assignments. Outside grouped array records,
+a standalone packed line cannot have a child block. Explicit array
+markers are also available.
 
 A packed object line may also omit all equals signs if all its keys are
 declared properties and the first property's schema allows only
@@ -260,8 +277,9 @@ address city=Berlin zip=10115
 Read the inline pairs first, then the child block under the same object
 schema, preserving key order. A duplicate key anywhere in the combined
 map is an error. The continuation must be an object block. It is not
-available for scalar values, inline lists, inline JSON, or standalone
-packed assignment lines. The shorthand applies outside table and row cells. The reference encoders prefer spaces
+available for scalar values, inline lists, or inline JSON. A packed
+assignment line may continue into a block only within a grouped array
+record as described above. The shorthand applies outside table and row cells. The reference encoders prefer spaces
 for inline maps where the schema rules out strings and use explicit
 assignments for eligible maps under ambiguous schemas or maps with keys
 requiring quotes. With inline maps
@@ -430,7 +448,8 @@ layout.
 The reference CLIs offer --compact as a presentation profile. It enables
 inline maps and lists, packs eligible scalar runs in ordinary objects,
 moves leading assignments onto the parent key line when the map has more
-members, uses explicit empty collections, and quotes multiword cells. Text blocks remain
+members, indents remaining members under a packed group summary, uses
+explicit empty collections, and quotes multiword cells. Text blocks remain
 blocks. The tables option still controls whether eligible object arrays
 are rendered as tables.
 

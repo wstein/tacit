@@ -10,13 +10,13 @@ address city=Berlin zip=10115
   geo lat=52.53 lon=13.38
 orders
   id=1 total=19.9 note="gift wrap"
-  items
-    sku=A-1 qty=2
+    items
+      sku=A-1 qty=2
 
-    sku=B-7 qty=1
+      sku=B-7 qty=1
 
   id=2 total=5
-  items []
+    items []
 points
   sku=X-1 qty=10
 

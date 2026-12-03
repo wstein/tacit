@@ -622,5 +622,26 @@
     "options": {"compact": true},
     "value": {"bio": "city=Berlin zip=10115\nSecond line"},
     "text": "bio\n  city=Berlin zip=10115\n  Second line\n"
+  },
+  {
+    "name": "compact order summaries continue with indented members",
+    "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
+    "options": {"compact": true, "tables": true},
+    "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
+    "text": "orders\n  id=1 total=19.9 note=\"gift wrap\"\n    items\n      sku  qty\n      A-1  2\n      B-7  1\n\n  id=2 total=5 note=null\n    items []\n"
+  },
+  {
+    "name": "repeated summary keys separate orders without blank lines",
+    "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
+    "options": {"inlineMaps": true, "tables": true},
+    "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
+    "text": "orders\n  id=1 total=19.9 note=\"gift wrap\"\n  items\n    sku  qty\n    A-1  2\n    B-7  1\n\n  id=2 total=5 note=null\n  items\n",
+    "input": "orders\n  id=1 total=19.9 note=\"gift wrap\"\n    items\n      sku  qty\n      A-1  2\n      B-7  1\n  id=2 total=5 note=null\n    items []\n"
+  },
+  {
+    "name": "packed order summaries reject duplicate keys in their continuation",
+    "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
+    "input": "orders\n  id=1 total=5\n    id 2\n",
+    "errorLine": 3
   }
 ]

@@ -198,7 +198,11 @@ export class Encoder {
       if (only(item, "object") && data.every((value): value is JsonObject => value instanceof Map && value.size > 0)) {
         if (this.options.tables && this.tableable(data, item, indent)) return this.table(data, item, indent, annotate);
         if (this.options.markers) return this.markedItems(data, item, indent, annotate);
-        const groups = data.map((value, index) => this.object(value, item, indent, annotate && index === 0, true));
+        const groups = data.map((value, index) => {
+          const lines = this.object(value, item, indent, annotate && index === 0, true);
+          if (!this.options.compact || lines.length < 2 || !assignmentPairs(lines[0].slice(indent), 2)) return lines;
+          return [lines[0], ...lines.slice(1).map(line => line ? "  " + line : line)];
+        });
         const first = groups[0].find(line => !line.trimStart().startsWith("#"))!;
         if (!tableHeader(first.slice(indent))) return groups.flatMap((lines, index) => index ? ["", ...lines] : lines);
       } else if (only(item, "array")) {
