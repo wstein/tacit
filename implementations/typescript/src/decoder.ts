@@ -67,13 +67,24 @@ export class Decoder {
   private member(token: string | undefined, start: number, end: number, s: Effective, line: Line, keyed = false): Json {
     if (token !== undefined) {
       if (keyed && allows(s, "object")) {
-        const pairs = assignmentPairs(token, compact(s) ? 1 : 2);
+        const prefix = token.split(" ", 1)[0];
+        let pairs = assignmentPairs(token, compact(s) ? 1 : 2);
         let map: JsonObject | undefined;
+        if (!pairs && !jsonContainer(token) && !(token.startsWith('"') && validJson(token))) {
+          const fields = this.resolver.positional(s);
+          if (fields && !s.properties?.has(bareMapKey(prefix))) {
+            const words = simpleListTokens(token, line.number);
+            if (!words || words.length !== fields.length) {
+              throw new TacitError(`expected ${fields.length} positional values`, line.number);
+            }
+            pairs = fields.map((key, index) => [key, words[index]]);
+          } else if (compact(s) && token.includes(" ") && !token.startsWith('"')) {
+            map = this.simpleMap(token, s, line);
+          }
+        }
         if (pairs) {
           map = new Map();
           this.assign(map, pairs, s, line);
-        } else if (compact(s) && token.includes(" ") && !token.startsWith('"') && !jsonContainer(token)) {
-          map = this.simpleMap(token, s, line);
         }
         if (map) {
           while (start < end && !this.lines[start].text) start++;

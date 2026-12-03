@@ -31,6 +31,7 @@ output and records the current gap.
 | Area | Rule | Fixture |
 | --- | --- | --- |
 | Indentation | Emit two spaces per level. Normalize the optional colon after a key. | [Relative header](../implementations/typescript/test/fixtures/documents/relative-header.md) |
+| Positional maps | With `tacitPositional`, render a schema-declared positional prefix when it matches the leading key order. Preserve any indented members. | [Positional address](../implementations/typescript/test/fixtures/maps/positional-address.md) |
 | Inline maps | In compact mode, use explicit assignments and move eligible leading pairs onto the parent line. Indented members continue the same object. | [Address continuation](../implementations/typescript/test/fixtures/maps/address-continuation.md) |
 | Untyped strings | Protect string values that look like assignments. Quoting also distinguishes numeric-looking strings from numbers. | [Ambiguous strings](../implementations/typescript/test/fixtures/maps/ambiguous-strings.md) |
 | Grouped records | With compact output, put a packed summary above its indented members. Leave a blank line between records. | [Order summaries](../implementations/typescript/test/fixtures/arrays/order-summaries.md) |

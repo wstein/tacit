@@ -11,6 +11,7 @@ export interface Effective {
   prefixItems?: boolean;
   title?: string;
   description?: string;
+  positional?: string[];
 }
 const kinds: Kind[] = ["null", "boolean", "integer", "number", "string", "object", "array"];
 export const allows = (s: Effective, kind: Kind) =>
@@ -67,6 +68,7 @@ function merge(parts: Effective[]): Effective {
     result.prefixItems ||= part.prefixItems;
     result.title ??= part.title;
     result.description ??= part.description;
+    result.positional ??= part.positional;
   }
   return result;
 }
@@ -216,6 +218,9 @@ export class Resolver {
       const value = node.get(key);
       if (typeof value === "string") own[key] = value;
     }
+    const positions = node.get("x-tacit-positional");
+    if (Array.isArray(positions) && positions.length > 1 && positions.every(value => typeof value === "string") &&
+        new Set(positions).size === positions.length) own.positional = positions;
     const parts = [own];
     for (const key of ["anyOf", "oneOf"] as const) {
       const branches = node.get(key);
@@ -244,6 +249,12 @@ export class Resolver {
       if (expression.test(key)) return this.resolve(schema);
     }
     return this.resolve(s.additionalProperties);
+  }
+
+  positional(s: Effective): string[] | undefined {
+    if (only(s, "object") && s.positional?.every(key => s.properties?.has(key) && !container(this.property(s, key)))) {
+      return s.positional;
+    }
   }
 
   item(s: Effective): Effective { return this.resolve(s.prefixItems ? undefined : s.items); }

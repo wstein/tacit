@@ -48,6 +48,7 @@
     },
     "address": {
       "type": "object",
+      "x-tacit-positional": ["zip", "city"],
       "properties": {
         "city": {
           "type": "string"
@@ -57,6 +58,7 @@
         },
         "geo": {
           "type": "object",
+          "x-tacit-positional": ["lat", "lon"],
           "properties": {
             "lat": {
               "type": "number"

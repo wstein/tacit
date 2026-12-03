@@ -57,7 +57,7 @@ orders
 
 3 Schema evaluation
 
-For each value, the encoder and decoder compute the same effective schema E. It contains only the information needed for reading: the type set, properties, patternProperties, additionalProperties, items, and whether prefixItems exists. Schema evaluation performs no validation.
+For each value, the encoder and decoder compute the same effective schema E. It contains only the information needed for reading: the type set, properties, patternProperties, additionalProperties, items, whether prefixItems exists, and the positional declaration if present (Section 5.8). Schema evaluation performs no validation.
 
 1. Types: type is a string or a list of strings. "any" (draft-03) or a non-string entry makes the schema untyped. In the absence of type, derive types from const or from all enum values. A whole number counts as integer.
 2. $ref and allOf: merge the schema itself, the targets of $ref and $dynamicRef, and all allOf branches. Intersect the type sets (integer ⊆ number). Take the union of properties and patternProperties. If a key occurs more than once, apply allOf to both definitions. Combine additionalProperties and items with allOf in the same way.
@@ -310,6 +310,43 @@ display width, including indentation. They MAY exceed that width for a single
 token that cannot be split. The reference CLIs expose this option as
 --list-width. When inline lists are also enabled, they emit the entire list
 on the key line only if it fits within the requested width.
+
+5.8 Positional object prefixes
+
+An object schema may declare x-tacit-positional as an array of at least two
+distinct property names. Every name must occur in the effective properties
+map, and each named property's schema must disallow containers. The effective
+schema of the positional object must allow only object. A declaration that
+does not meet these requirements does not enable positional syntax.
+
+A keyed object may use one token for each declared position, in order.
+Tokens follow the rules for inline simple lists (Section 5.5), including
+JSON-quoted strings. Decode each token under the property schema of that
+position. Indented members may continue the object. Preserve the order
+of positional and indented members, and reject duplicate keys.
+
+With positions [zip, city] for address and [lat, lon] for geo:
+
+address 10115 Berlin
+  geo 52.53 13.38
+
+Explicit assignments and standalone inline JSON or quoted strings retain
+their ordinary meanings. If the first bare token is a declared property
+name, including a key with its optional colon, interpret the line as
+ordinary named pairs. Quote a positional value that would look like such
+a name. Otherwise the positional token count must match the declaration.
+Named block properties remain available.
+
+Take the first well-formed positional name list from the schema itself,
+its resolved reference, or its allOf parts, in that order. Check that
+the resulting effective object and its properties support the list afterward. Declarations inside
+anyOf and oneOf branches do not propagate through the union.
+
+The reference formatters emit positional objects only when requested. A
+formatter MUST NOT use positional output if the declared order differs
+from the actual leading keys, the values cannot safely be written inline,
+or the layout would lose comments attached to those fields. This is a
+syntax declaration, independent of x-tacit-format presentation hints.
 
 6 Quoting
 

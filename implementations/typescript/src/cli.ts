@@ -12,7 +12,7 @@ const usage = `Usage:
   tacit decode DATA.tacit   # resolve the schema from the document header
   tacit format SCHEMA [DATA.tacit] [--compact] [--tables] [--markers] [--inline-lists] [--inline-maps] [--list-width N] [--comments] [--header REF]
   tacit format DATA.tacit   # resolve the schema from the document header
-  tacit encode|format ... [--format-config FILE] [--schema-format]
+  tacit encode|format ... [--format-config FILE] [--schema-format] [--positional]
   tacit COMMAND ... [--registry DIR] [--draft DRAFT]`;
 
 const read = (file?: string) => readFileSync(file && file !== "-" ? file : 0, "utf8");
@@ -25,6 +25,7 @@ function main(): void {
       "compact": { type: "boolean" },
       "format-config": { type: "string" },
       "schema-format": { type: "boolean" },
+      "positional": { type: "boolean" },
       "markers": { type: "boolean" },
       "inline-lists": { type: "boolean" },
       "inline-maps": { type: "boolean" },
@@ -48,7 +49,7 @@ function main(): void {
   }
   const rendering = {
     formatConfig: flags["format-config"] === undefined ? undefined : loadFormatConfig(flags["format-config"]),
-    schemaFormat: flags["schema-format"],
+    schemaFormat: flags["schema-format"], positional: flags.positional,
     ...options, compact: flags.compact, tables: flags.tables, markers: flags.markers, inlineLists: flags["inline-lists"],
     inlineMaps: flags["inline-maps"], listWidth: flags["list-width"] === undefined ? undefined : Number(flags["list-width"]),
     comments: flags.comments, schemaRef: flags.header,

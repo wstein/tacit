@@ -75,6 +75,23 @@ values
 All ten numbers belong to the same array. Use `--list-width 9` to emit this
 layout for these values. The width includes indentation.
 
+## Positional objects
+
+A schema can declare a short, fixed property order with
+`x-tacit-positional`. In the person schema, `address` uses `["zip", "city"]`
+and `geo` uses `["lat", "lon"]`:
+
+```tacit
+address 10115 Berlin
+  geo 52.53 13.38
+```
+
+See the [positional address example](examples/address.positional.tacit).
+Both CLIs read the form when the schema declares it. Use `--positional`
+or Prettier's `tacitPositional` to emit it when the data has the same
+key order. Use named fields when their meaning should be visible in the
+document itself.
+
 ## Example formats
 
 The same person data and JSON Schema are available side by side.

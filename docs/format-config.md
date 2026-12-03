@@ -100,3 +100,10 @@ hints. The decoder always ignores both configuration sources.
 The [sidecar fixture](../implementations/typescript/test/fixtures/options/format-sidecar.md)
 and [schema fixture](../implementations/typescript/test/fixtures/options/schema-format.md)
 exercise the same layout through both configuration sources.
+
+
+Positional object syntax is declared separately with `x-tacit-positional`
+on an object schema. See Section 5.8 of the
+[language specification](../spec/tacit-0.7.txt) and the
+[positional address example](../examples/address.positional.tacit).
+The formatting annotation never changes how a positional token is decoded.

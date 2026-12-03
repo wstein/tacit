@@ -3,7 +3,7 @@ import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, type Effective } from "./schema.js";
-import { assignmentPairs, bareAssignmentKey, canWrapList, compact, jsonContainer, literal, marker, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, compact, jsonContainer, literal, marker, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -16,6 +16,7 @@ export interface EncodeOptions {
   schemaRef?: string;
   formatConfig?: FormatConfig;
   schemaFormat?: boolean;
+  positional?: boolean;
 }
 
 export interface LayoutConstraints {
@@ -138,7 +139,7 @@ export class Encoder {
       : []);
   }
 
-  private object(data: JsonObject, schema: Effective, indent: number, annotate: boolean, pack = false): string[] {
+  private object(data: JsonObject, schema: Effective, indent: number, annotate: boolean, pack = false, skip = 0): string[] {
     const output: string[] = [];
     let pending: { assignment: string; ordinary: string }[] = [];
     let pendingWidth = indent;
@@ -148,13 +149,19 @@ export class Encoder {
       pending = [];
       pendingWidth = indent;
     };
-    for (const [index, [key, child]] of [...data].entries()) {
+    for (const [index, [key, child]] of [...data].slice(skip).entries()) {
       const property = this.resolver.property(schema, key);
       let token = keyToken(key);
       if ((indent === 0 && key === "$schema" && !this.resolver.schemaKeyIsData()) ||
           (index === 0 && (literal(token, schema) || jsonContainer(token)))) token = JSON.stringify(key);
       const colon = this.formatConfig?.keyColon === "prefer" && key !== "$schema" ? ":" : "";
       const head = pad(indent) + token + colon;
+      const positional = child instanceof Map ? this.positionalLines(child, property, head, indent, annotate) : undefined;
+      if (positional) {
+        flush();
+        output.push(...this.notes(property, indent, annotate), ...positional);
+        continue;
+      }
       const compactValue = this.simpleList(child, property, head) ?? this.simpleMap(child, property, annotate, head);
       const form = compactValue === undefined
         ? this.value(child, property, indent + 2, annotate)
@@ -182,6 +189,28 @@ export class Encoder {
     }
     flush();
     return output;
+  }
+
+  private positionalLines(
+    data: JsonObject, schema: Effective, head: string, indent: number, annotate: boolean,
+  ): string[] | undefined {
+    if (!this.options.positional || this.layout(data) === "block" || this.constraints.commentBoundaries?.has(data)) return;
+    const fields = this.resolver.positional(schema);
+    if (!fields) return;
+    const keys = [...data.keys()];
+    if (!fields.every((key, index) => keys[index] === key)) return;
+    const tokens: string[] = [];
+    for (const [index, key] of fields.entries()) {
+      const property = this.resolver.property(schema, key);
+      const value = data.get(key)!;
+      if (this.notes(property, 0, annotate).length || !scalar(value)) return;
+      let token = this.mapToken(value, property)!;
+      if (typeof value === "string" && (assignmentPairs(token, 1) ||
+          (index === 0 && schema.properties?.has(bareMapKey(token))))) token = stringifyJson(value);
+      tokens.push(token);
+    }
+    const header = head + " " + tokens.join(" ");
+    if (this.fits(header)) return [header, ...this.object(data, schema, indent + 2, annotate, false, fields.length)];
   }
 
   private objectMemberLines(head: string, block: string[], indent: number): string[] {
@@ -218,7 +247,9 @@ export class Encoder {
     if (layout === "block" || !(layout === "inline" || this.options.inlineMaps || this.compactProfile)) return;
     if (this.constraints.commentBoundaries?.has(value)) return;
     const separator = this.formatConfig?.assignmentSeparator;
-    const explicit = separator === "equals" || (separator === undefined && this.compactProfile) || !compact(schema) || [...value.keys()].some(key => !bareAssignmentKey(key));
+    const positionalOverlap = this.resolver.positional(schema) && !schema.properties?.has(value.keys().next().value!);
+    const explicit = separator === "equals" || (separator === undefined && this.compactProfile) ||
+      positionalOverlap || !compact(schema) || [...value.keys()].some(key => !bareAssignmentKey(key));
     if (!compact(schema) && value.size < 2) return;
     const words: string[] = [];
     for (const [key, child] of value) {

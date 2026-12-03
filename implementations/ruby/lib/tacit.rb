@@ -35,8 +35,8 @@ module Tacit
   # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
   # comments:   write title/description from the schema as comment lines above keys.
   # schema_ref: write a first line "$schema <ref>" naming the document's schema.
-  def self.dump(data, schema, tables: false, markers: false, compact: nil, format_config: nil, schema_format: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
-    Encoder.new(schema, tables: tables, markers: markers, compact: compact, format_config: format_config, schema_format: schema_format, registry: registry, draft: draft, comments: comments,
+  def self.dump(data, schema, tables: false, markers: false, compact: nil, format_config: nil, schema_format: false, positional: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
+    Encoder.new(schema, tables: tables, markers: markers, compact: compact, format_config: format_config, schema_format: schema_format, positional: positional, registry: registry, draft: draft, comments: comments,
                         schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width).encode(data)
   end
 
@@ -263,6 +263,10 @@ module Tacit
     def own_part(s)
       part = s.slice("properties", "patternProperties", "additionalProperties", "items", "prefixItems")
       %w[title description].each { |k| part[k] = s[k] if s[k].is_a?(String) }
+      positions = s["x-tacit-positional"]
+      if positions.is_a?(Array) && positions.length > 1 && positions.all?(String) && positions.uniq.length == positions.length
+        part["x-tacit-positional"] = positions
+      end
       t = declared_types(s)
       part["type"] = t if t
       %w[anyOf oneOf].each do |kw|
@@ -316,7 +320,7 @@ module Tacit
           out[kw] = out[kw] ? { "allOf" => [out[kw], p[kw]] } : p[kw]
         end
         out["prefixItems"] = true if p.key?("prefixItems")
-        %w[title description].each { |k| out[k] ||= p[k] if p[k] } # own first, then $ref, then allOf
+        %w[title description x-tacit-positional].each { |k| out[k] ||= p[k] if p[k] } # own first, then $ref, then allOf
       end
       out.delete("type") if out["type"].nil?
       out
@@ -369,6 +373,12 @@ module Tacit
       end
       ap = s["additionalProperties"]
       ap.is_a?(Hash) ? resolve(ap) : {}
+    end
+
+    def positional_fields(schema)
+      fields = schema["x-tacit-positional"]
+      return unless only?(schema, "object") && fields
+      fields if fields.all? { |key| schema["properties"]&.key?(key) && !container?(prop_schema(schema, key)) }
     end
 
     def item_schema(s)
@@ -462,10 +472,11 @@ module Tacit
   class Encoder
     include SchemaUtil
 
-    def initialize(schema, tables: false, markers: false, compact: nil, format_config: nil, schema_format: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
+    def initialize(schema, tables: false, markers: false, compact: nil, format_config: nil, schema_format: false, positional: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
       init_schema(schema, registry, draft)
       @tables = tables
       @markers = markers
+      @positional = positional
       @format_config = schema_format ? FormatConfig.from_schema(schema, format_config) : format_config
       @compact = compact.nil? ? @format_config&.profile == "compact" : compact
       @inline_lists = inline_lists
@@ -574,7 +585,7 @@ module Tacit
       @ann = old
     end
 
-    def object_lines(obj, s, ind, pack: false)
+    def object_lines(obj, s, ind, pack: false, skip: 0)
       output = []
       pending = []
       flush = lambda do
@@ -586,15 +597,21 @@ module Tacit
         pending.clear
       end
       obj.each_with_index do |(k, v), i|
+        next if i < skip
         ps = prop_schema(s, k.to_s)
         note = notes(ps, ind)
         tok = key_token(k)
         # a data key "$schema" in column 0 would read as the header line
         tok = JSON.generate(k.to_s) if ind.zero? && k.to_s == "$schema" && !schema_key_is_data?
         # a first key could end up after "- ": keep it from reading as a value
-        tok = JSON.generate(k.to_s) if i.zero? && (literal_for?(tok, s) || tok.start_with?("[", "{"))
+        tok = JSON.generate(k.to_s) if i == skip && (literal_for?(tok, s) || tok.start_with?("[", "{"))
         colon = @format_config&.key_colon == "prefer" && k.to_s != "$schema" ? ":" : ""
         head = pad(ind) + tok + colon
+        if v.is_a?(Hash) && (positional = positional_lines(v, ps, head, ind))
+          flush.call
+          output.concat(note).concat(positional)
+          next
+        end
         compact_value = simple_list(v, ps, head) || simple_map(v, ps)
         kind, x = compact_value ? [:inline, compact_value] : value(v, ps, ind + INDENT)
         lines = if kind == :inline
@@ -616,6 +633,23 @@ module Tacit
       end
       flush.call
       output
+    end
+
+    def positional_lines(value, schema, head, indent)
+      return unless @positional && @layouts&.[](value) != "block"
+      fields = positional_fields(schema)
+      return unless fields && value.keys.take(fields.length) == fields
+      tokens = fields.each_with_index.map do |key, index|
+        property = prop_schema(schema, key)
+        child = value[key]
+        return unless scalar?(child) && notes(property, 0).empty?
+        token = map_token(child, property)
+        if child.is_a?(String) && (assignment_pairs(token, 1) || (index.zero? && schema["properties"].key?(bare_map_key(token))))
+          token = JSON.generate(child)
+        end
+        token
+      end
+      [head + " " + tokens.join(" "), *object_lines(value, schema, indent + INDENT, skip: fields.length)]
     end
 
     def object_member_lines(head, block, indent)
@@ -648,7 +682,8 @@ module Tacit
       return if layout == "block" || !(layout == "inline" || @inline_maps || @compact)
       return unless value.keys.all?(String)
       separator = @format_config&.assignment_separator
-      explicit = separator == "equals" || (separator.nil? && @compact) || !compact?(schema) || value.keys.any? { |key| !bare_assignment_key?(key) }
+      positional_overlap = positional_fields(schema) && !schema["properties"].key?(value.keys.first)
+      explicit = separator == "equals" || (separator.nil? && @compact) || positional_overlap || !compact?(schema) || value.keys.any? { |key| !bare_assignment_key?(key) }
       return if !compact?(schema) && value.size < 2
       words = []
       value.each do |key, child|
@@ -906,11 +941,24 @@ module Tacit
     def member_value(tok, lo, hi, s, l, keyed: false)
       if tok
         if keyed && allows?(s, "object")
-          if (pairs = assignment_pairs(tok, compact?(s) ? 1 : 2))
-            map = add_assignments({}, pairs, s, l)
-          elsif compact?(s) && tok.include?(" ") && !tok.start_with?('"', "[", "{")
-            map = decode_simple_map(tok, s, l)
+          pairs = assignment_pairs(tok, compact?(s) ? 1 : 2)
+          if !pairs && !tok.start_with?("[", "{") && !QUOTED_JSON_STRING.match?(tok)
+            fields = positional_fields(s)
+            prefix = bare_map_key(tok.partition(" ").first)
+            if fields && !s["properties"].key?(prefix)
+              words = simple_list_tokens(tok, l)
+              unless words && words.length == fields.length
+                raise Error, "line #{l.no}: expected #{fields.length} positional values"
+              end
+              if words.any? { |word| word.start_with?('"') && !QUOTED_JSON_STRING.match?(word) }
+                raise Error, "line #{l.no}: invalid quoted positional value"
+              end
+              pairs = fields.zip(words)
+            elsif compact?(s) && tok.include?(" ") && !tok.start_with?('"')
+              map = decode_simple_map(tok, s, l)
+            end
           end
+          map = add_assignments({}, pairs, s, l) if pairs
           if map
             start = first_content(lo, hi)
             return start < hi ? decode_object(start, hi, @lines[start].indent, s, map) : map

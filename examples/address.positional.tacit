@@ -1,0 +1,3 @@
+$schema person.schema.tacit
+address 10115 Berlin
+  geo 52.53 13.38

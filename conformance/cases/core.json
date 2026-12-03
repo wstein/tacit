@@ -643,5 +643,67 @@
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "input": "orders\n  id=1 total=5\n    id 2\n",
     "errorLine": 3
+  },
+  {
+    "name": "positional objects can continue with nested named fields",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}, "x-tacit-positional": ["lat", "lon"]}}, "x-tacit-positional": ["zip", "city"]}}},
+    "options": {"positional": true},
+    "value": {"address": {"zip": "10115", "city": "Berlin", "geo": {"lat": 52.53, "lon": 13.38}}},
+    "text": "address 10115 Berlin\n  geo 52.53 13.38\n"
+  },
+  {
+    "name": "positional output preserves source key order by falling back",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}, "x-tacit-positional": ["lat", "lon"]}}, "x-tacit-positional": ["zip", "city"]}}},
+    "options": {"positional": true},
+    "value": {"address": {"city": "Berlin", "zip": "10115"}},
+    "text": "address\n  city Berlin\n  zip 10115\n"
+  },
+  {
+    "name": "declared bare names take precedence over positional fields",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}, "x-tacit-positional": ["lat", "lon"]}}, "x-tacit-positional": ["zip", "city"]}}},
+    "options": {"positional": true},
+    "value": {"address": {"city": "Berlin"}},
+    "text": "address\n  city Berlin\n",
+    "input": "address city Berlin\n"
+  },
+  {
+    "name": "quoted positions protect literal property names and spaces",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}, "x-tacit-positional": ["lat", "lon"]}}, "x-tacit-positional": ["zip", "city"]}}},
+    "options": {"positional": true},
+    "value": {"address": {"zip": "city", "city": "New Town"}},
+    "text": "address \"city\" \"New Town\"\n"
+  },
+  {
+    "name": "explicit assignment syntax wins over positional syntax",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}, "x-tacit-positional": ["lat", "lon"]}}, "x-tacit-positional": ["zip", "city"]}}},
+    "value": {"address": {"city": "Berlin", "zip": "10115"}},
+    "text": "address\n  city Berlin\n  zip 10115\n",
+    "input": "address city=Berlin zip=10115\n"
+  },
+  {
+    "name": "positional fields reject an incomplete prefix",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}, "x-tacit-positional": ["lat", "lon"]}}, "x-tacit-positional": ["zip", "city"]}}},
+    "input": "address 10115\n",
+    "errorLine": 1
+  },
+  {
+    "name": "positional fields reject a duplicate in the continuation",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}, "x-tacit-positional": ["lat", "lon"]}}, "x-tacit-positional": ["zip", "city"]}}},
+    "input": "address 10115 Berlin\n  zip 20222\n",
+    "errorLine": 2
+  },
+  {
+    "name": "named maps with undeclared keys use explicit assignments on positional schemas",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}, "x-tacit-positional": ["lat", "lon"]}}, "x-tacit-positional": ["zip", "city"]}}},
+    "options": {"inlineMaps": true},
+    "value": {"address": {"extra": "Berlin", "zip": "10115"}},
+    "text": "address extra=Berlin zip=10115\n"
+  },
+  {
+    "name": "positional fields can be inherited through a reference",
+    "schema": {"type": "object", "$defs": {"geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}, "x-tacit-positional": ["lat", "lon"]}}, "properties": {"geo": {"$ref": "#/$defs/geo"}}},
+    "options": {"positional": true},
+    "value": {"geo": {"lat": 52.53, "lon": 13.38}},
+    "text": "geo 52.53 13.38\n"
   }
 ]
