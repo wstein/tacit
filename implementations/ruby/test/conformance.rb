@@ -1,0 +1,23 @@
+require "minitest/autorun"
+require_relative "../lib/tacit"
+
+class Conformance < Minitest::Test
+  fixtures = JSON.parse(File.read(File.join(__dir__, "../../../conformance/cases/core.json"), encoding: "UTF-8"))
+
+  fixtures.each do |fixture|
+    define_method("test_#{fixture.fetch('name').tr(' ', '_')}") do
+      schema = fixture.fetch("schema")
+      opts = fixture.fetch("options", {}).transform_keys(&:to_sym)
+      decode_opts = opts.slice(:registry, :draft)
+      input = fixture["input"] || fixture.fetch("text")
+      if fixture.key?("errorLine")
+        error = assert_raises(Tacit::Error) { Tacit.load(input, schema, **decode_opts) }
+        assert_match(/\Aline #{fixture.fetch("errorLine")}:/, error.message)
+      else
+        value = fixture.fetch("value")
+        assert_equal JSON.generate(value), JSON.generate(Tacit.load(input, schema, **decode_opts))
+        assert_equal fixture.fetch("text"), Tacit.dump(value, schema, **opts)
+      end
+    end
+  end
+end

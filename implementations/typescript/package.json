@@ -8,7 +8,8 @@
   },
   "scripts": {
     "build": "tsc",
-    "test": "npm run build && node --test"
+    "test": "npm run build && node --test",
+    "test:suite": "node scripts/suite-roundtrip.mjs"
   },
   "bin": {
     "tacit": "./dist/cli.js"

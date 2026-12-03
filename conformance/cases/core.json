@@ -1,0 +1,84 @@
+[
+  {
+    "name": "ordered keys and integral floats",
+    "schema": {"type":"object","additionalProperties":{"type":"number"}},
+    "value": {"2":1.0,"1":900719925474099300001},
+    "text": "2 1.0\n1 900719925474099300001\n"
+  },
+  {
+    "name": "grapheme-aligned table",
+    "schema": {"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"n":{"type":"integer"}}}},
+    "options": {"tables":true},
+    "value": [{"name":"東京","n":1},{"name":"Köln","n":22}],
+    "text": "name  n\n東京  1\nKöln  22\n"
+  },
+  {
+    "name": "multiple dimensions with markers and rows",
+    "schema": {"type":"array","items":{"type":"array","items":{"type":"array","items":{"type":"integer"}}}},
+    "value": [[[1,2],[3]],[[4]]],
+    "text": "-\n  1  2\n  3\n-\n  4\n"
+  },
+  {
+    "name": "marker literals stay strings when quoted",
+    "schema": {"type":"array","items":{"type":"string"}},
+    "value": ["normal","- x","#important"],
+    "text": "normal\n\"- x\"\n\"#important\"\n"
+  },
+  {
+    "name": "comments inside text blocks",
+    "schema": {"type":"object","properties":{"bio":{"type":"string"}}},
+    "value": {"bio":"start\n# inside\n\nend"},
+    "text": "bio\n  start\n  # inside\n\n  end\n",
+    "input": "# doc\nbio:\n  start\n  # inside\n\n  end\n  # outside\n"
+  },
+  {
+    "name": "annotations and quoted colon suffix",
+    "schema": {"type":"object","title":"Order","properties":{"id:":{"type":"integer","description":"Order number"}}},
+    "options": {"comments":true},
+    "value": {"id:":7},
+    "text": "# Order\n# Order number\n\"id:\" 7\n"
+  },
+  {
+    "name": "modern draft ref siblings contribute types",
+    "schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","$defs":{"score":{"type":["number","string"]}},"properties":{"score":{"$ref":"#/$defs/score","type":"string"}},"type":"object"},
+    "value": {"score":"42"},
+    "text": "score 42\n"
+  },
+  {
+    "name": "legacy draft ref replaces sibling type",
+    "schema": {"$schema":"http://json-schema.org/draft-07/schema#","definitions":{"score":{"type":["number","string"]}},"properties":{"score":{"$ref":"#/definitions/score","type":"string"}},"type":"object"},
+    "value": {"score":"42"},
+    "text": "score \"42\"\n"
+  },
+  {
+    "name": "local registry anchor",
+    "schema": {"$ref":"https://example.test/record#name"},
+    "options": {"registry":[{"$id":"https://example.test/record","$defs":{"name":{"$anchor":"name","type":"string"}}}]},
+    "value": "42",
+    "text": "42\n"
+  },
+  {
+    "name": "duplicate object key",
+    "schema": {"type":"object"},
+    "input": "id 1\nid 2\n",
+    "errorLine": 2
+  },
+  {
+    "name": "mixed array markers",
+    "schema": {"type":"array","items":{"type":"string"}},
+    "input": "abc\n- def\n",
+    "errorLine": 2
+  },
+  {
+    "name": "invalid second table row",
+    "schema": {"type":"array","items":{"type":"object"}},
+    "input": "x  y\n1  2\n3\n",
+    "errorLine": 3
+  },
+  {
+    "name": "inline scalar and block conflict",
+    "schema": {"type":"object"},
+    "input": "id 1\n  child 2\n",
+    "errorLine": 1
+  }
+]
