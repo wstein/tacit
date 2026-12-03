@@ -1,7 +1,7 @@
 # Tacit
 
-Tacit is a low-punctuation, schema-driven text representation for JSON. A JSON
-Schema supplies the types and indentation supplies the structure.
+Tacit is an experimental low-punctuation, schema-driven text representation
+for JSON. A JSON Schema supplies the types and indentation supplies the structure.
 
 ```tacit
 $schema person.schema.tacit
