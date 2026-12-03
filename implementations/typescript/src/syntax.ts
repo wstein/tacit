@@ -50,21 +50,35 @@ export const simpleMapKey = (text: string) =>
   simpleListWord(text) && !/[\p{White_Space}\uFEFF]/u.test(text) && !text.startsWith("#") &&
   text !== "-" && !(text.length > 1 && text.endsWith(":"));
 
-/** Recognize a complete sequence of bare key=value tokens. */
+export const bareMapKey = (text: string) => text.length > 1 ? text.replace(/:$/, "") : text;
+export const mapValueToken = (text: string) => text.startsWith('"') || simpleListWord(text);
+
+/** Recognize a complete sequence of key=value tokens, including JSON strings. */
 export function assignmentPairs(text: string, minimum: number): [string, string][] | undefined {
   if (!text.includes("=")) return;
-  const words = text.split(/ +/);
-  if (words.length < minimum) return;
   const pairs: [string, string][] = [];
-  for (const word of words) {
-    const separator = word.indexOf("=");
-    if (separator <= 0) return;
-    const key = word.slice(0, separator);
-    const value = word.slice(separator + 1);
-    if (!simpleMapKey(key) || !simpleListWord(value)) return;
-    pairs.push([key, value]);
+  let start = 0;
+  while (start < text.length) {
+    const separator = text.indexOf("=", start);
+    if (separator <= start) return;
+    const key = text.slice(start, separator);
+    if (!simpleMapKey(key)) return;
+    const valueStart = separator + 1;
+    let end: number;
+    if (text[valueStart] === '"') {
+      try { end = valueStart + quotedLength(text, valueStart); }
+      catch { return; }
+      if (end < text.length && text[end] !== " ") return;
+    } else {
+      const space = text.indexOf(" ", valueStart);
+      end = space < 0 ? text.length : space;
+      if (!simpleListWord(text.slice(valueStart, end))) return;
+    }
+    pairs.push([key, text.slice(valueStart, end)]);
+    start = end;
+    while (text[start] === " ") start++;
   }
-  return pairs;
+  if (pairs.length >= minimum) return pairs;
 }
 
 export function validJson(text: string): boolean {

@@ -53,7 +53,8 @@ Values that contradict the schema raise an error instead of losing information.
     bin/tacit ... --draft draft-07  # draft for schemas without $schema
     bin/tacit encode ... --inline-lists # write simple arrays on the key line when eligible
     bin/tacit encode ... --list-width 80 # wrap eligible flat scalar lists to the given display width
-    bin/tacit encode ... --inline-maps  # write small objects on the key line when eligible
+    bin/tacit encode ... --inline-maps  # write small objects inline and pack scalar runs in records
+    bin/tacit encode ... --markers      # mark object arrays explicitly when they are not tables
     bin/tacit encode ... --comments # schema title/description as comments above keys
     ruby llm-test/evaluate.rb       # score the LLM test outputs in llm-test/out
     ruby test/test_tacit.rb                        # unit + fuzz

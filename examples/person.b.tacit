@@ -15,17 +15,13 @@ address
   zip 10115
   geo lat 52.53 lon 13.38
 orders
-  id 1
-  total 19.9
-  note gift wrap
+  id=1 total=19.9 note="gift wrap"
   items
     sku  qty
     A-1  2
     B-7  1
 
-  id 2
-  total 5
-  note null
+  id=2 total=5 note=null
   items
 points
   sku  qty

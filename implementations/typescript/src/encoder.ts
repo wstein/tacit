@@ -6,6 +6,7 @@ import { assignmentPairs, canWrapList, compact, jsonContainer, literal, marker, 
 
 export interface EncodeOptions {
   tables?: boolean;
+  markers?: boolean;
   inlineLists?: boolean;
   inlineMaps?: boolean;
   listWidth?: number;
@@ -72,7 +73,7 @@ export class Encoder {
     return [...notes, ...header, ...lines].join("\n") + "\n";
   }
 
-  private value(v: Json, s: Effective, indent: number, annotate: boolean): Form {
+  private value(v: Json, s: Effective, indent: number, annotate: boolean, pack = false): Form {
     if (v instanceof Map || Array.isArray(v)) {
       const kind = v instanceof Map ? "object" : "array";
       if (!allows(s, kind)) {
@@ -82,7 +83,7 @@ export class Encoder {
       if (!(v instanceof Map ? v.size : v.length)) {
         return emptyType(s) === kind ? { block: [] } : { inline: stringifyJson(v) };
       }
-      return { block: v instanceof Map ? this.object(v, s, indent, annotate) : this.array(v, s, indent, annotate) };
+      return { block: v instanceof Map ? this.object(v, s, indent, annotate, pack) : this.array(v, s, indent, annotate) };
     }
     const lines = typeof v === "string" && allows(s, "string") && !container(s) ? blockString(v) : undefined;
     if (lines) return { block: lines.map(line => line ? pad(indent) + line : "") };
@@ -111,8 +112,15 @@ export class Encoder {
       : []);
   }
 
-  private object(data: JsonObject, schema: Effective, indent: number, annotate: boolean): string[] {
-    return [...data].flatMap(([key, child], index) => {
+  private object(data: JsonObject, schema: Effective, indent: number, annotate: boolean, pack = false): string[] {
+    const output: string[] = [];
+    let pending: { assignment: string; ordinary: string }[] = [];
+    const flush = () => {
+      if (pending.length === 1) output.push(pending[0].ordinary);
+      if (pending.length > 1) output.push(pad(indent) + pending.map(pair => pair.assignment).join(" "));
+      pending = [];
+    };
+    for (const [index, [key, child]] of [...data].entries()) {
       const property = this.resolver.property(schema, key);
       let token = keyToken(key);
       if ((indent === 0 && key === "$schema" && !this.resolver.schemaKeyIsData()) ||
@@ -123,8 +131,18 @@ export class Encoder {
         ? this.value(child, property, indent + 2, annotate)
         : { inline: compactValue };
       const lines = "inline" in form ? [head + " " + form.inline] : [head, ...form.block];
-      return [...this.notes(property, indent, annotate), ...lines];
-    });
+      const notes = this.notes(property, indent, annotate);
+      const assignment = pack && this.options.inlineMaps && !notes.length
+        ? this.mapToken(key, child, property)
+        : undefined;
+      if (assignment !== undefined) pending.push({ assignment: key + "=" + assignment, ordinary: lines[0] });
+      else {
+        flush();
+        output.push(...notes, ...lines);
+      }
+    }
+    flush();
+    return output;
   }
 
   private simpleList(value: Json, schema: Effective, head: string): string | undefined {
@@ -148,12 +166,18 @@ export class Encoder {
     const words: string[] = [];
     for (const [key, child] of value) {
       const property = this.resolver.property(schema, key);
-      if (!simpleMapKey(key) || key.includes("=") || !scalar(child) || this.notes(property, 0, annotate).length) return;
-      const token = this.token(child, property);
-      if (!simpleListWord(token)) return;
+      if (this.notes(property, 0, annotate).length) return;
+      const token = this.mapToken(key, child, property);
+      if (token === undefined) return;
       words.push(explicit ? key + "=" + token : key + " " + token);
     }
     return words.join(" ");
+  }
+
+  private mapToken(key: string, value: Json, schema: Effective): string | undefined {
+    if (!simpleMapKey(key) || key.includes("=") || !scalar(value)) return;
+    const token = this.token(value, schema);
+    return typeof value === "string" && !simpleListWord(token) ? stringifyJson(value) : token;
   }
 
   private array(data: Json[], schema: Effective, indent: number, annotate: boolean): string[] {
@@ -161,7 +185,8 @@ export class Encoder {
     if (!allows(schema, "object")) {
       if (only(item, "object") && data.every((value): value is JsonObject => value instanceof Map && value.size > 0)) {
         if (this.options.tables && this.tableable(data, item, indent)) return this.table(data, item, indent, annotate);
-        const groups = data.map((value, index) => this.object(value, item, indent, annotate && index === 0));
+        if (this.options.markers) return this.markedItems(data, item, indent, annotate);
+        const groups = data.map((value, index) => this.object(value, item, indent, annotate && index === 0, true));
         const first = groups[0].find(line => !line.trimStart().startsWith("#"))!;
         if (!tableHeader(first.slice(indent))) return groups.flatMap((lines, index) => index ? ["", ...lines] : lines);
       } else if (only(item, "array")) {
@@ -178,8 +203,12 @@ export class Encoder {
       }
     }
 
+    return this.markedItems(data, item, indent, annotate);
+  }
+
+  private markedItems(data: Json[], item: Effective, indent: number, annotate: boolean): string[] {
     return data.flatMap((value, index) => {
-      const form = this.value(value, item, indent + 2, annotate && index === 0);
+      const form = this.value(value, item, indent + 2, annotate && index === 0, true);
       if ("inline" in form) return [pad(indent) + "- " + form.inline];
       if (value instanceof Map && value.size && compact(item)) {
         const first = form.block.findIndex(line => !line.trimStart().startsWith("#"));

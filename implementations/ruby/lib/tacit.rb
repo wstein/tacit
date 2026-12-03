@@ -27,14 +27,15 @@ module Tacit
 
   INDENT = 2
   NUM = /\A-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?\z/
-  QUOTED_JSON_STRING = %r{\A"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}))*"\z}
+  JSON_STRING_TOKEN = %r{"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}))*"}
+  QUOTED_JSON_STRING = /\A#{JSON_STRING_TOKEN}\z/
   META_LIGHT_PATH = File.join(__dir__, "meta_light.schema.json")
 
   # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
   # comments:   write title/description from the schema as comment lines above keys.
   # schema_ref: write a first line "$schema <ref>" naming the document's schema.
-  def self.dump(data, schema, tables: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
-    Encoder.new(schema, tables: tables, registry: registry, draft: draft, comments: comments,
+  def self.dump(data, schema, tables: false, markers: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
+    Encoder.new(schema, tables: tables, markers: markers, registry: registry, draft: draft, comments: comments,
                         schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width).encode(data)
   end
 
@@ -395,15 +396,32 @@ module Tacit
         text != "-" && !(text.length > 1 && text.end_with?(":"))
     end
 
+    def bare_map_key(text)
+      text.length > 1 ? text.delete_suffix(":") : text
+    end
+
     def assignment_pairs(text, minimum)
       return unless text.include?("=")
-      words = text.split(/ +/, -1)
-      return if words.length < minimum
-      words.map do |word|
-        key, separator, token = word.partition("=")
-        return unless !separator.empty? && simple_map_key?(key) && simple_list_word?(token)
-        [key, token]
+      pairs = []
+      until text.empty?
+        separator = text.index("=")
+        return unless separator
+        key = text[0...separator]
+        return unless simple_map_key?(key)
+        rest = text[(separator + 1)..]
+        if rest.start_with?('"')
+          match = /\A#{JSON_STRING_TOKEN}(?= |\z)/.match(rest)
+          return unless match
+          token = match[0]
+          text = rest[token.length..].sub(/\A +/, "")
+        else
+          token, _, text = rest.partition(" ")
+          return unless simple_list_word?(token)
+          text = text.sub(/\A +/, "")
+        end
+        pairs << [key, token]
       end
+      pairs if pairs.length >= minimum
     end
 
     def marker?(text) = text == "-" || text.start_with?("- ")
@@ -430,9 +448,10 @@ module Tacit
   class Encoder
     include SchemaUtil
 
-    def initialize(schema, tables: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
+    def initialize(schema, tables: false, markers: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
       init_schema(schema, registry, draft)
       @tables = tables
+      @markers = markers
       @inline_lists = inline_lists
       @inline_maps = inline_maps
       if !list_width.nil? && (!list_width.is_a?(Integer) || list_width < 1)
@@ -478,7 +497,7 @@ module Tacit
     end
 
     # => [:inline, token] or [:block, lines indented at ind]
-    def value(v, s, ind)
+    def value(v, s, ind, pack: false)
       case v
       when Hash
         unless allows?(s, "object")
@@ -487,7 +506,7 @@ module Tacit
           return [:inline, JSON.generate(v)]
         end
         return empty(v, s) if v.empty?
-        [:block, object_lines(v, s, ind)]
+        [:block, object_lines(v, s, ind, pack: pack)]
       when Array
         unless allows?(s, "array")
           # inline JSON escape hatch; the decoder only reads it where a container is allowed
@@ -537,8 +556,18 @@ module Tacit
       @ann = old
     end
 
-    def object_lines(obj, s, ind)
-      obj.each_with_index.flat_map do |(k, v), i|
+    def object_lines(obj, s, ind, pack: false)
+      output = []
+      pending = []
+      flush = lambda do
+        if pending.length == 1
+          output << pending.first.last
+        elsif pending.length > 1
+          output << pad(ind) + pending.map(&:first).join(" ")
+        end
+        pending.clear
+      end
+      obj.each_with_index do |(k, v), i|
         ps = prop_schema(s, k.to_s)
         note = notes(ps, ind)
         tok = key_token(k)
@@ -549,8 +578,17 @@ module Tacit
         head = pad(ind) + tok
         compact_value = simple_list(v, ps, head) || simple_map(v, ps)
         kind, x = compact_value ? [:inline, compact_value] : value(v, ps, ind + INDENT)
-        note + (kind == :inline ? ["#{head} #{x}"] : [head, *x])
+        lines = kind == :inline ? ["#{head} #{x}"] : [head, *x]
+        assignment = map_token(k, v, ps) if pack && @inline_maps && note.empty?
+        if assignment
+          pending << ["#{k}=#{assignment}", lines.first]
+        else
+          flush.call
+          output.concat(note).concat(lines)
+        end
       end
+      flush.call
+      output
     end
 
     def simple_list(value, schema, head)
@@ -574,18 +612,24 @@ module Tacit
       words = []
       value.each do |key, child|
         property = prop_schema(schema, key)
-        return unless key.is_a?(String) && simple_map_key?(key) && !key.include?("=") && scalar?(child) && notes(property, 0).empty?
-        token = scalar(child, property)
-        return unless simple_list_word?(token)
+        return unless notes(property, 0).empty?
+        token = map_token(key, child, property)
+        return unless token
         words << (explicit ? "#{key}=#{token}" : "#{key} #{token}")
       end
       words.join(" ")
     end
 
+    def map_token(key, child, property)
+      return unless key.is_a?(String) && simple_map_key?(key) && !key.include?("=") && scalar?(child)
+      token = scalar(child, property)
+      child.is_a?(String) && !simple_list_word?(token) ? JSON.generate(child) : token
+    end
+
     def marker_lines(arr, s, ind)
       is = item_schema(s)
       arr.each_with_index.flat_map do |v, i|
-        kind, x = quietly(i.positive?) { value(v, is, ind + INDENT) }
+        kind, x = quietly(i.positive?) { value(v, is, ind + INDENT, pack: true) }
         if kind == :inline
           ["#{pad(ind)}- #{x}"]
         elsif v.is_a?(Hash) && !v.empty? && compact?(is)
@@ -605,7 +649,8 @@ module Tacit
       if only?(is, "object")
         return nil unless arr.all? { |o| o.is_a?(Hash) && !o.empty? }
         return table_lines(arr, is, ind) if @tables && tableable?(arr, ind)
-        separated(arr.each_with_index.map { |o, i| quietly(i.positive?) { object_lines(o, is, ind) } })
+        return nil if @markers
+        separated(arr.each_with_index.map { |o, i| quietly(i.positive?) { object_lines(o, is, ind, pack: true) } })
       elsif only?(is, "array")
         # Arrays of scalar arrays: one row per inner array (cells as in tables).
         # Deeper nesting uses "- " markers for the outer levels, rows innermost.
@@ -856,15 +901,34 @@ module Tacit
     end
 
     def decode_simple_map(text, schema, line)
-      words = text.split(/ +/, -1)
-      raise Error, "line #{line.no}: expected key-value pairs in inline map" if words.length.odd?
-      words.each_slice(2).each_with_object({}) do |(key, token), result|
-        unless simple_map_key?(key) && simple_list_word?(token)
+      words = simple_list_tokens(text, line)
+      if !words || words.empty? || words.length.odd?
+        raise Error, "line #{line.no}: expected key-value pairs in inline map"
+      end
+      add_assignments({}, map_pairs(words, line), schema, line)
+    end
+
+    def map_pairs(words, line)
+      words.each_slice(2).map do |key, token|
+        key = bare_map_key(key)
+        unless simple_map_key?(key) && (QUOTED_JSON_STRING.match?(token) || simple_list_word?(token))
           raise Error, "line #{line.no}: invalid inline map pair"
         end
-        raise Error, "line #{line.no}: duplicate key #{key.inspect}" if result.key?(key)
-        result[key] = inline_value(token, prop_schema(schema, key), line)
+        [key, token]
       end
+    end
+
+    def packed_pairs(line, schema)
+      explicit = assignment_pairs(line.text, 2)
+      return explicit if explicit
+      properties = schema["properties"]
+      return unless properties.is_a?(Hash) && !line.text.start_with?('"') && !table_header?(line)
+      key = bare_map_key(line.text.partition(" ").first)
+      return unless properties.key?(key) && wrap_list?(prop_schema(schema, key))
+      words = simple_list_tokens(line.text, line)
+      return unless words && words.length >= 4 && words.length.even? && simple_list_word?(words[1])
+      return unless words.each_slice(2).all? { |name, _| properties.key?(bare_map_key(name)) }
+      map_pairs(words, line)
     end
 
     def add_assignments(object, pairs, schema, line)
@@ -912,7 +976,7 @@ module Tacit
         raise Error, "line #{l.no}: expected indent #{ind}, got #{l.indent}" unless l.indent == ind
         raise Error, "line #{l.no}: list item where an object was expected" if marker?(l.text)
         cend = block_end(i + 1, ind)
-        if (pairs = assignment_pairs(l.text, 2))
+        if (pairs = packed_pairs(l, s))
           raise Error, "line #{l.no}: value and indented block" if cend > i + 1
           add_assignments(obj, pairs, s, l)
         else
@@ -945,7 +1009,7 @@ module Tacit
         decode_marked(lo, hi, ind, is)
       elsif only?(is, "object")
         return decode_table(lo, hi, ind, is) if table_header?(first)
-        groups(lo, hi, ind, split_on_repeated_key: true).map { |a, b| decode_object(a, b, ind, is) }
+        groups(lo, hi, ind, item_schema: is).map { |a, b| decode_object(a, b, ind, is) }
       elsif only?(is, "array")
         iis = item_schema(is)
         lines_at(lo, hi, ind).map { |l| cells(l).map { |c| inline_value(c, iis, l) } }
@@ -999,7 +1063,7 @@ module Tacit
 
     # Splits a block into objects at blank lines that are followed by a line at
     # exactly `ind` (or, leniently, when an object key repeats).
-    def groups(lo, hi, ind, split_on_repeated_key: true)
+    def groups(lo, hi, ind, item_schema:)
       out = []
       start = nil
       seen = {}
@@ -1010,7 +1074,7 @@ module Tacit
           j = i - 1
           j -= 1 while j > lo && @lines[j].comment # comments don't separate items
           prev_blank = j >= lo && @lines[j].text.nil? && !@lines[j].comment
-          keys = split_on_repeated_key ? (assignment_pairs(l.text, 2)&.map(&:first) || [split_key(l)[0]]) : []
+          keys = packed_pairs(l, item_schema)&.map(&:first) || [split_key(l)[0]]
           if start && (prev_blank || keys.any? { |key| seen[key] })
             out << [start, i]
             start = nil

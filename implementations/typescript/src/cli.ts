@@ -7,10 +7,10 @@ import { decode, encode, format, parseJson, schemaReference, stringifyJson } fro
 import { loadReference, loadRegistry, loadSchema } from "./schema-files.js";
 
 const usage = `Usage:
-  tacit encode SCHEMA [DATA.json] [--tables] [--inline-lists] [--inline-maps] [--list-width N] [--comments] [--header REF]
+  tacit encode SCHEMA [DATA.json] [--tables] [--markers] [--inline-lists] [--inline-maps] [--list-width N] [--comments] [--header REF]
   tacit decode SCHEMA [DATA.tacit]
   tacit decode DATA.tacit   # resolve the schema from the document header
-  tacit format SCHEMA [DATA.tacit] [--tables] [--inline-lists] [--inline-maps] [--list-width N] [--comments] [--header REF]
+  tacit format SCHEMA [DATA.tacit] [--tables] [--markers] [--inline-lists] [--inline-maps] [--list-width N] [--comments] [--header REF]
   tacit format DATA.tacit   # resolve the schema from the document header
   tacit COMMAND ... [--registry DIR] [--draft DRAFT]`;
 
@@ -21,6 +21,7 @@ function main(): void {
     options: {
       "help": { type: "boolean", short: "h" },
       "tables": { type: "boolean" },
+      "markers": { type: "boolean" },
       "inline-lists": { type: "boolean" },
       "inline-maps": { type: "boolean" },
       "list-width": { type: "string" },
@@ -39,7 +40,7 @@ function main(): void {
     throw new Error("list width must be a positive integer");
   }
   const rendering = {
-    ...options, tables: flags.tables, inlineLists: flags["inline-lists"],
+    ...options, tables: flags.tables, markers: flags.markers, inlineLists: flags["inline-lists"],
     inlineMaps: flags["inline-maps"], listWidth: flags["list-width"] === undefined ? undefined : Number(flags["list-width"]),
     comments: flags.comments, schemaRef: flags.header,
   };

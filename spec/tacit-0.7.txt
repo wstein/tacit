@@ -223,23 +223,40 @@ meta
   source=import version=3
 
 An assignment uses the first = as its separator. Its key and value must be
-non-empty and separated by no whitespace around the =. Keys must be writable
-without quoting and cannot start with [ or {. Values must satisfy the bare
-token rules of Section 5.5. A line qualifies as explicit assignments only
-when every token is an assignment. A packed object line cannot have a child
-block. In an array of objects a packed assignment line is a group line,
-even with multiple spaces between assignments.
+non-empty with no whitespace around the =. Keys must be writable without
+quoting and cannot start with [ or {. A value is either a JSON-quoted string
+or a bare token following Section 5.5. For example, note="gift wrap" is a
+string containing a space, note=null is null when the schema allows it,
+and note="null" is a string. Separate assignments with ASCII spaces.
+
+A line qualifies as explicit assignments only when every token is an
+assignment. Inside an object block, two or more complete assignments form
+a packed line. A packed line cannot have a child block. Other properties
+can follow on sibling lines. In an array of objects a packed line is a
+group line even with multiple spaces between assignments. Ordinary group
+separators and explicit array markers both remain available.
+
+A packed object line may also omit all equals signs if all its keys are
+declared properties and the first property's schema allows only
+non-string scalars. The first key and value must be separated by one
+space so this form does not conflict with table headers. Bare keys may
+take the usual optional trailing colon before that space, for example
+id: 1 total 19.9 note: "gift wrap". If a line can be read as a normal
+string value, preserve that reading unless it consists of explicit
+assignments. One key per line remains valid.
 
 Standalone quoted values and inline JSON retain their existing meanings.
-Quote a data key that itself looks like a bare assignment, or a string value
+Quote a data key that itself looks like an assignment, or a string value
 that would otherwise be read as a sequence of assignments in its schema.
 
 An inline map in either form cannot have a child block. The shorthand
-applies outside table and row cells. Encoders MAY offer an option to emit
-inline maps. The reference encoders prefer spaces where the schema rules out
-strings and use explicit assignments for eligible maps under ambiguous
-schemas. Use the ordinary block form for maps with nested values, tokens
-requiring quoting, or child annotations to emit.
+applies outside table and row cells. The reference encoders prefer spaces
+for inline maps where the schema rules out strings and use explicit
+assignments for eligible maps under ambiguous schemas. With inline maps
+enabled, they may also pack runs of consecutive scalar fields in array
+records using explicit assignments. Nested fields and annotated fields
+keep their own lines. The --markers option selects explicit markers for
+object arrays that are not formatted as tables.
 
 5.7 Wrapped simple lists
 
