@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { decode, encode, parseJson, schemaReference, stringifyJson, type Json, type SchemaOptions } from "./index.js";
 
 const usage = `Usage:
-  tacit encode SCHEMA [DATA.json] [--tables] [--comments] [--header REF]
+  tacit encode SCHEMA [DATA.json] [--tables] [--inline-lists] [--comments] [--header REF]
   tacit decode SCHEMA [DATA.tacit]
   tacit decode DATA.tacit   # resolve the schema from the document header
   tacit COMMAND ... [--registry DIR] [--draft DRAFT]`;
@@ -51,6 +51,7 @@ function main(): void {
     options: {
       "help": { type: "boolean", short: "h" },
       "tables": { type: "boolean" },
+      "inline-lists": { type: "boolean" },
       "comments": { type: "boolean" },
       "header": { type: "string" },
       "registry": { type: "string" },
@@ -64,7 +65,7 @@ function main(): void {
   const options = { draft: flags.draft, registry: flags.registry ? registry(flags.registry) : [] };
   if (command === "encode") {
     process.stdout.write(encode(parseJson(read(data)), loadSchema(schema, options), {
-      ...options, tables: flags.tables, comments: flags.comments, schemaRef: flags.header,
+      ...options, tables: flags.tables, inlineLists: flags["inline-lists"], comments: flags.comments, schemaRef: flags.header,
     }));
   } else {
     const fromHeader = data === undefined && schema.endsWith(".tacit");

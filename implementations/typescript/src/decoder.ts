@@ -2,7 +2,7 @@ import { type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, type Effective } from "./schema.js";
 import {
   compact, empty, headerLine, inline, jsonContainer, literal, marker, readHeader,
-  scan, splitKey, tableHeader, TacitError, validJson, type Line,
+  scan, simpleListWord, splitKey, tableHeader, TacitError, validJson, type Line,
 } from "./syntax.js";
 
 export class Decoder {
@@ -40,9 +40,16 @@ export class Decoder {
     return last;
   }
 
-  private member(token: string | undefined, start: number, end: number, s: Effective, line: Line): Json {
+  private member(token: string | undefined, start: number, end: number, s: Effective, line: Line, keyed = false): Json {
     if (token !== undefined) {
       if (start < end) throw new TacitError("value and indented block", line.number);
+      if (keyed && only(s, "array")) {
+        const item = this.resolver.item(s);
+        const words = token.split(/ +/);
+        if (!container(item) && words.every(simpleListWord)) {
+          return words.map(word => inline(word, item, line.number));
+        }
+      }
       return inline(token, s, line.number);
     }
     while (start < end && !this.lines[start].text &&
@@ -79,7 +86,7 @@ export class Decoder {
       const [key, token] = splitKey(line);
       if (result.has(key)) throw new TacitError(`duplicate key ${JSON.stringify(key)}`, line.number);
       const next = this.blockEnd(index, end, indent);
-      result.set(key, this.member(token, index, next, this.resolver.property(s, key), line));
+      result.set(key, this.member(token, index, next, this.resolver.property(s, key), line, true));
       index = next;
     }
     return result;

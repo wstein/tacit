@@ -17,6 +17,11 @@ address
 - [Original Ruby reference](implementations/ruby/README.md)
 - [Examples](examples/) and [LLM experiments](experiments/llm/)
 
+A property typed as an array of strings can also use a simple inline list,
+as in `required id name`. Both reference CLIs accept it when decoding and can
+emit it with `--inline-lists`. An item such as `on call` still uses the block
+form, where spaces remain part of the item.
+
 ## Example formats
 
 The same person data and JSON Schema are available side by side.

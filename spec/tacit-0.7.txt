@@ -162,6 +162,26 @@ name  n
 東京  1
 Köln  22
 
+5.5 Inline simple lists
+
+When a key's effective schema allows only array and its effective item schema
+disallows containers, the value may be written on the key line as one or more
+bare tokens separated by ASCII spaces. Decode each token under the item schema
+using the inline rules from Section 4.
+
+required id name
+scores 1.0 2 3
+
+Each token must be non-empty, contain no spaces or control characters, and
+must not start with ", [ or {. Inline JSON and standalone quoted values retain
+their existing meanings. Use an indented list for values that require quoting
+or contain spaces. A key with an inline simple list cannot also have a child
+block. The shorthand applies only to values after keys, outside table and row
+cells. A schema that allows other types alongside array does not use this form.
+
+Encoders MAY offer an option to emit this form for eligible non-empty arrays.
+Use the normal array rules when the option is disabled or any item is ineligible.
+
 6 Quoting
 
 The encoder writes a string raw unless it could be read differently, in which case it writes a quoted string. A decoder MUST accept any valid quoted string, including where quoting is optional.

@@ -2,10 +2,11 @@ import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, type Effective } from "./schema.js";
-import { compact, jsonContainer, literal, marker, tableHeader, TacitError, validJson } from "./syntax.js";
+import { compact, jsonContainer, literal, marker, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
+  inlineLists?: boolean;
   comments?: boolean;
   schemaRef?: string;
 }
@@ -105,7 +106,8 @@ export class Encoder {
   private object(data: JsonObject, schema: Effective, indent: number, annotate: boolean): string[] {
     return [...data].flatMap(([key, child], index) => {
       const property = this.resolver.property(schema, key);
-      const form = this.value(child, property, indent + 2, annotate);
+      const list = this.simpleList(child, property);
+      const form = list === undefined ? this.value(child, property, indent + 2, annotate) : { inline: list };
       let token = keyToken(key);
       if ((indent === 0 && key === "$schema" && !this.resolver.schemaKeyIsData()) ||
           (index === 0 && (literal(token, schema) || jsonContainer(token)))) token = JSON.stringify(key);
@@ -113,6 +115,15 @@ export class Encoder {
       const lines = "inline" in form ? [head + " " + form.inline] : [head, ...form.block];
       return [...this.notes(property, indent, annotate), ...lines];
     });
+  }
+
+  private simpleList(value: Json, schema: Effective): string | undefined {
+    if (!this.options.inlineLists || !only(schema, "array") || !Array.isArray(value) ||
+        !value.length || !value.every(scalar)) return;
+    const item = this.resolver.item(schema);
+    if (container(item)) return;
+    const words = value.map(child => this.token(child, item));
+    if (words.every(simpleListWord)) return words.join(" ");
   }
 
   private array(data: Json[], schema: Effective, indent: number, annotate: boolean): string[] {

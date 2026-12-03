@@ -8,6 +8,7 @@ class Conformance < Minitest::Test
     define_method("test_#{fixture.fetch('name').tr(' ', '_')}") do
       schema = fixture.fetch("schema")
       opts = fixture.fetch("options", {}).transform_keys(&:to_sym)
+      opts[:inline_lists] = opts.delete(:inlineLists) if opts.key?(:inlineLists)
       decode_opts = opts.slice(:registry, :draft)
       input = fixture["input"] || fixture.fetch("text")
       if fixture.key?("errorLine")

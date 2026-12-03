@@ -32,9 +32,9 @@ module Tacit
   # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
   # comments:   write title/description from the schema as comment lines above keys.
   # schema_ref: write a first line "$schema <ref>" naming the document's schema.
-  def self.dump(data, schema, tables: false, registry: [], draft: nil, comments: false, schema_ref: nil)
+  def self.dump(data, schema, tables: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false)
     Encoder.new(schema, tables: tables, registry: registry, draft: draft, comments: comments,
-                        schema_ref: schema_ref).encode(data)
+                        schema_ref: schema_ref, inline_lists: inline_lists).encode(data)
   end
 
   def self.load(text, schema, registry: [], draft: nil)
@@ -371,6 +371,10 @@ module Tacit
       v.nil? || v == true || v == false || v.is_a?(Numeric) || v.is_a?(String)
     end
 
+    def simple_list_word?(text)
+      !text.empty? && !text.start_with?('"', "[", "{") && !text.match?(/[ \x00-\x1f\x7f]/)
+    end
+
     def marker?(text) = text == "-" || text.start_with?("- ")
 
     # Does the root schema declare "$schema" as a property (e.g. a meta-schema)?
@@ -395,9 +399,10 @@ module Tacit
   class Encoder
     include SchemaUtil
 
-    def initialize(schema, tables: false, registry: [], draft: nil, comments: false, schema_ref: nil)
+    def initialize(schema, tables: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false)
       init_schema(schema, registry, draft)
       @tables = tables
+      @inline_lists = inline_lists
       @comments = comments
       @schema_ref = schema_ref
       @ann = true # false inside the 2nd+ item of an array: annotate the first one only
@@ -499,7 +504,8 @@ module Tacit
     def object_lines(obj, s, ind)
       obj.each_with_index.flat_map do |(k, v), i|
         ps = prop_schema(s, k.to_s)
-        kind, x = value(v, ps, ind + INDENT)
+        list = simple_list(v, ps)
+        kind, x = list ? [:inline, list] : value(v, ps, ind + INDENT)
         note = notes(ps, ind)
         tok = key_token(k)
         # a data key "$schema" in column 0 would read as the header line
@@ -509,6 +515,15 @@ module Tacit
         head = pad(ind) + tok
         note + (kind == :inline ? ["#{head} #{x}"] : [head, *x])
       end
+    end
+
+    def simple_list(value, schema)
+      return unless @inline_lists && only?(schema, "array") && value.is_a?(Array) &&
+                    !value.empty? && value.all? { |item| scalar?(item) }
+      item = item_schema(schema)
+      return if container?(item)
+      words = value.map { |child| scalar(child, item) }
+      words.join(" ") if words.all? { |word| simple_list_word?(word) }
     end
 
     def marker_lines(arr, s, ind)
@@ -709,9 +724,16 @@ module Tacit
       [key, rest.empty? ? nil : rest[1..]]
     end
 
-    def member_value(tok, lo, hi, s, l)
+    def member_value(tok, lo, hi, s, l, keyed: false)
       if tok
         raise Error, "line #{l.no}: value and indented block" if (lo...hi).any? { |i| @lines[i].text }
+        if keyed && only?(s, "array")
+          item = item_schema(s)
+          words = tok.split(/ +/, -1)
+          if !container?(item) && !words.empty? && words.all? { |word| simple_list_word?(word) }
+            return words.map { |word| inline_value(word, item, l) }
+          end
+        end
         return inline_value(tok, s, l)
       end
       # skip blanks and comments that are not deeper than the key line
@@ -759,7 +781,7 @@ module Tacit
         key, tok = split_key(l)
         raise Error, "line #{l.no}: duplicate key #{key.inspect}" if obj.key?(key)
         cend = block_end(i + 1, ind)
-        obj[key] = member_value(tok, i + 1, cend, prop_schema(s, key), l)
+        obj[key] = member_value(tok, i + 1, cend, prop_schema(s, key), l, keyed: true)
         i = [cend, i + 1].max
       end
       obj

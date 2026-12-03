@@ -80,5 +80,190 @@
     "schema": {"type":"object"},
     "input": "id 1\n  child 2\n",
     "errorLine": 1
+  },
+  {
+    "name": "inline flat arrays in typed properties",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scores": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "label": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "options": {
+      "inlineLists": true
+    },
+    "value": {
+      "required": [
+        "id",
+        "name"
+      ],
+      "scores": [
+        1.0,
+        2
+      ],
+      "label": "on call"
+    },
+    "text": "required id name\nscores 1.0 2\nlabel on call\n",
+    "input": "required: id   name\nscores 1.0 2\nlabel on call\n"
+  },
+  {
+    "name": "inline input with default block output",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scores": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "label": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "value": {
+      "required": [
+        "id"
+      ],
+      "scores": []
+    },
+    "text": "required\n  id\nscores\n",
+    "input": "required id\nscores []\n"
+  },
+  {
+    "name": "inline lists fall back for strings requiring quotes or spaces",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scores": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "label": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "options": {
+      "inlineLists": true
+    },
+    "value": {
+      "required": [
+        "on call",
+        "[label",
+        "- x"
+      ]
+    },
+    "text": "required\n  on call\n  [label\n  \"- x\"\n",
+    "input": "required [\"on call\",\"[label\",\"- x\"]\n"
+  },
+  {
+    "name": "inline list rejects a nonnumeric item",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scores": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "label": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "input": "scores 1 two\n",
+    "errorLine": 1
+  },
+  {
+    "name": "inline list cannot also have a block",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scores": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "label": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "input": "required id name\n  other\n",
+    "errorLine": 1
   }
 ]

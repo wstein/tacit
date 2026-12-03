@@ -9,10 +9,11 @@ node dist/cli.js encode ../../examples/person.schema.json ../../examples/person.
 node dist/cli.js decode ../../examples/person.b.tacit
 ```
 
-The CLI accepts JSON and Tacit schemas. It supports `--tables`, `--comments`,
+The CLI accepts JSON and Tacit schemas. It supports `--tables`, `--inline-lists`, `--comments`,
 `--header REF`, `--registry DIR` and `--draft DRAFT`. A document can refer to a
 local schema relative to its own path, or to a URL resolved from the local
-registry. Registry resolution makes no HTTP requests.
+registry. Registry resolution makes no HTTP requests. Pass `inlineLists: true` to
+`encode` to enable the same output through the library.
 
 ## Library
 
