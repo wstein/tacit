@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { decode, encode, format, parseJson, schemaReference, stringifyJson } from "./index.js";
+import { decode, encode, format, loadFormatConfig, parseJson, schemaReference, stringifyJson } from "./index.js";
 
 import { loadReference, loadRegistry, loadSchema } from "./schema-files.js";
 
@@ -12,6 +12,7 @@ const usage = `Usage:
   tacit decode DATA.tacit   # resolve the schema from the document header
   tacit format SCHEMA [DATA.tacit] [--compact] [--tables] [--markers] [--inline-lists] [--inline-maps] [--list-width N] [--comments] [--header REF]
   tacit format DATA.tacit   # resolve the schema from the document header
+  tacit encode|format ... [--format-config FILE] [--schema-format]
   tacit COMMAND ... [--registry DIR] [--draft DRAFT]`;
 
 const read = (file?: string) => readFileSync(file && file !== "-" ? file : 0, "utf8");
@@ -22,6 +23,8 @@ function main(): void {
       "help": { type: "boolean", short: "h" },
       "tables": { type: "boolean" },
       "compact": { type: "boolean" },
+      "format-config": { type: "string" },
+      "schema-format": { type: "boolean" },
       "markers": { type: "boolean" },
       "inline-lists": { type: "boolean" },
       "inline-maps": { type: "boolean" },
@@ -40,7 +43,12 @@ function main(): void {
   if (flags["list-width"] !== undefined && !/^[0-9]+$/.test(flags["list-width"])) {
     throw new Error("list width must be a positive integer");
   }
+  if (command === "decode" && (flags["format-config"] !== undefined || flags["schema-format"])) {
+    throw new Error("--format-config and --schema-format apply to encode and format");
+  }
   const rendering = {
+    formatConfig: flags["format-config"] === undefined ? undefined : loadFormatConfig(flags["format-config"]),
+    schemaFormat: flags["schema-format"],
     ...options, compact: flags.compact, tables: flags.tables, markers: flags.markers, inlineLists: flags["inline-lists"],
     inlineMaps: flags["inline-maps"], listWidth: flags["list-width"] === undefined ? undefined : Number(flags["list-width"]),
     comments: flags.comments, schemaRef: flags.header,

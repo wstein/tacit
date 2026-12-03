@@ -54,6 +54,12 @@ following a group's packed summary belong to that array record. A blank
 separator or a repeated summary key at the array's indentation starts the
 next record. An indented field never starts a new record by itself.
 
+## Formatting hints
+
+Apply [formatting hints](format-config.md) from a selected JSON sidecar or,
+when enabled, from the root schema annotation. Hints choose presentation
+at exact JSON Pointer paths without changing the decoding schema.
+
 ## Formatter design
 
 ### Current implementation

@@ -1,5 +1,19 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "x-tacit-format": {
+    "profile": "compact",
+    "defaults": {
+      "assignmentSeparator": "auto",
+      "keyColon": "omit",
+      "emptyCollections": "explicit"
+    },
+    "paths": {
+      "/bio": "block",
+      "/orders": "groups",
+      "/points": "table",
+      "/matrix": "rows"
+    }
+  },
   "type": "object",
   "properties": {
     "name": {

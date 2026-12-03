@@ -6,6 +6,8 @@
 #   tacit format SCHEMA [FILE.tacit] [--compact] [--tables] [--markers] [--inline-lists] [--inline-maps] [--comments]
 #   tacit format FILE.tacit             schema taken from the file's "$schema" line
 #   SCHEMA is a .json or .tacit file
+#   --format-config FILE  optional JSON formatting sidecar for encode and format
+#   --schema-format      read formatting defaults from the root schema
 #   --header REF     write "$schema REF" as first line (a URL or a path relative to the output)
 #   --registry DIR   extra schema documents (by $id) for remote $refs, e.g. the
 #                    official meta-schemas; a .tacit schema is then read with the
@@ -43,6 +45,13 @@ if (i = ARGV.index("--draft"))
   draft = ARGV[i + 1]
   ARGV.slice!(i, 2)
 end
+schema_format = ARGV.delete("--schema-format")
+format_config_path = nil
+if (i = ARGV.index("--format-config"))
+  format_config_path = ARGV[i + 1]
+  abort "error: --format-config requires a path" if format_config_path.nil? || format_config_path.empty?
+  ARGV.slice!(i, 2)
+end
 meta = registry.find { |d| d["$id"] == "https://json-schema.org/draft/2020-12/schema" } || Tacit.meta_light
 cmd, schema_path, file, *rest = ARGV
 usage = "usage: tacit encode|decode|format SCHEMA [FILE], or tacit decode|format FILE with a $schema header"
@@ -54,7 +63,11 @@ abort usage unless %w[encode decode format].include?(cmd) && schema_path && rest
 
 begin
   options = { registry: registry, draft: draft }
-  rendering = options.merge(compact: !!compact, tables: !!tables, markers: !!markers, comments: !!comments, schema_ref: header,
+  if cmd == "decode" && (format_config_path || schema_format)
+    abort "error: --format-config and --schema-format apply to encode and format"
+  end
+  config = Tacit::FormatConfig.new(JSON.parse(File.read(format_config_path))) if format_config_path
+  rendering = options.merge(compact: compact && true, format_config: config, schema_format: !!schema_format, tables: !!tables, markers: !!markers, comments: !!comments, schema_ref: header,
                             inline_lists: !!inline_lists, inline_maps: !!inline_maps, list_width: list_width)
   if cmd != "encode" && file.nil? && schema_path.end_with?(".tacit")
     document = File.read(schema_path)

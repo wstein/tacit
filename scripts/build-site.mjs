@@ -11,6 +11,7 @@ const repository = "https://github.com/wstein/tacit/blob/main/";
 const routes = new Map([
   ["README.md", "using-tacit"],
   ["docs/formatting.md", "formatting"],
+  ["docs/format-config.md", "format-config"],
   ["docs/fixtures.md", "fixture-guide"],
   ["spec/tacit-0.7.txt", "specification"],
   ["implementations/typescript/README.md", "typescript"],

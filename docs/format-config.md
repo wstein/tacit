@@ -1,0 +1,102 @@
+# Formatting hints
+
+A formatting configuration controls presentation. The JSON Schema still
+determines valid Tacit shapes and how tokens are decoded. A hint cannot
+change a value's type, discard a null, reorder an object, or turn an empty
+collection into an absent key.
+
+## JSON sidecar
+
+Use [person.format.json](../examples/person.format.json) as a template:
+
+```json
+{
+  "profile": "compact",
+  "defaults": {
+    "assignmentSeparator": "auto",
+    "keyColon": "omit",
+    "emptyCollections": "explicit"
+  },
+  "paths": {
+    "/bio": "block",
+    "/orders": "groups",
+    "/points": "table",
+    "/matrix": "rows"
+  }
+}
+```
+
+All three fields are optional. The profile defaults to `default`. The
+`compact` profile enables short inline forms and packed records.
+
+| Default | Values | Behavior |
+| --- | --- | --- |
+| `assignmentSeparator` | `auto`, `equals` | Use spaces for unambiguous inline maps with `auto`. Use `=` when the schema or the key spelling requires explicit assignments. `equals` prefers explicit assignments wherever an inline map can use them. Packed record summaries keep `=`. |
+| `keyColon` | `omit`, `prefer` | Prefer `key:` on ordinary key lines when requested. This option leaves the schema header, explicit assignments, and table column headers alone. |
+| `emptyCollections` | `explicit`, `implicit-when-safe` | Prefer `[]` and `{}` explicitly, or omit the value when the bare key decodes to the same empty collection. |
+
+The default values are `auto`, `omit`, and `explicit` when a formatting
+configuration is applied. Documents formatted without a configuration
+keep the ordinary CLI or plugin defaults.
+
+### Per-value layouts
+
+Paths are [JSON Pointers](https://www.rfc-editor.org/rfc/rfc6901) into the
+decoded data. The empty pointer selects the root. Use `~1` for `/` and
+`~0` for `~` in a key. Array indexes are zero-based. For example,
+`/orders/0/items` selects the first order's item array. Absent paths and
+hints for scalar values have no effect.
+
+| Layout | When it applies |
+| --- | --- |
+| `auto` | Use the active profile and global layout flags. |
+| `inline` | Prefer a safe inline form for a keyed map or scalar list. |
+| `block` | Keep a collection underneath its key. For object arrays, prefer groups. |
+| `groups` | Use grouped records for an eligible array of objects. |
+| `table` | Use a table for eligible object rows. Fall back to groups when the rows cannot form a safe table. |
+| `markers` | Use explicit markers for an array of objects. |
+| `rows` | Keep array-of-array rows where the item schema supports them. |
+
+An inapplicable hint falls back to an available layout. For example, a
+map containing a nested collection cannot use a scalar inline map.
+Automatic layout and width rules continue to apply, including Prettier's
+fallback for tables that exceed `printWidth`.
+
+## Load the sidecar
+
+From the repository root, with the TypeScript reference built:
+
+```sh
+node implementations/typescript/dist/cli.js format examples/person.b.tacit --format-config examples/person.format.json
+implementations/ruby/bin/tacit format examples/person.b.tacit --format-config examples/person.format.json
+```
+
+Both CLIs accept the option for `encode` and `format`. Prettier accepts
+`tacitFormatConfig`, a path relative to the working directory. Sidecars
+are loaded only when selected explicitly.
+
+## Put defaults in a schema
+
+A schema owner can embed the same object as `x-tacit-format` on the root
+JSON Schema. The person schema includes it in
+[JSON](../examples/person.schema.json), [Tacit](../examples/person.schema.tacit),
+and [YAML](../examples/person.schema.yaml). This is a formatter annotation
+with no effect on validation.
+
+Opt in with `--schema-format` in either CLI or `tacitSchemaFormat: true`
+in Prettier. For example:
+
+```sh
+node implementations/typescript/dist/cli.js format examples/person.b.tacit --schema-format
+```
+
+With both sources enabled, the sidecar overrides the schema's profile,
+individual defaults, and matching pointer entries. Use `auto` at a
+sidecar path to restore normal layout selection there. Explicit global
+layout flags select the fallback for paths without a more specific
+applicable layout. Without opt-in, the encoder ignores schema formatting
+hints. The decoder always ignores both configuration sources.
+
+The [sidecar fixture](../implementations/typescript/test/fixtures/options/format-sidecar.md)
+and [schema fixture](../implementations/typescript/test/fixtures/options/schema-format.md)
+exercise the same layout through both configuration sources.

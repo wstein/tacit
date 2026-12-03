@@ -1,3 +1,4 @@
+import { FormatConfig, loadFormatConfig } from "./format-config.js";
 import { resolve } from "node:path";
 import { doc, type Plugin } from "prettier";
 import { Decoder, type DocumentLayout } from "./decoder.js";
@@ -15,20 +16,26 @@ interface Document {
   schemaRef?: string;
 }
 
-function encodeOptions(flags: TacitPrettierOptions, width: number, ref?: string): EncodeOptions {
+function encodeOptions(flags: TacitPrettierOptions, width: number, resolver: Resolver, ref?: string): EncodeOptions {
+  const sidecar = flags.tacitFormatConfig ? loadFormatConfig(flags.tacitFormatConfig) : undefined;
+  const formatConfig = flags.tacitSchemaFormat ? FormatConfig.fromSchema(resolver.root, sidecar) : sidecar;
+  const compact = flags.tacitCompact || (formatConfig?.profile === "compact");
   return {
+    formatConfig,
     tables: flags.tacitTables,
-    compact: flags.tacitCompact,
+    compact,
     markers: flags.tacitMarkers,
     inlineLists: flags.tacitInlineLists,
     inlineMaps: flags.tacitInlineMaps,
-    listWidth: flags.tacitListWidth ?? (flags.tacitInlineLists || flags.tacitCompact ? width : undefined),
+    listWidth: flags.tacitListWidth ?? (flags.tacitInlineLists || compact ? width : undefined),
     schemaRef: ref,
   };
 }
 
 export interface TacitPrettierOptions {
   tacitSchema?: string;
+  tacitFormatConfig?: string;
+  tacitSchemaFormat?: boolean;
   tacitRegistry?: string;
   tacitDraft?: string;
   tacitTables?: boolean;
@@ -44,6 +51,8 @@ const category = "Tacit";
 const plugin: Plugin<Document> = {
   languages: [{ name: "Tacit", parsers: ["tacit"], extensions: [".tacit"] }],
   options: {
+    tacitSchemaFormat: { type: "boolean", category, description: "Use x-tacit-format defaults from the root schema.", default: false },
+    tacitFormatConfig: { type: "path", category, description: "Formatting sidecar path, relative to the working directory." },
     tacitSchema: { type: "path", category, description: "Schema path for Tacit documents, relative to the working directory." },
     tacitRegistry: { type: "path", category, description: "Directory of registry schemas, relative to the working directory." },
     tacitDraft: { type: "string", category, description: "Default JSON Schema draft for Tacit reference resolution." },
@@ -82,7 +91,7 @@ const plugin: Plugin<Document> = {
     "tacit-document": {
       print(path, options) {
         const { source, value, layout, resolver, schemaRef } = path.node;
-        const settings = encodeOptions(options as typeof options & TacitPrettierOptions, options.printWidth, schemaRef);
+        const settings = encodeOptions(options as typeof options & TacitPrettierOptions, options.printWidth, resolver, schemaRef);
         const encoded = new Encoder(resolver, settings, {
           commentBoundaries: commentBoundaries(value, layout),
           printWidth: options.printWidth,

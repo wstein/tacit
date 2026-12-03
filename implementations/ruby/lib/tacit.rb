@@ -21,6 +21,7 @@
 #   [..] / {..}     inline JSON escape hatch for rare edge cases
 require "json"
 require "uri"
+require_relative "format_config"
 
 module Tacit
   class Error < StandardError; end
@@ -34,8 +35,8 @@ module Tacit
   # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
   # comments:   write title/description from the schema as comment lines above keys.
   # schema_ref: write a first line "$schema <ref>" naming the document's schema.
-  def self.dump(data, schema, tables: false, markers: false, compact: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
-    Encoder.new(schema, tables: tables, markers: markers, compact: compact, registry: registry, draft: draft, comments: comments,
+  def self.dump(data, schema, tables: false, markers: false, compact: nil, format_config: nil, schema_format: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
+    Encoder.new(schema, tables: tables, markers: markers, compact: compact, format_config: format_config, schema_format: schema_format, registry: registry, draft: draft, comments: comments,
                         schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width).encode(data)
   end
 
@@ -461,11 +462,12 @@ module Tacit
   class Encoder
     include SchemaUtil
 
-    def initialize(schema, tables: false, markers: false, compact: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
+    def initialize(schema, tables: false, markers: false, compact: nil, format_config: nil, schema_format: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
       init_schema(schema, registry, draft)
       @tables = tables
       @markers = markers
-      @compact = compact
+      @format_config = schema_format ? FormatConfig.from_schema(schema, format_config) : format_config
+      @compact = compact.nil? ? @format_config&.profile == "compact" : compact
       @inline_lists = inline_lists
       @inline_maps = inline_maps
       if !list_width.nil? && (!list_width.is_a?(Integer) || list_width < 1)
@@ -478,6 +480,7 @@ module Tacit
     end
 
     def encode(data)
+      @layouts = @format_config&.layouts_for(data)
       s = resolve(@root)
       kind, x = value(data, s, 0)
       lines =
@@ -543,7 +546,8 @@ module Tacit
 
     def empty(v, s)
       t = v.is_a?(Hash) ? "object" : "array"
-      !@compact && empty_type(s) == t ? [:block, []] : [:inline, JSON.generate(v)]
+      explicit = @format_config ? @format_config.empty_collections == "explicit" : @compact
+      !explicit && empty_type(s) == t ? [:block, []] : [:inline, JSON.generate(v)]
     end
 
     # ---- annotations (comments: true)
@@ -589,7 +593,8 @@ module Tacit
         tok = JSON.generate(k.to_s) if ind.zero? && k.to_s == "$schema" && !schema_key_is_data?
         # a first key could end up after "- ": keep it from reading as a value
         tok = JSON.generate(k.to_s) if i.zero? && (literal_for?(tok, s) || tok.start_with?("[", "{"))
-        head = pad(ind) + tok
+        colon = @format_config&.key_colon == "prefer" && k.to_s != "$schema" ? ":" : ""
+        head = pad(ind) + tok + colon
         compact_value = simple_list(v, ps, head) || simple_map(v, ps)
         kind, x = compact_value ? [:inline, compact_value] : value(v, ps, ind + INDENT)
         lines = if kind == :inline
@@ -599,7 +604,7 @@ module Tacit
                 else
                   [head, *x]
                 end
-        can_pack = (@compact || (pack && @inline_maps)) && kind == :inline && note.empty? &&
+        can_pack = @layouts&.[](obj) != "block" && (@compact || (pack && @inline_maps)) && kind == :inline && note.empty? &&
                    k.is_a?(String) && bare_assignment_key?(k) && !(ind.zero? && k == "$schema")
         assignment = can_pack ? map_token(v, ps) : nil
         if assignment
@@ -622,8 +627,10 @@ module Tacit
     end
 
     def simple_list(value, schema, head)
-      return unless (@inline_lists || @compact) && simple_list_schema?(schema) && value.is_a?(Array) &&
+      return unless value.is_a?(Array) && simple_list_schema?(schema) &&
                     !value.empty? && value.all? { |item| scalar?(item) }
+      layout = @layouts&.[](value)
+      return if layout == "block" || !(layout == "inline" || @inline_lists || @compact)
       item = item_schema(schema)
       return if container?(item)
       words = value.map do |child|
@@ -636,9 +643,12 @@ module Tacit
     end
 
     def simple_map(value, schema)
-      return unless (@inline_maps || @compact) && allows?(schema, "object") && value.is_a?(Hash) && !value.empty?
+      return unless value.is_a?(Hash) && allows?(schema, "object") && !value.empty?
+      layout = @layouts&.[](value)
+      return if layout == "block" || !(layout == "inline" || @inline_maps || @compact)
       return unless value.keys.all?(String)
-      explicit = @compact || !compact?(schema) || value.keys.any? { |key| !bare_assignment_key?(key) }
+      separator = @format_config&.assignment_separator
+      explicit = separator == "equals" || (separator.nil? && @compact) || !compact?(schema) || value.keys.any? { |key| !bare_assignment_key?(key) }
       return if !compact?(schema) && value.size < 2
       words = []
       value.each do |key, child|
@@ -680,8 +690,10 @@ module Tacit
       is = item_schema(s)
       if only?(is, "object")
         return nil unless arr.all? { |o| o.is_a?(Hash) && !o.empty? }
-        return table_lines(arr, is, ind) if @tables && tableable?(arr, ind)
-        return nil if @markers
+        layout = @layouts&.[](arr)
+        use_table = layout == "table" || (!%w[groups markers block].include?(layout) && @tables)
+        return table_lines(arr, is, ind) if use_table && tableable?(arr, ind)
+        return nil if layout == "markers" || (!%w[groups table block].include?(layout) && @markers)
         groups = arr.each_with_index.map do |o, i|
           lines = quietly(i.positive?) { object_lines(o, is, ind, pack: true) }
           if @compact && lines.length > 1 && assignment_pairs(lines.first[ind..], 2)

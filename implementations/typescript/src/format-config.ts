@@ -1,0 +1,90 @@
+import { readFileSync } from "node:fs";
+import { parseJson, type Json, type JsonObject } from "./json.js";
+import { TacitError } from "./syntax.js";
+
+export type FormatLayout = "auto" | "inline" | "block" | "groups" | "table" | "markers" | "rows";
+type Container = Json[] | JsonObject;
+
+const layouts: readonly FormatLayout[] = ["auto", "inline", "block", "groups", "table", "markers", "rows"];
+
+function object(value: Json | undefined, field: string, keys?: string[]): JsonObject {
+  if (!(value instanceof Map)) throw new TacitError(`format config: ${field} must be an object`);
+  for (const key of value.keys()) {
+    if (keys && !keys.includes(key)) throw new TacitError(`format config: unknown ${field} key ${JSON.stringify(key)}`);
+  }
+  return value;
+}
+
+function choice<T extends string>(record: JsonObject, key: string, choices: readonly T[], fallback: T): T {
+  if (!record.has(key)) return fallback;
+  const value = record.get(key);
+  if (typeof value !== "string" || !choices.includes(value as T)) {
+    throw new TacitError(`format config: ${key} must be one of ${choices.join(", ")}`);
+  }
+  return value as T;
+}
+
+export class FormatConfig {
+  readonly profile: "default" | "compact";
+  readonly assignmentSeparator: "auto" | "equals";
+  readonly keyColon: "omit" | "prefer";
+  readonly emptyCollections: "explicit" | "implicit-when-safe";
+  private readonly paths = new Map<string[], FormatLayout>();
+
+  private readonly config: JsonObject;
+
+  static fromSchema(schema: Json | undefined, override?: FormatConfig): FormatConfig | undefined {
+    if (!(schema instanceof Map) || !schema.has("x-tacit-format")) return override;
+    const base = new FormatConfig(schema.get("x-tacit-format")!);
+    if (!override) return base;
+    const combined = new Map([...base.config, ...override.config]);
+    for (const section of ["defaults", "paths"]) {
+      const first = base.config.get(section);
+      const second = override.config.get(section);
+      if (first instanceof Map && second instanceof Map) combined.set(section, new Map([...first, ...second]));
+    }
+    return new FormatConfig(combined);
+  }
+
+  constructor(value: Json) {
+    const config = object(value, "root", ["profile", "defaults", "paths"]);
+    this.config = config;
+    this.profile = choice(config, "profile", ["default", "compact"], "default");
+    const defaults = config.has("defaults")
+      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections"])
+      : new Map<string, Json>();
+    this.assignmentSeparator = choice(defaults, "assignmentSeparator", ["auto", "equals"], "auto");
+    this.keyColon = choice(defaults, "keyColon", ["omit", "prefer"], "omit");
+    this.emptyCollections = choice(defaults, "emptyCollections", ["explicit", "implicit-when-safe"], "explicit");
+    if (!config.has("paths")) return;
+    for (const [pointer, layout] of object(config.get("paths"), "paths")) {
+      if ((pointer !== "" && !pointer.startsWith("/")) || /~(?![01])/.test(pointer)) {
+        throw new TacitError(`format config: invalid JSON Pointer ${JSON.stringify(pointer)}`);
+      }
+      if (typeof layout !== "string" || !layouts.includes(layout as FormatLayout)) {
+        throw new TacitError(`format config: invalid layout at ${JSON.stringify(pointer)}`);
+      }
+      const segments = pointer === "" ? [] : pointer.slice(1).split("/")
+        .map(segment => segment.replace(/~1/g, "/").replace(/~0/g, "~"));
+      this.paths.set(segments, layout as FormatLayout);
+    }
+  }
+
+  layoutsFor(value: Json): WeakMap<Container, FormatLayout> {
+    const result = new WeakMap<Container, FormatLayout>();
+    for (const [segments, layout] of this.paths) {
+      let node: Json | undefined = value;
+      for (const segment of segments) {
+        node = node instanceof Map ? node.get(segment)
+          : Array.isArray(node) && /^(?:0|[1-9][0-9]*)$/.test(segment) ? node[Number(segment)]
+          : undefined;
+      }
+      if (node instanceof Map || Array.isArray(node)) result.set(node, layout);
+    }
+    return result;
+  }
+}
+
+export function loadFormatConfig(path: string): FormatConfig {
+  return new FormatConfig(parseJson(readFileSync(path, "utf8")));
+}

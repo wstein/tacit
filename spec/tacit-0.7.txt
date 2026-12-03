@@ -460,3 +460,29 @@ are rendered as tables.
 A comment-preserving formatter may use the decoded value to choose the layout
 and retain structural comments separately. If it repositions comments, they
 must remain structural comments and the decoded value must remain the same.
+
+
+10 Formatting configuration
+
+Formatters MAY accept a JSON sidecar containing profile, defaults, and
+paths. The root schema MAY carry the same object in x-tacit-format.
+A formatter applies the annotation only when requested. The language
+decoder MUST ignore both sources.
+
+The optional profile is default or compact. The defaults object may set
+assignmentSeparator to auto or equals, keyColon to omit or prefer, and
+emptyCollections to explicit or implicit-when-safe. A bare empty value
+is permitted only when the effective schema selects the same collection
+type. Formatting preferences never change value types, presence, key
+order, or number kind.
+
+The paths object maps RFC 6901 JSON Pointers into the input data to one
+of auto, inline, block, groups, table, markers, or rows. A path hint
+applies to the selected value only. A formatter MUST preserve the value
+if the requested form is unavailable under the effective schema. It may
+use the ordinary layout in that case.
+
+When schema hints are enabled, a sidecar overrides the schema profile,
+individual default fields, and matching paths. A decoding schema and a
+formatting configuration are independent. See docs/format-config.md for
+option details and executable fixtures.

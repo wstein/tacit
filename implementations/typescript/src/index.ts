@@ -6,6 +6,7 @@ import { Resolver } from "./schema.js";
 import { headerLine, readHeader, scan } from "./syntax.js";
 
 export { JsonNumber, parseJson, stringifyJson, type Json, type JsonObject } from "./json.js";
+export { FormatConfig, loadFormatConfig, type FormatLayout } from "./format-config.js";
 export { TacitError } from "./syntax.js";
 export { displayWidth } from "./encoder.js";
 

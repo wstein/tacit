@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { decode, encode, FormatConfig, format, loadFormatConfig, parseJson, stringifyJson } from "../dist/index.js";
+
+const read = file => readFileSync(new URL("../../../examples/" + file, import.meta.url), "utf8");
+const config = value => new FormatConfig(parseJson(JSON.stringify(value)));
+
+test("person sidecar selects layouts independently across fields", () => {
+  const formatConfig = new FormatConfig(parseJson(read("person.format.json")));
+  const schema = parseJson(read("person.schema.json"));
+  const value = parseJson(read("person.json"));
+  const output = encode(value, schema, { formatConfig });
+  assert.match(output, /orders\n  id=1 total=19\.9 note="gift wrap"\n    items/);
+  assert.match(output, /points\n  sku +qty\n  X-1 +10\n  "Y 2" +3/);
+  assert.match(output, /matrix\n  1  2  3\n  4  5  6/);
+  assert.equal(stringifyJson(decode(output, schema)), stringifyJson(value));
+  assert.equal(format(output, schema, { formatConfig }), output);
+});
+
+test("supports exact escaped pointers and explicit key and assignment separators", () => {
+  const schema = parseJson('{"type":"object","properties":{"a/b~c":{"type":"object"},"items":{"type":"array"}}}');
+  const value = parseJson('{"a/b~c":{"name":"Old Town","id":2},"items":[],"extra":[]}');
+  const formatConfig = config({
+    defaults: { assignmentSeparator: "equals", keyColon: "prefer", emptyCollections: "implicit-when-safe" },
+    paths: { "/a~1b~0c": "inline" },
+  });
+  const result = 'a/b~c: name="Old Town" id=2\nitems:\nextra: []\n';
+  assert.equal(encode(value, schema, { formatConfig }), result);
+  assert.equal(stringifyJson(decode(result, schema)), stringifyJson(value));
+});
+
+test("path styles beat profile defaults and preserve an ineligible table as groups", () => {
+  const schema = parseJson('{"type":"array","items":{"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}}}');
+  const value = parseJson('[{"id":1,"tags":["one","two"]},{"id":2,"tags":["one"]}]');
+  const formatConfig = config({ profile: "compact", paths: { "": "table", "/0/tags": "block" } });
+  const result = encode(value, schema, { formatConfig, markers: true });
+  assert.match(result, /^id 1\ntags\n  one\n  two\n\nid 2\ntags one\n$/);
+  assert.equal(stringifyJson(decode(result, schema)), stringifyJson(value));
+});
+
+test("reports invalid pointers, layouts and preference values", () => {
+  assert.throws(() => config({ paths: { "/a~2": "rows" } }), /invalid JSON Pointer/);
+  assert.throws(() => config({ paths: { "/a": "abbreviate" } }), /invalid layout/);
+  assert.throws(() => config({ defaults: { keyColon: true } }), /keyColon must be one of/);
+  assert.throws(() => config({ omitNulls: true }), /unknown root key/);
+  assert.equal(loadFormatConfig(fileURLToPath(new URL("../../../examples/person.format.json", import.meta.url))).profile, "compact");
+});
+
+test("schema hints are opt-in and sidecars override only specified settings", () => {
+  const schema = parseJson('{"type":"object","properties":{"a":{"type":"object"},"items":{"type":"array"}},"x-tacit-format":{"profile":"compact","defaults":{"keyColon":"prefer","assignmentSeparator":"equals"},"paths":{"/a":"inline"}}}');
+  const value = parseJson('{"a":{"first":1,"second":2},"items":[]}');
+  assert.equal(encode(value, schema), "a\n  first 1\n  second 2\nitems\n");
+  assert.equal(encode(value, schema, { schemaFormat: true }), "a: first=1 second=2\nitems: []\n");
+  const sidecar = config({ defaults: { emptyCollections: "implicit-when-safe" }, paths: { "/a": "block" } });
+  assert.equal(encode(value, schema, { schemaFormat: true, formatConfig: sidecar }), "a:\n  first: 1\n  second: 2\nitems:\n");
+});

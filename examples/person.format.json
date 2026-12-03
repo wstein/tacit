@@ -1,0 +1,14 @@
+{
+  "profile": "compact",
+  "defaults": {
+    "assignmentSeparator": "auto",
+    "keyColon": "omit",
+    "emptyCollections": "explicit"
+  },
+  "paths": {
+    "/bio": "block",
+    "/orders": "groups",
+    "/points": "table",
+    "/matrix": "rows"
+  }
+}

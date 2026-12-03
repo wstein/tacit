@@ -1,0 +1,69 @@
+module Tacit
+  class FormatConfig
+    LAYOUTS = %w[auto inline block groups table markers rows].freeze
+
+    attr_reader :profile, :assignment_separator, :key_colon, :empty_collections
+
+    def self.from_schema(schema, override)
+      return override unless schema.is_a?(Hash) && schema.key?("x-tacit-format")
+      base = new(schema["x-tacit-format"])
+      return base unless override
+      merged = base.to_h.merge(override.to_h)
+      %w[defaults paths].each do |section|
+        if base.to_h.key?(section) && override.to_h.key?(section)
+          merged[section] = base.to_h[section].merge(override.to_h[section])
+        end
+      end
+      new(merged)
+    end
+
+    def initialize(value)
+      config = object(value, "root", %w[profile defaults paths])
+      @config = config
+      @profile = choice(config, "profile", %w[default compact], "default")
+      defaults = object(config.fetch("defaults", {}), "defaults", %w[assignmentSeparator keyColon emptyCollections])
+      @assignment_separator = choice(defaults, "assignmentSeparator", %w[auto equals], "auto")
+      @key_colon = choice(defaults, "keyColon", %w[omit prefer], "omit")
+      @empty_collections = choice(defaults, "emptyCollections", %w[explicit implicit-when-safe], "explicit")
+      @paths = object(config.fetch("paths", {}), "paths").map do |pointer, layout|
+        unless pointer.is_a?(String) && (pointer.empty? || pointer.start_with?("/")) && !pointer.match?(/~(?![01])/)
+          raise Error, "format config: invalid JSON Pointer #{pointer.inspect}"
+        end
+        raise Error, "format config: invalid layout at #{pointer.inspect}" unless LAYOUTS.include?(layout)
+        segments = pointer.split("/", -1).drop(1).map { |part| part.gsub("~1", "/").gsub("~0", "~") }
+        [segments, layout]
+      end
+    end
+
+    def layouts_for(value)
+      @paths.each_with_object({}.compare_by_identity) do |(segments, layout), result|
+        node = segments.reduce(value) do |parent, segment|
+          if parent.is_a?(Hash)
+            parent[segment]
+          elsif parent.is_a?(Array) && segment.match?(/\A(?:0|[1-9][0-9]*)\z/)
+            parent[segment.to_i]
+          end
+        end
+        result[node] = layout if node.is_a?(Hash) || node.is_a?(Array)
+      end
+    end
+
+    def to_h = @config
+
+    private
+
+    def object(value, field, keys = nil)
+      raise Error, "format config: #{field} must be an object" unless value.is_a?(Hash)
+      if keys && (key = value.keys.find { |name| !keys.include?(name) })
+        raise Error, "format config: unknown #{field} key #{key.inspect}"
+      end
+      value
+    end
+
+    def choice(record, key, choices, fallback)
+      value = record.fetch(key, fallback)
+      raise Error, "format config: #{key} must be one of #{choices.join(', ')}" unless choices.include?(value)
+      value
+    end
+  end
+end

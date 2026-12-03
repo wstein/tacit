@@ -1,3 +1,4 @@
+import { FormatConfig, type FormatLayout } from "./format-config.js";
 import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
@@ -13,6 +14,8 @@ export interface EncodeOptions {
   listWidth?: number;
   comments?: boolean;
   schemaRef?: string;
+  formatConfig?: FormatConfig;
+  schemaFormat?: boolean;
 }
 
 export interface LayoutConstraints {
@@ -50,11 +53,21 @@ function blockString(text: string): string[] | undefined {
 }
 
 export class Encoder {
+  private layouts?: WeakMap<JsonObject | Json[], FormatLayout>;
+  private readonly compactProfile: boolean;
+  private readonly formatConfig?: FormatConfig;
+
+  private layout(value: JsonObject | Json[]): FormatLayout {
+    return this.layouts?.get(value) ?? "auto";
+  }
+
   constructor(
     private readonly resolver: Resolver,
     private readonly options: EncodeOptions,
     private readonly constraints: LayoutConstraints = {},
   ) {
+    this.formatConfig = options.schemaFormat ? FormatConfig.fromSchema(resolver.root, options.formatConfig) : options.formatConfig;
+    this.compactProfile = options.compact ?? (this.formatConfig?.profile === "compact");
     const width = options.listWidth;
     if (width !== undefined && (!Number.isSafeInteger(width) || width < 1)) {
       throw new TacitError("list width must be a positive integer");
@@ -62,6 +75,7 @@ export class Encoder {
   }
 
   encode(data: Json): string {
+    this.layouts = this.formatConfig?.layoutsFor(data);
     const schema = this.resolver.resolve(this.resolver.root);
     const form = this.value(data, schema, 0, true);
     let lines: string[];
@@ -91,7 +105,9 @@ export class Encoder {
         return { inline: stringifyJson(v) };
       }
       if (!(v instanceof Map ? v.size : v.length)) {
-        return !this.options.compact && emptyType(s) === kind ? { block: [] } : { inline: stringifyJson(v) };
+        const explicit = this.formatConfig
+          ? this.formatConfig.emptyCollections === "explicit" : this.compactProfile;
+        return !explicit && emptyType(s) === kind ? { block: [] } : { inline: stringifyJson(v) };
       }
       return { block: v instanceof Map ? this.object(v, s, indent, annotate, pack) : this.array(v, s, indent, annotate) };
     }
@@ -103,7 +119,7 @@ export class Encoder {
   private token(value: Json, s: Effective, cell = false, first = cell): string {
     if (typeof value === "string") {
       const quote = !allows(s, "string") || !value || value !== value.trim() || value.startsWith('"') ||
-        marker(value) || control.test(value) || (cell && value.includes(this.options.compact ? " " : "  ")) ||
+        marker(value) || control.test(value) || (cell && value.includes(this.compactProfile ? " " : "  ")) ||
         (first && value.startsWith("#")) || literal(value, s) || (jsonContainer(value) && container(s)) ||
         (allows(s, "object") && assignmentPairs(value, 2));
       return quote ? JSON.stringify(value) : value;
@@ -137,15 +153,16 @@ export class Encoder {
       let token = keyToken(key);
       if ((indent === 0 && key === "$schema" && !this.resolver.schemaKeyIsData()) ||
           (index === 0 && (literal(token, schema) || jsonContainer(token)))) token = JSON.stringify(key);
-      const head = pad(indent) + token;
+      const colon = this.formatConfig?.keyColon === "prefer" && key !== "$schema" ? ":" : "";
+      const head = pad(indent) + token + colon;
       const compactValue = this.simpleList(child, property, head) ?? this.simpleMap(child, property, annotate, head);
       const form = compactValue === undefined
         ? this.value(child, property, indent + 2, annotate)
         : { inline: compactValue };
       const lines = "inline" in form ? [head + " " + form.inline]
-        : child instanceof Map ? this.objectMemberLines(head, form.block, indent) : [head, ...form.block];
+        : child instanceof Map && this.layout(child) !== "block" ? this.objectMemberLines(head, form.block, indent) : [head, ...form.block];
       const notes = this.notes(property, indent, annotate);
-      const canPack = (this.options.compact || (pack && this.options.inlineMaps)) && "inline" in form &&
+      const canPack = this.layout(data) !== "block" && (this.compactProfile || (pack && this.options.inlineMaps)) && "inline" in form &&
         !notes.length && bareAssignmentKey(key) && !(indent === 0 && key === "$schema");
       const assignment = canPack ? this.mapToken(child, property)
         : undefined;
@@ -168,7 +185,7 @@ export class Encoder {
   }
 
   private objectMemberLines(head: string, block: string[], indent: number): string[] {
-    if (this.options.compact && block.length > 1) {
+    if (this.compactProfile && block.length > 1) {
       const first = block[0].slice(indent + 2);
       if (assignmentPairs(first, 2) && this.fits(head + " " + first)) return [head + " " + first, ...block.slice(1)];
     }
@@ -181,8 +198,9 @@ export class Encoder {
   }
 
   private simpleList(value: Json, schema: Effective, head: string): string | undefined {
-    if (!(this.options.inlineLists || this.options.compact) || !simpleListSchema(schema) || !Array.isArray(value) ||
-        !value.length || !value.every(scalar)) return;
+    if (!Array.isArray(value) || !simpleListSchema(schema) || !value.length || !value.every(scalar)) return;
+    const layout = this.layout(value);
+    if (layout === "block" || !(layout === "inline" || this.options.inlineLists || this.compactProfile)) return;
     const item = this.resolver.item(schema);
     if (container(item) || this.constraints.commentBoundaries?.has(value)) return;
     const words = value.map(child => {
@@ -195,9 +213,12 @@ export class Encoder {
   }
 
   private simpleMap(value: Json, schema: Effective, annotate: boolean, head: string): string | undefined {
-    if (!(this.options.inlineMaps || this.options.compact) || !allows(schema, "object") || !(value instanceof Map) || !value.size) return;
+    if (!(value instanceof Map) || !allows(schema, "object") || !value.size) return;
+    const layout = this.layout(value);
+    if (layout === "block" || !(layout === "inline" || this.options.inlineMaps || this.compactProfile)) return;
     if (this.constraints.commentBoundaries?.has(value)) return;
-    const explicit = this.options.compact || !compact(schema) || [...value.keys()].some(key => !bareAssignmentKey(key));
+    const separator = this.formatConfig?.assignmentSeparator;
+    const explicit = separator === "equals" || (separator === undefined && this.compactProfile) || !compact(schema) || [...value.keys()].some(key => !bareAssignmentKey(key));
     if (!compact(schema) && value.size < 2) return;
     const words: string[] = [];
     for (const [key, child] of value) {
@@ -220,17 +241,19 @@ export class Encoder {
 
   private array(data: Json[], schema: Effective, indent: number, annotate: boolean): string[] {
     const item = this.resolver.item(schema);
+    const layout = this.layout(data);
     if (!allows(schema, "object")) {
       if (only(item, "object") && data.every((value): value is JsonObject => value instanceof Map && value.size > 0)) {
-        if (this.options.tables && this.tableable(data, item, indent) &&
+        const useTable = layout === "table" || (!["groups", "markers", "block"].includes(layout) && this.options.tables);
+        if (useTable && this.tableable(data, item, indent) &&
             !data.some(row => this.constraints.commentBoundaries?.has(row))) {
           const table = this.table(data, item, indent, annotate);
           if (table.every(line => this.fits(line))) return table;
         }
-        if (this.options.markers) return this.markedItems(data, item, indent, annotate);
+        if (layout === "markers" || (!["groups", "table", "block"].includes(layout) && this.options.markers)) return this.markedItems(data, item, indent, annotate);
         const groups = data.map((value, index) => {
           const lines = this.object(value, item, indent, annotate && index === 0, true);
-          if (!this.options.compact || lines.length < 2 || !assignmentPairs(lines[0].slice(indent), 2)) return lines;
+          if (!this.compactProfile || layout === "block" || lines.length < 2 || !assignmentPairs(lines[0].slice(indent), 2)) return lines;
           const continuation = lines.slice(1).map(line => line ? "  " + line : line);
           return continuation.every(line => this.fits(line)) ? [lines[0], ...continuation] : lines;
         });

@@ -95,3 +95,6 @@ supplies additional roundtrip inputs. Build first with `npm run build`.
 npm run test:suite -- /path/to/JSON-Schema-Test-Suite/validation/tests
 npm run test:suite -- /path/to/JSON-Schema-Test-Suite/validation/tests --drafts
 ```
+
+See [formatting hints](../../docs/format-config.md) for the JSON sidecar and
+the optional root schema annotation.

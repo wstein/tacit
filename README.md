@@ -132,6 +132,14 @@ discarded. Hash-prefixed text inside string values is preserved. Use `--comments
 to generate annotations from the schema. Without layout flags, the formatter
 uses the encoder's default block layout.
 
+## Formatting hints
+
+Select layouts per value with a [formatting sidecar](docs/format-config.md).
+The [person sidecar](examples/person.format.json) uses groups for orders,
+a table for points, and rows for the matrix. Use `--format-config FILE`
+to load it. The person schema also carries the same defaults in
+`x-tacit-format`, enabled with `--schema-format`.
+
 ## Prettier integration
 
 The TypeScript reference includes a Prettier 3 plugin for `.tacit` files.

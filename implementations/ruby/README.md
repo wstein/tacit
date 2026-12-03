@@ -92,3 +92,6 @@ during decoding. Use `comments: true` to emit schema annotations.
 See the [formatting specification](../../docs/formatting.md) for profile
 behavior and the [Markdown fixtures](../../docs/fixtures.md) for the
 Prettier reference layouts.
+
+See [formatting hints](../../docs/format-config.md) for the JSON sidecar and
+the optional root schema annotation.
