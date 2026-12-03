@@ -395,6 +395,17 @@ module Tacit
         text != "-" && !(text.length > 1 && text.end_with?(":"))
     end
 
+    def assignment_pairs(text, minimum)
+      return unless text.include?("=")
+      words = text.split(/ +/, -1)
+      return if words.length < minimum
+      words.map do |word|
+        key, separator, token = word.partition("=")
+        return unless !separator.empty? && simple_map_key?(key) && simple_list_word?(token)
+        [key, token]
+      end
+    end
+
     def marker?(text) = text == "-" || text.start_with?("- ")
 
     # Does the root schema declare "$schema" as a property (e.g. a meta-schema)?
@@ -557,14 +568,16 @@ module Tacit
     end
 
     def simple_map(value, schema)
-      return unless @inline_maps && compact?(schema) && value.is_a?(Hash) && !value.empty?
+      return unless @inline_maps && allows?(schema, "object") && value.is_a?(Hash) && !value.empty?
+      explicit = !compact?(schema)
+      return if explicit && value.size < 2
       words = []
       value.each do |key, child|
         property = prop_schema(schema, key)
-        return unless key.is_a?(String) && simple_map_key?(key) && scalar?(child) && notes(property, 0).empty?
+        return unless key.is_a?(String) && simple_map_key?(key) && !key.include?("=") && scalar?(child) && notes(property, 0).empty?
         token = scalar(child, property)
         return unless simple_list_word?(token)
-        words.push(key, token)
+        words << (explicit ? "#{key}=#{token}" : "#{key} #{token}")
       end
       words.join(" ")
     end
@@ -688,6 +701,7 @@ module Tacit
       return true if %w[true false].include?(str) && allows?(s, "boolean")
       return true if str.match?(NUM) && allows?(s, "integer")
       return true if str.start_with?("[", "{") && container?(s)
+      return true if allows?(s, "object") && assignment_pairs(str, 2)
       false
     end
 
@@ -701,7 +715,7 @@ module Tacit
     def key_token(k)
       k = k.to_s
       quote = k.empty? || k.match?(/[\s\x00-\x1f\x7f]/) || k.start_with?('"', "#") || k == "-" ||
-              (k.length > 1 && k.end_with?(":")) # "a:" would read as key "a" with the optional colon
+              assignment_pairs(k, 1) || (k.length > 1 && k.end_with?(":")) # "a:" would read as key "a" with the optional colon
       quote ? JSON.generate(k) : k
     end
   end
@@ -809,6 +823,9 @@ module Tacit
             end
           end
         end
+        if keyed && allows?(s, "object") && (pairs = assignment_pairs(tok, compact?(s) ? 1 : 2))
+          return add_assignments({}, pairs, s, l)
+        end
         if keyed && compact?(s) && tok.include?(" ") && !tok.start_with?('"', "[", "{")
           return decode_simple_map(tok, s, l)
         end
@@ -850,6 +867,14 @@ module Tacit
       end
     end
 
+    def add_assignments(object, pairs, schema, line)
+      pairs.each do |key, token|
+        raise Error, "line #{line.no}: duplicate key #{key.inspect}" if object.key?(key)
+        object[key] = inline_value(token, prop_schema(schema, key), line)
+      end
+      object
+    end
+
     # lo = first non-blank line (may be a comment: content if this is a text block)
     def block_value(lo, hi, s, l)
       fc = first_content(lo, hi)
@@ -886,10 +911,15 @@ module Tacit
         end
         raise Error, "line #{l.no}: expected indent #{ind}, got #{l.indent}" unless l.indent == ind
         raise Error, "line #{l.no}: list item where an object was expected" if marker?(l.text)
-        key, tok = split_key(l)
-        raise Error, "line #{l.no}: duplicate key #{key.inspect}" if obj.key?(key)
         cend = block_end(i + 1, ind)
-        obj[key] = member_value(tok, i + 1, cend, prop_schema(s, key), l, keyed: true)
+        if (pairs = assignment_pairs(l.text, 2))
+          raise Error, "line #{l.no}: value and indented block" if cend > i + 1
+          add_assignments(obj, pairs, s, l)
+        else
+          key, tok = split_key(l)
+          raise Error, "line #{l.no}: duplicate key #{key.inspect}" if obj.key?(key)
+          obj[key] = member_value(tok, i + 1, cend, prop_schema(s, key), l, keyed: true)
+        end
         i = [cend, i + 1].max
       end
       obj
@@ -980,13 +1010,13 @@ module Tacit
           j = i - 1
           j -= 1 while j > lo && @lines[j].comment # comments don't separate items
           prev_blank = j >= lo && @lines[j].text.nil? && !@lines[j].comment
-          key = split_on_repeated_key ? split_key(l)[0] : nil
-          if start && (prev_blank || (key && seen[key]))
+          keys = split_on_repeated_key ? (assignment_pairs(l.text, 2)&.map(&:first) || [split_key(l)[0]]) : []
+          if start && (prev_blank || keys.any? { |key| seen[key] })
             out << [start, i]
             start = nil
             seen = {}
           end
-          seen[key] = true if key
+          keys.each { |key| seen[key] = true }
         elsif l.indent < ind
           raise Error, "line #{l.no}: expected indent #{ind}, got #{l.indent}"
         end
@@ -998,7 +1028,7 @@ module Tacit
 
     # ---- variant B
     def table_header?(l)
-      !l.text.start_with?('"') && l.text.match?(/\A\S+ {2,}\S/)
+      !l.text.start_with?('"') && l.text.match?(/\A\S+ {2,}\S/) && !assignment_pairs(l.text, 2)
     end
 
     def decode_table(lo, hi, ind, is)

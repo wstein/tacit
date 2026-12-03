@@ -2,7 +2,7 @@ import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, type Effective } from "./schema.js";
-import { canWrapList, compact, jsonContainer, literal, marker, simpleListSchema, simpleListWord, simpleMapKey, tableHeader, TacitError, validJson } from "./syntax.js";
+import { assignmentPairs, canWrapList, compact, jsonContainer, literal, marker, simpleListSchema, simpleListWord, simpleMapKey, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -32,7 +32,7 @@ export function displayWidth(text: string): number {
 
 function keyToken(key: string): string {
   return !key || /\s/.test(key) || control.test(key) || key.startsWith('"') || key.startsWith("#") ||
-    key === "-" || (key.length > 1 && key.endsWith(":")) ? JSON.stringify(key) : key;
+    key === "-" || assignmentPairs(key, 1) || (key.length > 1 && key.endsWith(":")) ? JSON.stringify(key) : key;
 }
 
 function blockString(text: string): string[] | undefined {
@@ -93,7 +93,8 @@ export class Encoder {
     if (typeof value === "string") {
       const quote = !allows(s, "string") || !value || value !== value.trim() || value.startsWith('"') ||
         marker(value) || control.test(value) || (cell && value.includes("  ")) ||
-        (first && value.startsWith("#")) || literal(value, s) || (jsonContainer(value) && container(s));
+        (first && value.startsWith("#")) || literal(value, s) || (jsonContainer(value) && container(s)) ||
+        (allows(s, "object") && assignmentPairs(value, 2));
       return quote ? JSON.stringify(value) : value;
     }
     const kind = value === null ? "null" : value instanceof JsonNumber
@@ -141,14 +142,16 @@ export class Encoder {
   }
 
   private simpleMap(value: Json, schema: Effective, annotate: boolean): string | undefined {
-    if (!this.options.inlineMaps || !compact(schema) || !(value instanceof Map) || !value.size) return;
+    if (!this.options.inlineMaps || !allows(schema, "object") || !(value instanceof Map) || !value.size) return;
+    const explicit = !compact(schema);
+    if (explicit && value.size < 2) return;
     const words: string[] = [];
     for (const [key, child] of value) {
       const property = this.resolver.property(schema, key);
-      if (!simpleMapKey(key) || !scalar(child) || this.notes(property, 0, annotate).length) return;
+      if (!simpleMapKey(key) || key.includes("=") || !scalar(child) || this.notes(property, 0, annotate).length) return;
       const token = this.token(child, property);
       if (!simpleListWord(token)) return;
-      words.push(key, token);
+      words.push(explicit ? key + "=" + token : key + " " + token);
     }
     return words.join(" ");
   }

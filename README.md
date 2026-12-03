@@ -22,8 +22,7 @@ as whole values can use an inline list, as in `required id name`. Both reference
 emit it with `--inline-lists`. Quote items with spaces or that would read as
 another type, as in `tags admin dev "on call"` and `mixed text 42 "42"`.
 
-Small objects with bare scalar values can also use an inline map when their
-schema allows objects and disallows strings:
+Small objects with bare scalar values can also use an inline map:
 
 ```text
 required id name
@@ -33,8 +32,16 @@ properties
 ```
 
 Both reference CLIs decode [the full example](examples/inline.schema.tacit) with the bundled lite meta-schema.
-Use `--inline-lists --inline-maps` to emit both forms.
-Use a block for nested values or values containing spaces.
+Use `--inline-lists --inline-maps` to emit both forms. When the schema also
+allows strings, explicit assignments distinguish a map from text:
+
+```text
+meta source=import version=3
+```
+
+The same assignments can go on an indented line beneath `meta`. With a
+schema that allows objects and disallows strings, `meta source import version 3`
+also works. Use a block for nested values or values containing spaces.
 
 Flat lists whose items disallow strings and containers can wrap across lines:
 

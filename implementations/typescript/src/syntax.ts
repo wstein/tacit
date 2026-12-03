@@ -9,7 +9,7 @@ export class TacitError extends Error {
 export const marker = (text: string) => text === "-" || text.startsWith("- ");
 export const compact = (s: Effective) => allows(s, "object") && !allows(s, "string");
 export const jsonContainer = (text: string) => text.startsWith("[") || text.startsWith("{");
-export const tableHeader = (text: string) => !text.startsWith('"') && /^\S+ {2,}\S/.test(text);
+export const tableHeader = (text: string) => !text.startsWith('"') && /^\S+ {2,}\S/.test(text) && !assignmentPairs(text, 2);
 export const literal = (text: string, s: Effective) =>
   (text === "null" && allows(s, "null")) ||
   ((text === "true" || text === "false") && allows(s, "boolean")) ||
@@ -49,6 +49,23 @@ export function simpleListTokens(text: string, line: number): string[] | undefin
 export const simpleMapKey = (text: string) =>
   simpleListWord(text) && !/[\p{White_Space}\uFEFF]/u.test(text) && !text.startsWith("#") &&
   text !== "-" && !(text.length > 1 && text.endsWith(":"));
+
+/** Recognize a complete sequence of bare key=value tokens. */
+export function assignmentPairs(text: string, minimum: number): [string, string][] | undefined {
+  if (!text.includes("=")) return;
+  const words = text.split(/ +/);
+  if (words.length < minimum) return;
+  const pairs: [string, string][] = [];
+  for (const word of words) {
+    const separator = word.indexOf("=");
+    if (separator <= 0) return;
+    const key = word.slice(0, separator);
+    const value = word.slice(separator + 1);
+    if (!simpleMapKey(key) || !simpleListWord(value)) return;
+    pairs.push([key, value]);
+  }
+  return pairs;
+}
 
 export function validJson(text: string): boolean {
   try { parseJson(text); return true; }

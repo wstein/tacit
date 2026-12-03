@@ -415,5 +415,80 @@
     "schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "mixed": {"type": "array", "items": {"type": ["string", "integer"]}}}},
     "input": "tags admin \"on call\n",
     "errorLine": 1
+  },
+  {
+    "name": "assignments let an untyped property use an inline map",
+    "schema": {"type": "object", "properties": {"meta": {}, "typed": {"type": "object", "properties": {"version": {"type": "integer"}}}, "label": {"type": "string"}}},
+    "options": {"inlineMaps": true},
+    "value": {"meta": {"source": "import", "version": 3}},
+    "text": "meta source=import version=3\n"
+  },
+  {
+    "name": "packed assignments on an indented object line",
+    "schema": {"type": "object", "properties": {"meta": {}, "typed": {"type": "object", "properties": {"version": {"type": "integer"}}}, "label": {"type": "string"}}},
+    "value": {"meta": {"source": "import", "version": 3}},
+    "text": "meta\n  source import\n  version 3\n",
+    "input": "meta\n  source=import version=3\n"
+  },
+  {
+    "name": "equals are optional when schema expects an object",
+    "schema": {"type": "object", "properties": {"meta": {}, "typed": {"type": "object", "properties": {"version": {"type": "integer"}}}, "label": {"type": "string"}}},
+    "options": {"inlineMaps": true},
+    "value": {"typed": {"source": "import", "version": 3}},
+    "text": "typed source import version 3\n",
+    "input": "typed source=import version=3\n"
+  },
+  {
+    "name": "single explicit pair for a typed map",
+    "schema": {"type": "object", "properties": {"meta": {}, "typed": {"type": "object", "properties": {"version": {"type": "integer"}}}, "label": {"type": "string"}}},
+    "options": {"inlineMaps": true},
+    "value": {"typed": {"version": 3}},
+    "text": "typed version 3\n",
+    "input": "typed version=3\n"
+  },
+  {
+    "name": "preserves ordinary strings and equals signs in values",
+    "schema": {"type": "object", "properties": {"meta": {}, "typed": {"type": "object", "properties": {"version": {"type": "integer"}}}, "label": {"type": "string"}}},
+    "options": {"inlineMaps": true},
+    "value": {"meta": {"url": "https://example.test/?x=1", "version": 3}, "label": "source=import version=3"},
+    "text": "meta url=https://example.test/?x=1 version=3\nlabel source=import version=3\n"
+  },
+  {
+    "name": "assignment-looking string stays a string when quoted",
+    "schema": {"type": "object", "properties": {"meta": {}, "typed": {"type": "object", "properties": {"version": {"type": "integer"}}}, "label": {"type": "string"}}},
+    "value": {"meta": "source=import version=3"},
+    "text": "meta \"source=import version=3\"\n"
+  },
+  {
+    "name": "assignment-looking object key survives encoding",
+    "schema": {"type": "object", "properties": {"meta": {}, "typed": {"type": "object", "properties": {"version": {"type": "integer"}}}, "label": {"type": "string"}}},
+    "options": {"inlineMaps": true},
+    "value": {"meta": {"source=import": "version=3", "item": 2}},
+    "text": "meta\n  \"source=import\" version=3\n  item 2\n"
+  },
+  {
+    "name": "one bare equals word stays a string under an untyped schema",
+    "schema": {"type": "object", "properties": {"meta": {}, "typed": {"type": "object", "properties": {"version": {"type": "integer"}}}, "label": {"type": "string"}}},
+    "value": {"meta": "source=import"},
+    "text": "meta source=import\n"
+  },
+  {
+    "name": "duplicate keys in packed assignments are errors",
+    "schema": {"type": "object", "properties": {"meta": {}, "typed": {"type": "object", "properties": {"version": {"type": "integer"}}}, "label": {"type": "string"}}},
+    "input": "meta\n  version=1 version=2\n",
+    "errorLine": 2
+  },
+  {
+    "name": "packed assignments cannot also have a child block",
+    "schema": {"type": "object", "properties": {"meta": {}, "typed": {"type": "object", "properties": {"version": {"type": "integer"}}}, "label": {"type": "string"}}},
+    "input": "meta\n  source=import version=3\n    other 4\n",
+    "errorLine": 2
+  },
+  {
+    "name": "packed assignments in an array of objects group on repeated keys",
+    "schema": {"type": "array", "items": {"type": "object"}},
+    "value": [{"source": "import", "version": 3}, {"source": "manual", "version": 4}],
+    "text": "source import\nversion 3\n\nsource manual\nversion 4\n",
+    "input": "source=import  version=3\nsource=manual version=4\n"
   }
 ]

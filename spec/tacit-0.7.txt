@@ -12,6 +12,7 @@ Symbol      Meaning               When used
 "- "        List marker           When an array would otherwise look like an object. Optional elsewhere (Section 5)
 #           Comment line          Comments and annotations only
 […] {…}     Inline JSON           An escape hatch for rare cases
+=           Map assignment        Explicit key=value pairs on a single line (Section 5.6)
 
 There are also two words: null, where the schema allows it, and the $schema header. A single space separates a key from its value, optionally preceded by a colon. Two or more spaces separate cells.
 
@@ -102,7 +103,7 @@ Block under E, based on the first non-blank line L:
 
 With neither a value nor a block (a bare key), use the first allowed value from {}, [], "" in that order. If none is allowed, report an error.
 
-Object: key lines at the same indentation in document order. Duplicate keys and marker lines are errors. A key line can have an inline value or a child block, but cannot have both.
+Object: key lines or packed assignment lines at the same indentation in document order (Section 5.6). Duplicate keys and marker lines are errors. A key line can have an inline value or a child block, but cannot have both.
 
 Text block: remove the indentation of the first line from each line in the block and join the lines with LF. Blank lines become empty lines, and deeper indentation is preserved. Lines beginning with # at the block's indentation or deeper are literal text. Less indented # lines remain comments. A # line at the end of a text block is always a comment.
 
@@ -196,28 +197,49 @@ They MUST quote an item if its bare form has spaces, starts with [ or {, or
 would otherwise be read differently. Use the normal array rules when the
 option is disabled or any item is ineligible.
 
-5.6 Inline simple maps
+5.6 Inline simple maps and explicit assignments
 
-A value on a key line may consist of alternating keys and scalar tokens
-separated by ASCII spaces, when its effective schema allows object and
-disallows string. Other allowed scalar types keep their existing forms.
-Decode each token under the property schema of the preceding key. Preserve
-key order.
+An inline map can use either alternating bare keys and scalar tokens
+separated by ASCII spaces, or a space-separated sequence of key=value
+assignments. Decode each value under the property schema of its key.
+Preserve key order and reject duplicate keys.
 
 properties
   id type integer minimum 1
   name type string maxLength 80
 
-An inline map has at least one pair. Its keys must be writable without
-quoting and may not start with [ or {. Its values must each satisfy the bare
-token rules of Section 5.5. A line with an incomplete pair, a duplicate key,
-an invalid token or an accompanying child block is an error. Inline JSON
-and standalone quoted values retain their existing meanings. The shorthand
-applies only to values after keys, outside table and row cells.
+The space-separated form is available when the effective schema allows
+object and disallows string. The assignment form is available whenever
+object is allowed. Where string is also allowed, including an untyped
+schema, at least two assignments are required to distinguish the map from
+a single string such as source=import. Where string is disallowed, a single
+assignment is enough.
 
-Encoders MAY offer an option to emit this form for eligible objects. Use
-the ordinary block form for objects that contain nested values, require
-quoting, or have child annotations to emit.
+meta source=import version=3
+
+An object block can also contain a line of two or more assignments:
+
+meta
+  source=import version=3
+
+An assignment uses the first = as its separator. Its key and value must be
+non-empty and separated by no whitespace around the =. Keys must be writable
+without quoting and cannot start with [ or {. Values must satisfy the bare
+token rules of Section 5.5. A line qualifies as explicit assignments only
+when every token is an assignment. A packed object line cannot have a child
+block. In an array of objects a packed assignment line is a group line,
+even with multiple spaces between assignments.
+
+Standalone quoted values and inline JSON retain their existing meanings.
+Quote a data key that itself looks like a bare assignment, or a string value
+that would otherwise be read as a sequence of assignments in its schema.
+
+An inline map in either form cannot have a child block. The shorthand
+applies outside table and row cells. Encoders MAY offer an option to emit
+inline maps. The reference encoders prefer spaces where the schema rules out
+strings and use explicit assignments for eligible maps under ambiguous
+schemas. Use the ordinary block form for maps with nested values, tokens
+requiring quoting, or child annotations to emit.
 
 5.7 Wrapped simple lists
 

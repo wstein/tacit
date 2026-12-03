@@ -43,6 +43,4 @@ labels
   de Hallo
   "pt br" Olá
 mixed text 42 "42"
-meta
-  source import
-  version 3
+meta source=import version=3

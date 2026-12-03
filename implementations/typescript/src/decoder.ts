@@ -1,7 +1,7 @@
 import { type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, type Effective } from "./schema.js";
 import {
-  canWrapList, compact, empty, headerLine, inline, jsonContainer, literal, marker, readHeader,
+  assignmentPairs, canWrapList, compact, empty, headerLine, inline, jsonContainer, literal, marker, readHeader,
   scan, simpleListSchema, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
 } from "./syntax.js";
 
@@ -76,6 +76,14 @@ export class Decoder {
           }
         }
       }
+      if (keyed && allows(s, "object")) {
+        const pairs = assignmentPairs(token, compact(s) ? 1 : 2);
+        if (pairs) {
+          const result: JsonObject = new Map();
+          this.assign(result, pairs, s, line);
+          return result;
+        }
+      }
       if (keyed && compact(s) && token.includes(" ") && !token.startsWith('"') && !jsonContainer(token)) {
         return this.simpleMap(token, s, line.number);
       }
@@ -97,6 +105,13 @@ export class Decoder {
       result.set(key, inline(token, this.resolver.property(schema, key), line));
     }
     return result;
+  }
+
+  private assign(result: JsonObject, pairs: [string, string][], schema: Effective, line: Line): void {
+    for (const [key, token] of pairs) {
+      if (result.has(key)) throw new TacitError(`duplicate key ${JSON.stringify(key)}`, line.number);
+      result.set(key, this.at(key, line, () => inline(token, this.resolver.property(schema, key), line.number)));
+    }
   }
 
   private block(start: number, end: number, s: Effective, parent: Line): Json {
@@ -126,11 +141,17 @@ export class Decoder {
       if (!line.text) continue;
       this.requireIndent(line, indent);
       if (marker(line.text)) throw new TacitError("list item in object", line.number);
-      const [key, token] = splitKey(line);
-      if (result.has(key)) throw new TacitError(`duplicate key ${JSON.stringify(key)}`, line.number);
       const next = this.blockEnd(index, end, indent);
-      result.set(key, this.at(key, line, () =>
-        this.member(token, index, next, this.resolver.property(s, key), line, true)));
+      const pairs = assignmentPairs(line.text, 2);
+      if (pairs) {
+        if (next > index) throw new TacitError("value and indented block", line.number);
+        this.assign(result, pairs, s, line);
+      } else {
+        const [key, token] = splitKey(line);
+        if (result.has(key)) throw new TacitError(`duplicate key ${JSON.stringify(key)}`, line.number);
+        result.set(key, this.at(key, line, () =>
+          this.member(token, index, next, this.resolver.property(s, key), line, true)));
+      }
       index = next;
     }
     return result;
@@ -204,16 +225,16 @@ export class Decoder {
       if (!line.text || line.indent > indent) continue;
       this.requireIndent(line, indent);
       if (marker(line.text)) throw new TacitError("marker in an unmarked array", line.number);
-      const [key] = splitKey(line);
+      const keys = assignmentPairs(line.text, 2)?.map(([key]) => key) ?? [splitKey(line)[0]];
       let previous = index - 1;
       while (previous >= group && this.lines[previous].comment) previous--;
       const blank = previous >= group && !this.lines[previous].text;
-      if (index > group && (blank || seen.has(key))) {
+      if (index > group && (blank || keys.some(key => seen.has(key)))) {
         result.push(this.at(result.length, this.lines[group], () => this.object(group, index, indent, item)));
         group = index;
         seen = new Set();
       }
-      seen.add(key);
+      for (const key of keys) seen.add(key);
     }
     result.push(this.at(result.length, this.lines[group], () => this.object(group, end, indent, item)));
     return result;
