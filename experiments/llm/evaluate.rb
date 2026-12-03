@@ -1,4 +1,4 @@
-require_relative "../lib/tacit"
+require_relative "../../implementations/ruby/lib/tacit"
 C = File.join(__dir__, "cases"); T = File.join(__dir__, "reference")
 def diffs(a, b, path = "$", out = [])
   if a.is_a?(Hash) && b.is_a?(Hash)
