@@ -1,164 +1,92 @@
 $schema https://json-schema.org/draft/2020-12/schema
 x-tacit-format
   profile compact
-  defaults
-    assignmentSeparator auto
-    keyColon omit
-    emptyCollections explicit
-  paths
-    /bio block
-    /orders nested-table
-    /points table
-    /matrix rows
+  defaults assignmentSeparator=auto keyColon=omit emptyCollections=explicit
+  paths /bio=block /orders=nested-table /points=table /matrix=rows
 type object
 properties
-  name
-    type string
-  age
-    type integer
-  score
-    type number
-  active
-    type boolean
+  name type=string
+  age type=integer
+  score type=number
+  active type=boolean
   nick
-    type
-      string
-      null
-  bio
-    type string
-  zip
-    type string
-  tags
-    type array
-    items
-      type string
-  address
-    type object
-    x-tacit-positional
-      - zip
-      - city
+    type ["string","null"]
+  bio type=string
+  zip type=string
+  tags type=array
+    items type=string
+  address type=object
+    x-tacit-positional ["zip","city"]
     properties
-      city
-        type string
-      zip
-        type string
-      geo
-        type object
-        x-tacit-positional
-          - lat
-          - lon
+      city type=string
+      zip type=string
+      geo type=object
+        x-tacit-positional ["lat","lon"]
         properties
-          lat
-            type number
-          lon
-            type number
-  orders
-    type array
-    items
-      type object
+          lat type=number
+          lon type=number
+  orders type=array
+    items type=object
       properties
-        id
-          type integer
-        total
-          type number
+        id type=integer
+        total type=number
         note
-          type
-            string
-            null
-        items
-          type array
-          items
-            $ref #/$defs/line
-  points
-    type array
+          type ["string","null"]
+        items type=array
+          items $ref=#/$defs/line
+  points type=array
+    items $ref=#/$defs/line
+  matrix type=array
+    items type=array
+      items type=integer
+  labels type=object
+    additionalProperties type=string
+  mixed type=array
     items
-      $ref #/$defs/line
-  matrix
-    type array
-    items
-      type array
-      items
-        type integer
-  labels
-    type object
-    additionalProperties
-      type string
-  mixed
-    type array
-    items
-      type
-        string
-        integer
-  meta
+      type ["string","integer"]
+  meta {}
   flag
-    type
-      object
-      boolean
+    type ["object","boolean"]
     properties
-      x
-        type integer
+      x type=integer
   kind
-    type
-      string
-      array
-    items
-      type string
-  grid
-    type array
-    items
-      type array
-      items
-        $ref #/$defs/line
-  deep
-    type array
-    items
-      type array
-      items
-        type array
-        items
-          type integer
+    type ["string","array"]
+    items type=string
+  grid type=array
+    items type=array
+      items $ref=#/$defs/line
+  deep type=array
+    items type=array
+      items type=array
+        items type=integer
   anyList
+    items {}
+  nums type=array
     items
-  nums
-    type array
-    items
-      type
-        integer
-        null
+      type ["integer","null"]
   text
-    type
-      string
-      null
+    type ["string","null"]
   contact
     allOf
       - $ref #/$defs/line
       - $ref #/$defs/named
       - properties
-          qty
-            minimum 0
+          qty minimum=0
   either
     anyOf
       - type string
       - type array
-        items
-          type integer
+        items type=integer
   choice
     oneOf
       - $ref #/$defs/line
       - type boolean
-      - enum
-          x
-          y
+      - enum ["x","y"]
 $defs
-  line
-    type object
+  line type=object
     properties
-      sku
-        type string
-      qty
-        type integer
-  named
-    type object
+      sku type=string
+      qty type=integer
+  named type=object
     properties
-      label
-        type string
+      label type=string
