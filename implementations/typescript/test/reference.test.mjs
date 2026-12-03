@@ -81,9 +81,12 @@ test("compact JSON Schema syntax is scoped to annotated meta-schema positions", 
   const expected = '{"properties":{"name":{"type":"string"},"nick":{"type":["string","null"]},"tags":{"type":"array","items":{"type":"string"}}}}';
   const data = decode(input, meta);
   assert.equal(stringifyJson(data), expected);
-  const compact = input.replace('  nick\n    type', '  nick type');
+  const compact = input.replace('  nick\n    type', '  nick');
   assert.equal(encode(data, meta, { compact: true }), compact);
   assert.equal(stringifyJson(decode(compact, meta)), expected);
+  assert.equal(stringifyJson(decode(compact.replace('nick ', 'nick: '), meta)), expected);
+  const positional = 'properties\n  address object\n    x-tacit-positional zip city\n';
+  assert.equal(encode(decode(positional, meta), meta, { compact: true }), positional);
   assert.equal(stringifyJson(decode("properties\n  kind type string array\n    items string\n", meta)),
     '{"properties":{"kind":{"type":["string","array"],"items":{"type":"string"}}}}');
   assert.throws(() => decode("properties\n  name string\n    type boolean\n", meta), /duplicate key/);

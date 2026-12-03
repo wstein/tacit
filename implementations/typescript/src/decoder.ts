@@ -86,9 +86,9 @@ export class Decoder {
         const prefix = token.split(" ", 1)[0];
         let pairs = assignmentPairs(token, compact(s) ? 1 : 2);
         let map: JsonObject | undefined;
-        if (s.schemaSyntax === "subschema") {
+        if (!pairs && s.schemaSyntax === "subschema") {
           const type = schemaTypeName(token) ? token
-            : prefix === "type" ? this.schemaTypeList(token.slice(5).trimStart(), line) : undefined;
+            : this.schemaTypeList(prefix === "type" ? token.slice(5).trimStart() : token, line);
           if (type !== undefined) map = new Map([["type", this.at("type", line, () => type)]]);
         }
         if (!map && !pairs && !jsonContainer(token) && !(token.startsWith('"') && validJson(token))) {

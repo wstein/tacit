@@ -421,8 +421,8 @@ A *.schema.tacit file is a JSON Schema written in Tacit. Read it with a meta-sch
 
 The lite meta-schema enables two shortcuts through the x-tacit-schema-syntax annotation. Other meta-schemas may opt in by annotating the equivalent schema nodes.
 
-• With the "subschema" annotation, a keyed subschema can begin with a bare JSON Schema type name. "name string" expands to a subschema whose first keyword is "type": "string". Indented keywords extend that subschema. An indented "type" is a duplicate key. A keyed subschema can also carry a type list on its first line, as in 'nick type string "null"'. Any other schema keywords go on indented lines below it.
-• With the "type" annotation, two or more space-separated JSON Schema type names form an array of strings. Bare and JSON-quoted names are allowed. The compact encoder writes type "null" as a quoted token inside this list, as in 'type string "null"'. A single type still produces a string. JSON arrays and block forms remain available.
+• With the "subschema" annotation, a keyed subschema can begin with a bare JSON Schema type name. "name string" expands to a subschema whose first keyword is "type": "string". Indented keywords extend that subschema. An indented "type" is a duplicate key. A keyed subschema can also carry a type list on its first line, as in 'nick: string "null"'. The colon is optional. The spelled-out header 'nick type string "null"' also works. Any other schema keywords go on indented lines below it.
+• With the "type" annotation, two or more space-separated JSON Schema type names form an array of strings. Bare and JSON-quoted names are allowed. The compact encoder writes type "null" as a quoted token inside this list, as in 'type string "null"'. A single type still produces a string. JSON arrays and block forms remain available. The lite meta-schema declares x-tacit-positional as an array of strings, so it also accepts the inline list form, such as "x-tacit-positional zip city".
 
 Example schema (using an inline list for required and inline maps for id and total):
 

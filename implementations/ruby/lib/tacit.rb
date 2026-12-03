@@ -620,7 +620,7 @@ module Tacit
             if v.is_a?(Hash) && v.keys.first == "type"
               type = v["type"]
               words = schema_type_words(type) unless @layouts&.[](type) == "block"
-              suffix = ALL_TYPES.include?(type) ? type : ("type #{words}" if words)
+              suffix = ALL_TYPES.include?(type) ? type : words
               if suffix
                 flush.call
                 output.concat(note) << "#{head} #{suffix}"
@@ -1018,11 +1018,11 @@ module Tacit
         end
         if keyed && allows?(s, "object")
           pairs = assignment_pairs(tok, compact?(s) ? 1 : 2)
-          if s["x-tacit-schema-syntax"] == "subschema"
+          if !pairs && s["x-tacit-schema-syntax"] == "subschema"
             type = if ALL_TYPES.include?(tok)
                      tok
-                   elsif tok.start_with?("type ")
-                     schema_type_list(tok[5..].lstrip, l)
+                   else
+                     schema_type_list(tok.delete_prefix("type ").lstrip, l)
                    end
             map = { "type" => type } if type
           end

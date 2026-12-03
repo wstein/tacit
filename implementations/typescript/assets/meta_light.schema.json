@@ -43,6 +43,7 @@
         "prefixItems": { "$ref": "#/$defs/schemaArray" },
 
         "type": { "x-tacit-schema-syntax": "type", "type": ["string", "array"], "items": { "type": ["string", "object"] } },
+        "x-tacit-positional": { "type": "array", "items": { "type": "string" } },
         "enum": { "type": "array" },
         "examples": { "type": "array" },
         "required": { "type": ["array", "boolean"], "items": { "type": "string" } },

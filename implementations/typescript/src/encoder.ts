@@ -168,7 +168,7 @@ export class Encoder {
           const type = child.get("type")!;
           const words = Array.isArray(type) && (this.layout(type) === "block" || this.constraints.commentBoundaries?.has(type))
             ? undefined : schemaTypeWords(type);
-          const suffix = schemaTypeName(type) ? type : words && "type " + words;
+          const suffix = schemaTypeName(type) ? type : words;
           if (suffix && this.fits(head + " " + suffix)) {
             flush();
             output.push(...this.notes(property, indent, annotate), head + " " + suffix,
