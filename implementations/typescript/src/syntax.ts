@@ -127,6 +127,8 @@ export function empty(s: Effective, line: number): Json {
 
 export interface Line {
   number: number;
+  start: number;
+  end: number;
   indent: number;
   raw: string;
   text: string;
@@ -134,13 +136,17 @@ export interface Line {
 }
 
 export function scan(source: string): Line[] {
+  let start = 0;
   return source.split("\n").map((raw, index) => {
+    const end = start + raw.length;
+    const offset = start;
+    start = end + 1;
     if (/^ *\t/.test(raw)) throw new TacitError("tab in indentation", index + 1);
     raw = raw.replace(/[ \t\r]+$/, "");
     const indent = /^ */.exec(raw)![0].length;
     const body = raw.slice(indent);
     const comment = body.startsWith("#");
-    return { number: index + 1, indent, raw, text: comment ? "" : body, comment };
+    return { number: index + 1, start: offset, end, indent, raw, text: comment ? "" : body, comment };
   });
 }
 

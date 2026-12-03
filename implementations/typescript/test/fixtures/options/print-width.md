@@ -5,9 +5,7 @@
   "options": {
     "tacitInlineLists": true,
     "printWidth": 12
-  },
-  "status": "todo",
-  "reason": "The current Prettier adapter expects tacitListWidth to wrap flat arrays."
+  }
 }
 ---
 

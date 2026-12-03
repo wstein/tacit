@@ -132,8 +132,8 @@ uses the encoder's default block layout.
 ## Prettier integration
 
 The TypeScript reference includes a Prettier 3 plugin for `.tacit` files.
-It preserves comments, uses the document's schema, and supports the same
-table and inline layouts. See the [formatting specification](docs/formatting.md)
+It preserves comments, uses the document's schema, and uses `printWidth`
+to choose layouts for eligible lists, maps, and tables. See the [formatting specification](docs/formatting.md)
 for layout rules and the native printer design, and the
 [Markdown fixtures](docs/fixtures.md) for before-and-after cases tested by
 `npm test`. [Build and configure the plugin](implementations/typescript/README.md#prettier-plugin).

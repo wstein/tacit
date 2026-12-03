@@ -1,11 +1,30 @@
 import { resolve } from "node:path";
-import type { Plugin } from "prettier";
-import { format, schemaReference } from "./index.js";
+import { doc, type Plugin } from "prettier";
+import { Decoder, type DocumentLayout } from "./decoder.js";
+import { Encoder, type EncodeOptions } from "./encoder.js";
+import { commentBoundaries, restoreComments } from "./format-comments.js";
+import { schemaReference, type Json } from "./index.js";
+import { Resolver } from "./schema.js";
 import { loadReference, loadRegistry, loadSchema, metaLight } from "./schema-files.js";
 
 interface Document {
-  end: number;
-  output: string;
+  source: string;
+  value: Json;
+  layout: DocumentLayout;
+  resolver: Resolver;
+  schemaRef?: string;
+}
+
+function encodeOptions(flags: TacitPrettierOptions, width: number, ref?: string): EncodeOptions {
+  return {
+    tables: flags.tacitTables,
+    compact: flags.tacitCompact,
+    markers: flags.tacitMarkers,
+    inlineLists: flags.tacitInlineLists,
+    inlineMaps: flags.tacitInlineMaps,
+    listWidth: flags.tacitListWidth ?? (flags.tacitInlineLists || flags.tacitCompact ? width : undefined),
+    schemaRef: ref,
+  };
 }
 
 export interface TacitPrettierOptions {
@@ -39,7 +58,7 @@ const plugin: Plugin<Document> = {
     tacit: {
       astFormat: "tacit-document",
       locStart: () => 0,
-      locEnd: node => node.end,
+      locEnd: node => node.source.length,
       parse(text, options) {
         const flags = options as typeof options & TacitPrettierOptions;
         const settings = { draft: flags.tacitDraft, registry: flags.tacitRegistry ? loadRegistry(flags.tacitRegistry) : [] };
@@ -53,22 +72,25 @@ const plugin: Plugin<Document> = {
         if (schema === undefined) {
           throw new Error("Tacit requires a $schema header or the tacitSchema option.");
         }
-        const output = format(text, schema, {
-          ...settings,
-          tables: flags.tacitTables,
-          compact: flags.tacitCompact,
-          markers: flags.tacitMarkers,
-          inlineLists: flags.tacitInlineLists,
-          inlineMaps: flags.tacitInlineMaps,
-          listWidth: flags.tacitListWidth,
-          preserveComments: true,
-        });
-        return { end: text.length, output };
+        const resolver = new Resolver(schema, settings.registry, settings.draft);
+        const decoder = new Decoder(text, resolver, true);
+        return { source: text, value: decoder.decode(), layout: decoder.layout!, resolver, schemaRef: ref };
       },
     },
   },
   printers: {
-    "tacit-document": { print: path => path.node.output },
+    "tacit-document": {
+      print(path, options) {
+        const { source, value, layout, resolver, schemaRef } = path.node;
+        const settings = encodeOptions(options as typeof options & TacitPrettierOptions, options.printWidth, schemaRef);
+        const encoded = new Encoder(resolver, settings, {
+          commentBoundaries: commentBoundaries(value, layout),
+          printWidth: options.printWidth,
+        }).encode(value);
+        const output = layout.comments.size ? restoreComments(source, encoded, value, layout, resolver) : encoded;
+        return doc.builders.join(doc.builders.literalline, output.split("\n"));
+      },
+    },
   },
 };
 

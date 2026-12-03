@@ -15,6 +15,11 @@ export interface EncodeOptions {
   schemaRef?: string;
 }
 
+export interface LayoutConstraints {
+  commentBoundaries?: WeakMap<JsonObject | Json[], Set<string>>;
+  printWidth?: number;
+}
+
 type Form = { inline: string } | { block: string[] };
 const pad = (indent: number) => " ".repeat(indent);
 const scalar = (value: Json) => !(value instanceof Map || Array.isArray(value));
@@ -45,7 +50,11 @@ function blockString(text: string): string[] | undefined {
 }
 
 export class Encoder {
-  constructor(private readonly resolver: Resolver, private readonly options: EncodeOptions) {
+  constructor(
+    private readonly resolver: Resolver,
+    private readonly options: EncodeOptions,
+    private readonly constraints: LayoutConstraints = {},
+  ) {
     const width = options.listWidth;
     if (width !== undefined && (!Number.isSafeInteger(width) || width < 1)) {
       throw new TacitError("list width must be a positive integer");
@@ -116,10 +125,12 @@ export class Encoder {
   private object(data: JsonObject, schema: Effective, indent: number, annotate: boolean, pack = false): string[] {
     const output: string[] = [];
     let pending: { assignment: string; ordinary: string }[] = [];
+    let pendingWidth = indent;
     const flush = () => {
       if (pending.length === 1) output.push(pending[0].ordinary);
       if (pending.length > 1) output.push(pad(indent) + pending.map(pair => pair.assignment).join(" "));
       pending = [];
+      pendingWidth = indent;
     };
     for (const [index, [key, child]] of [...data].entries()) {
       const property = this.resolver.property(schema, key);
@@ -127,7 +138,7 @@ export class Encoder {
       if ((indent === 0 && key === "$schema" && !this.resolver.schemaKeyIsData()) ||
           (index === 0 && (literal(token, schema) || jsonContainer(token)))) token = JSON.stringify(key);
       const head = pad(indent) + token;
-      const compactValue = this.simpleList(child, property, head) ?? this.simpleMap(child, property, annotate);
+      const compactValue = this.simpleList(child, property, head) ?? this.simpleMap(child, property, annotate, head);
       const form = compactValue === undefined
         ? this.value(child, property, indent + 2, annotate)
         : { inline: compactValue };
@@ -138,8 +149,16 @@ export class Encoder {
         !notes.length && bareAssignmentKey(key) && !(indent === 0 && key === "$schema");
       const assignment = canPack ? this.mapToken(child, property)
         : undefined;
-      if (assignment !== undefined) pending.push({ assignment: key + "=" + assignment, ordinary: lines[0] });
-      else {
+      if (assignment !== undefined && !this.constraints.commentBoundaries?.get(data)?.has(key)) {
+        const pair = key + "=" + assignment;
+        const width = this.constraints.printWidth;
+        if (width !== undefined) {
+          const pairWidth = displayWidth(pair);
+          if (pending.length && pendingWidth + 1 + pairWidth > width) flush();
+          pendingWidth += pairWidth + (pending.length ? 1 : 0);
+        }
+        pending.push({ assignment: pair, ordinary: lines[0] });
+      } else {
         flush();
         output.push(...notes, ...lines);
       }
@@ -151,16 +170,21 @@ export class Encoder {
   private objectMemberLines(head: string, block: string[], indent: number): string[] {
     if (this.options.compact && block.length > 1) {
       const first = block[0].slice(indent + 2);
-      if (assignmentPairs(first, 2)) return [head + " " + first, ...block.slice(1)];
+      if (assignmentPairs(first, 2) && this.fits(head + " " + first)) return [head + " " + first, ...block.slice(1)];
     }
     return [head, ...block];
+  }
+
+  private fits(line: string): boolean {
+    const width = this.constraints.printWidth;
+    return width === undefined || displayWidth(line) <= width;
   }
 
   private simpleList(value: Json, schema: Effective, head: string): string | undefined {
     if (!(this.options.inlineLists || this.options.compact) || !simpleListSchema(schema) || !Array.isArray(value) ||
         !value.length || !value.every(scalar)) return;
     const item = this.resolver.item(schema);
-    if (container(item)) return;
+    if (container(item) || this.constraints.commentBoundaries?.has(value)) return;
     const words = value.map(child => {
       const token = this.token(child, item);
       return typeof child === "string" && !simpleListWord(token) ? stringifyJson(child) : token;
@@ -170,8 +194,9 @@ export class Encoder {
     if ((words.length > 1 || !text.startsWith('"')) && !literal(text, schema)) return text;
   }
 
-  private simpleMap(value: Json, schema: Effective, annotate: boolean): string | undefined {
+  private simpleMap(value: Json, schema: Effective, annotate: boolean, head: string): string | undefined {
     if (!(this.options.inlineMaps || this.options.compact) || !allows(schema, "object") || !(value instanceof Map) || !value.size) return;
+    if (this.constraints.commentBoundaries?.has(value)) return;
     const explicit = this.options.compact || !compact(schema) || [...value.keys()].some(key => !bareAssignmentKey(key));
     if (!compact(schema) && value.size < 2) return;
     const words: string[] = [];
@@ -183,7 +208,8 @@ export class Encoder {
       const name = bareAssignmentKey(key) ? key : stringifyJson(key);
       words.push(explicit ? name + "=" + token : name + " " + token);
     }
-    return words.join(" ");
+    const text = words.join(" ");
+    if (this.fits(head + " " + text)) return text;
   }
 
   private mapToken(value: Json, schema: Effective): string | undefined {
@@ -196,12 +222,17 @@ export class Encoder {
     const item = this.resolver.item(schema);
     if (!allows(schema, "object")) {
       if (only(item, "object") && data.every((value): value is JsonObject => value instanceof Map && value.size > 0)) {
-        if (this.options.tables && this.tableable(data, item, indent)) return this.table(data, item, indent, annotate);
+        if (this.options.tables && this.tableable(data, item, indent) &&
+            !data.some(row => this.constraints.commentBoundaries?.has(row))) {
+          const table = this.table(data, item, indent, annotate);
+          if (table.every(line => this.fits(line))) return table;
+        }
         if (this.options.markers) return this.markedItems(data, item, indent, annotate);
         const groups = data.map((value, index) => {
           const lines = this.object(value, item, indent, annotate && index === 0, true);
           if (!this.options.compact || lines.length < 2 || !assignmentPairs(lines[0].slice(indent), 2)) return lines;
-          return [lines[0], ...lines.slice(1).map(line => line ? "  " + line : line)];
+          const continuation = lines.slice(1).map(line => line ? "  " + line : line);
+          return continuation.every(line => this.fits(line)) ? [lines[0], ...continuation] : lines;
         });
         const first = groups[0].find(line => !line.trimStart().startsWith("#"))!;
         if (!tableHeader(first.slice(indent))) return groups.flatMap((lines, index) => index ? ["", ...lines] : lines);
@@ -213,7 +244,7 @@ export class Encoder {
       } else if (!only(item, "object") && data.every(scalar)) {
         const words = data.map(value => this.token(value, item, false, true));
         if (this.options.listWidth !== undefined && canWrapList(item) && words.every(simpleListWord)) {
-          return this.wrappedList(words, indent, this.options.listWidth);
+          return this.wrappedList(words, indent, this.options.listWidth, this.constraints.commentBoundaries?.get(data));
         }
         return words.map(word => pad(indent) + word);
       }
@@ -267,13 +298,13 @@ export class Encoder {
     return [...annotations, ...this.rows([keys, ...rows], indent)];
   }
 
-  private wrappedList(words: string[], indent: number, width: number): string[] {
+  private wrappedList(words: string[], indent: number, width: number, boundaries?: Set<string>): string[] {
     const lines: string[] = [];
     let line = "";
     let used = indent;
-    for (const word of words) {
+    for (const [index, word] of words.entries()) {
       const size = displayWidth(word);
-      if (line && used + 1 + size > width) {
+      if (line && (used + 1 + size > width || boundaries?.has(String(index)))) {
         lines.push(pad(indent) + line);
         line = "";
         used = indent;

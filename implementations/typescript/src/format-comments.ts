@@ -1,5 +1,5 @@
 import { Decoder, type DocumentLayout } from "./decoder.js";
-import { stringifyJson, type Json } from "./json.js";
+import { stringifyJson, type Json, type JsonObject } from "./json.js";
 import type { Resolver } from "./schema.js";
 import { TacitError, type Line } from "./syntax.js";
 
@@ -15,6 +15,37 @@ function nearestAnchor(path: string, layout: DocumentLayout): Line | undefined {
   }
 }
 
+/** Attach a structural comment to the next value path in source order. */
+function* commentAttachments(layout: DocumentLayout) {
+  const anchors = [...layout.anchors].sort((a, b) => a[1].start - b[1].start);
+  let cursor = 0;
+  for (const comment of layout.comments.values()) {
+    while (cursor < anchors.length && anchors[cursor][1].start <= comment.start) cursor++;
+    yield { comment, path: anchors[cursor]?.[0] };
+  }
+}
+
+/** A comment before a property is a boundary that compact layouts must retain. */
+export function commentBoundaries(value: Json, layout: DocumentLayout): WeakMap<JsonObject | Json[], Set<string>> {
+  const boundaries = new WeakMap<JsonObject | Json[], Set<string>>();
+  for (const { path } of commentAttachments(layout)) {
+    if (!path?.startsWith("/")) continue;
+    const segments = path.slice(1).split("/").map(key => key.replace(/~1/g, "/").replace(/~0/g, "~"));
+    const key = segments.pop()!;
+    let parent: Json | undefined = value;
+    for (const segment of segments) {
+      parent = parent instanceof Map ? parent.get(segment)
+        : Array.isArray(parent) ? parent[Number(segment)] : undefined;
+    }
+    if ((parent instanceof Map && parent.has(key)) || (Array.isArray(parent) && Number(key) < parent.length)) {
+      const keys = boundaries.get(parent) ?? new Set<string>();
+      keys.add(key);
+      boundaries.set(parent, keys);
+    }
+  }
+  return boundaries;
+}
+
 /** Reattach each comment before the next value, or at EOF if there is none. */
 export function restoreComments(
   original: string, output: string, value: Json, source: DocumentLayout, resolver: Resolver,
@@ -26,15 +57,11 @@ export function restoreComments(
     throw error;
   }
 
-  const anchors = [...source.anchors].sort((a, b) => a[1].number - b[1].number);
   const lines = output === "\n" ? [] : output.slice(0, -1).split("\n");
   const insertions = new Map<number, string[]>();
-  let cursor = 0;
   let previousOffset = -1;
-  for (const comment of source.comments.values()) {
-    while (cursor < anchors.length && anchors[cursor][1].number <= comment.number) cursor++;
-    const next = anchors[cursor];
-    const anchor = next && nearestAnchor(next[0], target.layout!);
+  for (const { comment, path } of commentAttachments(source)) {
+    const anchor = path === undefined ? undefined : nearestAnchor(path, target.layout!);
     const offset = anchor ? anchor.number - 1 : lines.length;
     if (offset < previousOffset) return original;
     previousOffset = offset;

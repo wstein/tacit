@@ -81,10 +81,10 @@ registry or the bundled meta-schema. The plugin performs no HTTP requests.
 
 The plugin preserves structural comments by attaching them to the next value.
 If relocating comments would change the decoded value or comment order, it
-keeps the original layout. Tacit's encoder controls indentation and wrapping,
-so Prettier's `tabWidth` and `printWidth` do not affect Tacit layout.
-Use `tacitListWidth` for wrapped lists whose item schema disallows strings
-and containers.
+keeps the original layout. Prettier's `printWidth` is the target for inline
+maps and tables. With inline lists or compact mode enabled it also controls
+eligible scalar lists, unless `tacitListWidth` is set. Indentation stays
+at two spaces regardless of `tabWidth`.
 
 ## Extended suite
 

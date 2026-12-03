@@ -2,9 +2,7 @@
 {
   "title": "Keep a comment between fields when deciding what to pack",
   "schema": "examples/person.schema.json",
-  "options": {"tacitCompact": true},
-  "status": "todo",
-  "reason": "The current adapter reattaches the zip comment before the shared address line after packing."
+  "options": {"tacitCompact": true}
 }
 ---
 

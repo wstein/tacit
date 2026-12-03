@@ -2,9 +2,7 @@
 {
   "title": "Use grouped records when a table exceeds the target width",
   "schema": "examples/person.schema.json",
-  "options": {"tacitTables": true, "printWidth": 18},
-  "status": "todo",
-  "reason": "The current adapter prints eligible tables regardless of standard Prettier width."
+  "options": {"tacitTables": true, "printWidth": 18}
 }
 ---
 

@@ -35,9 +35,10 @@ output and records the current gap.
 | Untyped strings | Protect string values that look like assignments. Quoting also distinguishes numeric-looking strings from numbers. | [Ambiguous strings](../implementations/typescript/test/fixtures/maps/ambiguous-strings.md) |
 | Grouped records | With compact output, put a packed summary above its indented members. Leave a blank line between records. | [Order summaries](../implementations/typescript/test/fixtures/arrays/order-summaries.md) |
 | Tables and markers | Eligible tables win when enabled. Otherwise select explicit markers when requested or required by the schema. Within each table, preserve key order and align using display width. | [Grouped and tabular lists](../implementations/typescript/test/fixtures/arrays/groups-tables-markers.md) |
-| Wrapped lists | Wrap eligible bare scalar items at `tacitListWidth`, including indentation. Preserve the flat array. | [Numeric wrapping](../implementations/typescript/test/fixtures/arrays/width.md) |
+| Wrapped lists | Wrap eligible bare scalar items at `tacitListWidth`, including indentation. With inline lists or compact mode enabled, use `printWidth` when `tacitListWidth` is absent. Preserve the flat array. | [Numeric wrapping](../implementations/typescript/test/fixtures/arrays/width.md), [standard print width](../implementations/typescript/test/fixtures/options/print-width.md) |
+| Width fallback | Expand an inline map or use grouped records when an eligible table exceeds `printWidth`. | [Wide map](../implementations/typescript/test/fixtures/options/wide-map.md), [wide table](../implementations/typescript/test/fixtures/options/wide-table.md) |
 | Empty values | In compact mode, use `[]` and `{}` explicitly. Preserve the distinction between an empty collection, an absent member, and null. | [Empty collections](../implementations/typescript/test/fixtures/maps/empty-collections.md) |
-| Comments | Keep structural comments in order. A comment before a value remains with that value where layout permits. The current formatter retains the original layout if reattachment would change data or reorder comments. | [Comments and text](../implementations/typescript/test/fixtures/comments/text-block.md) |
+| Comments | Keep structural comments in order. A comment before a value prevents packing past that boundary. The formatter retains the original layout if reattachment would change data or reorder comments. | [Comments and text](../implementations/typescript/test/fixtures/comments/text-block.md), [packed fields](../implementations/typescript/test/fixtures/comments/packed-field-boundary.md), [wrapped lists](../implementations/typescript/test/fixtures/comments/wrapped-list-boundary.md) |
 | Invalid continuation | Reject duplicate keys across an inline map and its indented continuation. | [Duplicate key](../implementations/typescript/test/fixtures/errors/duplicate-continuation.md) |
 
 Use `tacitCompact` to select the compact profile. Add `tacitTables` to render
@@ -57,13 +58,17 @@ next record. An indented field never starts a new record by itself.
 
 ### Current implementation
 
-The plugin registers a Prettier parser and printer. The parser resolves the
-schema, formats through the TypeScript codec, and returns a node containing
-the entire formatted document string. The printer returns that string.
-Comment placement is reconstructed by matching decoded value paths before
-and after formatting. Prettier can select the file type and normalize line
-endings, but it does not choose Tacit line breaks within that string.
-`printWidth` and `tabWidth` therefore do not control the current layout.
+The plugin parser resolves the schema, decodes the values, and retains source
+line spans for the header, value anchors, and structural comments. The printer
+uses those anchors to establish comment boundaries before choosing a layout.
+It passes width and placement constraints to the shared TypeScript encoder
+and returns a Prettier Doc for the resulting lines. It verifies reattachment
+against the original ordered values and comment text.
+
+This is an intermediate printer. It uses standard `printWidth` for eligible
+lists, maps, and tables. The shared encoder still chooses layout and alignment
+before the Doc is built. Prettier does not yet choose among nested alternative
+Docs, and fixed two-space indentation still takes precedence over `tabWidth`.
 
 ### Proposed native printer
 
@@ -81,21 +86,17 @@ pre-rendered document.
 | Attach comments | Anchor a structural comment to its source node, gap or document boundary before choosing layout. Keep a region expanded if compacting it would lose the comment's placement. | Comments between members, before a table row and at EOF retain their content, order and meaning. |
 | Verify | Compare semantic and comment signatures, then rerun the formatter on its result. | Each passing fixture checks exact output, preservation and idempotence. |
 
-### Width policy for the native printer
+### Width policy
 
-Use `printWidth` as a target for breakable structures, with
-`tacitListWidth` overriding it specifically for wrapped scalar lists.
-Retain two-space indentation in the first version. Prefer a single inline
-list or map when it fits. When a map is too wide, keep a shorter valid packed
-prefix and continue in an indented block, or expand it to ordinary member
-lines. When a table is too wide, preserve the array order and use grouped
-records. A quoted token or literal text line may exceed the target width.
-The [standard print width](../implementations/typescript/test/fixtures/options/print-width.md)
-and [wide table](../implementations/typescript/test/fixtures/options/wide-table.md)
-fixtures record both width gaps. The
-[packed field boundary](../implementations/typescript/test/fixtures/comments/packed-field-boundary.md)
-fixture records the desired behavior when packing would move a comment
-away from the field it describes.
+`printWidth` is a target. `tacitListWidth` overrides it for wrapped scalar
+lists. The printer fits individual scalar pairs and list items, expands a
+map that cannot fit inline, and falls back to grouped records if a table
+exceeds the target. An indivisible token or literal text line can exceed
+the target. A narrow table can stay a table when its measured width fits.
+
+The next migration is to express safe inline and expanded forms as Doc
+alternatives, so the Prettier renderer can make choices using the actual
+surrounding layout. Keep two-space indentation during that migration.
 
 ### Architecture choices
 
@@ -106,8 +107,8 @@ away from the field it describes.
 | Keep the decode/encode wrapper as the long-term plugin | **2/5** | Useful as a reference and migration baseline. Width and comment placement remain constrained by a string-level interface. |
 | Fork the language parser for Prettier | **1/5** | Increases the chance that the formatter and codecs disagree about valid Tacit or schema-dependent types. |
 
-Land source spans and comment attachment first. Then migrate scalar lists
-and maps to Docs, followed by records and tables. Keep the current CLI
+Source line spans and pre-layout comment boundaries are in place. Next,
+migrate scalar lists and maps to Doc alternatives, followed by records and tables. Keep the current CLI
 formatter as the comparison baseline during migration. Promote a `todo`
 fixture once its expected output, data and comment checks, and idempotence
 all pass.
