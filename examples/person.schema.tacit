@@ -5,67 +5,67 @@ x-tacit-format
   paths /bio=block /orders=nested-table /points=table /matrix=rows
 type object
 properties
-  name type=string
-  age type=integer
-  score type=number
-  active type=boolean
+  name string
+  age integer
+  score number
+  active boolean
   nick
-    type ["string","null"]
-  bio type=string
-  zip type=string
-  tags type=array
-    items type=string
-  address type=object
+    type string "null"
+  bio string
+  zip string
+  tags array
+    items string
+  address object
     x-tacit-positional ["zip","city"]
     properties
-      city type=string
-      zip type=string
-      geo type=object
+      city string
+      zip string
+      geo object
         x-tacit-positional ["lat","lon"]
         properties
-          lat type=number
-          lon type=number
-  orders type=array
-    items type=object
+          lat number
+          lon number
+  orders array
+    items object
       properties
-        id type=integer
-        total type=number
+        id integer
+        total number
         note
-          type ["string","null"]
-        items type=array
+          type string "null"
+        items array
           items $ref=#/$defs/line
-  points type=array
+  points array
     items $ref=#/$defs/line
-  matrix type=array
-    items type=array
-      items type=integer
-  labels type=object
-    additionalProperties type=string
-  mixed type=array
+  matrix array
+    items array
+      items integer
+  labels object
+    additionalProperties string
+  mixed array
     items
-      type ["string","integer"]
+      type string integer
   meta {}
   flag
-    type ["object","boolean"]
+    type object boolean
     properties
-      x type=integer
+      x integer
   kind
-    type ["string","array"]
-    items type=string
-  grid type=array
-    items type=array
+    type string array
+    items string
+  grid array
+    items array
       items $ref=#/$defs/line
-  deep type=array
-    items type=array
-      items type=array
-        items type=integer
+  deep array
+    items array
+      items array
+        items integer
   anyList
     items {}
-  nums type=array
+  nums array
     items
-      type ["integer","null"]
+      type integer "null"
   text
-    type ["string","null"]
+    type string "null"
   contact
     allOf
       - $ref #/$defs/line
@@ -76,17 +76,17 @@ properties
     anyOf
       - type string
       - type array
-        items type=integer
+        items integer
   choice
     oneOf
       - $ref #/$defs/line
       - type boolean
       - enum ["x","y"]
 $defs
-  line type=object
+  line object
     properties
-      sku type=string
-      qty type=integer
-  named type=object
+      sku string
+      qty integer
+  named object
     properties
-      label type=string
+      label string
