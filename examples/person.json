@@ -1,0 +1,26 @@
+{
+  "name": "Anna Schmidt",
+  "age": 34,
+  "score": 98.5,
+  "active": true,
+  "nick": null,
+  "bio": "Backend developer.\nLikes Ruby and long walks.\n\nBased in Berlin.",
+  "tags": ["admin", "dev", "on call"],
+  "address": {
+    "city": "Berlin",
+    "zip": "10115",
+    "geo": { "lat": 52.53, "lon": 13.38 }
+  },
+  "orders": [
+    { "id": 1, "total": 19.9, "note": "gift wrap", "items": [{ "sku": "A-1", "qty": 2 }, { "sku": "B-7", "qty": 1 }] },
+    { "id": 2, "total": 5, "note": null, "items": [] }
+  ],
+  "points": [
+    { "sku": "X-1", "qty": 10 },
+    { "sku": "Y 2", "qty": 3 }
+  ],
+  "matrix": [[1, 2, 3], [4, 5, 6]],
+  "labels": { "en": "Hello", "de": "Hallo", "pt br": "Olá" },
+  "mixed": ["text", 42, "42"],
+  "meta": { "source": "import", "version": 3 }
+}

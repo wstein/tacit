@@ -1,0 +1,927 @@
+# frozen_string_literal: true
+
+# Tacit spike: schema-driven, indentation-based, low-punctuation JSON replacement
+# (punctuation only where the text would otherwise be ambiguous).
+#
+#   Variant A: "key value" lines, indentation for nesting, blank line between
+#              items of typed arrays of objects/arrays.
+#   Variant B: like A, but flat arrays of objects are written as tables
+#              (columns separated by 2+ spaces).
+#
+# The schema decides how a token is read. Where the schema allows several
+# types (union) or none (untyped), the *shape* decides:
+#   value on the key line  -> scalar (or inline JSON)
+#   indented block         -> object, or array if its lines start with "- ",
+#                             or a text block if only strings are allowed
+#
+# The punctuation that remains:
+#   null            only where the schema allows null
+#   "..."           JSON string, only for strings that cannot be written raw
+#   - item          list marker, only where an array can't be told from an object
+#   [..] / {..}     inline JSON escape hatch for rare edge cases
+require "json"
+require "uri"
+
+module Tacit
+  class Error < StandardError; end
+
+  INDENT = 2
+  NUM = /\A-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?\z/
+  META_LIGHT_PATH = File.join(__dir__, "meta_light.schema.json")
+
+  # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
+  # comments:   write title/description from the schema as comment lines above keys.
+  # schema_ref: write a first line "$schema <ref>" naming the document's schema.
+  def self.dump(data, schema, tables: false, registry: [], draft: nil, comments: false, schema_ref: nil)
+    Encoder.new(schema, tables: tables, registry: registry, draft: draft, comments: comments,
+                        schema_ref: schema_ref).encode(data)
+  end
+
+  def self.load(text, schema, registry: [], draft: nil)
+    Decoder.new(schema, registry: registry, draft: draft).decode(text)
+  end
+
+  def self.meta_light
+    @meta_light ||= JSON.parse(File.read(META_LIGHT_PATH, encoding: "UTF-8"))
+  end
+
+  # Loads a schema file written as JSON (.json) or in this format (.tacit).
+  # .tacit files are read with `meta` (default: meta-schema light).
+  def self.load_schema(path, meta: meta_light, registry: [], draft: nil)
+    text = File.read(path, encoding: "UTF-8")
+    path.end_with?(".tacit") ? load(text, meta, registry: registry, draft: draft) : JSON.parse(text)
+  end
+
+  # ------------------------------------------------------- $schema header
+  # The first content line "$schema <ref>" (column 0, unquoted key) names the
+  # document's schema: a URL or a path relative to the document. It is data
+  # only where the root schema itself declares a "$schema" property (as JSON
+  # Schema meta-schemas do); there it names the schema all the same.
+  META_URL = %r{\Ahttps?://json-schema\.org/(draft-0[3467]|draft/2019-09|draft/2020-12)/schema#?\z}
+
+  def self.schema_ref(text)
+    text.each_line do |raw|
+      line = raw.strip
+      next if line.empty? || line.start_with?("#")
+      return nil unless raw.match?(/\A\$schema:? /)
+      v = raw.chomp.sub(/\A\$schema:? /, "").strip
+      return v.start_with?('"') ? JSON.parse(v) : v
+    end
+    nil
+  end
+
+  # Reads a .tacit file whose schema is named by its "$schema" line.
+  # URLs are never fetched: they must match a registry document's $id
+  # (or be a json-schema.org meta-schema, then meta-light stands in).
+  def self.load_file(path, registry: [], draft: nil, schema: nil, depth: 0)
+    raise Error, "#{path}: $schema chain too deep" if depth > 8
+    text = File.read(path, encoding: "UTF-8")
+    unless schema
+      ref = schema_ref(text) or raise Error, "#{path}: no $schema line, pass a schema"
+      schema = find_schema(ref, File.dirname(path), registry, draft, depth)
+    end
+    load(text, schema, registry: registry, draft: draft)
+  end
+
+  def self.find_schema(ref, dir, registry, draft, depth)
+    if ref.match?(/\A[a-z][a-z0-9+.-]*:/i) && !ref.start_with?("file:")
+      doc = registry.find { |d| d.is_a?(Hash) && d["$id"].to_s.sub(/#\z/, "") == ref.sub(/#\z/, "") }
+      return doc if doc
+      return meta_light if ref.match?(META_URL)
+      raise Error, "schema #{ref} is not in the registry (URLs are not fetched; use --registry or a local path)"
+    end
+    file = ref.start_with?("file:") ? URI.decode_www_form_component(URI(ref).path) : File.expand_path(ref, dir)
+    raise Error, "schema file not found: #{file}" unless File.exist?(file)
+    return JSON.parse(File.read(file, encoding: "UTF-8")) unless file.end_with?(".tacit")
+    text = File.read(file, encoding: "UTF-8")
+    schema_ref(text) ? load_file(file, registry: registry, draft: draft, depth: depth + 1) : load(text, meta_light)
+  end
+
+  # Loads all *.json files below dir, e.g. the official meta-schema documents.
+  def self.load_registry(dir)
+    Dir.glob(File.join(dir, "**", "*.json")).sort.map { |f| JSON.parse(File.read(f, encoding: "UTF-8")) }
+  end
+
+  # ----------------------------------------------------------- text width
+  # Display width in terminal columns, per grapheme cluster (UAX #29),
+  # following UAX #11: East Asian Wide/Fullwidth and emoji = 2, combining
+  # marks and format characters = 0, everything else (incl. Ambiguous) = 1.
+  WIDE = [
+    0x1100..0x115F, 0x231A..0x231B, 0x2329..0x232A, 0x2E80..0x303E, 0x3041..0x33FF,
+    0x3400..0x4DBF, 0x4E00..0x9FFF, 0xA000..0xA4CF, 0xA960..0xA97F, 0xAC00..0xD7A3,
+    0xF900..0xFAFF, 0xFE10..0xFE19, 0xFE30..0xFE6F, 0xFF00..0xFF60, 0xFFE0..0xFFE6,
+    0x1F300..0x1F64F, 0x1F900..0x1F9FF, 0x20000..0x2FFFD, 0x30000..0x3FFFD
+  ].freeze
+  EMOJI = /\p{Emoji_Presentation}|\uFE0F|[\u{1F1E6}-\u{1F1FF}]/
+  ZERO = /\A[\p{Mn}\p{Me}\p{Cf}]+\z/
+
+  def self.width(str)
+    return str.length if str.ascii_only?
+    str.grapheme_clusters.sum do |g|
+      if g.match?(ZERO) then 0
+      elsif g.match?(EMOJI) || WIDE.any? { |r| r.cover?(g.ord) } then 2
+      else 1
+      end
+    end
+  end
+
+  # ---------------------------------------------------------------- schema
+  #
+  # The codec only needs an *effective* schema per value: its possible types,
+  # and the schemas of properties / items. `resolve` computes that lazily:
+  #   $ref (+ siblings) and allOf   -> merged (types intersected)
+  #   anyOf / oneOf                 -> types united; container keywords taken
+  #                                    from the single branch that allows them
+  #   enum / const                  -> types of their values
+  #   $dynamicRef                   -> outermost $dynamicAnchor (root first)
+  # Anything unknown or unresolvable degrades to {} (= any type), which can
+  # represent every value, so round-trips stay lossless.
+  module SchemaUtil
+    SKIP_WALK = %w[enum const default examples].freeze
+    ALL_TYPES = %w[null boolean object array number string integer].freeze
+
+    def init_schema(schema, registry = [], draft = nil)
+      @root = schema
+      @eff = {}.compare_by_identity
+      @base = {}.compare_by_identity
+      @draft = {}.compare_by_identity
+      @docs = {}
+      @anchors = {}
+      @dynamic = {}
+      default = draft && detect_draft(draft.to_s)
+      raise Error, "unknown draft #{draft.inspect}" if draft && !default
+      index(schema, "", default)
+      @root_base = @base[schema] || ""
+      registry.each { |doc| index(doc, "", default) }
+    end
+
+    # Draft number from a $schema URI (or a name like "draft-07" / "2020-12"):
+    # 3, 4, 6, 7 = legacy ($ref replaces its siblings), 2019, 2020 = modern.
+    def detect_draft(uri)
+      case uri
+      when /draft-0?3\b/ then 3
+      when /draft-0?4\b/ then 4
+      when /draft-0?6\b/ then 6
+      when /draft-0?7\b/ then 7
+      when /2019-09/ then 2019
+      when /2020-12/ then 2020
+      end
+    end
+
+    def legacy?(node) = (d = @draft[node]) && d <= 7
+
+    def index(node, base, draft)
+      case node
+      when Hash
+        draft = detect_draft(node["$schema"]) || draft if node["$schema"].is_a?(String)
+        @draft[node] = draft
+        # legacy drafts ignore everything next to $ref, $id included
+        unless legacy?(node) && node.key?("$ref")
+          id_kw = draft && draft <= 4 ? "id" : "$id" # unknown draft: "$id" only
+          id = node[id_kw]
+          if id.is_a?(String) && id.start_with?("#") && legacy?(node)
+            @anchors["#{base}#{id}"] ||= node # draft-06/07 plain-name fragment
+          elsif id.is_a?(String)
+            base = join_uri(base, id).sub(/#.*\z/, "")
+            @docs[base] ||= node
+          end
+          @anchors["#{base}##{node['$anchor']}"] ||= node if node["$anchor"].is_a?(String)
+          if node["$dynamicAnchor"].is_a?(String)
+            @anchors["#{base}##{node['$dynamicAnchor']}"] ||= node
+            @dynamic["#{base}##{node['$dynamicAnchor']}"] ||= node
+          end
+        end
+        @base[node] = base
+        node.each { |k, v| index(v, base, draft) unless SKIP_WALK.include?(k) }
+      when Array
+        node.each { |v| index(v, base, draft) }
+      end
+    end
+
+    def join_uri(base, ref)
+      return ref if base.empty?
+      URI.join(base, ref).to_s
+    rescue URI::Error
+      ref
+    end
+
+    def deref(ref, from)
+      # $ref next to $id changes the base in 2019-09+, but not in older drafts.
+      # Draft unknown: don't guess, any type is always lossless.
+      return {} if @draft[from].nil? && from.key?("$id") && from.key?("$ref") && !ref.start_with?("#/")
+      uri = join_uri(@base[from] || "", ref)
+      doc_uri, frag = uri.split("#", 2)
+      doc = doc_uri.to_s.empty? ? @root : @docs[doc_uri]
+      return {} unless doc
+      return doc if frag.nil? || frag.empty?
+      return @anchors["#{doc_uri}##{frag}"] || {} unless frag.start_with?("/")
+      frag.split("/").drop(1).reduce(doc) do |h, k|
+        k = URI.decode_www_form_component(k.gsub("+", "%2B")).gsub("~1", "/").gsub("~0", "~")
+        if h.is_a?(Hash) && h.key?(k) then h[k]
+        elsif h.is_a?(Array) && k.match?(/\A\d+\z/) && h[k.to_i] then h[k.to_i]
+        else return {}
+        end
+      end
+    end
+
+    def resolve(s)
+      return {} unless s.is_a?(Hash)
+      return @eff[s] if @eff.key?(s)
+      @eff[s] = {} # recursion guard: a schema that contains itself is "any"
+      @eff[s] = effective(s)
+    end
+
+    def effective(s)
+      # legacy drafts: $ref replaces the whole schema object
+      return resolve(deref(s["$ref"], s)) if legacy?(s) && s["$ref"].is_a?(String)
+
+      parts = [own_part(s)]
+      parts << resolve(deref(s["$ref"], s)) if s["$ref"].is_a?(String)
+      if s["$dynamicRef"].is_a?(String)
+        # Dynamic only with a "bookend" (static target declares the same
+        # $dynamicAnchor); then approximate the dynamic scope by the root resource.
+        name = s["$dynamicRef"].split("#", 2)[1].to_s
+        target = deref(s["$dynamicRef"], s)
+        outer = @dynamic["#{@root_base}##{name}"]
+        target = outer if outer && target.is_a?(Hash) && target["$dynamicAnchor"] == name
+        parts << resolve(target)
+      end
+      parts.concat(s["allOf"].map { |b| resolve(b) }) if s["allOf"].is_a?(Array)
+      intersect(parts)
+    end
+
+    # The schema's own keywords, with anyOf/oneOf folded in.
+    def own_part(s)
+      part = s.slice("properties", "patternProperties", "additionalProperties", "items", "prefixItems")
+      %w[title description].each { |k| part[k] = s[k] if s[k].is_a?(String) }
+      t = declared_types(s)
+      part["type"] = t if t
+      %w[anyOf oneOf].each do |kw|
+        next unless s[kw].is_a?(Array) && !s[kw].empty?
+        union(s[kw].map { |b| resolve(b) }).each do |k, v|
+          k == "type" ? part["type"] = meet(part["type"], v) : part[k] ||= v
+        end
+      end
+      part
+    end
+
+    def declared_types(s)
+      t = s["type"]
+      t = [t] if t.is_a?(String)
+      return t if t.is_a?(Array) && t.all?(String) && !t.empty? && !t.include?("any")
+      vals = s.key?("const") ? [s["const"]] : (s["enum"] if s["enum"].is_a?(Array) && !s["enum"].empty?)
+      vals&.map { |v| json_type(v) }&.uniq
+    end
+
+    def json_type(v)
+      case v
+      when nil then "null"
+      when true, false then "boolean"
+      when Hash then "object"
+      when Array then "array"
+      when Integer then "integer"
+      when Float then v == v.to_i ? "integer" : "number"
+      else "string"
+      end
+    end
+
+    # Intersection of type sets (nil = unrestricted). integer is a subset of number.
+    def meet(a, b)
+      return a || b if a.nil? || b.nil?
+      ex = ->(t) { t.include?("number") ? t | ["integer"] : t }
+      r = ex[a] & ex[b]
+      r -= ["integer"] if r.include?("number") && !(a.include?("integer") && b.include?("integer"))
+      r.empty? ? nil : r # contradiction: give up on types, stay lossless
+    end
+
+    def intersect(parts)
+      out = {}
+      parts.each do |p|
+        out["type"] = meet(out["type"], p["type"]) if p["type"]
+        %w[properties patternProperties].each do |kw|
+          next unless p[kw].is_a?(Hash)
+          out[kw] = (out[kw] || {}).merge(p[kw]) { |_, a, b| { "allOf" => [a, b] } }
+        end
+        %w[additionalProperties items].each do |kw|
+          next unless p[kw].is_a?(Hash)
+          out[kw] = out[kw] ? { "allOf" => [out[kw], p[kw]] } : p[kw]
+        end
+        out["prefixItems"] = true if p.key?("prefixItems")
+        %w[title description].each { |k| out[k] ||= p[k] if p[k] } # own first, then $ref, then allOf
+      end
+      out.delete("type") if out["type"].nil?
+      out
+    end
+
+    # anyOf/oneOf: united types; container keywords only if a single branch allows that shape.
+    def union(branches)
+      out = {}
+      typed = branches.map { |b| b["type"] }
+      out["type"] = typed.flatten.uniq if typed.none?(&:nil?)
+      { "object" => %w[properties patternProperties additionalProperties],
+        "array" => %w[items prefixItems] }.each do |t, kws|
+        cands = branches.select { |b| allows?(b, t) } # must be the only branch of that shape
+        cands.first.slice(*kws).each { |k, v| out[k] = v } if cands.size == 1
+      end
+      out
+    end
+
+    # Explicit "type" only; no type means any type.
+    def types(s)
+      t = s["type"]
+      t = [t] if t.is_a?(String)
+      t.is_a?(Array) && t.all?(String) && !t.empty? && !t.include?("any") ? t : []
+    end
+
+    def allows?(s, t)
+      ts = types(s)
+      ts.empty? || ts.include?(t) || (t == "integer" && ts.include?("number"))
+    end
+
+    def container?(s) = allows?(s, "object") || allows?(s, "array")
+
+    def only?(s, t) = types(s) == [t]
+
+    # What an empty block / key without value means.
+    def empty_type(s)
+      %w[object array string].find { |t| allows?(s, t) }
+    end
+
+    def prop_schema(s, key)
+      props = s["properties"]
+      return resolve(props[key]) if props.is_a?(Hash) && props.key?(key)
+      pats = s["patternProperties"]
+      if pats.is_a?(Hash)
+        pats.each do |re, ps|
+          return resolve(ps) if Regexp.new(re).match?(key)
+        rescue RegexpError
+          next
+        end
+      end
+      ap = s["additionalProperties"]
+      ap.is_a?(Hash) ? resolve(ap) : {}
+    end
+
+    def item_schema(s)
+      return {} if s.key?("prefixItems") || !s["items"].is_a?(Hash)
+      resolve(s["items"])
+    end
+
+    def scalar?(v)
+      v.nil? || v == true || v == false || v.is_a?(Numeric) || v.is_a?(String)
+    end
+
+    def marker?(text) = text == "-" || text.start_with?("- ")
+
+    # Does the root schema declare "$schema" as a property (e.g. a meta-schema)?
+    def schema_key_is_data?
+      props = resolve(@root)["properties"]
+      props.is_a?(Hash) && props.key?("$schema")
+    end
+
+    # "- key value" (object starting on the marker line) is only used where the
+    # item can't be a string, so a raw token after "- " is a key, never text.
+    def compact?(is) = allows?(is, "object") && !allows?(is, "string")
+
+    # Token that reads as a non-string scalar under schema s.
+    def literal_for?(tok, s)
+      (tok == "null" && allows?(s, "null")) ||
+        (%w[true false].include?(tok) && allows?(s, "boolean")) ||
+        (tok.match?(NUM) && allows?(s, "integer"))
+    end
+  end
+
+  # --------------------------------------------------------------- encoder
+  class Encoder
+    include SchemaUtil
+
+    def initialize(schema, tables: false, registry: [], draft: nil, comments: false, schema_ref: nil)
+      init_schema(schema, registry, draft)
+      @tables = tables
+      @comments = comments
+      @schema_ref = schema_ref
+      @ann = true # false inside the 2nd+ item of an array: annotate the first one only
+    end
+
+    def encode(data)
+      s = resolve(@root)
+      kind, x = value(data, s, 0)
+      lines =
+        if kind == :inline
+          # A raw string at the root could be mistaken for a key line.
+          data.is_a?(String) && (container?(s) || x.start_with?("#")) && !x.start_with?('"') ? [JSON.generate(data)] : [x]
+        elsif data.is_a?(String) && x.any? { |l| l.start_with?("#") }
+          [JSON.generate(data)] # a root text block can't start or end with a "#" line
+        elsif x.size == 1 && container?(s) && json?(x[0])
+          [JSON.generate(data)] # single key line that looks like a literal
+        else
+          x
+        end
+      head = []
+      if @schema_ref && !schema_key_is_data?
+        ref = @schema_ref.to_s
+        head << "$schema #{ref.empty? || ref.match?(/\s/) || ref.start_with?('"') ? JSON.generate(ref) : ref}"
+      end
+      (head + notes(s, 0) + lines).join("\n") + "\n"
+    end
+
+    private
+
+    def pad(ind) = " " * ind
+
+    def json?(text)
+      JSON.parse(text)
+      true
+    rescue JSON::ParserError
+      false
+    end
+
+    # => [:inline, token] or [:block, lines indented at ind]
+    def value(v, s, ind)
+      case v
+      when Hash
+        unless allows?(s, "object")
+          # inline JSON escape hatch; the decoder only reads it where a container is allowed
+          raise Error, "object does not match schema type #{types(s).join('|')}" unless container?(s)
+          return [:inline, JSON.generate(v)]
+        end
+        return empty(v, s) if v.empty?
+        [:block, object_lines(v, s, ind)]
+      when Array
+        unless allows?(s, "array")
+          # inline JSON escape hatch; the decoder only reads it where a container is allowed
+          raise Error, "array does not match schema type #{types(s).join('|')}" unless container?(s)
+          return [:inline, JSON.generate(v)]
+        end
+        return empty(v, s) if v.empty?
+        lines = (!allows?(s, "object") && plain_array_lines(v, s, ind)) || marker_lines(v, s, ind)
+        [:block, lines]
+      when String
+        if allows?(s, "string") && !container?(s) && block_string?(v)
+          [:block, v.split("\n", -1).map { |l| l.empty? ? "" : pad(ind) + l }]
+        else
+          [:inline, scalar(v, s)]
+        end
+      else
+        [:inline, scalar(v, s)]
+      end
+    end
+
+    def empty(v, s)
+      t = v.is_a?(Hash) ? "object" : "array"
+      empty_type(s) == t ? [:block, []] : [:inline, JSON.generate(v)]
+    end
+
+    # ---- annotations (comments: true)
+    def notes(s, ind)
+      return [] unless @comments && @ann
+      text = [s["title"], s["description"]].compact.map { |t| t.gsub(/\r\n?/, "\n").strip }.reject(&:empty?)
+      text.flat_map { |t| t.split("\n") }.map { |l| l.rstrip.empty? ? pad(ind) + "#" : "#{pad(ind)}# #{l.rstrip}" }
+    end
+
+    def column_notes(keys, is, ind)
+      return [] unless @comments && @ann
+      keys.filter_map do |k|
+        ps = prop_schema(is, k.to_s)
+        text = [ps["title"], ps["description"]].compact.map { |t| t.gsub(/\s+/, " ").strip }.reject(&:empty?)
+        "#{pad(ind)}# #{k}: #{text.join(' - ')}" unless text.empty?
+      end
+    end
+
+    def quietly(off)
+      old = @ann
+      @ann &&= !off
+      yield
+    ensure
+      @ann = old
+    end
+
+    def object_lines(obj, s, ind)
+      obj.each_with_index.flat_map do |(k, v), i|
+        ps = prop_schema(s, k.to_s)
+        kind, x = value(v, ps, ind + INDENT)
+        note = notes(ps, ind)
+        tok = key_token(k)
+        # a data key "$schema" in column 0 would read as the header line
+        tok = JSON.generate(k.to_s) if ind.zero? && k.to_s == "$schema" && !schema_key_is_data?
+        # a first key could end up after "- ": keep it from reading as a value
+        tok = JSON.generate(k.to_s) if i.zero? && (literal_for?(tok, s) || tok.start_with?("[", "{"))
+        head = pad(ind) + tok
+        note + (kind == :inline ? ["#{head} #{x}"] : [head, *x])
+      end
+    end
+
+    def marker_lines(arr, s, ind)
+      is = item_schema(s)
+      arr.each_with_index.flat_map do |v, i|
+        kind, x = quietly(i.positive?) { value(v, is, ind + INDENT) }
+        if kind == :inline
+          ["#{pad(ind)}- #{x}"]
+        elsif v.is_a?(Hash) && !v.empty? && compact?(is)
+          # first member moves onto the marker line: "- key value" (comments stay above it)
+          j = x.index { |l| !l.lstrip.start_with?("#") }
+          [*x[0...j], pad(ind) + "- " + x[j][(ind + INDENT)..], *x[(j + 1)..]]
+        else
+          ["#{pad(ind)}-", *x]
+        end
+      end
+    end
+
+    # Unmarked arrays, used when the item schema has a single clear shape.
+    # Returns nil if that isn't possible (caller falls back to markers).
+    def plain_array_lines(arr, s, ind)
+      is = item_schema(s)
+      if only?(is, "object")
+        return nil unless arr.all? { |o| o.is_a?(Hash) && !o.empty? }
+        return table_lines(arr, is, ind) if @tables && tableable?(arr, is)
+        separated(arr.each_with_index.map { |o, i| quietly(i.positive?) { object_lines(o, is, ind) } })
+      elsif only?(is, "array")
+        # Arrays of scalar arrays: one row per inner array (cells as in tables).
+        # Deeper nesting uses "- " markers for the outer levels, rows innermost.
+        iis = item_schema(is)
+        return nil if container?(iis)
+        return nil unless arr.all? { |a| a.is_a?(Array) && !a.empty? && a.all? { |v| scalar?(v) } }
+        row_lines(arr.map { |a| a.map { |v| scalar(v, iis, cell: true) } }, ind)
+      elsif arr.all? { |v| scalar?(v) }
+        arr.map { |v| pad(ind) + scalar(v, is, line_start: true) } # one inline value per line
+      end
+    end
+
+    def separated(groups) = groups.each_with_index.flat_map { |g, i| (i.zero? ? [] : [""]) + g }
+
+    # ---- variant B: tables
+    def tableable?(arr, is)
+      keys = arr.first.keys
+      keys.size >= 2 &&
+        keys.all? { |k| key_token(k) == k.to_s } &&
+        arr.all? { |o| o.keys.sort == keys.sort && o.values.all? { |v| scalar?(v) } }
+    end
+
+    def table_lines(arr, is, ind)
+      keys = arr.first.keys
+      rows = arr.map { |o| keys.map { |k| scalar(o[k], prop_schema(is, k.to_s), cell: true) } }
+      column_notes(keys, is, ind) + row_lines([keys.map(&:to_s), *rows], ind)
+    end
+
+    # Cells separated by 2+ spaces, columns aligned by display width.
+    def row_lines(rows, ind)
+      widths = Array.new(rows.map(&:size).max) { |c| rows.map { |r| Tacit.width(r[c].to_s) }.max }
+      rows.map do |r|
+        pad(ind) + r.each_with_index.map { |c, i| c + " " * (widths[i] - Tacit.width(c)) }.join("  ").rstrip
+      end
+    end
+
+    # ---- scalars
+    def scalar(v, s, cell: false, line_start: cell)
+      unless v.is_a?(String) || scalar_allowed?(v, s)
+        raise Error, "value #{v.inspect} does not match schema type #{types(s).join('|')}"
+      end
+
+      case v
+      when nil then "null"
+      when true, false then v.to_s
+      when Numeric then JSON.generate(v)
+      when String then needs_quote?(v, s, cell, line_start) ? JSON.generate(v) : v
+      else raise Error, "unsupported value #{v.inspect}"
+      end
+    end
+
+    def scalar_allowed?(v, s)
+      case v
+      when nil then allows?(s, "null")
+      when true, false then allows?(s, "boolean")
+      when Integer then allows?(s, "integer")
+      when Float then allows?(s, "number") || (allows?(s, "integer") && v.finite? && v == v.to_i)
+      end
+    end
+
+    def needs_quote?(str, s, cell, line_start = cell)
+      return true unless allows?(s, "string")
+      return true if str.empty? || str != str.strip || str.start_with?('"') || marker?(str)
+      return true if str.match?(/[\x00-\x1f\x7f]/) # newlines, tabs, control chars
+      return true if cell && str.include?("  ")    # would split a table cell
+      return true if line_start && str.start_with?("#") # would read as a comment line
+      return true if str == "null" && allows?(s, "null")
+      return true if %w[true false].include?(str) && allows?(s, "boolean")
+      return true if str.match?(NUM) && allows?(s, "integer")
+      return true if str.start_with?("[", "{") && container?(s)
+      false
+    end
+
+    # Multi-line strings become an indented text block when that round-trips safely.
+    def block_string?(str)
+      str.include?("\n") && str == str.strip && !str.include?("\r") &&
+        !str.lines.last.start_with?("#") && # a trailing "#" line would read as a comment
+        str.split("\n").none? { |l| l.match?(/[ \t]\z/) || l.match?(/[\x00-\x08\x0b-\x1f\x7f]/) }
+    end
+
+    def key_token(k)
+      k = k.to_s
+      quote = k.empty? || k.match?(/[\s\x00-\x1f\x7f]/) || k.start_with?('"', "#") || k == "-" ||
+              (k.length > 1 && k.end_with?(":")) # "a:" would read as key "a" with the optional colon
+      quote ? JSON.generate(k) : k
+    end
+  end
+
+  # --------------------------------------------------------------- decoder
+  class Decoder
+    include SchemaUtil
+
+    # text = nil for blank and comment lines; comment = line starts with "#"
+    Line = Struct.new(:no, :indent, :text, :raw, :comment)
+
+    attr_reader :schema_ref
+
+    def initialize(schema, registry: [], draft: nil)
+      init_schema(schema, registry, draft)
+    end
+
+    def decode(src)
+      @lines = src.split("\n", -1).each_with_index.map do |raw, i|
+        raw = raw.rstrip
+        raise Error, "line #{i + 1}: tab in indentation" if raw.match?(/\A *\t/)
+        stripped = raw.lstrip
+        comment = stripped.start_with?("#")
+        Line.new(i + 1, raw.length - stripped.length, stripped.empty? || comment ? nil : stripped, raw, comment)
+      end
+      header = @lines.find(&:text)
+      if header && header.indent.zero? && header.text.match?(/\A\$schema:? /)
+        @schema_ref = Tacit.schema_ref(header.raw)
+        # header only: drop it from the data (it stays data where the schema declares it)
+        @lines[header.no - 1] = Line.new(header.no, 0, nil, "", true) unless schema_key_is_data?
+      end
+      lo = 0
+      hi = @lines.size
+      hi -= 1 while hi > lo && @lines[hi - 1].text.nil?
+      lo += 1 while lo < hi && @lines[lo].text.nil?
+      s = resolve(@root)
+      return empty_value(s, nil) if lo == hi
+
+      first = @lines[lo]
+      if lo + 1 == hi && (!container?(s) || json?(first.text))
+        return inline_value(first.text, s, first)
+      end
+      block_value(lo, hi, s, first)
+    end
+
+    private
+
+    def json?(text)
+      JSON.parse(text)
+      true
+    rescue JSON::ParserError
+      false
+    end
+
+    # End (exclusive) of the block of lines deeper than `ind`, starting at i.
+    # Blank and comment lines never end a block and belong to it only if a
+    # deeper content line follows (so a text block never ends with a "#" line).
+    def block_end(i, ind)
+      last = i
+      while i < @lines.size
+        l = @lines[i]
+        if l.text
+          break if l.indent <= ind
+          last = i + 1
+        end
+        i += 1
+      end
+      last
+    end
+
+    def first_content(lo, hi)
+      (lo...hi).find { |i| @lines[i].text } || lo
+    end
+
+    def split_key(l)
+      text = l.text
+      if text.start_with?('"')
+        len = json_string_length(text, l)
+        key = JSON.parse(text[0, len])
+        rest = text[len..]
+        rest = rest[1..] if rest.start_with?(":") # optional colon: "a b": x
+      else
+        key, sep, rest = text.partition(" ")
+        rest = sep.empty? ? "" : " " + rest
+        key = key[0...-1] if key.length > 1 && key.end_with?(":") # optional colon: name: x
+      end
+      raise Error, "line #{l.no}: expected space after key" unless rest.empty? || rest.start_with?(" ")
+      [key, rest.empty? ? nil : rest[1..]]
+    end
+
+    def member_value(tok, lo, hi, s, l)
+      if tok
+        raise Error, "line #{l.no}: value and indented block" if (lo...hi).any? { |i| @lines[i].text }
+        return inline_value(tok, s, l)
+      end
+      # skip blanks and comments that are not deeper than the key line
+      lo += 1 while lo < hi && @lines[lo].text.nil? && (!@lines[lo].comment || @lines[lo].indent <= l.indent)
+      return empty_value(s, l) if hi <= lo || (lo...hi).none? { |i| @lines[i].text || @lines[i].comment }
+      block_value(lo, hi, s, l)
+    end
+
+    # lo = first non-blank line (may be a comment: content if this is a text block)
+    def block_value(lo, hi, s, l)
+      fc = first_content(lo, hi)
+      first = @lines[fc]
+      if !container?(s) && allows?(s, "string")
+        return block_string(lo, hi, @lines[lo].indent)
+      end
+      return empty_value(s, l) unless first.text # only comments
+      ind = first.indent
+      if allows?(s, "array") && marker?(first.text) then decode_array(fc, hi, ind, s)
+      elsif allows?(s, "object") then decode_object(fc, hi, ind, s)
+      elsif allows?(s, "array") then decode_array(fc, hi, ind, s)
+      else raise Error, "line #{l.no}: indented block not allowed for #{types(s).join('|')}"
+      end
+    end
+
+    def empty_value(s, l)
+      case empty_type(s)
+      when "object" then {}
+      when "array" then []
+      when "string" then ""
+      else raise Error, "line #{l&.no}: missing value"
+      end
+    end
+
+    def decode_object(lo, hi, ind, s)
+      obj = {}
+      i = lo
+      while i < hi
+        l = @lines[i]
+        if l.text.nil?
+          i += 1
+          next
+        end
+        raise Error, "line #{l.no}: expected indent #{ind}, got #{l.indent}" unless l.indent == ind
+        raise Error, "line #{l.no}: list item where an object was expected" if marker?(l.text)
+        key, tok = split_key(l)
+        raise Error, "line #{l.no}: duplicate key #{key.inspect}" if obj.key?(key)
+        cend = block_end(i + 1, ind)
+        obj[key] = member_value(tok, i + 1, cend, prop_schema(s, key), l)
+        i = [cend, i + 1].max
+      end
+      obj
+    end
+
+    # Lines at the block's indent or deeper are content, "#" lines included;
+    # shallower comment lines are skipped.
+    def block_string(lo, hi, ind)
+      (lo...hi).filter_map do |i|
+        l = @lines[i]
+        next nil if l.comment && l.indent < ind
+        next "" if l.raw.empty?
+        raise Error, "line #{l.no}: text block dedented" if l.indent < ind
+        l.raw[ind..]
+      end.join("\n")
+    end
+
+    def decode_array(lo, hi, ind, s)
+      is = item_schema(s)
+      lo = first_content(lo, hi)
+      first = @lines[lo]
+      if marker?(first.text)
+        decode_marked(lo, hi, ind, is)
+      elsif only?(is, "object")
+        return decode_table(lo, hi, ind, is) if table_header?(first)
+        groups(lo, hi, ind, split_on_repeated_key: true).map { |a, b| decode_object(a, b, ind, is) }
+      elsif only?(is, "array")
+        iis = item_schema(is)
+        lines_at(lo, hi, ind).map { |l| cells(l).map { |c| inline_value(c, iis, l) } }
+      else
+        lines_at(lo, hi, ind).map { |l| inline_value(l.text, is, l) }
+      end
+    end
+
+    def decode_marked(lo, hi, ind, is)
+      out = []
+      i = lo
+      while i < hi
+        l = @lines[i]
+        if l.text.nil?
+          i += 1
+          next
+        end
+        raise Error, "line #{l.no}: expected indent #{ind}, got #{l.indent}" unless l.indent == ind
+        raise Error, "line #{l.no}: expected list item \"- \"" unless marker?(l.text)
+        cend = block_end(i + 1, ind)
+        rest = l.text == "-" ? nil : l.text[2..]
+        if rest && compact?(is) && !literal_for?(rest, is) && !rest.start_with?("[", "{")
+          # "- key value": the rest of the line is the first member of an object
+          @lines[i] = Line.new(l.no, ind + INDENT, rest, " " * (ind + INDENT) + rest)
+          out << decode_object(i, cend, ind + INDENT, is)
+        else
+          out << member_value(rest, i + 1, cend, is, l)
+        end
+        i = [cend, i + 1].max
+      end
+      out
+    end
+
+    # Lines of an unmarked list, table or rows. A "- " line here would be ambiguous
+    # (item or text?): markers are all-or-none per array.
+    def lines_at(lo, hi, ind)
+      (lo...hi).filter_map do |i|
+        l = @lines[i]
+        next unless l.text
+        raise Error, "line #{l.no}: expected indent #{ind}, got #{l.indent}" unless l.indent == ind
+        if marker?(l.text)
+          raise Error, "line #{l.no}: \"- \" item in a list without markers (use \"- \" for all items, or quote the text)"
+        end
+        l
+      end
+    end
+
+    # Splits a block into objects at blank lines that are followed by a line at
+    # exactly `ind` (or, leniently, when an object key repeats).
+    def groups(lo, hi, ind, split_on_repeated_key: true)
+      out = []
+      start = nil
+      seen = {}
+      (lo...hi).each do |i|
+        l = @lines[i]
+        next unless l.text
+        if l.indent == ind
+          j = i - 1
+          j -= 1 while j > lo && @lines[j].comment # comments don't separate items
+          prev_blank = j >= lo && @lines[j].text.nil? && !@lines[j].comment
+          key = split_on_repeated_key ? split_key(l)[0] : nil
+          if start && (prev_blank || (key && seen[key]))
+            out << [start, i]
+            start = nil
+            seen = {}
+          end
+          seen[key] = true if key
+        elsif l.indent < ind
+          raise Error, "line #{l.no}: expected indent #{ind}, got #{l.indent}"
+        end
+        start ||= i
+      end
+      out << [start, hi] if start
+      out
+    end
+
+    # ---- variant B
+    def table_header?(l)
+      !l.text.start_with?('"') && l.text.match?(/\A\S+ {2,}\S/)
+    end
+
+    def decode_table(lo, hi, ind, is)
+      rows = lines_at(lo, hi, ind)
+      keys = cells(rows.shift)
+      rows.map do |l|
+        vals = cells(l)
+        raise Error, "line #{l.no}: #{vals.size} cells, header has #{keys.size}" unless vals.size == keys.size
+        keys.zip(vals).to_h { |k, v| [k, inline_value(v, prop_schema(is, k), l)] }
+      end
+    end
+
+    def cells(l)
+      text = l.text
+      out = []
+      until text.empty?
+        if text.start_with?('"')
+          len = json_string_length(text, l)
+          out << text[0, len]
+          text = text[len..]
+          raise Error, "line #{l.no}: need 2 spaces between cells" unless text.empty? || text.start_with?("  ")
+        else
+          idx = text.index(/ {2,}/) || text.length
+          out << text[0, idx]
+          text = text[idx..]
+        end
+        text = text.lstrip
+      end
+      out
+    end
+
+    # ---- scalars
+    def inline_value(tok, s, l)
+      return JSON.parse(tok) if tok.start_with?('"')
+      return JSON.parse(tok) if tok.start_with?("[", "{") && container?(s)
+      return nil if tok == "null" && allows?(s, "null")
+      return tok == "true" if %w[true false].include?(tok) && allows?(s, "boolean")
+      if tok.match?(NUM) && allows?(s, "integer")
+        v = JSON.parse(tok)
+        return v if allows?(s, "number") || v.is_a?(Integer) || v == v.to_i # 1.0 is an integer too
+      end
+      return tok if allows?(s, "string")
+      raise Error, "line #{l&.no}: #{tok.inspect} is not a valid #{types(s).join('|')}"
+    rescue JSON::ParserError => e
+      raise Error, "line #{l&.no}: bad inline JSON: #{e.message[0, 60]}"
+    end
+
+    def json_string_length(text, l)
+      i = 1
+      while i < text.length
+        case text[i]
+        when "\\" then i += 2
+        when '"' then return i + 1
+        else i += 1
+        end
+      end
+      raise Error, "line #{l.no}: unterminated string"
+    end
+  end
+end

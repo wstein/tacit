@@ -1,0 +1,52 @@
+$schema person.schema.tacit
+name Anna Schmidt
+age 34
+score 98.5
+active true
+nick null
+bio
+  Backend developer.
+  Likes Ruby and long walks.
+
+  Based in Berlin.
+tags
+  admin
+  dev
+  on call
+address
+  city Berlin
+  zip 10115
+  geo
+    lat 52.53
+    lon 13.38
+orders
+  id 1
+  total 19.9
+  note gift wrap
+  items
+    sku  qty
+    A-1  2
+    B-7  1
+
+  id 2
+  total 5
+  note null
+  items
+points
+  sku  qty
+  X-1  10
+  Y 2  3
+matrix
+  1  2  3
+  4  5  6
+labels
+  en Hello
+  de Hallo
+  "pt br" Olá
+mixed
+  text
+  42
+  "42"
+meta
+  source import
+  version 3

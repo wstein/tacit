@@ -1,0 +1,28 @@
+# Lieferung
+id B-2
+status shipped
+customer
+  name Ana
+  email null
+  vip false
+items
+  sku  title         qty  price
+  X-1  "Box  groß"   3    4.0
+  # Rabattartikel
+  Y-2  Band          10   0.99
+tags
+  "null"
+  null
+  - x
+note
+  Zeile eins
+  # keine Überschrift, Text
+  Zeile drei
+discount 0
+grid
+  1  2  3
+extra
+  - 1
+  - two
+  -
+    k v

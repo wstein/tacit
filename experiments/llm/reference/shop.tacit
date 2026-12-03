@@ -1,0 +1,32 @@
+id A-1007
+status paid
+customer
+  name Jürgen Weiß
+  email null
+  vip true
+items
+  sku  title             qty  price
+  K-1  "Kaffee  Bohnen"  2    12.5
+  T-9  Tasse             1    7
+tags
+  gift
+  null
+  42
+  "- urgent"
+  "# vip"
+  ""
+note
+  Bitte klingeln.
+
+  # Hinweis
+  Hinterhof, 2. Stock
+discount null
+grid
+  1  2
+  3
+extra
+  source app
+  retries 3
+  flags
+    - a
+    - b

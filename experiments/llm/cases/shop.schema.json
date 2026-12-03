@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "properties": {
+    "id": { "type": "string" },
+    "status": { "enum": ["open", "paid", "shipped"] },
+    "customer": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": ["string", "null"] },
+        "vip": { "type": "boolean" }
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sku": { "type": "string" },
+          "title": { "type": "string" },
+          "qty": { "type": "integer" },
+          "price": { "type": "number" }
+        }
+      }
+    },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "note": { "type": "string" },
+    "discount": { "type": ["number", "null"] },
+    "grid": { "type": "array", "items": { "type": "array", "items": { "type": "integer" } } },
+    "extra": {}
+  }
+}

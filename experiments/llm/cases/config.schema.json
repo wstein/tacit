@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "properties": {
+    "service": { "type": "string" },
+    "port": { "type": "integer" },
+    "debug": { "type": "boolean" },
+    "hosts": { "type": "array", "items": { "type": "string" } },
+    "limits": {
+      "type": "object",
+      "additionalProperties": { "type": "number" }
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string" },
+          "methods": { "type": "array", "items": { "type": "string" } },
+          "auth": { "type": ["object", "boolean"], "properties": { "role": { "type": "string" } } }
+        }
+      }
+    },
+    "version": { "type": "string" }
+  }
+}

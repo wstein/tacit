@@ -1,0 +1,23 @@
+service billing api
+port 8080
+debug false
+hosts
+  a.example.com
+  b.example.com
+limits
+  rps 100
+  burst 2.5
+  "max body" 1048576
+routes
+  path /invoices
+  methods
+    GET
+    POST
+  auth
+    role admin
+
+  path /health
+  methods
+    GET
+  auth false
+version 1.0

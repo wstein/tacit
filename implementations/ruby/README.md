@@ -1,0 +1,62 @@
+# Tacit spike
+
+*Tacit* is a working title: the structure is tacit, carried by the schema.
+
+Schema-driven, indentation-based, **low-punctuation** replacement for JSON:
+punctuation only where the text would otherwise be ambiguous. Lossless round-trip
+JSON ↔ Tacit, given a JSON Schema. Schemas themselves can be written in
+Tacit (`*.schema.tacit`), read via the bundled *meta-schema light*.
+
+## Rules
+- `key value` on one line (`key: value` is read too; the encoder writes no colon,
+  and quotes keys that end with `:`); nested object/array/text = indented block (2 spaces).
+- Key without value and without block = empty `{}` / `[]` / `""` (by schema type).
+- Typed arrays: one scalar per line; objects separated by a blank line;
+  with `--tables` (variant B) flat object arrays become a table (2+ spaces between cells).
+- Arrays of scalar arrays: one row per inner array (cells as in tables, aligned).
+  Deeper nesting: `- ` per outer level, rows innermost (works at any depth).
+- `- ` markers are allowed in every array (all items or none); the encoder uses them only where needed.
+- Where an array item may be an object but not a string (e.g. `allOf`: object|boolean),
+  an object starts on the marker line: `- $ref #/a`. A first key that would read as a
+  value (`true`, `12`, `[x`) is quoted. Where strings are allowed, objects keep `-` + block.
+- The schema decides how a token is read. With a union or no type, the **shape** decides:
+  value on the line = scalar, block = object, block of `- ` lines = array.
+- Comments: a line whose first non-space character is `#` (whole lines only).
+  Inside a text block, `#` lines at the block's indent are text, except a trailing one.
+  Encoder quotes keys, list items and cells that start with `#`.
+- Optional first line `$schema <ref>` names the document's schema: a URL or a path
+  relative to the file. URLs are never fetched (registry by `$id`; json-schema.org
+  meta-schema URLs fall back to meta-light). Where the root schema declares a `$schema`
+  property (JSON Schema documents), the line is data as well.
+- Exceptions: `null` (only if allowed), `"..."` (strings that would be ambiguous),
+  `- ` (only where an array could be an object), inline `[..]`/`{..}` (rare edge cases).
+
+## Schema support (for reading types, not validation)
+`$ref` (local, relative, absolute, `$anchor`, other documents via registry), `$dynamicRef`,
+`allOf` (merged, types intersected), `anyOf`/`oneOf` (types united), types from `enum`/`const`,
+`properties`/`patternProperties`/`additionalProperties`, `items`.
+Draft semantics follow `$schema` (or `--draft`): in draft-03..07 `$ref` replaces its
+siblings and `id` (03/04) or `$id` (06/07) next to `$ref` is ignored; in 2019-09/2020-12
+siblings apply. Unknown draft: a `$ref` next to `$id` is treated as untyped.
+Whatever can't be resolved safely degrades to "any type", which stays lossless.
+Numbers keep integer vs. float (`1.0` stays `1.0`). Columns align by display width (UAX #11).
+Values that contradict the schema raise an error instead of losing information.
+
+## Use
+    bin/tacit encode SCHEMA.(json|tacit) data.json [--tables]
+    bin/tacit decode SCHEMA.(json|tacit) data.tacit
+    bin/tacit decode data.tacit          # schema from its "$schema" line
+    bin/tacit encode ... --header REF    # write "$schema REF" as first line
+    bin/tacit ... --registry DIR    # e.g. official 2020-12 meta-schemas (schema.json, meta/*.json)
+    bin/tacit ... --draft draft-07  # draft for schemas without $schema
+    bin/tacit encode ... --comments # schema title/description as comments above keys
+    ruby llm-test/evaluate.rb       # score the LLM test outputs in llm-test/out
+    ruby test/test_tacit.rb                        # unit + fuzz
+    ruby test/suite_roundtrip.rb JSON-Schema-Test-Suite/validation/tests [--meta DIR]
+
+## Meta-schema light
+`lib/meta_light.schema.json` (bootstrap) / `.tacit` (same, self-hosted). Only types,
+no validation. Accepts draft-03 .. 2020-12 keywords; unknown keywords are untyped,
+so any schema round-trips. With `--registry` the official 2020-12 meta-schema
+(allOf of vocabularies, `$dynamicRef`) works as well; output is identical for
+2020-12 schemas, legacy-only syntax is rejected there.

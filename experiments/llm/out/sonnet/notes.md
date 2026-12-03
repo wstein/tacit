@@ -1,0 +1,5 @@
+- Unclear whether an unquoted `- x` in a string-only array is a list marker (item "x") or the raw string "- x"; I assumed marker.
+- Unclear how a $ref-based schema like the meta-schema's `schema` is resolved for each key (e.g. `type` as string vs array) and when `type object` could be misread.
+- Not stated whether a quoted key like "max body" is needed in objects with additionalProperties only (assumed yes: contains a space).
+- Unclear whether objects in an array need a `- ` marker when items are objects only but contain nested blocks (assumed no, blank-line separation).
+- Untyped `extra`: unclear whether `source app` strings are kept as strings and how numbers like 3 are typed (assumed shape/JSON literals).

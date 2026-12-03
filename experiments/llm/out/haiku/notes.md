@@ -1,0 +1,5 @@
+- A bare `- x` line in a string-only array (read.tacit, tags) is not explained: it could be a list marker or literal text. I read it as the marker and wrote "x".
+- The primer says to quote strings starting with `- `, but it does not say how a raw `- ` line is read where no objects are allowed.
+- Arrays whose items have no type (such as `enum`) are not explicitly covered; I added `- ` markers by analogy with the untyped rule.
+- The indent column for keys after an object that starts on a `- ` marker (anyOf in user.schema) is only described as "align with it"; the exact column is unclear.
+- The primer does not say whether a `#` line that starts a text block is text or a comment at the first line, or how a trailing blank line in a text block is handled.

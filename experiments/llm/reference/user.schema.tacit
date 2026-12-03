@@ -1,0 +1,35 @@
+$schema https://json-schema.org/draft/2020-12/schema
+title User
+type object
+required
+  id
+  name
+properties
+  id
+    type integer
+    minimum 1
+  name
+    type string
+    maxLength 80
+  role
+    enum
+      admin
+      user
+      null
+  address
+    $ref #/$defs/address
+  contact
+    anyOf
+      - type string
+        format email
+      - $ref #/$defs/address
+$defs
+  address
+    type object
+    properties
+      city
+        type string
+      zip
+        type string
+        pattern ^[0-9]{5}$
+    additionalProperties false

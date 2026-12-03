@@ -1,0 +1,14 @@
+{
+  "id": "A-1007",
+  "status": "paid",
+  "customer": { "name": "Jürgen Weiß", "email": null, "vip": true },
+  "items": [
+    { "sku": "K-1", "title": "Kaffee  Bohnen", "qty": 2, "price": 12.5 },
+    { "sku": "T-9", "title": "Tasse", "qty": 1, "price": 7 }
+  ],
+  "tags": ["gift", "null", "42", "- urgent", "# vip", ""],
+  "note": "Bitte klingeln.\n\n# Hinweis\nHinterhof, 2. Stock",
+  "discount": null,
+  "grid": [[1, 2], [3]],
+  "extra": { "source": "app", "retries": 3, "flags": ["a", "b"] }
+}

@@ -1,0 +1,5 @@
+- A raw `- x` line in a string-only array (read.tacit tags) is not clearly defined: the primer says such strings must be quoted and that markers are only "needed" for mixed/untyped arrays, but not whether optional markers are allowed elsewhere. I read it as a marker (item "x"); the alternative is the string "- x".
+- Untyped values with `enum` but no `type` (shop `status`): the primer does not say whether `enum` counts as type info; I fell back to "shape decides" (scalar string `paid`).
+- For `type ["object","boolean"]` items (anyOf), the "object on the marker line" form and its alignment rule are described in one sentence only; an example with nested keys would help.
+- Unclear whether table cell rules (quote on two spaces / leading `#`) also apply to the header row and whether comment lines inside a table are allowed (read.tacit has one; I treated it as a comment).
+- Number form preservation (`4.0`) is stated, but it is unclear how a JSON consumer should keep it; I wrote `4.0` literally.
