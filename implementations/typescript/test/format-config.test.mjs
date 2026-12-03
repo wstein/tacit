@@ -12,7 +12,7 @@ test("person sidecar selects layouts independently across fields", () => {
   const schema = parseJson(read("person.schema.json"));
   const value = parseJson(read("person.json"));
   const output = encode(value, schema, { formatConfig });
-  assert.match(output, /orders\n  id=1 total=19\.9 note="gift wrap"\n    items/);
+  assert.match(output, /orders\n  id  total  note\n  1   19\.9   "gift wrap"\n    items/);
   assert.match(output, /points\n  sku +qty\n  X-1 +10\n  "Y 2" +3/);
   assert.match(output, /matrix\n  1  2  3\n  4  5  6/);
   assert.equal(stringifyJson(decode(output, schema)), stringifyJson(value));

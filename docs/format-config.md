@@ -19,7 +19,7 @@ Use [person.format.json](../examples/person.format.json) as a template:
   },
   "paths": {
     "/bio": "block",
-    "/orders": "groups",
+    "/orders": "nested-table",
     "/points": "table",
     "/matrix": "rows"
   }
@@ -53,7 +53,8 @@ hints for scalar values have no effect.
 | `inline` | Prefer a safe inline form for a keyed map or scalar list. |
 | `block` | Keep a collection underneath its key. For object arrays, prefer groups. |
 | `groups` | Use grouped records for an eligible array of objects. |
-| `table` | Use a table for eligible object rows. Fall back to groups when the rows cannot form a safe table. |
+| `table` | Use a flat or nested table for eligible object rows. Fall back to groups when the rows cannot form a safe table. |
+| `nested-table` | Use a shared header for leading scalar fields and an indented block for remaining fields. Rows can omit trailing columns. Fall back to groups if the layout would change field order or cannot fit. |
 | `markers` | Use explicit markers for an array of objects. |
 | `rows` | Keep array-of-array rows where the item schema supports them. |
 

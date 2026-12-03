@@ -7,7 +7,7 @@ x-tacit-format:
     emptyCollections: explicit
   paths:
     /bio: block
-    /orders: groups
+    /orders: nested-table
     /points: table
     /matrix: rows
 type: object

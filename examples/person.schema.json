@@ -9,7 +9,7 @@
     },
     "paths": {
       "/bio": "block",
-      "/orders": "groups",
+      "/orders": "nested-table",
       "/points": "table",
       "/matrix": "rows"
     }

@@ -152,7 +152,7 @@ uses the encoder's default block layout.
 ## Formatting hints
 
 Select layouts per value with a [formatting sidecar](docs/format-config.md).
-The [person sidecar](examples/person.format.json) uses groups for orders,
+The [person sidecar](examples/person.format.json) uses a nested table for orders,
 a table for points, and rows for the matrix. Use `--format-config FILE`
 to load it. The person schema also carries the same defaults in
 `x-tacit-format`, enabled with `--schema-format`.
