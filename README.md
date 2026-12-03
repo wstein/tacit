@@ -1,0 +1,54 @@
+# Tacit
+
+Tacit is a low-punctuation, schema-driven text representation for JSON. A JSON
+Schema supplies the types and indentation supplies the structure.
+
+```text
+$schema person.schema.tacit
+name Anna Schmidt
+age 34
+address
+  city Berlin
+```
+
+- [Format specification, draft 0.7](spec/tacit-0.7.txt)
+- [Shared conformance cases](conformance/README.md)
+- [TypeScript reference](implementations/typescript/README.md)
+- [Original Ruby reference](implementations/ruby/README.md)
+- [Examples](examples/) and [LLM experiments](experiments/llm/)
+
+## Quick start
+
+With Node.js 24 and npm, run the TypeScript reference from the repository root.
+
+```sh
+cd implementations/typescript
+npm ci
+npm test
+node dist/cli.js decode ../../examples/person.b.tacit
+```
+
+With Ruby and Minitest, run the original reference from the repository root.
+
+```sh
+ruby implementations/ruby/test/test_tacit.rb
+ruby implementations/ruby/test/conformance.rb
+```
+
+## Repository decisions
+
+Scores reflect suitability for the current format-development stage.
+
+| Option | Score | Rationale |
+| --- | --- | --- |
+| Keep the specification, corpus and reference implementations in this repo | 5/5 | A single change can update a format rule, its fixtures and both implementations. |
+| Publish each language package from its subdirectory | 5/5 | Consumers get native packages with independent release schedules. |
+| Split out mature ports and pin the central corpus version in each port | 4/5 once maintainer teams diverge | Independent ownership and permissions then justify cross-repo coordination. |
+| Create a separate repository for every port now | 2/5 | The draft and test corpus are still evolving, so everyday changes would require coordinated PRs. |
+
+The specification governs the format. The references give runnable examples,
+and the shared corpus records agreed results across languages. When the draft
+and a reference differ, document the discrepancy and add a focused case once the
+rule is settled. TypeScript preserves numeric tokens and uses ECMAScript regular
+expressions. Ruby's native number representation and regular expressions can
+produce different results on edge cases.

@@ -1,0 +1,45 @@
+# TypeScript reference
+
+Standalone Tacit 0.7 codec and CLI for Node.js 24+.
+
+```sh
+npm ci
+npm test
+node dist/cli.js encode ../../examples/person.schema.json ../../examples/person.json --tables
+node dist/cli.js decode ../../examples/person.b.tacit
+```
+
+The CLI accepts JSON and Tacit schemas. It supports `--tables`, `--comments`,
+`--header REF`, `--registry DIR` and `--draft DRAFT`. A document can refer to a
+local schema relative to its own path, or to a URL resolved from the local
+registry. Registry resolution makes no HTTP requests.
+
+## Library
+
+```ts
+import { parseJson, encode, decode, stringifyJson } from "./dist/index.js";
+
+const schema = parseJson('{"type":"object","properties":{"value":{"type":"number"}}}');
+const input = parseJson('{"value":1.0}');
+const text = encode(input, schema);
+console.log(stringifyJson(decode(text, schema))); // {"value":1.0}
+```
+
+The `Json` API uses ordered `Map<string, Json>` objects and `JsonNumber` values
+that retain their JSON spelling. Use `parseJson` and `stringifyJson` at JSON
+boundaries to preserve numeric precision, the integer/float distinction, and the
+order of numeric-looking keys. Duplicate JSON object keys raise a syntax error.
+Tacit uses the schema to interpret the text.
+
+The encoder uses tables for rows with the same keys in the same order. Rows with
+different key order fall back to grouped objects to preserve each row's order.
+
+## Extended suite
+
+The external [JSON Schema Test Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite/tree/e2a68a15cd490750fd6b95e604e4054d7d978d1f/validation/tests)
+supplies additional roundtrip inputs. Build first with `npm run build`.
+
+```sh
+npm run test:suite -- /path/to/JSON-Schema-Test-Suite/validation/tests
+npm run test:suite -- /path/to/JSON-Schema-Test-Suite/validation/tests --drafts
+```
