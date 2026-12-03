@@ -87,6 +87,12 @@ discarded. Hash-prefixed text inside string values is preserved. Use `--comments
 to generate annotations from the schema. Without layout flags, the formatter
 uses the encoder's default block layout.
 
+## Prettier integration
+
+The TypeScript reference includes a Prettier 3 plugin for `.tacit` files.
+It preserves comments, uses the document's schema, and supports the same
+table and inline layouts. [Build and configure the plugin](implementations/typescript/README.md#prettier-plugin).
+
 ## Repository decisions
 
 Scores reflect suitability for the current format-development stage.

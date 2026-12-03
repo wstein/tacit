@@ -1,4 +1,5 @@
 import { Decoder } from "./decoder.js";
+import { restoreComments } from "./format-comments.js";
 import { Encoder, type EncodeOptions } from "./encoder.js";
 import { type Json } from "./json.js";
 import { Resolver } from "./schema.js";
@@ -21,10 +22,20 @@ export function encode(value: Json, schema?: Json, options: SchemaOptions & Enco
   return new Encoder(new Resolver(schema, options.registry, options.draft), options).encode(value);
 }
 
+export interface FormatOptions extends SchemaOptions, EncodeOptions {
+  /** Retain structural comments when normalizing layout. */
+  preserveComments?: boolean;
+}
+
 /** Normalize a Tacit document through its data model, retaining its schema header. */
-export function format(text: string, schema?: Json, options: SchemaOptions & EncodeOptions = {}): string {
-  const value = decode(text, schema, options);
-  return encode(value, schema, { ...options, schemaRef: options.schemaRef ?? schemaReference(text) });
+export function format(text: string, schema?: Json, options: FormatOptions = {}): string {
+  const resolver = new Resolver(schema, options.registry, options.draft);
+  const decoder = new Decoder(text, resolver, options.preserveComments);
+  const value = decoder.decode();
+  const output = new Encoder(resolver, { ...options, schemaRef: options.schemaRef ?? schemaReference(text) }).encode(value);
+  return decoder.layout?.comments.size
+    ? restoreComments(text, output, value, decoder.layout, resolver)
+    : output;
 }
 
 export function schemaReference(text: string): string | undefined {

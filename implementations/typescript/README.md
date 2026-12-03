@@ -41,6 +41,44 @@ Tacit uses the schema to interpret the text.
 The encoder uses tables for rows with the same keys in the same order. Rows with
 different key order fall back to grouped objects to preserve each row's order.
 
+## Prettier plugin
+
+The TypeScript package exposes its Prettier 3 plugin at
+`@tacit-format/reference-typescript/prettier`. From this checkout, build and run
+the local plugin:
+
+```sh
+cd implementations/typescript
+npm ci
+npm run build
+npx prettier --plugin ./dist/prettier.js --check ../../examples/person.a.tacit
+```
+
+For editor or project integration, add this configuration at the Tacit
+repository root and run Prettier from there:
+
+```json
+{
+  "plugins": ["./implementations/typescript/dist/prettier.js"],
+  "tacitTables": true,
+  "tacitInlineLists": true,
+  "tacitInlineMaps": true
+}
+```
+
+Prettier selects the parser for `.tacit` files, including stdin with
+`--stdin-filepath`. It resolves relative `$schema` headers from the document's
+directory. Set `tacitSchema` for headerless data or to override the header.
+Headerless `*.schema.tacit` files use the bundled lite meta-schema. The
+`tacitRegistry` and `tacitDraft` options mirror the Tacit CLI. Explicit path
+options are resolved from the working directory. Header URLs use the local
+registry or the bundled meta-schema. The plugin performs no HTTP requests.
+
+The plugin preserves structural comments by attaching them to the next value.
+If relocating comments would change the decoded value or comment order, it
+keeps the original layout. Tacit's encoder controls indentation and wrapping,
+so Prettier's `tabWidth` and `printWidth` do not affect Tacit layout.
+
 ## Extended suite
 
 The external [JSON Schema Test Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite/tree/e2a68a15cd490750fd6b95e604e4054d7d978d1f/validation/tests)

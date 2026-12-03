@@ -342,3 +342,7 @@ document path or stdin. They write the formatted document to stdout. Options
 for tables, inline lists and inline maps select the corresponding encoder
 layouts. Formatting the result again with the same options yields the same
 layout.
+
+A comment-preserving formatter may use the decoded value to choose the layout
+and retain structural comments separately. If it repositions comments, they
+must remain structural comments and the decoded value must remain the same.

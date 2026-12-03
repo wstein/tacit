@@ -5,17 +5,40 @@ import {
   scan, simpleListSchema, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
 } from "./syntax.js";
 
+export interface DocumentLayout {
+  comments: Map<number, Line>;
+  anchors: Map<string, Line>;
+}
+
 export class Decoder {
   private readonly lines: Line[];
+  private path = "";
+  readonly layout?: DocumentLayout;
 
-  constructor(source: string, private readonly resolver: Resolver) {
+  constructor(source: string, private readonly resolver: Resolver, trackLayout = false) {
     this.lines = scan(source);
+    if (trackLayout) {
+      this.layout = {
+        comments: new Map(this.lines.filter(line => line.comment).map(line => [line.number, line])),
+        anchors: new Map(),
+      };
+    }
+  }
+
+  private at<T>(key: string | number, line: Line, read: () => T): T {
+    if (!this.layout) return read();
+    const parent = this.path;
+    this.path += "/" + String(key).replace(/~/g, "~0").replace(/\//g, "~1");
+    this.layout.anchors.set(this.path, line);
+    try { return read(); }
+    finally { this.path = parent; }
   }
 
   decode(): Json {
     const head = headerLine(this.lines);
     if (head) {
       readHeader(head);
+      this.layout?.anchors.set("$header", head);
       if (!this.resolver.schemaKeyIsData()) {
         this.lines[head.number - 1] = { ...head, text: "", raw: "", comment: true };
       }
@@ -25,6 +48,7 @@ export class Decoder {
     if (first < 0) return empty(s, 1);
     const end = this.lines.findLastIndex(line => line.text) + 1;
     const line = this.lines[first];
+    this.layout?.anchors.set("", line);
     if (end === first + 1 && (!container(s) || validJson(line.text))) return inline(line.text, s, line.number);
     return this.block(first, end, s, line);
   }
@@ -80,6 +104,7 @@ export class Decoder {
         if (line.comment && line.indent < indent) return [];
         if (!line.raw) return [""];
         if (line.indent < indent) throw new TacitError("text block dedented", line.number);
+        this.layout?.comments.delete(line.number);
         return [line.raw.slice(indent)];
       }).join("\n");
     }
@@ -102,7 +127,8 @@ export class Decoder {
       const [key, token] = splitKey(line);
       if (result.has(key)) throw new TacitError(`duplicate key ${JSON.stringify(key)}`, line.number);
       const next = this.blockEnd(index, end, indent);
-      result.set(key, this.member(token, index, next, this.resolver.property(s, key), line, true));
+      result.set(key, this.at(key, line, () =>
+        this.member(token, index, next, this.resolver.property(s, key), line, true)));
       index = next;
     }
     return result;
@@ -125,17 +151,17 @@ export class Decoder {
     if (only(item, "object")) {
       const keys = this.cells(rows.shift()!);
       if (new Set(keys).size !== keys.length) throw new TacitError("duplicate table key", first.number);
-      return rows.map(line => {
+      return rows.map((line, index) => this.at(index, line, () => {
         const tokens = this.cells(line);
         if (tokens.length !== keys.length) throw new TacitError(`expected ${keys.length} cells, got ${tokens.length}`, line.number);
         return new Map(keys.map((key, index) => [key, inline(tokens[index], this.resolver.property(item, key), line.number)]));
-      });
+      }));
     }
     if (only(item, "array")) {
       const cell = this.resolver.item(item);
-      return rows.map(line => this.cells(line).map(text => inline(text, cell, line.number)));
+      return rows.map((line, index) => this.at(index, line, () => this.cells(line).map(text => inline(text, cell, line.number))));
     }
-    return rows.map(line => inline(line.text, item, line.number));
+    return rows.map((line, index) => this.at(index, line, () => inline(line.text, item, line.number)));
   }
 
   private marked(start: number, end: number, indent: number, item: Effective): Json[] {
@@ -147,11 +173,14 @@ export class Decoder {
       if (!marker(line.text)) throw new TacitError("expected list marker", line.number);
       const next = this.blockEnd(index + 1, end, indent);
       const token = line.text === "-" ? undefined : line.text.slice(2);
-      if (token !== undefined && compact(item) && !literal(token, item) && !jsonContainer(token) &&
-          !(token.startsWith('"') && next === index + 1 && validJson(token))) {
-        this.lines[index] = { ...line, indent: indent + 2, text: token, raw: " ".repeat(indent + 2) + token };
-        result.push(this.object(index, next, indent + 2, item));
-      } else result.push(this.member(token, index + 1, next, item, line));
+      result.push(this.at(result.length, line, () => {
+        if (token !== undefined && compact(item) && !literal(token, item) && !jsonContainer(token) &&
+            !(token.startsWith('"') && next === index + 1 && validJson(token))) {
+          this.lines[index] = { ...line, indent: indent + 2, text: token, raw: " ".repeat(indent + 2) + token };
+          return this.object(index, next, indent + 2, item);
+        }
+        return this.member(token, index + 1, next, item, line);
+      }));
       index = next;
     }
     return result;
@@ -171,13 +200,13 @@ export class Decoder {
       while (previous >= group && this.lines[previous].comment) previous--;
       const blank = previous >= group && !this.lines[previous].text;
       if (index > group && (blank || seen.has(key))) {
-        result.push(this.object(group, index, indent, item));
+        result.push(this.at(result.length, this.lines[group], () => this.object(group, index, indent, item)));
         group = index;
         seen = new Set();
       }
       seen.add(key);
     }
-    result.push(this.object(group, end, indent, item));
+    result.push(this.at(result.length, this.lines[group], () => this.object(group, end, indent, item)));
     return result;
   }
 
