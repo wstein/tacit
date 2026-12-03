@@ -98,7 +98,7 @@ The same person data and JSON Schema are available side by side.
 
 | Format | Data | Schema |
 | --- | --- | --- |
-| Tacit | [Tabular](examples/person.b.tacit), [grouped](examples/person.a.tacit) | [person.schema.tacit](examples/person.schema.tacit) |
+| Tacit | [Tabular with a positional address](examples/person.b.tacit), [grouped](examples/person.a.tacit) | [person.schema.tacit](examples/person.schema.tacit) |
 | JSON | [person.json](examples/person.json) | [person.schema.json](examples/person.schema.json) |
 | YAML | [person.yaml](examples/person.yaml) | [person.schema.yaml](examples/person.schema.yaml) |
 
@@ -133,7 +133,7 @@ ruby implementations/ruby/test/conformance.rb
 From the repository root, format a document using its `$schema` header:
 
 ```sh
-implementations/ruby/bin/tacit format examples/person.b.tacit --compact --tables
+implementations/ruby/bin/tacit format examples/person.b.tacit --compact --tables --positional
 node implementations/typescript/dist/cli.js format examples/person.a.tacit --compact
 ```
 

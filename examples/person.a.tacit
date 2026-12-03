@@ -6,7 +6,7 @@ bio
 
   Based in Berlin.
 tags admin dev "on call"
-address city=Berlin zip=10115
+address zip=10115 city=Berlin
   geo lat=52.53 lon=13.38
 orders
   id=1 total=19.9 note="gift wrap"

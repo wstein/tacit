@@ -5,9 +5,9 @@ Standalone Tacit 0.7 codec and CLI for Node.js 24+.
 ```sh
 npm ci
 npm test
-node dist/cli.js encode ../../examples/person.schema.tacit ../../examples/person.json --header person.schema.tacit --compact --tables
+node dist/cli.js encode ../../examples/person.schema.tacit ../../examples/person.json --header person.schema.tacit --compact --tables --positional
 node dist/cli.js decode ../../examples/person.b.tacit
-node dist/cli.js format ../../examples/person.b.tacit --compact --tables
+node dist/cli.js format ../../examples/person.b.tacit --compact --tables --positional
 ```
 
 The CLI accepts JSON and Tacit schemas. It supports `--compact`, `--tables`, `--markers`, `--inline-lists`, `--inline-maps`, `--list-width N`, `--comments`,

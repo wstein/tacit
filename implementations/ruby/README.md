@@ -56,7 +56,7 @@ be reproduced with the same options as the TypeScript reference:
 
 ```sh
 bin/tacit format ../../examples/person.a.tacit --compact
-bin/tacit format ../../examples/person.b.tacit --compact --tables
+bin/tacit format ../../examples/person.b.tacit --compact --tables --positional
 ```
 
     bin/tacit encode SCHEMA.(json|tacit) data.json [--tables]
