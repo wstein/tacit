@@ -58,6 +58,8 @@ The same person data and JSON Schema are available side by side.
 | JSON | [person.json](examples/person.json) | [person.schema.json](examples/person.schema.json) |
 | YAML | [person.yaml](examples/person.yaml) | [person.schema.yaml](examples/person.schema.yaml) |
 
+Both Tacit examples use inline lists and maps. The tabular example also uses tables where eligible.
+
 The YAML files are comparison references. The Tacit CLI accepts JSON data for encoding and JSON or Tacit schemas.
 
 ## Quick start
@@ -83,7 +85,7 @@ ruby implementations/ruby/test/conformance.rb
 From the repository root, format a document using its `$schema` header:
 
 ```sh
-implementations/ruby/bin/tacit format examples/person.b.tacit --tables
+implementations/ruby/bin/tacit format examples/person.b.tacit --tables --inline-lists --inline-maps
 node implementations/typescript/dist/cli.js format examples/inline.schema.tacit --inline-lists --inline-maps
 ```
 

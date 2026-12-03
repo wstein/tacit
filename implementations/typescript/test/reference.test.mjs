@@ -47,13 +47,17 @@ test("display width follows Unicode grapheme boundaries", () => {
   assert.equal(displayWidth("1️⃣"), 2);
 });
 
-test("CLI encodes the published table example and decodes its relative schema header", () => {
+test("CLI reproduces both compact person examples and resolves their schema headers", () => {
   const run = (...args) => execFileSync(process.execPath, ["dist/cli.js", ...args], { encoding: "utf8" });
   const dir = "../../examples/";
   const source = normalize(readFileSync(dir + "person.json", "utf8"));
-  const text = run("encode", dir + "person.schema.tacit", dir + "person.json", "--tables", "--header", "person.schema.tacit");
-  assert.equal(text, readFileSync(dir + "person.b.tacit", "utf8"));
-  assert.equal(normalize(run("decode", dir + "person.b.tacit")), source);
+  for (const [variant, layout] of [["a", []], ["b", ["--tables"]]]) {
+    const file = dir + `person.${variant}.tacit`;
+    const text = run("encode", dir + "person.schema.tacit", dir + "person.json",
+      "--header", "person.schema.tacit", "--inline-lists", "--inline-maps", ...layout);
+    assert.equal(text, readFileSync(file, "utf8"));
+    assert.equal(normalize(run("decode", file)), source);
+  }
 });
 
 test("CLI uses inline lists and maps together under the bundled meta-schema", () => {

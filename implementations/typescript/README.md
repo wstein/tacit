@@ -7,7 +7,7 @@ npm ci
 npm test
 node dist/cli.js encode ../../examples/person.schema.json ../../examples/person.json --tables
 node dist/cli.js decode ../../examples/person.b.tacit
-node dist/cli.js format ../../examples/person.b.tacit --tables
+node dist/cli.js format ../../examples/person.b.tacit --tables --inline-lists --inline-maps
 ```
 
 The CLI accepts JSON and Tacit schemas. It supports `--tables`, `--inline-lists`, `--inline-maps`, `--list-width N`, `--comments`,
@@ -51,7 +51,7 @@ the local plugin:
 cd implementations/typescript
 npm ci
 npm run build
-npx prettier --plugin ./dist/prettier.js --check ../../examples/person.a.tacit
+npx prettier --plugin ./dist/prettier.js --tacit-inline-lists --tacit-inline-maps --check ../../examples/person.a.tacit
 ```
 
 For editor or project integration, add this configuration at the Tacit
