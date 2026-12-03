@@ -1,0 +1,253 @@
+import { JsonNumber, type Json, type JsonObject } from "./json.js";
+
+type Kind = "null" | "boolean" | "integer" | "number" | "string" | "object" | "array";
+type Schema = Json | undefined;
+export interface Effective {
+  types?: Set<Kind>;
+  properties?: Map<string, Json>;
+  patternProperties?: Map<string, Json>;
+  additionalProperties?: JsonObject;
+  items?: JsonObject;
+  prefixItems?: boolean;
+  title?: string;
+  description?: string;
+}
+const kinds: Kind[] = ["null", "boolean", "integer", "number", "string", "object", "array"];
+export const allows = (s: Effective, kind: Kind) =>
+  !s.types || s.types.has(kind) || (kind === "integer" && s.types.has("number"));
+export const only = (s: Effective, kind: Kind) => s.types?.size === 1 && s.types.has(kind);
+export const container = (s: Effective) => allows(s, "object") || allows(s, "array");
+export const emptyType = (s: Effective) => (["object", "array", "string"] as const).find(t => allows(s, t));
+
+function kindOf(value: Json): Kind {
+  if (value === null) return "null";
+  if (value instanceof Map) return "object";
+  if (Array.isArray(value)) return "array";
+  if (value instanceof JsonNumber) return value.integral ? "integer" : "number";
+  return typeof value as "boolean" | "string";
+}
+
+function declared(node: JsonObject): Set<Kind> | undefined {
+  const type = node.get("type");
+  if (type !== undefined) {
+    const entries = Array.isArray(type) ? type : [type];
+    if (!entries.length || entries.some(v => !kinds.includes(v as Kind))) return;
+    return new Set(entries as Kind[]);
+  }
+  const values = node.has("const") ? [node.get("const")!] : node.get("enum");
+  if (Array.isArray(values) && values.length) return new Set(values.map(kindOf));
+}
+
+function intersection(sets: Set<Kind>[]): Set<Kind> | undefined {
+  if (!sets.length) return;
+  const result = new Set(kinds.filter(kind => sets.every(types => allows({ types }, kind))));
+  if (result.has("number") && !sets.every(types => types.has("integer"))) result.delete("integer");
+  return result.size ? result : undefined;
+}
+
+function combine(left: Json, right: Json): JsonObject {
+  return new Map([["allOf", [left, right]]]);
+}
+
+function merge(parts: Effective[]): Effective {
+  const types = intersection(parts.flatMap(part => part.types ? [part.types] : []));
+  const result: Effective = { types };
+  for (const part of parts) {
+    for (const key of ["properties", "patternProperties"] as const) {
+      if (!part[key]) continue;
+      const fields = result[key] ??= new Map();
+      for (const [name, schema] of part[key]!) {
+        fields.set(name, fields.has(name) ? combine(fields.get(name)!, schema) : schema);
+      }
+    }
+    for (const key of ["items", "additionalProperties"] as const) {
+      const schema = part[key];
+      if (schema) result[key] = result[key] ? combine(result[key]!, schema) : schema;
+    }
+    result.prefixItems ||= part.prefixItems;
+    result.title ??= part.title;
+    result.description ??= part.description;
+  }
+  return result;
+}
+
+function union(parts: Effective[]): Effective {
+  const objects = parts.filter(part => allows(part, "object"));
+  const arrays = parts.filter(part => allows(part, "array"));
+  return {
+    types: parts.every(part => part.types) ? new Set(parts.flatMap(part => [...part.types!])) : undefined,
+    properties: objects.length === 1 ? objects[0].properties : undefined,
+    patternProperties: objects.length === 1 ? objects[0].patternProperties : undefined,
+    additionalProperties: objects.length === 1 ? objects[0].additionalProperties : undefined,
+    items: arrays.length === 1 ? arrays[0].items : undefined,
+    prefixItems: arrays.length === 1 ? arrays[0].prefixItems : undefined,
+  };
+}
+
+function draftOf(value: Schema): number | undefined {
+  if (typeof value !== "string") return;
+  const legacy = /draft-0?([3467])\b/.exec(value);
+  if (legacy) return Number(legacy[1]);
+  if (value.includes("2019-09")) return 2019;
+  if (value.includes("2020-12")) return 2020;
+}
+
+const anonymous = "tacit-internal://schema/";
+function uri(base: string, reference: string): string {
+  try { return new URL(reference, base).href; }
+  catch { return reference; }
+}
+
+const childSchemas = [
+  "properties", "patternProperties", "additionalProperties", "items", "prefixItems", "allOf", "anyOf", "oneOf",
+  "$defs", "definitions", "dependentSchemas", "dependencies", "not", "if", "then", "else", "contains",
+  "propertyNames", "unevaluatedItems", "unevaluatedProperties", "additionalItems", "contentSchema",
+];
+const dictionaries = new Set(["properties", "patternProperties", "$defs", "definitions", "dependentSchemas", "dependencies"]);
+
+export class Resolver {
+  private readonly context = new WeakMap<JsonObject, { base: string; draft?: number }>();
+  private readonly documents = new Map<string, Schema>();
+  private readonly anchors = new Map<string, JsonObject>();
+  private readonly effective = new WeakMap<JsonObject, Effective>();
+  private readonly resolving = new WeakSet<JsonObject>();
+  private readonly rootBase: string;
+
+  constructor(readonly root: Schema, registry: Json[] = [], draft?: string) {
+    const fallback = draftOf(draft);
+    if (draft && !fallback) throw new Error(`Unknown draft ${draft}`);
+    this.documents.set(anonymous, root);
+    this.index(root, anonymous, fallback);
+    this.rootBase = root instanceof Map ? this.context.get(root)!.base : anonymous;
+    registry.forEach((doc, index) => this.index(doc, uri(anonymous, `registry/${index}`), fallback));
+  }
+
+  private index(node: Schema, base: string, draft?: number): void {
+    if (!(node instanceof Map) || this.context.has(node)) return;
+    draft = draftOf(node.get("$schema")) ?? draft;
+    const legacy = draft !== undefined && draft <= 7;
+    if (!(legacy && typeof node.get("$ref") === "string")) {
+      const id = node.get(draft !== undefined && draft <= 4 ? "id" : "$id");
+      if (typeof id === "string") {
+        if (legacy && id.startsWith("#")) this.anchors.set(base + id, node);
+        else {
+          base = uri(base, id).split("#")[0];
+          if (!this.documents.has(base)) this.documents.set(base, node);
+        }
+      }
+      for (const key of ["$anchor", "$dynamicAnchor"]) {
+        const name = node.get(key);
+        if (typeof name === "string") this.anchors.set(base + "#" + name, node);
+      }
+    }
+    this.context.set(node, { base, draft });
+    for (const key of childSchemas) {
+      const child = node.get(key);
+      if (child instanceof Map && dictionaries.has(key)) {
+        for (const schema of child.values()) this.index(schema, base, draft);
+      } else if (Array.isArray(child)) {
+        for (const schema of child) this.index(schema, base, draft);
+      } else this.index(child, base, draft);
+    }
+  }
+
+  private target(reference: string, from: JsonObject, dynamic: boolean): Schema {
+    const { base } = this.context.get(from) ?? { base: this.rootBase };
+    const [document, encoded = ""] = uri(base, reference).split("#", 2);
+    let fragment: string;
+    try { fragment = decodeURIComponent(encoded); }
+    catch { return; }
+    let node = this.documents.get(document);
+    if (!fragment) return node;
+    if (fragment.startsWith("/")) {
+      for (const segment of fragment.slice(1).split("/")) {
+        const key = segment.replace(/~1/g, "/").replace(/~0/g, "~");
+        node = node instanceof Map ? node.get(key) : Array.isArray(node) && /^(0|[1-9][0-9]*)$/.test(key) ? node[Number(key)] : undefined;
+      }
+      return node;
+    }
+    node = this.anchors.get(document + "#" + fragment);
+    if (dynamic && node instanceof Map && node.get("$dynamicAnchor") === fragment) {
+      const outer = this.anchors.get(this.rootBase + "#" + fragment);
+      if (outer?.get("$dynamicAnchor") === fragment) return outer;
+    }
+    return node;
+  }
+
+  resolve(node: Schema): Effective {
+    try { return this.resolveStrict(node); }
+    catch (error) {
+      if (error instanceof UnresolvedSchema) return {};
+      throw error;
+    }
+  }
+
+  private resolveStrict(node: Schema): Effective {
+    if (!(node instanceof Map)) return {};
+    const cached = this.effective.get(node);
+    if (cached) return cached;
+    if (this.resolving.has(node)) throw new UnresolvedSchema();
+    this.resolving.add(node);
+    try {
+      const result = this.evaluate(node);
+      this.effective.set(node, result);
+      return result;
+    } finally { this.resolving.delete(node); }
+  }
+
+  private evaluate(node: JsonObject): Effective {
+    const draft = this.context.get(node)?.draft;
+    const ref = node.get("$ref");
+    const dynamic = node.get("$dynamicRef");
+    const follow = (reference: string, isDynamic: boolean) => {
+      const target = this.target(reference, node, isDynamic);
+      if (target === undefined) throw new UnresolvedSchema();
+      return this.resolveStrict(target);
+    };
+    if (typeof ref === "string" && draft !== undefined && draft <= 7) return follow(ref, false);
+    if (typeof ref === "string" && draft === undefined && node.has("$id")) return {};
+
+    const own: Effective = { types: declared(node), prefixItems: node.has("prefixItems") };
+    for (const key of ["properties", "patternProperties", "items", "additionalProperties"] as const) {
+      const value = node.get(key);
+      if (value instanceof Map) own[key] = value;
+    }
+    for (const key of ["title", "description"] as const) {
+      const value = node.get(key);
+      if (typeof value === "string") own[key] = value;
+    }
+    const parts = [own];
+    for (const key of ["anyOf", "oneOf"] as const) {
+      const branches = node.get(key);
+      if (!Array.isArray(branches) || !branches.length) continue;
+      const common = union(branches.map(branch => this.resolve(branch)));
+      parts.push({ types: common.types });
+      own.properties ??= common.properties;
+      own.patternProperties ??= common.patternProperties;
+      own.additionalProperties ??= common.additionalProperties;
+      own.items ??= common.items;
+      own.prefixItems ||= common.prefixItems;
+    }
+    if (typeof ref === "string") parts.push(follow(ref, false));
+    if (typeof dynamic === "string") parts.push(follow(dynamic, true));
+    const all = node.get("allOf");
+    if (Array.isArray(all)) parts.push(...all.map(branch => this.resolveStrict(branch)));
+    return merge(parts);
+  }
+
+  property(s: Effective, key: string): Effective {
+    if (s.properties?.has(key)) return this.resolve(s.properties.get(key));
+    for (const [pattern, schema] of s.patternProperties ?? []) {
+      let expression: RegExp;
+      try { expression = new RegExp(pattern, "u"); }
+      catch { continue; }
+      if (expression.test(key)) return this.resolve(schema);
+    }
+    return this.resolve(s.additionalProperties);
+  }
+
+  item(s: Effective): Effective { return this.resolve(s.prefixItems ? undefined : s.items); }
+  schemaKeyIsData(): boolean { return this.resolve(this.root).properties?.has("$schema") ?? false; }
+}
+
+class UnresolvedSchema extends Error {}

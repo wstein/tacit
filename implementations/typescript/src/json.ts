@@ -1,0 +1,99 @@
+export const numberPattern = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/;
+
+export class JsonNumber {
+  constructor(readonly source: string) {
+    if (!numberPattern.test(source) || source.endsWith("\n")) {
+      throw new SyntaxError("Invalid JSON number");
+    }
+  }
+
+  get integral(): boolean {
+    const [mantissa, exponent = "0"] = this.source.toLowerCase().split("e");
+    const fraction = mantissa.split(".")[1] ?? "";
+    const digits = mantissa.replace(/[-.]/g, "");
+    if (!/[1-9]/.test(digits)) return true;
+    const trailingZeros = digits.length - digits.replace(/0+$/, "").length;
+    return BigInt(exponent) >= BigInt(fraction.length - trailingZeros);
+  }
+}
+
+export type Json = null | boolean | string | JsonNumber | Json[] | JsonObject;
+export type JsonObject = Map<string, Json>;
+
+export function quotedLength(text: string, start = 0): number {
+  for (let i = start + 1; i < text.length; i++) {
+    if (text[i] === '"') return i - start + 1;
+    if (text[i] === "\\") i++;
+  }
+  throw new SyntaxError("Unterminated string");
+}
+
+export function parseJson(text: string): Json {
+  let index = 0;
+  const skipSpace = () => { while (/[ \t\r\n]/.test(text[index] ?? "")) index++; };
+  const consume = (token: string) => {
+    skipSpace();
+    if (!text.startsWith(token, index)) return false;
+    index += token.length;
+    return true;
+  };
+  const fail = (): never => { throw new SyntaxError(`Invalid JSON at offset ${index}`); };
+  const string = (): string => {
+    const length = quotedLength(text, index);
+    const value = JSON.parse(text.slice(index, index + length)) as string;
+    index += length;
+    return value;
+  };
+  function value(): Json {
+    skipSpace();
+    if (text[index] === '"') return string();
+    if (consume("{")) {
+      const result: JsonObject = new Map();
+      if (consume("}")) return result;
+      do {
+        skipSpace();
+        if (text[index] !== '"') fail();
+        const key = string();
+        if (result.has(key) || !consume(":")) fail();
+        result.set(key, value());
+      } while (consume(","));
+      if (!consume("}")) fail();
+      return result;
+    }
+    if (consume("[")) {
+      const result: Json[] = [];
+      if (consume("]")) return result;
+      do { result.push(value()); } while (consume(","));
+      if (!consume("]")) fail();
+      return result;
+    }
+    if (consume("null")) return null;
+    if (consume("true")) return true;
+    if (consume("false")) return false;
+    const match = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y;
+    match.lastIndex = index;
+    const token = match.exec(text);
+    if (!token) return fail();
+    index = match.lastIndex;
+    return new JsonNumber(token[0]);
+  }
+  const result = value();
+  skipSpace();
+  if (index !== text.length) fail();
+  return result;
+}
+
+export function stringifyJson(value: Json, indent = 0): string {
+  function write(node: Json, level: number): string {
+    if (node instanceof JsonNumber) return node.source;
+    if (!(node instanceof Map) && !Array.isArray(node)) return JSON.stringify(node);
+    const items = node instanceof Map
+      ? [...node].map(([key, child]) => JSON.stringify(key) + (indent ? ": " : ":") + write(child, level + 1))
+      : node.map(child => write(child, level + 1));
+    const [open, close] = node instanceof Map ? "{}" : "[]";
+    if (!indent || !items.length) return open + items.join(",") + close;
+    const padding = " ".repeat(indent * (level + 1));
+    return open + "\n" + padding + items.join(",\n" + padding) + "\n" + " ".repeat(indent * level) + close;
+  }
+  return write(value, 0);
+}

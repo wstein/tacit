@@ -1,0 +1,97 @@
+import { JsonNumber, numberPattern, parseJson, quotedLength, type Json } from "./json.js";
+import { allows, container, emptyType, type Effective } from "./schema.js";
+
+export class TacitError extends Error {
+  constructor(message: string, readonly line?: number) {
+    super(line === undefined ? message : `line ${line}: ${message}`);
+  }
+}
+export const marker = (text: string) => text === "-" || text.startsWith("- ");
+export const compact = (s: Effective) => allows(s, "object") && !allows(s, "string");
+export const jsonContainer = (text: string) => text.startsWith("[") || text.startsWith("{");
+export const tableHeader = (text: string) => !text.startsWith('"') && /^\S+ {2,}\S/.test(text);
+export const literal = (text: string, s: Effective) =>
+  (text === "null" && allows(s, "null")) ||
+  ((text === "true" || text === "false") && allows(s, "boolean")) ||
+  (numberPattern.test(text) && allows(s, "integer"));
+
+export function validJson(text: string): boolean {
+  try { parseJson(text); return true; }
+  catch { return false; }
+}
+
+export function inline(text: string, s: Effective, line: number): Json {
+  if (text.startsWith('"') || (jsonContainer(text) && container(s))) {
+    try { return parseJson(text); }
+    catch (error) { throw new TacitError(`invalid inline JSON: ${(error as Error).message}`, line); }
+  }
+  if (text === "null" && allows(s, "null")) return null;
+  if ((text === "true" || text === "false") && allows(s, "boolean")) return text === "true";
+  if (numberPattern.test(text) && allows(s, "integer")) {
+    const number = new JsonNumber(text);
+    if (allows(s, "number") || number.integral) return number;
+    throw new TacitError(`${text} is not a valid integer`, line);
+  }
+  if (allows(s, "string")) return text;
+  throw new TacitError(`${JSON.stringify(text)} is not a valid ${[...s.types ?? []].join("|")}`, line);
+}
+
+export function empty(s: Effective, line: number): Json {
+  switch (emptyType(s)) {
+    case "object": return new Map();
+    case "array": return [];
+    case "string": return "";
+    default: throw new TacitError("missing value", line);
+  }
+}
+
+export interface Line {
+  number: number;
+  indent: number;
+  raw: string;
+  text: string;
+  comment: boolean;
+}
+
+export function scan(source: string): Line[] {
+  return source.split("\n").map((raw, index) => {
+    if (/^ *\t/.test(raw)) throw new TacitError("tab in indentation", index + 1);
+    raw = raw.replace(/[ \t\r]+$/, "");
+    const indent = /^ */.exec(raw)![0].length;
+    const body = raw.slice(indent);
+    const comment = body.startsWith("#");
+    return { number: index + 1, indent, raw, text: comment ? "" : body, comment };
+  });
+}
+
+export function splitKey(line: Line): [string, string | undefined] {
+  const { text } = line;
+  let key: string;
+  let rest: string;
+  if (text.startsWith('"')) {
+    try {
+      const length = quotedLength(text);
+      key = JSON.parse(text.slice(0, length)) as string;
+      rest = text.slice(length).replace(/^:/, "");
+    } catch (error) {
+      throw new TacitError(`invalid quoted key: ${(error as Error).message}`, line.number);
+    }
+  } else {
+    const gap = text.indexOf(" ");
+    key = gap === -1 ? text : text.slice(0, gap);
+    rest = gap === -1 ? "" : text.slice(gap);
+    if (key.length > 1 && key.endsWith(":")) key = key.slice(0, -1);
+  }
+  if (rest && !rest.startsWith(" ")) throw new TacitError("expected space after key", line.number);
+  return [key, rest ? rest.slice(1) : undefined];
+}
+
+export function headerLine(lines: Line[]): Line | undefined {
+  const first = lines.find(line => line.text);
+  if (first?.indent === 0 && /^\$schema:? /.test(first.text)) return first;
+}
+
+export function readHeader(line: Line): string {
+  const token = splitKey(line)[1]!;
+  return inline(token, { types: new Set(["string"]) }, line.number) as string;
+}

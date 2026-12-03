@@ -1,0 +1,57 @@
+import { execFileSync } from "node:child_process";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { decode, displayWidth, encode, parseJson, stringifyJson } from "../dist/index.js";
+
+const normalize = text => stringifyJson(parseJson(text));
+const schema = parseJson('{"type":"object","properties":{"$schema":{"type":"string"}}}');
+
+test("JSON parsing preserves numeric spellings, digit-key order and own keys", () => {
+  const json = '{"2":1.0,"1":-0,"__proto__":900719925474099300001,"huge":1e999,"tiny":0.1e-999}';
+  assert.equal(stringifyJson(parseJson(json)), json);
+  assert.throws(() => parseJson('{"a":1,"a":2}'), SyntaxError);
+  assert.throws(() => parseJson("[1,]"), SyntaxError);
+});
+
+test("uses ECMAScript anchors in patternProperties", () => {
+  const pattern = parseJson('{"type":"object","patternProperties":{"^tag$":{"type":"integer"}}}');
+  assert.equal(stringifyJson(decode('tag 42\n"tag\\nextra" hello\n', pattern)), '{"tag":42,"tag\\nextra":"hello"}');
+});
+
+test("keeps integral floats and rejects fractional tokens under integer", () => {
+  const integer = parseJson('{"type":"integer"}');
+  const json = "900719925474099300001.0";
+  assert.equal(encode(parseJson(json), integer), json + "\n");
+  assert.equal(stringifyJson(decode(json, integer)), json);
+  assert.throws(() => decode("1e-999", integer), /line 1: .*not a valid integer/);
+});
+
+test("quotes schema data when a header would otherwise consume it", () => {
+  assert.equal(stringifyJson(decode("$schema local.json\n", schema)), '{"$schema":"local.json"}');
+  assert.equal(encode(parseJson('{"$schema":"local.json"}')), '"$schema" local.json\n');
+});
+
+test("keeps key order when rows would require different table column orders", () => {
+  const schema = parseJson('{"type":"array","items":{"type":"object"}}');
+  const json = '[{"2":1,"1":2},{"1":3,"2":4}]';
+  const text = encode(parseJson(json), schema, { tables: true });
+  assert.equal(text, "2 1\n1 2\n\n1 3\n2 4\n");
+  assert.equal(stringifyJson(decode(text, schema)), json);
+});
+
+test("display width follows Unicode grapheme boundaries", () => {
+  assert.equal(displayWidth("東京"), 4);
+  assert.equal(displayWidth("Ko\u0308ln"), 4);
+  assert.equal(displayWidth("👩‍💻"), 2);
+  assert.equal(displayWidth("1️⃣"), 2);
+});
+
+test("CLI encodes the published table example and decodes its relative schema header", () => {
+  const run = (...args) => execFileSync(process.execPath, ["dist/cli.js", ...args], { encoding: "utf8" });
+  const dir = "../../examples/";
+  const source = normalize(readFileSync(dir + "person.json", "utf8"));
+  const text = run("encode", dir + "person.schema.tacit", dir + "person.json", "--tables", "--header", "person.schema.tacit");
+  assert.equal(text, readFileSync(dir + "person.b.tacit", "utf8"));
+  assert.equal(normalize(run("decode", dir + "person.b.tacit")), source);
+});

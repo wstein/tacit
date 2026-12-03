@@ -1,0 +1,181 @@
+import { type Json, type JsonObject, quotedLength } from "./json.js";
+import { allows, container, only, Resolver, type Effective } from "./schema.js";
+import {
+  compact, empty, headerLine, inline, jsonContainer, literal, marker, readHeader,
+  scan, splitKey, tableHeader, TacitError, validJson, type Line,
+} from "./syntax.js";
+
+export class Decoder {
+  private readonly lines: Line[];
+
+  constructor(source: string, private readonly resolver: Resolver) {
+    this.lines = scan(source);
+  }
+
+  decode(): Json {
+    const head = headerLine(this.lines);
+    if (head) {
+      readHeader(head);
+      if (!this.resolver.schemaKeyIsData()) {
+        this.lines[head.number - 1] = { ...head, text: "", raw: "", comment: true };
+      }
+    }
+    const s = this.resolver.resolve(this.resolver.root);
+    const first = this.lines.findIndex(line => line.text);
+    if (first < 0) return empty(s, 1);
+    const end = this.lines.findLastIndex(line => line.text) + 1;
+    const line = this.lines[first];
+    if (end === first + 1 && (!container(s) || validJson(line.text))) return inline(line.text, s, line.number);
+    return this.block(first, end, s, line);
+  }
+
+  private blockEnd(start: number, end: number, indent: number): number {
+    let last = start;
+    for (let index = start; index < end; index++) {
+      const line = this.lines[index];
+      if (!line.text) continue;
+      if (line.indent <= indent) break;
+      last = index + 1;
+    }
+    return last;
+  }
+
+  private member(token: string | undefined, start: number, end: number, s: Effective, line: Line): Json {
+    if (token !== undefined) {
+      if (start < end) throw new TacitError("value and indented block", line.number);
+      return inline(token, s, line.number);
+    }
+    while (start < end && !this.lines[start].text &&
+      (!this.lines[start].comment || this.lines[start].indent <= line.indent)) start++;
+    return start === end ? empty(s, line.number) : this.block(start, end, s, line);
+  }
+
+  private block(start: number, end: number, s: Effective, parent: Line): Json {
+    if (!container(s) && allows(s, "string")) {
+      const indent = this.lines[start].indent;
+      return this.lines.slice(start, end).flatMap(line => {
+        if (line.comment && line.indent < indent) return [];
+        if (!line.raw) return [""];
+        if (line.indent < indent) throw new TacitError("text block dedented", line.number);
+        return [line.raw.slice(indent)];
+      }).join("\n");
+    }
+    while (start < end && !this.lines[start].text) start++;
+    if (start === end) return empty(s, parent.number);
+    const { indent, text } = this.lines[start];
+    if (allows(s, "array") && marker(text)) return this.array(start, end, indent, s);
+    if (allows(s, "object")) return this.object(start, end, indent, s);
+    if (allows(s, "array")) return this.array(start, end, indent, s);
+    throw new TacitError("block not allowed for this schema", parent.number);
+  }
+
+  private object(start: number, end: number, indent: number, s: Effective): JsonObject {
+    const result: JsonObject = new Map();
+    for (let index = start; index < end;) {
+      const line = this.lines[index++];
+      if (!line.text) continue;
+      this.requireIndent(line, indent);
+      if (marker(line.text)) throw new TacitError("list item in object", line.number);
+      const [key, token] = splitKey(line);
+      if (result.has(key)) throw new TacitError(`duplicate key ${JSON.stringify(key)}`, line.number);
+      const next = this.blockEnd(index, end, indent);
+      result.set(key, this.member(token, index, next, this.resolver.property(s, key), line));
+      index = next;
+    }
+    return result;
+  }
+
+  private requireIndent(line: Line, indent: number): void {
+    if (line.indent !== indent) throw new TacitError(`expected indent ${indent}, got ${line.indent}`, line.number);
+  }
+
+  private array(start: number, end: number, indent: number, s: Effective): Json[] {
+    const item = this.resolver.item(s);
+    const first = this.lines[start];
+    if (marker(first.text)) return this.marked(start, end, indent, item);
+    if (only(item, "object") && !tableHeader(first.text)) return this.groups(start, end, indent, item);
+    const rows = this.lines.slice(start, end).filter(line => line.text);
+    for (const line of rows) {
+      this.requireIndent(line, indent);
+      if (marker(line.text)) throw new TacitError("marker in an unmarked array", line.number);
+    }
+    if (only(item, "object")) {
+      const keys = this.cells(rows.shift()!);
+      if (new Set(keys).size !== keys.length) throw new TacitError("duplicate table key", first.number);
+      return rows.map(line => {
+        const tokens = this.cells(line);
+        if (tokens.length !== keys.length) throw new TacitError(`expected ${keys.length} cells, got ${tokens.length}`, line.number);
+        return new Map(keys.map((key, index) => [key, inline(tokens[index], this.resolver.property(item, key), line.number)]));
+      });
+    }
+    if (only(item, "array")) {
+      const cell = this.resolver.item(item);
+      return rows.map(line => this.cells(line).map(text => inline(text, cell, line.number)));
+    }
+    return rows.map(line => inline(line.text, item, line.number));
+  }
+
+  private marked(start: number, end: number, indent: number, item: Effective): Json[] {
+    const result: Json[] = [];
+    for (let index = start; index < end;) {
+      const line = this.lines[index];
+      if (!line.text) { index++; continue; }
+      this.requireIndent(line, indent);
+      if (!marker(line.text)) throw new TacitError("expected list marker", line.number);
+      const next = this.blockEnd(index + 1, end, indent);
+      const token = line.text === "-" ? undefined : line.text.slice(2);
+      if (token !== undefined && compact(item) && !literal(token, item) && !jsonContainer(token) &&
+          !(token.startsWith('"') && next === index + 1 && validJson(token))) {
+        this.lines[index] = { ...line, indent: indent + 2, text: token, raw: " ".repeat(indent + 2) + token };
+        result.push(this.object(index, next, indent + 2, item));
+      } else result.push(this.member(token, index + 1, next, item, line));
+      index = next;
+    }
+    return result;
+  }
+
+  private groups(start: number, end: number, indent: number, item: Effective): Json[] {
+    const result: Json[] = [];
+    let group = start;
+    let seen = new Set<string>();
+    for (let index = start; index < end; index++) {
+      const line = this.lines[index];
+      if (!line.text || line.indent > indent) continue;
+      this.requireIndent(line, indent);
+      if (marker(line.text)) throw new TacitError("marker in an unmarked array", line.number);
+      const [key] = splitKey(line);
+      let previous = index - 1;
+      while (previous >= group && this.lines[previous].comment) previous--;
+      const blank = previous >= group && !this.lines[previous].text;
+      if (index > group && (blank || seen.has(key))) {
+        result.push(this.object(group, index, indent, item));
+        group = index;
+        seen = new Set();
+      }
+      seen.add(key);
+    }
+    result.push(this.object(group, end, indent, item));
+    return result;
+  }
+
+  private cells(line: Line): string[] {
+    let text = line.text;
+    const result: string[] = [];
+    while (text) {
+      let size: number;
+      if (text.startsWith('"')) {
+        try { size = quotedLength(text); }
+        catch { throw new TacitError("unterminated quoted cell", line.number); }
+        if (size < text.length && !text.startsWith("  ", size)) {
+          throw new TacitError("expected two spaces between cells", line.number);
+        }
+      } else {
+        const gap = text.search(/ {2,}/);
+        size = gap < 0 ? text.length : gap;
+      }
+      result.push(text.slice(0, size));
+      text = text.slice(size).replace(/^ +/, "");
+    }
+    return result;
+  }
+}
