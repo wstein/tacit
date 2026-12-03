@@ -375,6 +375,10 @@ module Tacit
       !text.empty? && !text.start_with?('"', "[", "{") && !text.match?(/[ \x00-\x1f\x7f]/)
     end
 
+    def simple_list_schema?(schema)
+      allows?(schema, "array") && !allows?(schema, "object") && !allows?(schema, "string")
+    end
+
     def simple_map_key?(text)
       simple_list_word?(text) && !text.match?(/[\p{Space}\uFEFF]/) && !text.start_with?("#") &&
         text != "-" && !(text.length > 1 && text.end_with?(":"))
@@ -524,12 +528,13 @@ module Tacit
     end
 
     def simple_list(value, schema)
-      return unless @inline_lists && only?(schema, "array") && value.is_a?(Array) &&
+      return unless @inline_lists && simple_list_schema?(schema) && value.is_a?(Array) &&
                     !value.empty? && value.all? { |item| scalar?(item) }
       item = item_schema(schema)
       return if container?(item)
       words = value.map { |child| scalar(child, item) }
-      words.join(" ") if words.all? { |word| simple_list_word?(word) }
+      text = words.join(" ")
+      text if words.all? { |word| simple_list_word?(word) } && !literal_for?(text, schema)
     end
 
     def simple_map(value, schema)
@@ -746,7 +751,7 @@ module Tacit
     def member_value(tok, lo, hi, s, l, keyed: false)
       if tok
         raise Error, "line #{l.no}: value and indented block" if (lo...hi).any? { |i| @lines[i].text }
-        if keyed && only?(s, "array")
+        if keyed && simple_list_schema?(s) && !literal_for?(tok, s)
           item = item_schema(s)
           words = tok.split(/ +/, -1)
           if !container?(item) && !words.empty? && words.all? { |word| simple_list_word?(word) }

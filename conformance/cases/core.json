@@ -326,5 +326,27 @@
     "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
     "input": "field type integer\n  minimum 1\n",
     "errorLine": 1
+  },
+  {
+    "name": "inline arrays with scalar alternatives",
+    "schema": {"type": "object", "properties": {"required": {"type": ["array", "boolean"], "items": {"type": "string"}}, "limit": {"type": ["array", "integer"], "items": {"type": "integer"}}}},
+    "options": {"inlineLists": true},
+    "value": {"required": ["id", "name"], "limit": [1, 2]},
+    "text": "required id name\nlimit 1 2\n"
+  },
+  {
+    "name": "scalar alternatives take precedence over singleton inline lists",
+    "schema": {"type": "object", "properties": {"required": {"type": ["array", "boolean"], "items": {"type": "string"}}, "limit": {"type": ["array", "integer"], "items": {"type": "integer"}}}},
+    "options": {"inlineLists": true},
+    "value": {"required": true, "limit": 1},
+    "text": "required true\nlimit 1\n"
+  },
+  {
+    "name": "singleton lists use a block if their token collides with a scalar alternative",
+    "schema": {"type": "object", "properties": {"required": {"type": ["array", "boolean"], "items": {"type": "string"}}, "limit": {"type": ["array", "integer"], "items": {"type": "integer"}}}},
+    "options": {"inlineLists": true},
+    "value": {"required": ["true"], "limit": [1]},
+    "text": "required\n  true\nlimit\n  1\n",
+    "input": "required [\"true\"]\nlimit [1]\n"
   }
 ]

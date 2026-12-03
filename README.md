@@ -17,8 +17,8 @@ address
 - [Original Ruby reference](implementations/ruby/README.md)
 - [Examples](examples/) and [LLM experiments](experiments/llm/)
 
-A property typed as an array of strings can also use a simple inline list,
-as in `required id name`. Both reference CLIs accept it when decoding and can
+A property whose schema allows a string array and disallows objects and strings
+as whole values can use an inline list, as in `required id name`. Both reference CLIs accept it when decoding and can
 emit it with `--inline-lists`. An item such as `on call` still uses the block
 form, where spaces remain part of the item.
 
@@ -26,12 +26,14 @@ Small objects with bare scalar values can also use an inline map when their
 schema allows objects and disallows strings:
 
 ```text
+required id name
 properties
   id type integer minimum 1
   name type string maxLength 80
 ```
 
-Both reference CLIs decode this form and can emit it with `--inline-maps`.
+Both reference CLIs decode [the full example](examples/inline.schema.tacit) with the bundled lite meta-schema.
+Use `--inline-lists --inline-maps` to emit both forms.
 Use a block for nested values or values containing spaces.
 
 ## Example formats

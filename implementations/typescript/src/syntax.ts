@@ -18,6 +18,9 @@ export const literal = (text: string, s: Effective) =>
 export const simpleListWord = (text: string) =>
   text.length > 0 && !text.startsWith('"') && !jsonContainer(text) && !/[ \x00-\x1f\x7f]/.test(text);
 
+export const simpleListSchema = (s: Effective) =>
+  allows(s, "array") && !allows(s, "object") && !allows(s, "string");
+
 export const simpleMapKey = (text: string) =>
   simpleListWord(text) && !/[\p{White_Space}\uFEFF]/u.test(text) && !text.startsWith("#") &&
   text !== "-" && !(text.length > 1 && text.endsWith(":"));

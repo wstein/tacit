@@ -164,8 +164,8 @@ Köln  22
 
 5.5 Inline simple lists
 
-When a key's effective schema allows only array and its effective item schema
-disallows containers, the value may be written on the key line as one or more
+When a key's effective schema allows array and disallows object and string,
+and its effective item schema disallows containers, the value may be written on the key line as one or more
 bare tokens separated by ASCII spaces. Decode each token under the item schema
 using the inline rules from Section 4.
 
@@ -174,10 +174,14 @@ scores 1.0 2 3
 
 Each token must be non-empty, contain no spaces or control characters, and
 must not start with ", [ or {. Inline JSON and standalone quoted values retain
-their existing meanings. Use an indented list for values that require quoting
+their existing meanings. A single token matching the syntax of an allowed
+null, boolean or numeric value keeps its scalar interpretation. To write a
+single-item array containing such a token, use an indented list or inline JSON. Use an indented list for values that require quoting
 or contain spaces. A key with an inline simple list cannot also have a child
 block. The shorthand applies only to values after keys, outside table and row
-cells. A schema that allows other types alongside array does not use this form.
+cells. For example, the lite meta-schema allows array and boolean for required.
+Under that schema, required id name is a list, required true is a Boolean,
+and required ["true"] is a list containing the string "true".
 
 Encoders MAY offer an option to emit this form for eligible non-empty arrays.
 Use the normal array rules when the option is disabled or any item is ineligible.
@@ -274,9 +278,10 @@ lines
 
 A *.schema.tacit file is a JSON Schema written in Tacit. Read it with a meta-schema: either the default lite meta-schema, a flat document covering keywords from draft-03 through 2020-12 and treating unknown keywords as untyped, or the official 2020-12 meta-schema supplied through a registry. Both yield the same text for 2020-12 schemas. The lite meta-schema also exists as a self-readable .tacit file. Headers form a chain in which a data document names its schema and the schema names the meta-schema.
 
-Example schema:
+Example schema (using an inline list for required and inline maps for id and total):
 
 type object
+required name orders
 properties
   name
     type string
@@ -296,10 +301,8 @@ $defs
   order
     type object
     properties
-      id
-        type integer
-      total
-        type number
+      id type integer
+      total type number
 
 Example data:
 

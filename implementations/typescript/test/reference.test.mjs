@@ -55,3 +55,15 @@ test("CLI encodes the published table example and decodes its relative schema he
   assert.equal(text, readFileSync(dir + "person.b.tacit", "utf8"));
   assert.equal(normalize(run("decode", dir + "person.b.tacit")), source);
 });
+
+test("CLI uses inline lists and maps together under the bundled meta-schema", () => {
+  const run = (...args) => execFileSync(process.execPath, ["dist/cli.js", ...args], { encoding: "utf8" });
+  const path = "../../examples/inline.schema.tacit";
+  const decoded = run("decode", path);
+  assert.equal(normalize(decoded),
+    '{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","required":["id","name"],"properties":{"id":{"type":"integer","minimum":1},"name":{"type":"string","maxLength":80}}}');
+  const text = execFileSync(process.execPath, [
+    "dist/cli.js", "encode", "assets/meta_light.schema.json", "--inline-lists", "--inline-maps",
+  ], { encoding: "utf8", input: decoded });
+  assert.equal(text, readFileSync(path, "utf8"));
+});

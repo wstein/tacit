@@ -2,7 +2,7 @@ import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, type Effective } from "./schema.js";
-import { compact, jsonContainer, literal, marker, simpleListWord, simpleMapKey, tableHeader, TacitError, validJson } from "./syntax.js";
+import { compact, jsonContainer, literal, marker, simpleListSchema, simpleListWord, simpleMapKey, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -121,12 +121,13 @@ export class Encoder {
   }
 
   private simpleList(value: Json, schema: Effective): string | undefined {
-    if (!this.options.inlineLists || !only(schema, "array") || !Array.isArray(value) ||
+    if (!this.options.inlineLists || !simpleListSchema(schema) || !Array.isArray(value) ||
         !value.length || !value.every(scalar)) return;
     const item = this.resolver.item(schema);
     if (container(item)) return;
     const words = value.map(child => this.token(child, item));
-    if (words.every(simpleListWord)) return words.join(" ");
+    const text = words.join(" ");
+    if (words.every(simpleListWord) && !literal(text, schema)) return text;
   }
 
   private simpleMap(value: Json, schema: Effective, annotate: boolean): string | undefined {
