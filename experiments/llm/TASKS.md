@@ -18,3 +18,7 @@ Write your answers into the output folder you were given, one file per task:
 Every file must contain only the answer, no explanations or code fences.
 When done, also write `notes.md` with at most 5 bullet points: what was unclear or hard
 in the primer.
+
+The checked-in read case, its expected result and the archived model results
+use English translations of the original German sample strings. The archived
+results retain the models' original parsing decisions.

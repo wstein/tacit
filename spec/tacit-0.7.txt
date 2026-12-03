@@ -1,116 +1,135 @@
-Tacit – Spezifikation
+Tacit — Specification
 Dec 3, 2026 · @Werner Stein
-1 Zweck und Begriffe
-Tacit (Arbeitstitel) ist eine Textdarstellung für JSON-Werte, die zusammen mit einem JSON Schema gelesen und geschrieben wird. Das Schema liefert die Typen, deshalb braucht der Text kaum Satzzeichen: Gruppierung entsteht durch Einrückung, Werte stehen ohne Anführungszeichen. Ein Dokument ist ohne sein Schema nicht eindeutig lesbar.
-Einordnung: low-punctuation. Tacit ist nicht frei von Satzzeichen, setzt sie aber nur, wo der Text sonst mehrdeutig wäre. Im Normalfall bleiben Schlüssel, Werte und Einrückung. Das vollständige Inventar:
-Zeichen
-Bedeutung
-Wann es vorkommt
-"…"
-Quoted String (JSON)
-nur für Strings und Keys, die roh anders gelesen würden (Abschnitt 6)
-- 
-Listen-Marker
-wo ein Array sonst wie ein Objekt aussieht; sonst optional (Abschnitt 5)
-#
-Kommentarzeile
-nur in Kommentaren und Annotationen
-[…] {…}
-Inline-JSON
-Notausgang für seltene Fälle
-Dazu kommen zwei Wörter: null (nur wo das Schema es erlaubt) und die Kopfzeile $schema. Leerzeichen trennen: eines zwischen Key und Wert (optional mit Doppelpunkt davor), zwei oder mehr zwischen Zellen.
-Status: Entwurf 0.7, abgeleitet aus dem Ruby-Spike (lib/tacit.rb). Bei Abweichungen gilt diese Spezifikation.
-Ziel: Für jedes Schema S und jeden JSON-Wert v, den der Encoder zu S akzeptiert, gilt decode(encode(v, S), S) = v. Gleich heißt: gleiche Typen, Werte und Reihenfolge der Keys.
-Begriffe
-• Decoder liest Tacit zu JSON, Encoder schreibt JSON als Tacit.
-• Effektives Schema (E): das für einen Wert ausgewertete Schema, siehe Abschnitt 3.
-• Typmenge T(E): die erlaubten JSON-Typen null, boolean, integer, number, string, object, array. Leer heißt: jeder Typ (ungetypt).
-• Container erlaubt: T(E) erlaubt object oder array.
-• MUSS, DARF, SOLL sind im Sinn von RFC 2119 zu lesen.
-2 Lexikalik
-Ein Dokument ist UTF-8-Text aus Zeilen, getrennt durch LF. Der Decoder entfernt Leerzeichen am Zeilenende vor allem anderen; ein Encoder DARF dort keine bedeutsamen Leerzeichen erzeugen.
-• Einrückung: Anzahl führender Leerzeichen. Tabs in der Einrückung sind ein Fehler. Der Encoder rückt pro Ebene um 2 ein; der Decoder akzeptiert jede tiefere Einrückung als Kindblock, verlangt aber innerhalb eines Blocks dieselbe Einrückung.
-• Leerzeile: eine Zeile ohne Zeichen nach dem Abschneiden. Leerzeilen am Anfang und Ende des Dokuments werden ignoriert.
-• Block einer Zeile auf Einrückung i: alle folgenden Zeilen mit Einrückung > i. Leerzeilen gehören nur dazu, wenn danach noch eine tiefere Zeile folgt.
-• Key-Zeile: key oder key wert – der Key reicht bis zum ersten Leerzeichen, der Wert ist der ganze Rest nach genau einem Leerzeichen.
-• Marker-Zeile: Text ist genau - oder beginnt mit - .
-• Zellen: in Tabellen- und Reihenzeilen sind Zellen durch 2 oder mehr Leerzeichen getrennt.
-• Quoted String: ein JSON-String-Literal (RFC 8259) inklusive aller Escapes, z. B. "a  b". Er kann als Wert, als Zelle und als Key stehen. Ein Quoted String ist immer ein String.
-• Inline-JSON: ein Wert, der mit [ oder { beginnt, wird als JSON gelesen, aber nur wo ein Container erlaubt ist.
-• Zahl: Muster -?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)? (JSON-Zahl).
-Optionaler Doppelpunkt: Direkt hinter dem Key DARF ein Doppelpunkt stehen; name: Anna ist dasselbe wie name Anna, address: dasselbe wie address. Das gilt für rohe Keys (ein abschließendes : wird entfernt, wenn der Key länger als ein Zeichen ist), für Quoted Keys ("pt br": Olá), nach Markern (- type: string) und für die Kopfzeile ($schema: …). Doppelpunkte im Key (a:b) oder im Wert (url http://x.de) bleiben unberührt. Der Encoder schreibt keinen Doppelpunkt. Kommas als Trenner gibt es bewusst nicht: Sie kommen in Werten zu oft vor.
-Kommentare: Eine Zeile, deren erstes Zeichen nach der Einrückung # ist, ist eine Kommentarzeile. Es gibt nur ganze Kommentarzeilen, keine Kommentare am Zeilenende; key a # b hat den Wert a # b. Kommentarzeilen tragen keine Daten und sind für die Struktur unsichtbar: Sie beenden keinen Block, trennen keine Objekte und dürfen auf jeder Einrückung stehen. Sie gehören nur dann zu einem Block, wenn danach noch eine tiefere Inhaltszeile folgt. Einzige Ausnahme sind Textblöcke (Abschnitt 4). Beim Lesen gehen Kommentare verloren; JSON hat keine.
-# Stammdaten
+
+1 Purpose and terminology
+
+Tacit (working title) is a text representation for JSON values read and written in conjunction with a JSON Schema. The schema supplies the types, so the text needs very little punctuation. Indentation provides grouping and values appear without quotation marks. A document cannot be read unambiguously without its schema.
+
+Tacit uses punctuation only where the text would otherwise be ambiguous. Keys, values and indentation suffice in most cases. The full inventory is:
+
+Symbol      Meaning               When used
+"…"         Quoted string (JSON)  Strings and keys that would be read differently in raw form (Section 6)
+"- "        List marker           When an array would otherwise look like an object. Optional elsewhere (Section 5)
+#           Comment line          Comments and annotations only
+[…] {…}     Inline JSON           An escape hatch for rare cases
+
+There are also two words: null, where the schema allows it, and the $schema header. A single space separates a key from its value, optionally preceded by a colon. Two or more spaces separate cells.
+
+Status: Draft 0.7, derived from the Ruby spike (implementations/ruby/lib/tacit.rb). This specification takes precedence if the two differ.
+
+Goal: For every schema S and every JSON value v that the encoder accepts under S, decode(encode(v, S), S) = v. Equality means identical types, values and key order.
+
+Terminology
+• The decoder reads Tacit as JSON. The encoder writes JSON as Tacit.
+• Effective schema (E): the evaluated schema for a value (Section 3).
+• Type set T(E): the allowed JSON types null, boolean, integer, number, string, object and array. An empty set allows every type (untyped).
+• Container allowed: T(E) allows object or array.
+• MUST, MAY and SHOULD have the meanings defined in RFC 2119.
+
+2 Lexical rules
+
+A document is UTF-8 text with lines separated by LF. The decoder removes trailing spaces from lines before processing them. An encoder MUST NOT emit meaningful trailing spaces.
+
+• Indentation: the number of leading spaces. Tabs in indentation are an error. The encoder indents by two spaces per level. The decoder accepts any deeper indentation as a child block and requires consistent indentation within each block.
+• Blank line: a line with no characters after trimming. Blank lines at the start and end of the document are ignored.
+• Block of a line at indentation i: all subsequent lines with indentation greater than i. Blank lines belong to the block only if a more deeply indented line follows.
+• Key line: key or key value. The key extends up to the first space. The value is everything after exactly one space.
+• Marker line: a line whose text is exactly "-" or begins with "- ".
+• Cells: two or more spaces separate cells in table and row lines.
+• Quoted string: a JSON string literal (RFC 8259), including escape sequences, for example "a  b". It can appear as a value, a cell or a key. A quoted string is always a string.
+• Inline JSON: a value beginning with [ or { is read as JSON only where a container is allowed.
+• Number: a JSON number matching -?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?.
+
+Optional colon: a colon MAY appear immediately after the key. name: Anna is equivalent to name Anna, and address: is equivalent to address. This applies to raw keys (a trailing colon is removed if the key is longer than one character), quoted keys ("pt br": Olá), keys after markers (- type: string), and the header ($schema: …). Colons inside a key (a:b) or value (url http://x.de) are preserved. The encoder omits the colon. The format deliberately excludes commas as separators because they occur frequently in values.
+
+Comments: a line whose first character after indentation is # is a comment line. Comments occupy whole lines. In key a # b, the value is a # b. Comments carry no data and have no structural effect. They can occur at any indentation level and neither end blocks nor separate objects. They are included in a block only if a more deeply indented content line follows. Text blocks are the exception (Section 4). Comments are lost on decoding because JSON has no comments.
+
+# Master data
 name Anna
 address
-  # nur Hauptwohnsitz
+  # Primary residence only
   city Berlin
 orders
   id  total
-  # Gutschrift folgt
+  # Credit follows
   1   19.9
-3 Schema-Auswertung
-Für jeden Wert berechnen Encoder und Decoder dasselbe effektive Schema E. Es enthält nur, was für das Lesen nötig ist: die Typmenge sowie properties, patternProperties, additionalProperties, items und ob prefixItems existiert. Es wird nicht validiert.
-1.  Typen: type als String oder String-Liste. "any" (draft-03) oder ein Eintrag, der kein String ist, ergibt ungetypt. Ohne type werden die Typen aus const oder aus allen enum-Werten abgeleitet; eine ganzzahlige Zahl zählt als integer.
-2.  $ref und allOf: Das Schema selbst, das Ziel von $ref (und $dynamicRef) und alle allOf-Zweige werden zusammengeführt. Typmengen werden geschnitten (integer ⊆ number). properties und patternProperties werden vereint; tritt ein Key mehrfach auf, gilt allOf über beide. additionalProperties und items werden ebenso per allOf kombiniert.
-3.  anyOf und oneOf: Typmengen werden vereint. Haben nicht alle Zweige Typen, ist das Ergebnis ungetypt. properties u. ä. werden nur übernommen, wenn genau ein Zweig object erlaubt; items nur, wenn genau ein Zweig array erlaubt. Das Ergebnis wird mit den eigenen Typen geschnitten.
-4.  Widerspruch: Ist ein Schnitt leer, ist E ungetypt.
-5.  Property-Schema für Key k: properties[k], sonst das erste passende patternProperties (ECMA-Regex), sonst additionalProperties, sonst ungetypt. Item-Schema: items, wenn es ein Schema-Objekt ist und kein prefixItems existiert, sonst ungetypt.
-6.  Referenzen: $id setzt die Basis-URI, $anchor und $dynamicAnchor registrieren Anker. Weitere Dokumente kommen aus einer Registry (nach $id). $dynamicRef folgt der Wurzel-Ressource, aber nur wenn das statische Ziel denselben $dynamicAnchor trägt; sonst verhält es sich wie $ref.
-7.  Sicherer Fallback: Alles, was nicht eindeutig auflösbar ist, wird ungetypt: unbekannte Ziele, Zyklen über $ref/allOf und ein $ref mit $id daneben, wenn der Draft unbekannt ist. Ungetypt kann jeden Wert darstellen, deshalb bleibt die Darstellung verlustfrei.
-Drafts: Die Semantik von $ref hängt vom Draft ab. Er gilt pro Schema-Ressource und kommt aus $schema (draft-03 … draft-07, 2019-09, 2020-12, erkannt am URI); ohne $schema gilt der Draft der umgebenden Ressource, an der Wurzel ein konfigurierter Standard-Draft oder unbekannt.
-Draft
-$ref und Nachbar-Keywords
-Keyword für die ID
-03, 04
-$ref ersetzt das ganze Schema; Nachbarn inkl. id werden ignoriert
-id
-06, 07
-wie 03/04; $id: "#name" ist ein Anker
-$id
-2019-09, 2020-12
-Nachbarn gelten zusätzlich (Regel 2); $id daneben setzt die Basis für $ref
-$id
-unbekannt
-wie 2020-12, aber ein $ref mit $id daneben ist ungetypt (Regel 7)
-$id
-Ein $schema-Wert, der keinem Draft zugeordnet werden kann, lässt den geerbten Draft stehen.
-4 Werte
-Ein Wert steht entweder inline (Token hinter dem Key oder Marker) oder als Block darunter. Welche Form gilt, entscheidet allein die Zeile, nicht der Inhalt.
-Inline-Token t unter E – die erste passende Regel gilt:
-1.  t beginnt mit " → Quoted String.
-2.  t beginnt mit [ oder { und ein Container ist erlaubt → Inline-JSON.
-3.  t ist null und null erlaubt → null.
-4.  t ist true oder false und boolean erlaubt → Boolean.
-5.  t ist eine Zahl und integer oder number erlaubt → Zahl. Erlaubt E nur integer, muss der Wert ganzzahlig sein; 1.0 bleibt dabei die Gleitkommazahl 1.0.
-6.  string erlaubt → t ist der String, Zeichen für Zeichen.
-7.  Sonst Fehler.
-Zahlen behalten ihre Art: Eine Ganzzahl bleibt Ganzzahl, eine Gleitkommazahl bleibt Gleitkommazahl, auch wenn sie ganzzahlig ist. 1.0 in einem integer-Feld wird also als 1.0 geschrieben und als 1.0 gelesen; JSON Schema zählt beide als integer. Der Encoder schreibt Gleitkommazahlen immer mit Dezimalpunkt oder Exponent. Normalisieren (1.0 → 1) ist Sache der Anwendung, nicht des Formats.
-Block unter E – erste nicht-leere Zeile L:
-1.  array erlaubt und L ist eine Marker-Zeile → Array mit Markern (5.4).
-2.  object erlaubt → Objekt.
-3.  array erlaubt → Array ohne Marker (5.1–5.3).
-4.  string erlaubt → Textblock.
-5.  Sonst Fehler.
-Kein Wert und kein Block (key allein): das erste erlaubte aus {}, [], "" in dieser Reihenfolge; sonst Fehler.
-Objekt: Key-Zeilen auf gleicher Einrückung, in Dokumentreihenfolge. Doppelte Keys und Marker-Zeilen sind Fehler. Jede Key-Zeile hat entweder einen Inline-Wert oder einen Block, nie beides.
-Textblock: die Zeilen des Blocks ohne die Einrückung der ersten Zeile, verbunden mit LF. Leerzeilen im Block werden zu leeren Zeilen, tiefere Einrückung bleibt erhalten. Zeilen mit # auf Block-Einrückung oder tiefer sind hier Text, keine Kommentare; flachere #-Zeilen bleiben Kommentare. Am Ende eines Textblocks ist eine #-Zeile immer ein Kommentar.
+
+3 Schema evaluation
+
+For each value, the encoder and decoder compute the same effective schema E. It contains only the information needed for reading: the type set, properties, patternProperties, additionalProperties, items, and whether prefixItems exists. Schema evaluation performs no validation.
+
+1. Types: type is a string or a list of strings. "any" (draft-03) or a non-string entry makes the schema untyped. In the absence of type, derive types from const or from all enum values. A whole number counts as integer.
+2. $ref and allOf: merge the schema itself, the targets of $ref and $dynamicRef, and all allOf branches. Intersect the type sets (integer ⊆ number). Take the union of properties and patternProperties. If a key occurs more than once, apply allOf to both definitions. Combine additionalProperties and items with allOf in the same way.
+3. anyOf and oneOf: take the union of the type sets. If any branch is untyped, the result is untyped. Inherit properties and related keywords only when exactly one branch allows object. Inherit items only when exactly one branch allows array. Intersect the resulting types with the schema's own types.
+4. Contradiction: if an intersection is empty, E is untyped.
+5. Property schema for key k: use properties[k] if present, otherwise the first matching patternProperties entry (ECMAScript regular expression), otherwise additionalProperties, otherwise untyped. For the item schema, use items if it is a schema object and prefixItems is absent. Otherwise the item schema is untyped.
+6. References: $id sets the base URI, and $anchor and $dynamicAnchor register anchors. Additional documents come from a registry keyed by $id. $dynamicRef follows the root resource only when its static target declares the same $dynamicAnchor. Otherwise it behaves like $ref.
+7. Safe fallback: treat anything that cannot be resolved unambiguously as untyped. This includes unknown targets, cycles through $ref or allOf, and $ref with a sibling $id when the draft is unknown. An untyped schema can represent every value, so the representation remains lossless.
+
+Drafts: $ref semantics depend on the draft. The draft applies per schema resource and is identified by the $schema URI (draft-03 through draft-07, 2019-09 or 2020-12). Without $schema, a resource inherits its enclosing resource's draft. At the root, use a configured default draft if available. Otherwise the draft is unknown.
+
+Draft             $ref and sibling keywords                                     Identifier
+03, 04            $ref replaces the entire schema. Siblings, including id, are ignored.  id
+06, 07            As in 03 and 04. $id: "#name" declares an anchor.             $id
+2019-09, 2020-12  Siblings also apply (Rule 2). A sibling $id sets the $ref base.  $id
+Unknown           As in 2020-12, except $ref with a sibling $id is untyped (Rule 7).  $id
+
+A $schema value that cannot be mapped to a draft leaves the inherited draft in effect.
+
+4 Values
+
+A value appears inline as a token after the key or marker, or as a block beneath it. The line determines the form independently of the content.
+
+Inline token t under E, using the first matching rule:
+
+1. If t begins with ", read it as a quoted string.
+2. If t begins with [ or { and a container is allowed, read it as inline JSON.
+3. If t is null and null is allowed, read it as null.
+4. If t is true or false and boolean is allowed, read it as a Boolean.
+5. If t is a number and either integer or number is allowed, read it as a number. If E allows only integer, the value must be mathematically integral. 1.0 remains the floating-point value 1.0.
+6. If string is allowed, read t as a string, character for character.
+7. Otherwise, report an error.
+
+Numbers retain their kind. An integer remains an integer, and a floating-point number remains a floating-point number even if it is mathematically integral. A value of 1.0 in an integer field is therefore written and read as 1.0. JSON Schema treats both numeric forms as integer when their values are integral. The encoder always writes floating-point numbers with a decimal point or exponent. Applications may normalize numbers such as 1.0 to 1.
+
+Block under E, based on the first non-blank line L:
+
+1. If array is allowed and L is a marker line, read a marked array (Section 5.4).
+2. If object is allowed, read an object.
+3. If array is allowed, read an unmarked array (Sections 5.1–5.3).
+4. If string is allowed, read a text block.
+5. Otherwise, report an error.
+
+With neither a value nor a block (a bare key), use the first allowed value from {}, [], "" in that order. If none is allowed, report an error.
+
+Object: key lines at the same indentation in document order. Duplicate keys and marker lines are errors. A key line can have an inline value or a child block, but cannot have both.
+
+Text block: remove the indentation of the first line from each line in the block and join the lines with LF. Blank lines become empty lines, and deeper indentation is preserved. Lines beginning with # at the block's indentation or deeper are literal text. Less indented # lines remain comments. A # line at the end of a text block is always a comment.
+
 bio
   Backend developer.
 
   Based in Berlin.
+
 5 Arrays
-Es gibt vier Formen. Ohne Marker bestimmt das Item-Schema I die Form; mit Marker kann jedes Element eine andere Form haben.
-5.1 Liste (I ist weder nur object noch nur array): jede Zeile ist ein Inline-Wert unter I.
-5.2 Objekte (T(I) = {object}):
-• Gruppen (Variante A): Objekte nacheinander, getrennt durch eine Leerzeile, auf die eine Zeile mit Block-Einrückung folgt. Der Decoder beginnt außerdem ein neues Objekt, wenn sich ein Key wiederholt.
-• Tabelle (Variante B): Ist die erste Zeile kein Quoted String und folgt nach dem ersten Wort ein Abstand von 2+ Leerzeichen, ist sie die Kopfzeile. Ihre Zellen sind die Keys. Jede weitere Zeile ist ein Objekt mit gleich vielen Zellen; jede Zelle ist ein Inline-Wert unter ihrem Property-Schema.
-5.3 Reihen (T(I) = {array}): jede Zeile ist ein inneres Array, ihre Zellen sind Inline-Werte unter dem Item-Schema von I.
-5.4 Marker: Jede Zeile auf Block-Einrückung ist eine Marker-Zeile, ein Element pro Marker.
-• - allein: das Element ist der Block darunter, oder leer wie in Abschnitt 4.
-• - t mit kompaktem I (object erlaubt, string nicht), wenn t weder ein Literal für I ist noch mit [ oder { beginnt: das Element ist ein Objekt. t ist seine erste Key-Zeile auf Einrückung +2, weitere Keys folgen auf derselben Einrückung.
-• - t sonst: t ist ein Inline-Wert unter I; ein Block darunter ist ein Fehler.
-Marker sind in jedem Array erlaubt, auch wo der Encoder keine braucht, aber nur für alle Elemente oder für keins. Beginnt die erste Zeile eines Arrays mit einem Marker, gilt 5.4; sonst ist eine Marker-Zeile in Liste, Tabelle oder Reihen ein Fehler. Ohne diese Regel wäre - x in einer Liste mehrdeutig: Element x oder Text - x.
+
+There are four forms. For unmarked arrays, the item schema I determines the form. For marked arrays, each item can take a different form.
+
+5.1 List (T(I) is neither {object} nor {array}): each line contains an inline value under I.
+
+5.2 Objects (T(I) = {object}):
+• Groups (Variant A): objects appear consecutively. A blank line followed by a line at the block's indentation separates them. The decoder also starts a new object when a key repeats.
+• Table (Variant B): the first line is the header if it does not start with a quoted string and the first word is followed by two or more spaces. The header cells are the keys. Each subsequent line is an object with the same number of cells. Each cell contains an inline value under its property schema.
+
+5.3 Rows (T(I) = {array}): each line is an inner array whose cells contain inline values under the item schema of I.
+
+5.4 Markers: each line at the block's indentation is a marker line with one item per marker.
+• A bare "-": the item is the block beneath it or the empty value from Section 4.
+• "- t" with a compact I (object is allowed and string is disallowed), when t is neither a literal under I nor begins with [ or {: the item is an object. t is its first key line at indentation +2, and subsequent keys use that same indentation.
+• In all other cases, "- t" is an inline value under I. A block below it is an error.
+
+Markers are allowed in every array, even where the encoder does not need them. Either every item uses a marker or none does. If an array's first line begins with a marker, Section 5.4 applies. Otherwise, a marker line in a list, table or rows is an error. This rule resolves whether - x is the item x or the literal text - x.
+
 matrix
   1   2  3
   40  5  6
@@ -126,79 +145,80 @@ allOf
       qty
         minimum 0
   - true
-Wahl des Encoders (erste passende Regel):
-1.  Erlaubt das Array-Schema auch object, schreibt er Marker (sonst wäre der Block ein Objekt).
-2.  T(I) = {object} und alle Elemente nicht-leere Objekte: Tabelle, wenn Variante B aktiv ist und die Elemente tabellierbar sind; sonst Gruppen. Tabellierbar: mindestens 2 Keys, alle Keys ohne Quoting schreibbar, gleiche Key-Menge in allen Elementen, nur skalare Werte.
-3.  T(I) = {array}, das innere Item-Schema erlaubt keinen Container und alle Elemente sind nicht-leere Arrays aus Skalaren: Reihen, Spalten ausgerichtet.
-4.  Alle Elemente skalar: Liste.
-5.  Sonst Marker. Ein nicht-leeres Objekt unter kompaktem I beginnt auf der Marker-Zeile.
-Damit funktionieren beliebig tiefe Verschachtelungen: die innerste Ebene als Reihen, jede äußere mit Markern.
-Ausrichtung: Der Encoder richtet Spalten von Tabellen und Reihen nach Anzeigebreite aus, nicht nach Zeichenzahl. Breite pro Graphem-Cluster (UAX #29) nach UAX #11: East Asian Wide/Fullwidth und Emoji = 2, Kombinationszeichen und Formatzeichen = 0, alles andere = 1 (auch „Ambiguous“). Der Decoder ignoriert die Ausrichtung; für ihn zählen nur die 2+ Leerzeichen zwischen Zellen.
+
+Encoder choice, using the first matching rule:
+
+1. If the array schema also allows object, use markers so the block is interpreted as an array.
+2. If T(I) = {object} and all items are non-empty objects, use a table when Variant B is active and the objects are eligible. Otherwise, use groups. A table requires at least two keys, each writable without quoting, the same set of keys in every item, and scalar values only.
+3. If T(I) = {array}, the inner item schema disallows containers, and every item is a non-empty array of scalars, use rows with aligned columns.
+4. If every item is scalar, use a list.
+5. Otherwise, use markers. A non-empty object under a compact I starts on the marker line.
+
+This supports arbitrary nesting, with rows at the innermost level and markers at each outer level.
+
+Alignment: the encoder aligns table and row columns by display width. The width of each grapheme cluster (UAX #29) follows UAX #11: East Asian Wide or Fullwidth characters and emoji count as 2, combining and format characters as 0, and everything else as 1, including Ambiguous characters. The decoder relies only on the two or more spaces between cells.
+
 name  n
 東京  1
 Köln  22
+
 6 Quoting
-Der Encoder schreibt einen String roh, außer er könnte anders gelesen werden. Dann schreibt er ihn als Quoted String; ein Decoder MUSS jeden Quoted String akzeptieren, auch wo Quoting nicht nötig wäre.
-Ein String MUSS gequotet werden, wenn eine Bedingung zutrifft:
-Bedingung
-Beispiel
-Wo
-E erlaubt string nicht
-"abc" in einem object|boolean-Feld
-überall
-leer
-""
-überall
-führendes oder abschließendes Leerzeichen
-" a"
-überall
-beginnt mit "
-"\"q"
-überall
-ist - oder beginnt mit - 
-"- x"
-überall
-enthält Steuerzeichen (U+0000–U+001F, U+007F), auch LF und Tab
-"a\tb"
-überall
-sieht aus wie null und E erlaubt null
-"null"
-überall
-ist true/false und E erlaubt boolean
-"true"
-überall
-ist eine Zahl und E erlaubt integer oder number
-"42"
-überall
-beginnt mit [ oder { und E erlaubt einen Container
-"[x"
-überall
-enthält zwei Leerzeichen hintereinander
-"a  b"
-Zellen
-In einem reinen String-Feld bleiben also null, 42 und [x roh.
-Kommentare vermeiden: Ein String, der am Zeilenanfang stünde und mit # beginnt, MUSS gequotet werden: Listen-Elemente, Zellen und ein Wert an der Wurzel. Dasselbe gilt für Keys mit führendem #. Als Wert hinter einem Key oder Marker bleibt # roh: note # wichtig, - #tag. Ein mehrzeiliger String, dessen letzte Zeile mit # beginnt, wird gequotet statt als Textblock geschrieben.
-Mehrzeilige Strings SOLLEN als Textblock geschrieben werden statt gequotet, wenn alles zutrifft: E erlaubt string und keinen Container; der String enthält LF, aber kein CR; er hat kein Leerzeichen am Anfang oder Ende; keine Zeile endet mit Leerzeichen oder Tab; außer Tab und LF gibt es keine Steuerzeichen.
-Keys werden gequotet, wenn sie leer sind, Leerzeichen oder Steuerzeichen enthalten, mit " beginnen oder genau - sind. Der erste Key eines Objekts wird zusätzlich gequotet, wenn er unter dem Schema des Objekts als Literal gelesen würde oder mit [/{ beginnt. So bleibt er nach -  eindeutig: - "true" 1 ist {"true": 1}, - true ist true.
-Ein Key, der selbst mit : endet und länger als ein Zeichen ist, MUSS gequotet werden ("k:" v), sonst würde der Doppelpunkt als optionaler Trenner gelesen.
-7 Wurzel, Encoder-Pflichten, Fehler
-Wurzel: Das Dokument ist ein Wert ohne Key. Ist es leer, gilt die Leer-Regel aus Abschnitt 4. Besteht es aus einer Zeile und erlaubt E keinen Container oder ist die Zeile gültiges JSON, ist sie ein Inline-Wert; sonst ist das ganze Dokument ein Block.
-Kopfzeile $schema: Die erste Inhaltszeile eines Dokuments (Kommentare davor sind erlaubt) DARF $schema <ref> lauten, in Spalte 0 und mit ungequotetem Key. Sie nennt das Schema des Dokuments; der Wert ist roh oder ein Quoted String.
-• URL: z. B. $schema https://example.com/person.schema.json. Implementierungen MÜSSEN URLs nicht abrufen; der Spike ruft nie ab, sondern sucht ein Registry-Dokument mit passender $id. Für die Meta-Schema-URLs von json-schema.org darf das Meta-Schema light einspringen.
-• Lokaler Pfad: relativ zum Ort des Dokuments, z. B. $schema schemas/person.schema.tacit. So funktioniert ein kopierter Ordner weiter. Absolute Pfade und file:-URLs sind erlaubt, SOLLEN aber vermieden werden, weil sie auf anderen Rechnern brechen.
-• Das Schema darf JSON oder Tacit sein. Ein Tacit-Schema nennt mit seiner eigenen Kopfzeile das Meta-Schema; fehlt sie, gilt das Meta-Schema light.
-• Daten oder Kopf: Deklariert das Wurzel-Schema eine Property $schema (wie jedes JSON-Meta-Schema), ist die Zeile zugleich Daten. Sonst ist sie nur Kopf und gehört nicht zu den Daten; ein Daten-Key $schema in Spalte 0 MUSS dann gequotet werden: "$schema" x.
+
+The encoder writes a string raw unless it could be read differently, in which case it writes a quoted string. A decoder MUST accept any valid quoted string, including where quoting is optional.
+
+A string MUST be quoted whenever one of these conditions applies:
+
+Condition                                           Example                      Where
+E disallows string                                  "abc" in object|boolean      Everywhere
+Empty string                                        ""                           Everywhere
+Leading or trailing space                           " a"                         Everywhere
+Begins with "                                       "\"q"                        Everywhere
+Is "-" or begins with "- "                          "- x"                        Everywhere
+Contains a control character (U+0000–U+001F, U+007F) "a\tb"                       Everywhere
+Looks like null and E allows null                   "null"                       Everywhere
+Is true or false and E allows boolean               "true"                       Everywhere
+Is a number and E allows integer or number          "42"                         Everywhere
+Begins with [ or { and E allows a container         "[x"                         Everywhere
+Contains two consecutive spaces                     "a  b"                       Cells
+
+The control character rule includes LF and tab. In a field that allows only string, null, 42 and [x remain raw.
+
+A string that would start a line with # MUST be quoted. This applies to list items, cells and root values. It also applies to keys beginning with #. A value after a key or marker can start with a raw #: note # important or - #tag. A multiline string whose last line begins with # is quoted instead of written as a text block.
+
+Multiline strings SHOULD be written as text blocks if E allows string and no container, the string contains LF but no CR, it has no leading or trailing space, no line ends with a space or tab, and the only control characters present are tabs and LF.
+
+Quote keys that are empty, contain spaces or control characters, begin with ", or are exactly "-". Also quote the first key of an object if the object's schema would interpret it as a literal or if it begins with [ or {. This keeps its meaning clear after a marker: - "true" 1 means {"true": 1}, while - true means true.
+
+A key longer than one character that itself ends in : MUST be quoted ("k:" v) to prevent the decoder from treating that colon as an optional separator.
+
+7 Root, encoder requirements and errors
+
+Root: a document represents a value without a key. If it is empty, apply the empty-value rule from Section 4. If it has just one line and either E disallows containers or the line is valid JSON, read it as an inline value. Otherwise, read the whole document as a block.
+
+$schema header: the first content line of a document MAY be $schema <ref>, starting in column 0 with an unquoted key. Comments may precede it. It identifies the document's schema. The reference is raw or a quoted string.
+
+• URL, for example $schema https://example.com/person.schema.json. Implementations need not fetch URLs. The spike looks for a registry document with a matching $id and performs no fetch. For json-schema.org meta-schema URLs, the lite meta-schema MAY substitute for the referenced meta-schema.
+• Local path, relative to the document, for example $schema schemas/person.schema.tacit. Relative paths keep working when a folder is copied. Absolute paths and file: URLs are allowed but SHOULD be avoided because they can break on another machine.
+• The schema may be JSON or Tacit. A Tacit schema names its meta-schema in its own header. If it has no header, the lite meta-schema applies.
+• If the root schema declares a $schema property, as every JSON meta-schema does, the line is both a header and data. Otherwise the header is excluded from the data, and a $schema data key in column 0 MUST be quoted: "$schema" x.
+
 $schema schemas/person.schema.tacit
 name Anna Schmidt
-Der Encoder MUSS:
-• einen rohen String an der Wurzel quoten, wenn E einen Container erlaubt;
-• ein Wurzel-Objekt mit nur einer Zeile, die als JSON lesbar wäre, ganz als Inline-JSON schreiben;
-• ein leeres Objekt oder Array nur dann als key allein schreiben, wenn die Leer-Regel genau diesen Typ ergibt, sonst als {} bzw. [];
-• einen Container, den E nicht erlaubt, als Inline-JSON schreiben, wenn E einen anderen Container erlaubt, und sonst abbrechen;
-• einen Skalar, dessen Typ E nicht erlaubt, ablehnen (Ausnahme: Strings, siehe Quoting). Er darf nie einen Wert schreiben, der anders zurückgelesen würde.
-Fehler – der Decoder MUSS abbrechen und die Zeilennummer nennen bei: Tab in der Einrückung; falscher Einrückung im Block; Wert und Block an derselben Zeile; doppeltem Key; Marker-Zeile in einem Objekt oder einem Array, das Zeilen mit und ohne Marker mischt; falscher Zellenzahl; ungültigem oder unvollständigem Quoted String oder Inline-JSON; einem Token, das nach Abschnitt 4 kein Wert ist; einem Block, wo E nur Skalare erlaubt. Fehlermeldungen SOLLEN so konkret sein, dass ein LLM seinen Output danach selbst korrigieren kann, z. B. line 2: "abc" is not a valid integer.
-Nachsicht – der Decoder akzeptiert, der Encoder erzeugt nicht: Quoting, wo es nicht nötig ist; Einrückung um mehr als 2; fehlende Leerzeile zwischen Objekten, wenn sich ein Key wiederholt; Leerzeichen am Zeilenende.
-Annotationen (Encoder-Option comments): Der Encoder schreibt title und description des effektiven Schemas als Kommentarzeilen über den Key, auf dessen Einrückung. Erst der Titel, dann die Beschreibung, eine Kommentarzeile pro Zeile; Leerzeilen werden zu #. Quelle ist das eigene Schema, sonst das Ziel von $ref, sonst der erste allOf-Zweig; anyOf/oneOf liefern keine. Die Wurzel bekommt ihre Annotation am Anfang des Dokuments, Tabellenspalten eine Zeile # key: Titel - Beschreibung über dem Kopf. In Arrays wird nur das erste Element annotiert. Annotationen ändern die Daten nie.
+
+The encoder MUST:
+
+• Quote a raw string at the root if E allows a container.
+• Write a root object entirely as inline JSON if its normal representation would be a single line that can be read as JSON.
+• Write an empty object or array as a bare key only if the empty-value rule yields exactly that type. Otherwise write {} or [].
+• Write a container that E disallows as inline JSON if E allows another kind of container. Otherwise report an error.
+• Reject scalars whose types E disallows, subject to the exception for strings in Section 6. The encoder MUST never emit a value that the decoder would read differently.
+
+The decoder MUST report an error and include the line number for a tab in indentation, incorrect block indentation, an inline value and a child block for the same line, a duplicate key, a marker line in an object or in a mixed marked and unmarked array, an incorrect number of cells, an invalid or incomplete quoted string or inline JSON value, a token that is not a value under Section 4, or a block where E allows only scalars. Error messages SHOULD be specific enough for an LLM to correct its output, for example line 2: "abc" is not a valid integer.
+
+The decoder also accepts optional quoting, indentation increments greater than two spaces, a missing blank line between objects when a key repeats, and trailing spaces. The encoder does not produce these forms.
+
+Annotations (encoder option comments): write the effective schema's title and description as comment lines above the key at the same indentation. Write the title first, then the description, with one comment line per line of text. Blank lines become #. Take annotations from the schema itself when present, then from the $ref target, then from the first allOf branch. anyOf and oneOf provide no annotations. Annotate the root at the beginning of the document. For a table column, write # key: Title - Description above the header. In arrays, annotate only the first item. Annotations never change the data.
+
 # Order
 # Order number
 id 7
@@ -206,9 +226,13 @@ lines
   # sku: Article
   sku  qty
   A    1
-8 Schemas im Format, Beispiel, offene Punkte
-Schemas als Tacit: Eine Datei *.schema.tacit ist ein JSON Schema in Tacit. Sie wird mit einem Meta-Schema gelesen: standardmäßig dem Meta-Schema light (ein flaches Dokument mit den Keywords von draft-03 bis 2020-12, unbekannte Keywords ungetypt), alternativ dem offiziellen 2020-12-Meta-Schema über eine Registry. Beide liefern für 2020-12-Schemas denselben Text. Das Meta-Schema light liegt auch als .tacit vor und liest sich selbst. Mit Kopfzeilen entsteht eine Kette: Die Daten nennen ihr Schema, das Schema nennt das Meta-Schema.
-Beispiel – Schema und Daten:
+
+8 Schemas in Tacit, example and open questions
+
+A *.schema.tacit file is a JSON Schema written in Tacit. Read it with a meta-schema: either the default lite meta-schema, a flat document covering keywords from draft-03 through 2020-12 and treating unknown keywords as untyped, or the official 2020-12 meta-schema supplied through a registry. Both yield the same text for 2020-12 schemas. The lite meta-schema also exists as a self-readable .tacit file. Headers form a chain in which a data document names its schema and the schema names the meta-schema.
+
+Example schema:
+
 type object
 properties
   name
@@ -233,6 +257,9 @@ $defs
         type integer
       total
         type number
+
+Example data:
+
 name Anna Schmidt
 nick null
 tags
@@ -242,8 +269,11 @@ orders
   id  total
   1   19.9
   22  5
-Konformität: Eine Implementierung SOLL die Testfälle des Spikes bestehen: Unit-Tests mit Fuzzing sowie den Round-Trip aller Schemas und gültigen Testdaten der offiziellen JSON-Schema-Test-Suite in beiden Varianten.
-Offene Punkte
-[ ] Endgültiger Name (Arbeitstitel Tacit, Endung .tacit) und MIME-Type.
-[ ] LLM-Test ausweiten: Modelle anderer Anbieter, größere und tiefere Daten, Lesen ohne Schema.
-Erledigt in 0.2: Draft-Semantik über $schema (Abschnitt 3), Zahlenart bleibt erhalten (Abschnitt 4), Ausrichtung nach Anzeigebreite (Abschnitt 5). In 0.3: Kommentare (Abschnitte 2, 4, 6). In 0.4: Arbeitstitel Tacit, Annotationen (Abschnitt 7), Marker alle-oder-keine (Abschnitt 5) als Ergebnis eines ersten LLM-Tests: Claude Haiku, Sonnet und Opus schrieben nur mit einer Kurzanleitung alle drei Testdokumente verlustfrei; beim Lesen deuteten alle drei - x in einer Liste ohne Marker als Element.
+
+Conformance: an implementation SHOULD pass the spike's unit and fuzz tests and round-trip every schema and valid test instance in the official JSON Schema Test Suite in both variants.
+
+Open questions
+[ ] Final name (working title Tacit, extension .tacit) and media type.
+[ ] Expand LLM tests to models from other providers, larger and deeper data, and reading without a schema.
+
+Version 0.2 introduced draft semantics through $schema (Section 3), preservation of number kind (Section 4), and display-width alignment (Section 5). Version 0.3 added comments (Sections 2, 4 and 6). Version 0.4 introduced the working title Tacit, annotations (Section 7), and the all-or-none marker rule (Section 5). In the initial LLM test, Claude Haiku, Sonnet and Opus wrote all three test documents without loss using only a short primer. When reading an unmarked list, all three interpreted - x as a marked item.

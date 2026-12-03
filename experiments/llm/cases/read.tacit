@@ -7,17 +7,17 @@ customer
   vip false
 items
   sku  title         qty  price
-  X-1  "Box  groß"   3    4.0
+  X-1  "Box  large"  3    4.0
   # Rabattartikel
-  Y-2  Band          10   0.99
+  Y-2  Tape          10   0.99
 tags
   "null"
   null
   - x
 note
-  Zeile eins
-  # keine Überschrift, Text
-  Zeile drei
+  Line one
+  # literal text, not a heading
+  Line three
 discount 0
 grid
   1  2  3
