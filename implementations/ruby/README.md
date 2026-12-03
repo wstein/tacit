@@ -11,16 +11,23 @@ Tacit (`*.schema.tacit`), read via the bundled *meta-schema light*.
 - `key value` on one line (`key: value` is read too; the encoder writes no colon,
   and quotes keys that end with `:`); nested object/array/text = indented block (2 spaces).
 - Key without value and without block = empty `{}` / `[]` / `""` (by schema type).
-- Typed arrays: one scalar per line; objects separated by a blank line;
-  with `--tables` (variant B) flat object arrays become a table (2+ spaces between cells).
+- By default a scalar list uses one value per line. A schema can also allow
+  inline lists and wrapped non-string scalar lists.
+- Grouped object arrays use a blank line between records. With `--tables`,
+  eligible flat object arrays become aligned tables with two or more spaces
+  between cells.
+- Inline maps can use explicit assignments or schema-guided bare pairs.
+  Quoted keys and values work in assignments. A map can continue with
+  indented members, and a packed group summary can introduce its record's
+  indented members. Duplicate keys across the two parts are errors.
 - Arrays of scalar arrays: one row per inner array (cells as in tables, aligned).
   Deeper nesting: `- ` per outer level, rows innermost (works at any depth).
 - `- ` markers are allowed in every array (all items or none); the encoder uses them only where needed.
 - Where an array item may be an object but not a string (e.g. `allOf`: object|boolean),
   an object starts on the marker line: `- $ref #/a`. A first key that would read as a
   value (`true`, `12`, `[x`) is quoted. Where strings are allowed, objects keep `-` + block.
-- The schema decides how a token is read. With a union or no type, the **shape** decides:
-  value on the line = scalar, block = object, block of `- ` lines = array.
+- The schema decides how a token is read. Explicit assignments can
+  distinguish a map from text under an untyped or union schema.
 - Comments: a line whose first non-space character is `#` (whole lines only).
   Inside a text block, `#` lines at the block's indent are text, except a trailing one.
   Encoder quotes keys, list items and cells that start with `#`.
@@ -43,6 +50,15 @@ Numbers keep integer vs. float (`1.0` stays `1.0`). Columns align by display wid
 Values that contradict the schema raise an error instead of losing information.
 
 ## Use
+
+Run these commands from `implementations/ruby`. The two person layouts can
+be reproduced with the same options as the TypeScript reference:
+
+```sh
+bin/tacit format ../../examples/person.a.tacit --compact
+bin/tacit format ../../examples/person.b.tacit --compact --tables
+```
+
     bin/tacit encode SCHEMA.(json|tacit) data.json [--tables]
     bin/tacit decode SCHEMA.(json|tacit) data.tacit
     bin/tacit format data.tacit --tables # pretty-print to stdout using the schema header
@@ -59,6 +75,7 @@ Values that contradict the schema raise an error instead of losing information.
     bin/tacit encode ... --comments # schema title/description as comments above keys
     ruby llm-test/evaluate.rb       # score the LLM test outputs in llm-test/out
     ruby test/test_tacit.rb                        # unit + fuzz
+    ruby test/conformance.rb                       # shared codec fixtures
     ruby test/suite_roundtrip.rb JSON-Schema-Test-Suite/validation/tests [--meta DIR]
 
 ## Meta-schema light
@@ -71,3 +88,7 @@ so any schema round-trips. With `--registry` the official 2020-12 meta-schema
 `Tacit.format(text, schema, **options)` formats text through the decoder and
 encoder. It retains the schema reference. Structural comments are discarded
 during decoding. Use `comments: true` to emit schema annotations.
+
+See the [formatting specification](../../docs/formatting.md) for profile
+behavior and the [Markdown fixtures](../../docs/fixtures.md) for the
+Prettier reference layouts.

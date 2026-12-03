@@ -3,22 +3,24 @@
 Tacit is a low-punctuation, schema-driven text representation for JSON. A JSON
 Schema supplies the types and indentation supplies the structure.
 
-```text
+```tacit
 $schema person.schema.tacit
-name Anna Schmidt
-age 34
-address
-  city Berlin
+name="Anna Schmidt" age=34 score=98.5 active=true
+tags admin dev "on call"
+address city=Berlin zip=10115
+  geo lat=52.53 lon=13.38
 ```
 
 - [Format specification, draft 0.7](spec/tacit-0.7.txt)
+- [Formatting specification](docs/formatting.md) and [Markdown fixtures](docs/fixtures.md)
 - [Shared conformance cases](conformance/README.md)
 - [TypeScript reference](implementations/typescript/README.md)
 - [Original Ruby reference](implementations/ruby/README.md)
 - [Examples](examples/) and [LLM experiments](experiments/llm/)
 
-A property whose schema allows a string array and disallows objects and strings
-as whole values can use an inline list, as in `required id name`. Both reference CLIs accept it when decoding and can
+A property whose schema allows an array but rules out object and string
+values can use an inline list, as in `required id name`. Its item schema
+must rule out containers. Both reference CLIs accept it when decoding and can
 emit it with `--inline-lists`. Quote items with spaces or that would read as
 another type, as in `tags admin dev "on call"` and `mixed text 42 "42"`.
 
@@ -55,8 +57,8 @@ address city=Berlin zip=10115
 All keys must be distinct across the inline pairs and the block. Packed
 summaries in grouped arrays can continue into a deeper block in the same
 way. In the person example, each order's `items` sits under its packed
-summary. Use `--markers` to mark
-records explicitly, or omit `--inline-maps` for one key per line.
+summary. Use `--markers` to mark object records explicitly. For one key
+per line, leave both `--compact` and `--inline-maps` off.
 
 Flat lists whose items disallow strings and containers can wrap across lines:
 
@@ -82,8 +84,9 @@ The same person data and JSON Schema are available side by side.
 
 Start with the tabular example to compare repeated records at a glance. The
 grouped example repeats each field name, so individual records are readable
-when copied on their own. Both use `--compact` to pack short fields, retain
-text blocks, and show empty collections explicitly.
+when copied on their own. Both are 29 lines. They use `--compact` to pack
+short fields, indent record continuations, retain text blocks, and show empty
+collections explicitly.
 
 The YAML files are comparison references. The Tacit CLI accepts JSON data for encoding and JSON or Tacit schemas.
 
@@ -111,7 +114,7 @@ From the repository root, format a document using its `$schema` header:
 
 ```sh
 implementations/ruby/bin/tacit format examples/person.b.tacit --compact --tables
-node implementations/typescript/dist/cli.js format examples/inline.schema.tacit --inline-lists --inline-maps
+node implementations/typescript/dist/cli.js format examples/person.a.tacit --compact
 ```
 
 With a headerless document or stdin, pass the schema first. Use `-` for stdin.
@@ -130,7 +133,10 @@ uses the encoder's default block layout.
 
 The TypeScript reference includes a Prettier 3 plugin for `.tacit` files.
 It preserves comments, uses the document's schema, and supports the same
-table and inline layouts. [Build and configure the plugin](implementations/typescript/README.md#prettier-plugin).
+table and inline layouts. See the [formatting specification](docs/formatting.md)
+for layout rules and the native printer design, and the
+[Markdown fixtures](docs/fixtures.md) for before-and-after cases tested by
+`npm test`. [Build and configure the plugin](implementations/typescript/README.md#prettier-plugin).
 
 ## Repository decisions
 

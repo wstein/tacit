@@ -428,6 +428,10 @@ Version 0.2 introduced draft semantics through $schema (Section 3), preservation
 
 9 Pretty-printing
 
+The formatting specification in docs/formatting.md defines the reference
+layouts and links to the executable Markdown fixtures. The language
+rules in this document govern their interpretation.
+
 A schema-aware formatter decodes the document under its schema and encodes the
 result with the chosen layout options. It MUST preserve the decoded value,
 including key order and number kind, and retain an existing $schema reference

@@ -5,7 +5,7 @@ Standalone Tacit 0.7 codec and CLI for Node.js 24+.
 ```sh
 npm ci
 npm test
-node dist/cli.js encode ../../examples/person.schema.json ../../examples/person.json --tables
+node dist/cli.js encode ../../examples/person.schema.tacit ../../examples/person.json --header person.schema.tacit --compact --tables
 node dist/cli.js decode ../../examples/person.b.tacit
 node dist/cli.js format ../../examples/person.b.tacit --compact --tables
 ```
@@ -13,8 +13,9 @@ node dist/cli.js format ../../examples/person.b.tacit --compact --tables
 The CLI accepts JSON and Tacit schemas. It supports `--compact`, `--tables`, `--markers`, `--inline-lists`, `--inline-maps`, `--list-width N`, `--comments`,
 `--header REF`, `--registry DIR` and `--draft DRAFT`. A document can refer to a
 local schema relative to its own path, or to a URL resolved from the local
-registry. Registry resolution makes no HTTP requests. Pass `inlineLists: true` or `inlineMaps: true` to
-`encode` to enable compact output through the library.
+registry. Registry resolution makes no HTTP requests. Pass `compact: true` to
+`encode` or `format` to select the compact profile. Use `inlineLists: true`
+or `inlineMaps: true` to enable individual forms.
 
 The `format` command accepts a Tacit document with a schema header or an
 explicit schema followed by a document path or `-` for stdin. It writes the
@@ -40,6 +41,10 @@ Tacit uses the schema to interpret the text.
 
 The encoder uses tables for rows with the same keys in the same order. Rows with
 different key order fall back to grouped objects to preserve each row's order.
+
+The [formatting specification](../../docs/formatting.md) describes the
+layout rules. The [Markdown fixtures](../../docs/fixtures.md) verify
+formatter behavior through Prettier.
 
 ## Prettier plugin
 
