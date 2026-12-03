@@ -1,6 +1,6 @@
 #!/usr/bin/env ruby
 # Usage:
-#   tacit encode SCHEMA [FILE.json] [--tables] [--inline-lists] [--header REF]   JSON  -> Tacit
+#   tacit encode SCHEMA [FILE.json] [--tables] [--inline-lists] [--inline-maps] [--header REF]   JSON  -> Tacit
 #   tacit decode SCHEMA [FILE.tacit]                            Tacit -> JSON
 #   tacit decode FILE.tacit             schema taken from the file's "$schema" line
 #   SCHEMA is a .json or .tacit file
@@ -15,6 +15,7 @@ require_relative "../lib/tacit"
 
 tables = ARGV.delete("--tables")
 inline_lists = ARGV.delete("--inline-lists")
+inline_maps = ARGV.delete("--inline-maps")
 comments = ARGV.delete("--comments")
 registry = []
 if (i = ARGV.index("--registry"))
@@ -48,7 +49,7 @@ schema = Tacit.load_schema(schema_path, meta: meta, registry: registry)
 input = file ? File.read(file) : $stdin.read
 begin
   if cmd == "encode"
-    print Tacit.dump(JSON.parse(input), schema, tables: !tables.nil?, registry: registry, draft: draft, comments: !comments.nil?, schema_ref: header, inline_lists: !inline_lists.nil?)
+    print Tacit.dump(JSON.parse(input), schema, tables: !tables.nil?, registry: registry, draft: draft, comments: !comments.nil?, schema_ref: header, inline_lists: !inline_lists.nil?, inline_maps: !inline_maps.nil?)
   else
     puts JSON.pretty_generate(Tacit.load(input, schema, registry: registry, draft: draft))
   end

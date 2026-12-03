@@ -265,5 +265,66 @@
     },
     "input": "required id name\n  other\n",
     "errorLine": 1
+  },
+  {
+    "name": "inline map under an object or boolean schema",
+    "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
+    "options": {"inlineMaps": true},
+    "value": {"field": {"type": "integer", "minimum": 1.0}, "label": "type string"},
+    "text": "field type integer minimum 1.0\nlabel type string\n",
+    "input": "field: type  integer minimum 1.0\nlabel type string\n"
+  },
+  {
+    "name": "inline map input with default block output",
+    "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
+    "value": {"field": {"type": "integer", "minimum": 1}},
+    "text": "field\n  type integer\n  minimum 1\n",
+    "input": "field type integer minimum 1\n"
+  },
+  {
+    "name": "inline map output keeps nested lists and spaced strings in a block",
+    "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
+    "options": {"inlineMaps": true, "inlineLists": true},
+    "value": {"field": {"type": ["string", "null"], "title": "Full name"}},
+    "text": "field\n  type\n    string\n    null\n  title Full name\n"
+  },
+  {
+    "name": "inline map output keeps child annotations",
+    "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
+    "options": {"inlineMaps": true, "comments": true},
+    "value": {"field": {"title": "Name"}},
+    "text": "field\n  # Field title\n  title Name\n"
+  },
+  {
+    "name": "inline map preserves other inline forms",
+    "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
+    "options": {"inlineMaps": true},
+    "value": {"field": false, "label": {"a": 1}},
+    "text": "field false\nlabel\n  a 1\n",
+    "input": "field false\nlabel {\"a\":1}\n"
+  },
+  {
+    "name": "inline map rejects incomplete pair",
+    "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
+    "input": "field type integer minimum\n",
+    "errorLine": 1
+  },
+  {
+    "name": "inline map rejects duplicate key",
+    "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
+    "input": "field type integer type string\n",
+    "errorLine": 1
+  },
+  {
+    "name": "inline map rejects an invalid scalar under its property schema",
+    "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
+    "input": "field type integer minimum many\n",
+    "errorLine": 1
+  },
+  {
+    "name": "inline map rejects a child block",
+    "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
+    "input": "field type integer\n  minimum 1\n",
+    "errorLine": 1
   }
 ]

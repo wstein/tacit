@@ -22,6 +22,18 @@ as in `required id name`. Both reference CLIs accept it when decoding and can
 emit it with `--inline-lists`. An item such as `on call` still uses the block
 form, where spaces remain part of the item.
 
+Small objects with bare scalar values can also use an inline map when their
+schema allows objects and disallows strings:
+
+```text
+properties
+  id type integer minimum 1
+  name type string maxLength 80
+```
+
+Both reference CLIs decode this form and can emit it with `--inline-maps`.
+Use a block for nested values or values containing spaces.
+
 ## Example formats
 
 The same person data and JSON Schema are available side by side.

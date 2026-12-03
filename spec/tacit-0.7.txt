@@ -182,6 +182,29 @@ cells. A schema that allows other types alongside array does not use this form.
 Encoders MAY offer an option to emit this form for eligible non-empty arrays.
 Use the normal array rules when the option is disabled or any item is ineligible.
 
+5.6 Inline simple maps
+
+A value on a key line may consist of alternating keys and scalar tokens
+separated by ASCII spaces, when its effective schema allows object and
+disallows string. Other allowed scalar types keep their existing forms.
+Decode each token under the property schema of the preceding key. Preserve
+key order.
+
+properties
+  id type integer minimum 1
+  name type string maxLength 80
+
+An inline map has at least one pair. Its keys must be writable without
+quoting and may not start with [ or {. Its values must each satisfy the bare
+token rules of Section 5.5. A line with an incomplete pair, a duplicate key,
+an invalid token or an accompanying child block is an error. Inline JSON
+and standalone quoted values retain their existing meanings. The shorthand
+applies only to values after keys, outside table and row cells.
+
+Encoders MAY offer an option to emit this form for eligible objects. Use
+the ordinary block form for objects that contain nested values, require
+quoting, or have child annotations to emit.
+
 6 Quoting
 
 The encoder writes a string raw unless it could be read differently, in which case it writes a quoted string. A decoder MUST accept any valid quoted string, including where quoting is optional.

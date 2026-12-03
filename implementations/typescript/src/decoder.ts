@@ -2,7 +2,7 @@ import { type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, type Effective } from "./schema.js";
 import {
   compact, empty, headerLine, inline, jsonContainer, literal, marker, readHeader,
-  scan, simpleListWord, splitKey, tableHeader, TacitError, validJson, type Line,
+  scan, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
 } from "./syntax.js";
 
 export class Decoder {
@@ -50,11 +50,27 @@ export class Decoder {
           return words.map(word => inline(word, item, line.number));
         }
       }
+      if (keyed && compact(s) && token.includes(" ") && !token.startsWith('"') && !jsonContainer(token)) {
+        return this.simpleMap(token, s, line.number);
+      }
       return inline(token, s, line.number);
     }
     while (start < end && !this.lines[start].text &&
       (!this.lines[start].comment || this.lines[start].indent <= line.indent)) start++;
     return start === end ? empty(s, line.number) : this.block(start, end, s, line);
+  }
+
+  private simpleMap(text: string, schema: Effective, line: number): JsonObject {
+    const words = text.split(/ +/);
+    if (words.length % 2 !== 0) throw new TacitError("expected key-value pairs in inline map", line);
+    const result: JsonObject = new Map();
+    for (let index = 0; index < words.length; index += 2) {
+      const [key, token] = [words[index], words[index + 1]];
+      if (!simpleMapKey(key) || !simpleListWord(token)) throw new TacitError("invalid inline map pair", line);
+      if (result.has(key)) throw new TacitError(`duplicate key ${JSON.stringify(key)}`, line);
+      result.set(key, inline(token, this.resolver.property(schema, key), line));
+    }
+    return result;
   }
 
   private block(start: number, end: number, s: Effective, parent: Line): Json {

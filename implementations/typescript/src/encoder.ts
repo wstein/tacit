@@ -2,11 +2,12 @@ import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, type Effective } from "./schema.js";
-import { compact, jsonContainer, literal, marker, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
+import { compact, jsonContainer, literal, marker, simpleListWord, simpleMapKey, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
   inlineLists?: boolean;
+  inlineMaps?: boolean;
   comments?: boolean;
   schemaRef?: string;
 }
@@ -106,8 +107,10 @@ export class Encoder {
   private object(data: JsonObject, schema: Effective, indent: number, annotate: boolean): string[] {
     return [...data].flatMap(([key, child], index) => {
       const property = this.resolver.property(schema, key);
-      const list = this.simpleList(child, property);
-      const form = list === undefined ? this.value(child, property, indent + 2, annotate) : { inline: list };
+      const compactValue = this.simpleList(child, property) ?? this.simpleMap(child, property, annotate);
+      const form = compactValue === undefined
+        ? this.value(child, property, indent + 2, annotate)
+        : { inline: compactValue };
       let token = keyToken(key);
       if ((indent === 0 && key === "$schema" && !this.resolver.schemaKeyIsData()) ||
           (index === 0 && (literal(token, schema) || jsonContainer(token)))) token = JSON.stringify(key);
@@ -124,6 +127,19 @@ export class Encoder {
     if (container(item)) return;
     const words = value.map(child => this.token(child, item));
     if (words.every(simpleListWord)) return words.join(" ");
+  }
+
+  private simpleMap(value: Json, schema: Effective, annotate: boolean): string | undefined {
+    if (!this.options.inlineMaps || !compact(schema) || !(value instanceof Map) || !value.size) return;
+    const words: string[] = [];
+    for (const [key, child] of value) {
+      const property = this.resolver.property(schema, key);
+      if (!simpleMapKey(key) || !scalar(child) || this.notes(property, 0, annotate).length) return;
+      const token = this.token(child, property);
+      if (!simpleListWord(token)) return;
+      words.push(key, token);
+    }
+    return words.join(" ");
   }
 
   private array(data: Json[], schema: Effective, indent: number, annotate: boolean): string[] {
