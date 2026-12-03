@@ -66,6 +66,27 @@ ruby implementations/ruby/test/test_tacit.rb
 ruby implementations/ruby/test/conformance.rb
 ```
 
+## Pretty-print a Tacit document
+
+From the repository root, format a document using its `$schema` header:
+
+```sh
+implementations/ruby/bin/tacit format examples/person.b.tacit --tables
+node implementations/typescript/dist/cli.js format examples/inline.schema.tacit --inline-lists --inline-maps
+```
+
+With a headerless document or stdin, pass the schema first. Use `-` for stdin.
+
+```sh
+implementations/ruby/bin/tacit format examples/person.schema.json - < examples/person.a.tacit
+```
+
+The formatter writes to stdout. It normalizes indentation, quoting and spacing,
+and retains the schema reference and decoded values. Structural comments are
+discarded. Hash-prefixed text inside string values is preserved. Use `--comments`
+to generate annotations from the schema. Without layout flags, the formatter
+uses the encoder's default block layout.
+
 ## Repository decisions
 
 Scores reflect suitability for the current format-development stage.

@@ -41,6 +41,12 @@ module Tacit
     Decoder.new(schema, registry: registry, draft: draft).decode(text)
   end
 
+  # Normalize a Tacit document through its data model, retaining its schema header.
+  def self.format(text, schema, registry: [], draft: nil, schema_ref: nil, **options)
+    data = load(text, schema, registry: registry, draft: draft)
+    dump(data, schema, registry: registry, draft: draft, schema_ref: schema_ref || self.schema_ref(text), **options)
+  end
+
   def self.meta_light
     @meta_light ||= JSON.parse(File.read(META_LIGHT_PATH, encoding: "UTF-8"))
   end
@@ -572,7 +578,7 @@ module Tacit
       is = item_schema(s)
       if only?(is, "object")
         return nil unless arr.all? { |o| o.is_a?(Hash) && !o.empty? }
-        return table_lines(arr, is, ind) if @tables && tableable?(arr, is)
+        return table_lines(arr, is, ind) if @tables && tableable?(arr, ind)
         separated(arr.each_with_index.map { |o, i| quietly(i.positive?) { object_lines(o, is, ind) } })
       elsif only?(is, "array")
         # Arrays of scalar arrays: one row per inner array (cells as in tables).
@@ -589,11 +595,12 @@ module Tacit
     def separated(groups) = groups.each_with_index.flat_map { |g, i| (i.zero? ? [] : [""]) + g }
 
     # ---- variant B: tables
-    def tableable?(arr, is)
+    def tableable?(arr, ind)
       keys = arr.first.keys
       keys.size >= 2 &&
         keys.all? { |k| key_token(k) == k.to_s } &&
-        arr.all? { |o| o.keys.sort == keys.sort && o.values.all? { |v| scalar?(v) } }
+        !(ind.zero? && keys.include?("$schema") && !schema_key_is_data?) &&
+        arr.all? { |o| o.keys == keys && o.values.all? { |v| scalar?(v) } }
     end
 
     def table_lines(arr, is, ind)

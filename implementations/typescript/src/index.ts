@@ -21,6 +21,12 @@ export function encode(value: Json, schema?: Json, options: SchemaOptions & Enco
   return new Encoder(new Resolver(schema, options.registry, options.draft), options).encode(value);
 }
 
+/** Normalize a Tacit document through its data model, retaining its schema header. */
+export function format(text: string, schema?: Json, options: SchemaOptions & EncodeOptions = {}): string {
+  const value = decode(text, schema, options);
+  return encode(value, schema, { ...options, schemaRef: options.schemaRef ?? schemaReference(text) });
+}
+
 export function schemaReference(text: string): string | undefined {
   const line = headerLine(scan(text));
   return line && readHeader(line);

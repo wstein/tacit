@@ -3,12 +3,14 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { decode, encode, parseJson, schemaReference, stringifyJson, type Json, type SchemaOptions } from "./index.js";
+import { decode, encode, format, parseJson, schemaReference, stringifyJson, type Json, type SchemaOptions } from "./index.js";
 
 const usage = `Usage:
   tacit encode SCHEMA [DATA.json] [--tables] [--inline-lists] [--inline-maps] [--comments] [--header REF]
   tacit decode SCHEMA [DATA.tacit]
   tacit decode DATA.tacit   # resolve the schema from the document header
+  tacit format SCHEMA [DATA.tacit] [--tables] [--inline-lists] [--inline-maps] [--comments] [--header REF]
+  tacit format DATA.tacit   # resolve the schema from the document header
   tacit COMMAND ... [--registry DIR] [--draft DRAFT]`;
 
 const read = (file?: string) => readFileSync(file && file !== "-" ? file : 0, "utf8");
@@ -62,23 +64,26 @@ function main(): void {
   const [command, schema, data, ...rest] = parsed.positionals;
   const flags = parsed.values;
   if (flags.help) { process.stdout.write(usage + "\n"); return; }
-  if (!schema || rest.length || (command !== "encode" && command !== "decode")) throw new Error(usage);
+  if (!schema || rest.length || (command !== "encode" && command !== "decode" && command !== "format")) throw new Error(usage);
   const options = { draft: flags.draft, registry: flags.registry ? registry(flags.registry) : [] };
+  const rendering = {
+    ...options, tables: flags.tables, inlineLists: flags["inline-lists"],
+    inlineMaps: flags["inline-maps"], comments: flags.comments, schemaRef: flags.header,
+  };
   if (command === "encode") {
-    process.stdout.write(encode(parseJson(read(data)), loadSchema(schema, options), {
-      ...options, tables: flags.tables, inlineLists: flags["inline-lists"],
-      inlineMaps: flags["inline-maps"], comments: flags.comments, schemaRef: flags.header,
-    }));
-  } else {
-    const fromHeader = data === undefined && schema.endsWith(".tacit");
-    const text = read(fromHeader ? schema : data);
-    const ref = fromHeader ? schemaReference(text) : undefined;
-    // A single Tacit path can be an input with a header or a schema with stdin.
-    const decoded = ref === undefined
-      ? decode(fromHeader ? read() : text, loadSchema(schema, options), options)
-      : decode(text, loadReference(ref, resolve(schema), options, new Set()), options);
-    process.stdout.write(stringifyJson(decoded, 2) + "\n");
+    process.stdout.write(encode(parseJson(read(data)), loadSchema(schema, options), rendering));
+    return;
   }
+
+  // A single Tacit path can be an input with a header or a schema with stdin.
+  const possibleDocument = data === undefined && schema.endsWith(".tacit") ? read(schema) : undefined;
+  const ref = possibleDocument === undefined ? undefined : schemaReference(possibleDocument);
+  const text = ref === undefined ? read(data) : possibleDocument!;
+  const resolved = ref === undefined
+    ? loadSchema(schema, options)
+    : loadReference(ref, resolve(schema), options, new Set());
+  if (command === "format") process.stdout.write(format(text, resolved, rendering));
+  else process.stdout.write(stringifyJson(decode(text, resolved, options), 2) + "\n");
 }
 
 try { main(); }

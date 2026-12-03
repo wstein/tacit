@@ -323,3 +323,22 @@ Open questions
 [ ] Expand LLM tests to models from other providers, larger and deeper data, and reading without a schema.
 
 Version 0.2 introduced draft semantics through $schema (Section 3), preservation of number kind (Section 4), and display-width alignment (Section 5). Version 0.3 added comments (Sections 2, 4 and 6). Version 0.4 introduced the working title Tacit, annotations (Section 7), and the all-or-none marker rule (Section 5). In the initial LLM test, Claude Haiku, Sonnet and Opus wrote all three test documents without loss using only a short primer. When reading an unmarked list, all three interpreted - x as a marked item.
+
+9 Pretty-printing
+
+A schema-aware formatter decodes the document under its schema and encodes the
+result with the chosen layout options. It MUST preserve the decoded value,
+including key order and number kind, and retain an existing $schema reference
+unless the caller supplies a replacement. If the schema treats the header as
+data, the formatter preserves it as data. Formatting MAY normalize the
+header's quoting, indentation, separators, and the representation of arrays
+or objects. A formatter operating through the data model discards structural
+comments and preserves text that the decoder includes in string values. It MAY
+generate fresh schema annotations with the encoder's comments option.
+
+The reference CLIs expose this operation as format. They accept a document
+whose $schema header identifies the schema, or an explicit schema and a
+document path or stdin. They write the formatted document to stdout. Options
+for tables, inline lists and inline maps select the corresponding encoder
+layouts. Formatting the result again with the same options yields the same
+layout.

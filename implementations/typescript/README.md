@@ -7,6 +7,7 @@ npm ci
 npm test
 node dist/cli.js encode ../../examples/person.schema.json ../../examples/person.json --tables
 node dist/cli.js decode ../../examples/person.b.tacit
+node dist/cli.js format ../../examples/person.b.tacit --tables
 ```
 
 The CLI accepts JSON and Tacit schemas. It supports `--tables`, `--inline-lists`, `--inline-maps`, `--comments`,
@@ -14,6 +15,11 @@ The CLI accepts JSON and Tacit schemas. It supports `--tables`, `--inline-lists`
 local schema relative to its own path, or to a URL resolved from the local
 registry. Registry resolution makes no HTTP requests. Pass `inlineLists: true` or `inlineMaps: true` to
 `encode` to enable compact output through the library.
+
+The `format` command accepts a Tacit document with a schema header or an
+explicit schema followed by a document path or `-` for stdin. It writes the
+normalized text to stdout. Structural comments are discarded during decoding.
+The library exposes the same operation as `format(text, schema, options)`.
 
 ## Library
 

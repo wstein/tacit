@@ -45,6 +45,8 @@ Values that contradict the schema raise an error instead of losing information.
 ## Use
     bin/tacit encode SCHEMA.(json|tacit) data.json [--tables]
     bin/tacit decode SCHEMA.(json|tacit) data.tacit
+    bin/tacit format data.tacit --tables # pretty-print to stdout using the schema header
+    bin/tacit format SCHEMA data.tacit  # pretty-print using an explicit schema
     bin/tacit decode data.tacit          # schema from its "$schema" line
     bin/tacit encode ... --header REF    # write "$schema REF" as first line
     bin/tacit ... --registry DIR    # e.g. official 2020-12 meta-schemas (schema.json, meta/*.json)
@@ -62,3 +64,7 @@ no validation. Accepts draft-03 .. 2020-12 keywords; unknown keywords are untype
 so any schema round-trips. With `--registry` the official 2020-12 meta-schema
 (allOf of vocabularies, `$dynamicRef`) works as well; output is identical for
 2020-12 schemas, legacy-only syntax is rejected there.
+
+`Tacit.format(text, schema, **options)` formats text through the decoder and
+encoder. It retains the schema reference. Structural comments are discarded
+during decoding. Use `comments: true` to emit schema annotations.
