@@ -396,6 +396,10 @@ module Tacit
         text != "-" && !(text.length > 1 && text.end_with?(":"))
     end
 
+    def bare_assignment_key?(text)
+      simple_map_key?(text) && !text.include?("=")
+    end
+
     def bare_map_key(text)
       text.length > 1 ? text.delete_suffix(":") : text
     end
@@ -404,10 +408,17 @@ module Tacit
       return unless text.include?("=")
       pairs = []
       until text.empty?
-        separator = text.index("=")
-        return unless separator
-        key = text[0...separator]
-        return unless simple_map_key?(key)
+        if text.start_with?('"')
+          match = /\A#{JSON_STRING_TOKEN}(?==)/.match(text)
+          return unless match
+          separator = match.end(0)
+          key = JSON.parse(match[0])
+        else
+          separator = text.index("=")
+          return unless separator
+          key = text[0...separator]
+          return unless bare_assignment_key?(key)
+        end
         rest = text[(separator + 1)..]
         if rest.start_with?('"')
           match = /\A#{JSON_STRING_TOKEN}(?= |\z)/.match(rest)
@@ -422,6 +433,8 @@ module Tacit
         pairs << [key, token]
       end
       pairs if pairs.length >= minimum
+    rescue JSON::ParserError
+      nil
     end
 
     def marker?(text) = text == "-" || text.start_with?("- ")
@@ -579,7 +592,7 @@ module Tacit
         compact_value = simple_list(v, ps, head) || simple_map(v, ps)
         kind, x = compact_value ? [:inline, compact_value] : value(v, ps, ind + INDENT)
         lines = kind == :inline ? ["#{head} #{x}"] : [head, *x]
-        assignment = map_token(k, v, ps) if pack && @inline_maps && note.empty?
+        assignment = map_token(v, ps) if pack && @inline_maps && note.empty? && k.is_a?(String) && bare_assignment_key?(k)
         if assignment
           pending << ["#{k}=#{assignment}", lines.first]
         else
@@ -607,21 +620,23 @@ module Tacit
 
     def simple_map(value, schema)
       return unless @inline_maps && allows?(schema, "object") && value.is_a?(Hash) && !value.empty?
-      explicit = !compact?(schema)
-      return if explicit && value.size < 2
+      return unless value.keys.all?(String)
+      explicit = !compact?(schema) || value.keys.any? { |key| !bare_assignment_key?(key) }
+      return if !compact?(schema) && value.size < 2
       words = []
       value.each do |key, child|
         property = prop_schema(schema, key)
         return unless notes(property, 0).empty?
-        token = map_token(key, child, property)
+        token = map_token(child, property)
         return unless token
-        words << (explicit ? "#{key}=#{token}" : "#{key} #{token}")
+        name = bare_assignment_key?(key) ? key : JSON.generate(key)
+        words << (explicit ? "#{name}=#{token}" : "#{name} #{token}")
       end
       words.join(" ")
     end
 
-    def map_token(key, child, property)
-      return unless key.is_a?(String) && simple_map_key?(key) && !key.include?("=") && scalar?(child)
+    def map_token(child, property)
+      return unless scalar?(child)
       token = scalar(child, property)
       child.is_a?(String) && !simple_list_word?(token) ? JSON.generate(child) : token
     end

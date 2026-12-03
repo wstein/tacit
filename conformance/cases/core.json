@@ -464,7 +464,7 @@
     "schema": {"type": "object", "properties": {"meta": {}, "typed": {"type": "object", "properties": {"version": {"type": "integer"}}}, "label": {"type": "string"}}},
     "options": {"inlineMaps": true},
     "value": {"meta": {"source=import": "version=3", "item": 2}},
-    "text": "meta\n  \"source=import\" version=3\n  item 2\n"
+    "text": "meta \"source=import\"=version=3 item=2\n"
   },
   {
     "name": "one bare equals word stays a string under an untyped schema",
@@ -549,5 +549,25 @@
     "options": {"inlineMaps": true, "tables": true, "markers": true},
     "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
     "text": "orders\n  - id=1 total=19.9 note=\"gift wrap\"\n    items\n      sku  qty\n      A-1  2\n      B-7  1\n  - id=2 total=5 note=null\n    items\n"
+  },
+  {
+    "name": "inline labels can mix bare and quoted keys",
+    "schema": {"type": "object", "properties": {"labels": {"type": "object", "additionalProperties": {"type": "string"}}}},
+    "options": {"inlineMaps": true},
+    "value": {"labels": {"en": "Hello", "de": "Hallo", "pt br": "Olá"}},
+    "text": "labels en=Hello de=Hallo \"pt br\"=Olá\n"
+  },
+  {
+    "name": "quoted assignment keys preserve empty keys, equals and escaped quotes",
+    "schema": {"type": "object", "properties": {"labels": {"type": "object", "additionalProperties": {"type": "string"}}}},
+    "options": {"inlineMaps": true},
+    "value": {"labels": {"a=b": "equals", "": "empty key", "he said \"hi\"": "spaced value"}},
+    "text": "labels \"a=b\"=equals \"\"=\"empty key\" \"he said \\\"hi\\\"\"=\"spaced value\"\n"
+  },
+  {
+    "name": "quoted and bare forms of the same assignment key are duplicates",
+    "schema": {"type": "object", "properties": {"labels": {"type": "object", "additionalProperties": {"type": "string"}}}},
+    "input": "labels en=Hello \"en\"=Hi\n",
+    "errorLine": 1
   }
 ]

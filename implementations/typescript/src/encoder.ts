@@ -2,7 +2,7 @@ import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, type Effective } from "./schema.js";
-import { assignmentPairs, canWrapList, compact, jsonContainer, literal, marker, simpleListSchema, simpleListWord, simpleMapKey, tableHeader, TacitError, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, canWrapList, compact, jsonContainer, literal, marker, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -132,8 +132,8 @@ export class Encoder {
         : { inline: compactValue };
       const lines = "inline" in form ? [head + " " + form.inline] : [head, ...form.block];
       const notes = this.notes(property, indent, annotate);
-      const assignment = pack && this.options.inlineMaps && !notes.length
-        ? this.mapToken(key, child, property)
+      const assignment = pack && this.options.inlineMaps && !notes.length && bareAssignmentKey(key)
+        ? this.mapToken(child, property)
         : undefined;
       if (assignment !== undefined) pending.push({ assignment: key + "=" + assignment, ordinary: lines[0] });
       else {
@@ -161,21 +161,22 @@ export class Encoder {
 
   private simpleMap(value: Json, schema: Effective, annotate: boolean): string | undefined {
     if (!this.options.inlineMaps || !allows(schema, "object") || !(value instanceof Map) || !value.size) return;
-    const explicit = !compact(schema);
-    if (explicit && value.size < 2) return;
+    const explicit = !compact(schema) || [...value.keys()].some(key => !bareAssignmentKey(key));
+    if (!compact(schema) && value.size < 2) return;
     const words: string[] = [];
     for (const [key, child] of value) {
       const property = this.resolver.property(schema, key);
       if (this.notes(property, 0, annotate).length) return;
-      const token = this.mapToken(key, child, property);
+      const token = this.mapToken(child, property);
       if (token === undefined) return;
-      words.push(explicit ? key + "=" + token : key + " " + token);
+      const name = bareAssignmentKey(key) ? key : stringifyJson(key);
+      words.push(explicit ? name + "=" + token : name + " " + token);
     }
     return words.join(" ");
   }
 
-  private mapToken(key: string, value: Json, schema: Effective): string | undefined {
-    if (!simpleMapKey(key) || key.includes("=") || !scalar(value)) return;
+  private mapToken(value: Json, schema: Effective): string | undefined {
+    if (!scalar(value)) return;
     const token = this.token(value, schema);
     return typeof value === "string" && !simpleListWord(token) ? stringifyJson(value) : token;
   }

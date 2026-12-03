@@ -42,7 +42,8 @@ meta source=import version=3
 The same assignments can go on an indented line beneath `meta`. With a
 schema that allows objects and disallows strings, `meta source import version 3`
 also works. JSON-quoted strings such as `note="gift wrap"` can appear in
-assignments. Within array records, `--inline-maps` packs consecutive scalar
+assignments. Keys can also use JSON quotes, as in
+`labels en=Hello de=Hallo "pt br"=Olá`. Within array records, `--inline-maps` packs consecutive scalar
 fields and leaves nested fields on sibling lines. Use `--markers` to mark
 records explicitly, or omit `--inline-maps` for one key per line.
 

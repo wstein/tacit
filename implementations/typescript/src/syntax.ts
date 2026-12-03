@@ -50,6 +50,8 @@ export const simpleMapKey = (text: string) =>
   simpleListWord(text) && !/[\p{White_Space}\uFEFF]/u.test(text) && !text.startsWith("#") &&
   text !== "-" && !(text.length > 1 && text.endsWith(":"));
 
+export const bareAssignmentKey = (text: string) => simpleMapKey(text) && !text.includes("=");
+
 export const bareMapKey = (text: string) => text.length > 1 ? text.replace(/:$/, "") : text;
 export const mapValueToken = (text: string) => text.startsWith('"') || simpleListWord(text);
 
@@ -59,10 +61,22 @@ export function assignmentPairs(text: string, minimum: number): [string, string]
   const pairs: [string, string][] = [];
   let start = 0;
   while (start < text.length) {
-    const separator = text.indexOf("=", start);
-    if (separator <= start) return;
-    const key = text.slice(start, separator);
-    if (!simpleMapKey(key)) return;
+    let key: string;
+    let separator: number;
+    if (text[start] === '"') {
+      try {
+        separator = start + quotedLength(text, start);
+        if (text[separator] !== "=") return;
+        key = JSON.parse(text.slice(start, separator)) as string;
+      } catch {
+        return;
+      }
+    } else {
+      separator = text.indexOf("=", start);
+      if (separator <= start) return;
+      key = text.slice(start, separator);
+      if (!bareAssignmentKey(key)) return;
+    }
     const valueStart = separator + 1;
     let end: number;
     if (text[valueStart] === '"') {

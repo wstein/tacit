@@ -222,10 +222,12 @@ An object block can also contain a line of two or more assignments:
 meta
   source=import version=3
 
-An assignment uses the first = as its separator. Its key and value must be
-non-empty with no whitespace around the =. Keys must be writable without
-quoting and cannot start with [ or {. A value is either a JSON-quoted string
-or a bare token following Section 5.5. For example, note="gift wrap" is a
+An assignment separates its key and value with = and has no whitespace
+around the separator. A bare key must be writable without quoting, cannot
+start with [ or {, and ends at the first =. A quoted key is a JSON string
+literal, followed immediately by =. This allows keys such as "pt br" and
+"a=b". A value is either a JSON-quoted string or a bare token following
+Section 5.5. For example, note="gift wrap" is a
 string containing a space, note=null is null when the schema allows it,
 and note="null" is a string. Separate assignments with ASCII spaces.
 
@@ -252,7 +254,8 @@ that would otherwise be read as a sequence of assignments in its schema.
 An inline map in either form cannot have a child block. The shorthand
 applies outside table and row cells. The reference encoders prefer spaces
 for inline maps where the schema rules out strings and use explicit
-assignments for eligible maps under ambiguous schemas. With inline maps
+assignments for eligible maps under ambiguous schemas or maps with keys
+requiring quotes. With inline maps
 enabled, they may also pack runs of consecutive scalar fields in array
 records using explicit assignments. Nested fields and annotated fields
 keep their own lines. The --markers option selects explicit markers for

@@ -30,9 +30,6 @@ points
 matrix
   1  2  3
   4  5  6
-labels
-  en Hello
-  de Hallo
-  "pt br" Olá
+labels en=Hello de=Hallo "pt br"=Olá
 mixed text 42 "42"
 meta source=import version=3
