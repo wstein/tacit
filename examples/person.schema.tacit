@@ -9,8 +9,7 @@ properties
   age integer
   score number
   active boolean
-  nick
-    type string "null"
+  nick type string "null"
   bio string
   zip string
   tags array
@@ -30,8 +29,7 @@ properties
       properties
         id integer
         total number
-        note
-          type string "null"
+        note type string "null"
         items array
           items $ref=#/$defs/line
   points array
@@ -42,15 +40,12 @@ properties
   labels object
     additionalProperties string
   mixed array
-    items
-      type string integer
+    items type string integer
   meta {}
-  flag
-    type object boolean
+  flag type object boolean
     properties
       x integer
-  kind
-    type string array
+  kind type string array
     items string
   grid array
     items array
@@ -62,10 +57,8 @@ properties
   anyList
     items {}
   nums array
-    items
-      type integer "null"
-  text
-    type string "null"
+    items type integer "null"
+  text type string "null"
   contact
     allOf
       - $ref #/$defs/line
