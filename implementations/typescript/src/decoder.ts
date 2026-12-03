@@ -66,6 +66,20 @@ export class Decoder {
 
   private member(token: string | undefined, start: number, end: number, s: Effective, line: Line, keyed = false): Json {
     if (token !== undefined) {
+      if (keyed && allows(s, "object")) {
+        const pairs = assignmentPairs(token, compact(s) ? 1 : 2);
+        let map: JsonObject | undefined;
+        if (pairs) {
+          map = new Map();
+          this.assign(map, pairs, s, line);
+        } else if (compact(s) && token.includes(" ") && !token.startsWith('"') && !jsonContainer(token)) {
+          map = this.simpleMap(token, s, line);
+        }
+        if (map) {
+          while (start < end && !this.lines[start].text) start++;
+          return start < end ? this.object(start, end, this.lines[start].indent, s, map) : map;
+        }
+      }
       if (start < end) throw new TacitError("value and indented block", line.number);
       if (keyed && simpleListSchema(s) && !literal(token, s) && !jsonContainer(token)) {
         const item = this.resolver.item(s);
@@ -76,17 +90,6 @@ export class Decoder {
           }
         }
       }
-      if (keyed && allows(s, "object")) {
-        const pairs = assignmentPairs(token, compact(s) ? 1 : 2);
-        if (pairs) {
-          const result: JsonObject = new Map();
-          this.assign(result, pairs, s, line);
-          return result;
-        }
-      }
-      if (keyed && compact(s) && token.includes(" ") && !token.startsWith('"') && !jsonContainer(token)) {
-        return this.simpleMap(token, s, line.number);
-      }
       return inline(token, s, line.number);
     }
     while (start < end && !this.lines[start].text &&
@@ -94,14 +97,11 @@ export class Decoder {
     return start === end ? empty(s, line.number) : this.block(start, end, s, line);
   }
 
-  private simpleMap(text: string, schema: Effective, line: number): JsonObject {
-    const words = simpleListTokens(text, line);
-    if (!words?.length || words.length % 2 !== 0) throw new TacitError("expected key-value pairs in inline map", line);
+  private simpleMap(text: string, schema: Effective, line: Line): JsonObject {
+    const words = simpleListTokens(text, line.number);
+    if (!words?.length || words.length % 2 !== 0) throw new TacitError("expected key-value pairs in inline map", line.number);
     const result: JsonObject = new Map();
-    for (const [key, token] of this.mapPairs(words, line)) {
-      if (result.has(key)) throw new TacitError(`duplicate key ${JSON.stringify(key)}`, line);
-      result.set(key, inline(token, this.resolver.property(schema, key), line));
-    }
+    this.assign(result, this.mapPairs(words, line.number), schema, line);
     return result;
   }
 
@@ -130,7 +130,7 @@ export class Decoder {
     return [...this.mapPairs(words, line.number)];
   }
 
-  private assign(result: JsonObject, pairs: [string, string][], schema: Effective, line: Line): void {
+  private assign(result: JsonObject, pairs: Iterable<[string, string]>, schema: Effective, line: Line): void {
     for (const [key, token] of pairs) {
       if (result.has(key)) throw new TacitError(`duplicate key ${JSON.stringify(key)}`, line.number);
       result.set(key, this.at(key, line, () => inline(token, this.resolver.property(schema, key), line.number)));
@@ -157,8 +157,7 @@ export class Decoder {
     throw new TacitError("block not allowed for this schema", parent.number);
   }
 
-  private object(start: number, end: number, indent: number, s: Effective): JsonObject {
-    const result: JsonObject = new Map();
+  private object(start: number, end: number, indent: number, s: Effective, result: JsonObject = new Map()): JsonObject {
     for (let index = start; index < end;) {
       const line = this.lines[index++];
       if (!line.text) continue;

@@ -322,10 +322,10 @@
     "errorLine": 1
   },
   {
-    "name": "inline map rejects a child block",
+    "name": "inline map rejects a repeated key in its continuation",
     "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
-    "input": "field type integer\n  minimum 1\n",
-    "errorLine": 1
+    "input": "field type integer\n  type string\n",
+    "errorLine": 2
   },
   {
     "name": "inline arrays with scalar alternatives",
@@ -576,5 +576,51 @@
     "options": {"compact": true},
     "value": {"$schema": "local.schema.json", "type": "object", "required": true},
     "text": "$schema local.schema.json\ntype=object required=true\n"
+  },
+  {
+    "name": "inline assignment map continues with nested properties",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}}}}, "bio": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}},
+    "options": {"compact": true},
+    "value": {"address": {"city": "Berlin", "zip": "10115", "geo": {"lat": 52.53, "lon": 13.38}}},
+    "text": "address city=Berlin zip=10115\n  geo lat=52.53 lon=13.38\n"
+  },
+  {
+    "name": "space-separated maps can also continue after comments",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}}}}, "bio": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}},
+    "options": {"compact": true},
+    "value": {"address": {"city": "Berlin", "zip": "10115", "geo": {"lat": 52.53, "lon": 13.38}}},
+    "text": "address city=Berlin zip=10115\n  geo lat=52.53 lon=13.38\n",
+    "input": "address city Berlin zip 10115\n  # location\n  geo lat=52.53 lon=13.38\n"
+  },
+  {
+    "name": "inline assignments reject a repeated key in their continuation",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}}}}, "bio": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}},
+    "input": "address city=Berlin zip=10115\n  city Bonn\n",
+    "errorLine": 2
+  },
+  {
+    "name": "continuation uses one consistent object indentation",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}}}}, "bio": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}},
+    "input": "address city=Berlin\n    zip 10115\n  geo lat=52.53 lon=13.38\n",
+    "errorLine": 3
+  },
+  {
+    "name": "JSON inline containers still reject child blocks",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}}}}, "bio": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}},
+    "input": "address {\"city\":\"Berlin\"}\n  zip 10115\n",
+    "errorLine": 1
+  },
+  {
+    "name": "inline lists still reject child blocks",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}}}}, "bio": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}},
+    "input": "tags admin dev\n  on call\n",
+    "errorLine": 1
+  },
+  {
+    "name": "assignment-looking text block is not promoted",
+    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}}}}, "bio": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}},
+    "options": {"compact": true},
+    "value": {"bio": "city=Berlin zip=10115\nSecond line"},
+    "text": "bio\n  city=Berlin zip=10115\n  Second line\n"
   }
 ]

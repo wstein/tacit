@@ -44,7 +44,15 @@ schema that allows objects and disallows strings, `meta source import version 3`
 also works. JSON-quoted strings such as `note="gift wrap"` can appear in
 assignments. Keys can also use JSON quotes, as in
 `labels en=Hello de=Hallo "pt br"=Olá`. Within array records, `--inline-maps` packs consecutive scalar
-fields and leaves nested fields on sibling lines. Use `--markers` to mark
+fields and leaves nested fields on sibling lines. An inline map can also
+continue in a child block:
+
+```text
+address city=Berlin zip=10115
+  geo lat=52.53 lon=13.38
+```
+
+All keys must be distinct across the inline pairs and the block. Use `--markers` to mark
 records explicitly, or omit `--inline-maps` for one key per line.
 
 Flat lists whose items disallow strings and containers can wrap across lines:

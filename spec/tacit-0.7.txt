@@ -103,7 +103,7 @@ Block under E, based on the first non-blank line L:
 
 With neither a value nor a block (a bare key), use the first allowed value from {}, [], "" in that order. If none is allowed, report an error.
 
-Object: key lines or packed assignment lines at the same indentation in document order (Section 5.6). Duplicate keys and marker lines are errors. A key line can have an inline value or a child block, but cannot have both.
+Object: key lines or packed assignment lines at the same indentation in document order (Section 5.6). Duplicate keys and marker lines are errors. A key line can have an inline value or a child block. An inline map can also continue in a child block (Section 5.6).
 
 Text block: remove the indentation of the first line from each line in the block and join the lines with LF. Blank lines become empty lines, and deeper indentation is preserved. Lines beginning with # at the block's indentation or deeper are literal text. Less indented # lines remain comments. A # line at the end of a text block is always a comment.
 
@@ -251,8 +251,17 @@ Standalone quoted values and inline JSON retain their existing meanings.
 Quote a data key that itself looks like an assignment, or a string value
 that would otherwise be read as a sequence of assignments in its schema.
 
-An inline map in either form cannot have a child block. The shorthand
-applies outside table and row cells. The reference encoders prefer spaces
+An inline map in either form may continue with additional object members
+in an indented child block:
+
+address city=Berlin zip=10115
+  geo lat=52.53 lon=13.38
+
+Read the inline pairs first, then the child block under the same object
+schema, preserving key order. A duplicate key anywhere in the combined
+map is an error. The continuation must be an object block. It is not
+available for scalar values, inline lists, inline JSON, or standalone
+packed assignment lines. The shorthand applies outside table and row cells. The reference encoders prefer spaces
 for inline maps where the schema rules out strings and use explicit
 assignments for eligible maps under ambiguous schemas or maps with keys
 requiring quotes. With inline maps
@@ -335,7 +344,7 @@ The encoder MUST:
 • Write a container that E disallows as inline JSON if E allows another kind of container. Otherwise report an error.
 • Reject scalars whose types E disallows, subject to the exception for strings in Section 6. The encoder MUST never emit a value that the decoder would read differently.
 
-The decoder MUST report an error and include the line number for a tab in indentation, incorrect block indentation, an inline value and a child block for the same line, a duplicate key, a marker line in an object or in a mixed marked and unmarked array, an incorrect number of cells, an invalid or incomplete quoted string or inline JSON value, a token that is not a value under Section 4, or a block where E allows only scalars. Error messages SHOULD be specific enough for an LLM to correct its output, for example line 2: "abc" is not a valid integer.
+The decoder MUST report an error and include the line number for a tab in indentation, incorrect block indentation, a child block following an inline value other than an inline map, a duplicate key, a marker line in an object or in a mixed marked and unmarked array, an incorrect number of cells, an invalid or incomplete quoted string or inline JSON value, a token that is not a value under Section 4, or a block where E allows only scalars. Error messages SHOULD be specific enough for an LLM to correct its output, for example line 2: "abc" is not a valid integer.
 
 The decoder also accepts optional quoting, indentation increments greater than two spaces, a missing blank line between objects when a key repeats, and trailing spaces. The encoder does not produce these forms.
 
@@ -419,8 +428,9 @@ layouts. Formatting the result again with the same options yields the same
 layout.
 
 The reference CLIs offer --compact as a presentation profile. It enables
-inline maps and lists, packs eligible scalar runs in ordinary objects, uses
-explicit empty collections, and quotes multiword cells. Text blocks remain
+inline maps and lists, packs eligible scalar runs in ordinary objects,
+moves leading assignments onto the parent key line when the map has more
+members, uses explicit empty collections, and quotes multiword cells. Text blocks remain
 blocks. The tables option still controls whether eligible object arrays
 are rendered as tables.
 

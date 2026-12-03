@@ -592,7 +592,13 @@ module Tacit
         head = pad(ind) + tok
         compact_value = simple_list(v, ps, head) || simple_map(v, ps)
         kind, x = compact_value ? [:inline, compact_value] : value(v, ps, ind + INDENT)
-        lines = kind == :inline ? ["#{head} #{x}"] : [head, *x]
+        lines = if kind == :inline
+                  ["#{head} #{x}"]
+                elsif v.is_a?(Hash)
+                  object_member_lines(head, x, ind)
+                else
+                  [head, *x]
+                end
         can_pack = (@compact || (pack && @inline_maps)) && kind == :inline && note.empty? &&
                    k.is_a?(String) && bare_assignment_key?(k) && !(ind.zero? && k == "$schema")
         assignment = can_pack ? map_token(v, ps) : nil
@@ -605,6 +611,14 @@ module Tacit
       end
       flush.call
       output
+    end
+
+    def object_member_lines(head, block, indent)
+      if @compact && block.length > 1
+        first = block.first[(indent + INDENT)..]
+        return ["#{head} #{first}", *block.drop(1)] if first && assignment_pairs(first, 2)
+      end
+      [head, *block]
     end
 
     def simple_list(value, schema, head)
@@ -624,7 +638,7 @@ module Tacit
     def simple_map(value, schema)
       return unless (@inline_maps || @compact) && allows?(schema, "object") && value.is_a?(Hash) && !value.empty?
       return unless value.keys.all?(String)
-      explicit = !compact?(schema) || value.keys.any? { |key| !bare_assignment_key?(key) }
+      explicit = @compact || !compact?(schema) || value.keys.any? { |key| !bare_assignment_key?(key) }
       return if !compact?(schema) && value.size < 2
       words = []
       value.each do |key, child|
@@ -871,6 +885,17 @@ module Tacit
 
     def member_value(tok, lo, hi, s, l, keyed: false)
       if tok
+        if keyed && allows?(s, "object")
+          if (pairs = assignment_pairs(tok, compact?(s) ? 1 : 2))
+            map = add_assignments({}, pairs, s, l)
+          elsif compact?(s) && tok.include?(" ") && !tok.start_with?('"', "[", "{")
+            map = decode_simple_map(tok, s, l)
+          end
+          if map
+            start = first_content(lo, hi)
+            return start < hi ? decode_object(start, hi, @lines[start].indent, s, map) : map
+          end
+        end
         raise Error, "line #{l.no}: value and indented block" if (lo...hi).any? { |i| @lines[i].text }
         if keyed && simple_list_schema?(s) && !literal_for?(tok, s) && !tok.start_with?("[", "{")
           item = item_schema(s)
@@ -885,12 +910,6 @@ module Tacit
               end
             end
           end
-        end
-        if keyed && allows?(s, "object") && (pairs = assignment_pairs(tok, compact?(s) ? 1 : 2))
-          return add_assignments({}, pairs, s, l)
-        end
-        if keyed && compact?(s) && tok.include?(" ") && !tok.start_with?('"', "[", "{")
-          return decode_simple_map(tok, s, l)
         end
         return inline_value(tok, s, l)
       end
@@ -982,8 +1001,7 @@ module Tacit
       end
     end
 
-    def decode_object(lo, hi, ind, s)
-      obj = {}
+    def decode_object(lo, hi, ind, s, obj = {})
       i = lo
       while i < hi
         l = @lines[i]

@@ -131,7 +131,8 @@ export class Encoder {
       const form = compactValue === undefined
         ? this.value(child, property, indent + 2, annotate)
         : { inline: compactValue };
-      const lines = "inline" in form ? [head + " " + form.inline] : [head, ...form.block];
+      const lines = "inline" in form ? [head + " " + form.inline]
+        : child instanceof Map ? this.objectMemberLines(head, form.block, indent) : [head, ...form.block];
       const notes = this.notes(property, indent, annotate);
       const canPack = (this.options.compact || (pack && this.options.inlineMaps)) && "inline" in form &&
         !notes.length && bareAssignmentKey(key) && !(indent === 0 && key === "$schema");
@@ -145,6 +146,14 @@ export class Encoder {
     }
     flush();
     return output;
+  }
+
+  private objectMemberLines(head: string, block: string[], indent: number): string[] {
+    if (this.options.compact && block.length > 1) {
+      const first = block[0].slice(indent + 2);
+      if (assignmentPairs(first, 2)) return [head + " " + first, ...block.slice(1)];
+    }
+    return [head, ...block];
   }
 
   private simpleList(value: Json, schema: Effective, head: string): string | undefined {
@@ -163,7 +172,7 @@ export class Encoder {
 
   private simpleMap(value: Json, schema: Effective, annotate: boolean): string | undefined {
     if (!(this.options.inlineMaps || this.options.compact) || !allows(schema, "object") || !(value instanceof Map) || !value.size) return;
-    const explicit = !compact(schema) || [...value.keys()].some(key => !bareAssignmentKey(key));
+    const explicit = this.options.compact || !compact(schema) || [...value.keys()].some(key => !bareAssignmentKey(key));
     if (!compact(schema) && value.size < 2) return;
     const words: string[] = [];
     for (const [key, child] of value) {
