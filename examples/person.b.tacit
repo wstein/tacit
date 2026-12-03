@@ -9,13 +9,14 @@ tags admin dev "on call"
 address 10115 Berlin
   geo 52.53 13.38
 orders
-  id=1 total=19.9 note="gift wrap"
+  id  total  note
+  1   19.9   "gift wrap"
     items
       sku  qty
       A-1  2
       B-7  1
 
-  id=2 total=5
+  2   5
     items []
 points
   sku    qty

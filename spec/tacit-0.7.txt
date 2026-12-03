@@ -122,7 +122,7 @@ Arrays can use the following forms. For unmarked arrays, the item schema I deter
 • Groups (Variant A): objects appear consecutively. A blank line followed by a line at the block's indentation separates them. The decoder also starts a new object when a key repeats.
 • Table (Variant B): the first line is the header if it does not start with a quoted string and the first word is followed by two or more spaces. The header cells are the keys. In a flat table, each subsequent line is an object with the same number of cells. Each cell contains an inline value under its property schema.
 
-• Table with nested fields: use the same header as Variant B, with two or more spaces between column names. When at least one row has an indented object block, each row uses one or more spaces between scalar tokens, with JSON quotes for values containing spaces. Rows may omit trailing columns, subject to schema validation. An explicit null is a value. The indented object block adds named fields to the preceding row. Duplicate fields are errors. Blank and comment lines do not delimit rows. The encoder continues to use the existing table and group forms.
+• Table with nested fields: use the same header as Variant B, with two or more spaces between column names. When at least one row has an indented object block, each row uses one or more spaces between scalar tokens, with JSON quotes for values containing spaces. Rows may omit trailing columns, subject to schema validation. An explicit null is a value. The indented object block adds named fields to the preceding row. Duplicate fields are errors. Blank and comment lines do not delimit rows. See Section 6 for when the encoder selects this form.
 
 5.3 Rows (T(I) = {array}): each line is an inner array whose cells contain inline values under the item schema of I.
 
@@ -152,7 +152,7 @@ allOf
 Encoder choice, using the first matching rule:
 
 1. If the array schema also allows object, use markers so the block is interpreted as an array.
-2. If T(I) = {object} and all items are non-empty objects, use a table when Variant B is active and the objects are eligible. Otherwise, use groups. A table requires at least two keys, each writable without quoting, the same set of keys in every item, and scalar values only.
+2. If T(I) = {object} and all items are non-empty objects, use a table when Variant B is active and the objects are eligible. Otherwise, use groups. A flat table requires at least two keys, each writable without quoting, the same ordered keys in every item, and scalar values only. A table with nested fields uses the longest leading sequence of writable scalar keys as columns. Each row must supply a nonempty prefix of those columns in order. At least one row must have remaining fields, which are written as an object block beneath its cells. The encoder quotes string cells containing spaces and separates records with a blank line.
 3. If T(I) = {array}, the inner item schema disallows containers, and every item is a non-empty array of scalars, use rows with aligned columns.
 4. If every item is scalar, use a list.
 5. Otherwise, use markers. A non-empty object under a compact I starts on the marker line.

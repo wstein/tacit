@@ -275,13 +275,19 @@ export class Encoder {
     const layout = this.layout(data);
     if (!allows(schema, "object")) {
       if (only(item, "object") && data.every((value): value is JsonObject => value instanceof Map && value.size > 0)) {
-        const useTable = layout === "table" || (!["groups", "markers", "block"].includes(layout) && this.options.tables);
-        if (useTable && this.tableable(data, item, indent) &&
+        const useTable = ["table", "nested-table"].includes(layout) ||
+          (!["groups", "markers", "block"].includes(layout) && this.options.tables);
+        if (useTable && layout !== "nested-table" && this.tableable(data, item, indent) &&
             !data.some(row => this.constraints.commentBoundaries?.has(row))) {
           const table = this.table(data, item, indent, annotate);
           if (table.every(line => this.fits(line))) return table;
+        } else if (useTable && !(layout === "auto" && this.options.markers)) {
+          const table = this.nestedTable(data, item, indent, annotate);
+          if (table?.every(line => this.fits(line))) return table;
         }
-        if (layout === "markers" || (!["groups", "table", "block"].includes(layout) && this.options.markers)) return this.markedItems(data, item, indent, annotate);
+        if (layout === "markers" || (!["groups", "table", "nested-table", "block"].includes(layout) && this.options.markers)) {
+          return this.markedItems(data, item, indent, annotate);
+        }
         const groups = data.map((value, index) => {
           const lines = this.object(value, item, indent, annotate && index === 0, true);
           if (!this.compactProfile || layout === "block" || lines.length < 2 || !assignmentPairs(lines[0].slice(indent), 2)) return lines;
@@ -339,17 +345,49 @@ export class Encoder {
     }
   }
 
-  private table(data: JsonObject[], item: Effective, indent: number, annotate: boolean): string[] {
-    const keys = [...data[0].keys()];
-    const annotations = annotate && this.options.comments
+  private columnNotes(keys: string[], item: Effective, indent: number, annotate: boolean): string[] {
+    return annotate && this.options.comments
       ? keys.flatMap(key => {
           const s = this.resolver.property(item, key);
           const texts = [s.title, s.description].flatMap(text => text?.trim() ? [text.trim().replace(/\s+/g, " ")] : []);
           return texts.length ? [`${pad(indent)}# ${key}: ${texts.join(" - ")}`] : [];
         })
       : [];
+  }
+
+  private table(data: JsonObject[], item: Effective, indent: number, annotate: boolean): string[] {
+    const keys = [...data[0].keys()];
     const rows = data.map(row => keys.map(key => this.token(row.get(key)!, this.resolver.property(item, key), true)));
-    return [...annotations, ...this.rows([keys, ...rows], indent)];
+    return [...this.columnNotes(keys, item, indent, annotate), ...this.rows([keys, ...rows], indent)];
+  }
+
+  private nestedTable(data: JsonObject[], item: Effective, indent: number, annotate: boolean): string[] | undefined {
+    const prefixes = data.map(row => {
+      const keys: string[] = [];
+      for (const [key, value] of row) {
+        if (!scalar(value) || keyToken(key) !== key ||
+            (indent === 0 && key === "$schema" && !this.resolver.schemaKeyIsData()) ||
+            (keys.length && this.constraints.commentBoundaries?.get(row)?.has(key))) break;
+        keys.push(key);
+      }
+      return keys;
+    });
+    const keys = prefixes.reduce((longest, prefix) => prefix.length > longest.length ? prefix : longest, []);
+    if (keys.length < 2 || !tableHeader(keys.join("  ")) ||
+        !prefixes.every(prefix => prefix.length && prefix.every((key, index) => key === keys[index])) ||
+        !data.some((row, index) => row.size > prefixes[index].length)) return;
+
+    const tokens = prefixes.map((prefix, index) => prefix.map(key => {
+      const value = data[index].get(key)!;
+      return typeof value === "string" && !simpleListWord(value) ? stringifyJson(value)
+        : this.token(value, this.resolver.property(item, key), true);
+    }));
+    const [header, ...rows] = this.rows([keys, ...tokens], indent);
+    return [...this.columnNotes(keys, item, indent, annotate), header,
+      ...data.flatMap((row, index) => [
+        ...(index ? [""] : []), rows[index],
+        ...this.object(row, item, indent + 2, annotate && index === 0, false, prefixes[index].length),
+      ])];
   }
 
   private wrappedList(words: string[], indent: number, width: number, boundaries?: Set<string>): string[] {

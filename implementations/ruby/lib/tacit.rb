@@ -726,9 +726,15 @@ module Tacit
       if only?(is, "object")
         return nil unless arr.all? { |o| o.is_a?(Hash) && !o.empty? }
         layout = @layouts&.[](arr)
-        use_table = layout == "table" || (!%w[groups markers block].include?(layout) && @tables)
-        return table_lines(arr, is, ind) if use_table && tableable?(arr, ind)
-        return nil if layout == "markers" || (!%w[groups table block].include?(layout) && @markers)
+        use_table = %w[table nested-table].include?(layout) || (!%w[groups markers block].include?(layout) && @tables)
+        if use_table
+          return table_lines(arr, is, ind) if layout != "nested-table" && tableable?(arr, ind)
+          unless [nil, "auto"].include?(layout) && @markers
+            nested = nested_table_lines(arr, is, ind)
+            return nested if nested
+          end
+        end
+        return nil if layout == "markers" || (!%w[groups table nested-table block].include?(layout) && @markers)
         groups = arr.each_with_index.map do |o, i|
           lines = quietly(i.positive?) { object_lines(o, is, ind, pack: true) }
           if @compact && lines.length > 1 && assignment_pairs(lines.first[ind..], 2)
@@ -789,6 +795,35 @@ module Tacit
       keys = arr.first.keys
       rows = arr.map { |o| keys.map { |k| scalar(o[k], prop_schema(is, k.to_s), cell: true) } }
       column_notes(keys, is, ind) + row_lines([keys.map(&:to_s), *rows], ind)
+    end
+
+    def nested_table_lines(arr, schema, ind)
+      prefixes = arr.map do |row|
+        row.take_while do |key, value|
+          scalar?(value) && key_token(key) == key &&
+            !(ind.zero? && key == "$schema" && !schema_key_is_data?)
+        end.map(&:first)
+      end
+      keys = prefixes.max_by(&:length)
+      return unless keys.size >= 2 && !assignment_pairs(keys.join("  "), 2)
+      return unless prefixes.all? { |prefix| !prefix.empty? && prefix == keys.take(prefix.size) }
+      return unless arr.each_with_index.any? { |row, i| row.size > prefixes[i].size }
+
+      tokens = arr.each_with_index.map do |row, i|
+        prefixes[i].map do |key|
+          value = row[key]
+          if value.is_a?(String) && !simple_list_word?(value)
+            JSON.generate(value)
+          else
+            scalar(value, prop_schema(schema, key), cell: true)
+          end
+        end
+      end
+      header, *rows = row_lines([keys, *tokens], ind)
+      groups = arr.each_with_index.map do |row, i|
+        [rows[i], *quietly(i.positive?) { object_lines(row, schema, ind + INDENT, skip: prefixes[i].size) }]
+      end
+      column_notes(keys, schema, ind) + [header] + separated(groups)
     end
 
     # Cells separated by 2+ spaces, columns aligned by display width.

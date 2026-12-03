@@ -1,6 +1,6 @@
 module Tacit
   class FormatConfig
-    LAYOUTS = %w[auto inline block groups table markers rows].freeze
+    LAYOUTS = %w[auto inline block groups table nested-table markers rows].freeze
 
     attr_reader :profile, :assignment_separator, :key_colon, :empty_collections
 

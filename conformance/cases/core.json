@@ -4,7 +4,7 @@
     "schema": {"type":"object","properties":{"orders":{"type":"array","items":{"type":"object","required":["id","total","items"],"properties":{"id":{"type":"integer"},"total":{"type":"number"},"note":{"type":"string"},"items":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string"},"qty":{"type":"integer"}}}}}}}}},
     "options": {"tables":true},
     "value": {"orders":[{"id":1,"total":19.9,"note":"gift wrap","items":[{"sku":"A-1","qty":2},{"sku":"B-7","qty":1}]},{"id":2,"total":5,"items":[]}]},
-    "text": "orders\n  id 1\n  total 19.9\n  note gift wrap\n  items\n    sku  qty\n    A-1  2\n    B-7  1\n\n  id 2\n  total 5\n  items\n",
+    "text": "orders\n  id  total  note\n  1   19.9   \"gift wrap\"\n    items\n      sku  qty\n      A-1  2\n      B-7  1\n\n  2   5\n    items\n",
     "input": "orders\n id  total  note\n 1   19.9 \"gift wrap\"\n   items\n     sku  qty\n     A-1  2\n     B-7  1\n\n 2 5\n   items []\n"
   },
   {
@@ -504,14 +504,15 @@
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"inlineMaps": true, "tables": true},
     "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
-    "text": "orders\n  id=1 total=19.9 note=\"gift wrap\"\n  items\n    sku  qty\n    A-1  2\n    B-7  1\n\n  id=2 total=5 note=null\n  items\n"
+    "text": "orders\n  id  total  note\n  1   19.9   \"gift wrap\"\n    items\n      sku  qty\n      A-1  2\n      B-7  1\n\n  2   5      null\n    items\n",
+    "input": "orders\n  id=1 total=19.9 note=\"gift wrap\"\n  items\n    sku  qty\n    A-1  2\n    B-7  1\n\n  id=2 total=5 note=null\n  items\n"
   },
   {
     "name": "packed order summaries can omit equals and use optional colons",
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"inlineMaps": true, "tables": true},
     "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
-    "text": "orders\n  id=1 total=19.9 note=\"gift wrap\"\n  items\n    sku  qty\n    A-1  2\n    B-7  1\n\n  id=2 total=5 note=null\n  items\n",
+    "text": "orders\n  id  total  note\n  1   19.9   \"gift wrap\"\n    items\n      sku  qty\n      A-1  2\n      B-7  1\n\n  2   5      null\n    items\n",
     "input": "orders\n  id: 1 total 19.9 note: \"gift wrap\"\n  items\n    sku  qty\n    A-1  2\n    B-7  1\n\n  id 2 total: 5 note null\n  items\n"
   },
   {
@@ -519,7 +520,7 @@
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"inlineMaps": true, "tables": true},
     "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
-    "text": "orders\n  id=1 total=19.9 note=\"gift wrap\"\n  items\n    sku  qty\n    A-1  2\n    B-7  1\n\n  id=2 total=5 note=null\n  items\n",
+    "text": "orders\n  id  total  note\n  1   19.9   \"gift wrap\"\n    items\n      sku  qty\n      A-1  2\n      B-7  1\n\n  2   5      null\n    items\n",
     "input": "orders\n  - id=1 total=19.9 note=\"gift wrap\"\n    items\n      sku  qty\n      A-1  2\n      B-7  1\n  - id=2 total=5 note=null\n    items\n"
   },
   {
@@ -527,7 +528,7 @@
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"inlineMaps": true, "tables": true},
     "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
-    "text": "orders\n  id=1 total=19.9 note=\"gift wrap\"\n  items\n    sku  qty\n    A-1  2\n    B-7  1\n\n  id=2 total=5 note=null\n  items\n",
+    "text": "orders\n  id  total  note\n  1   19.9   \"gift wrap\"\n    items\n      sku  qty\n      A-1  2\n      B-7  1\n\n  2   5      null\n    items\n",
     "input": "orders\n  id 1\n  total 19.9\n  note gift wrap\n  items\n    sku  qty\n    A-1  2\n    B-7  1\n\n  id 2\n  total 5\n  note null\n  items\n"
   },
   {
@@ -535,7 +536,8 @@
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"inlineMaps": true, "tables": true},
     "value": {"orders": [{"id": 2, "note": "null", "items": []}]},
-    "text": "orders\n  id=2 note=\"null\"\n  items\n"
+    "text": "orders\n  id  note\n  2   \"null\"\n    items\n",
+    "input": "orders\n  id=2 note=\"null\"\n  items\n"
   },
   {
     "name": "quoted assignment escapes and typed space-separated pairs",
@@ -636,14 +638,15 @@
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"compact": true, "tables": true},
     "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
-    "text": "orders\n  id=1 total=19.9 note=\"gift wrap\"\n    items\n      sku  qty\n      A-1  2\n      B-7  1\n\n  id=2 total=5 note=null\n    items []\n"
+    "text": "orders\n  id  total  note\n  1   19.9   \"gift wrap\"\n    items\n      sku  qty\n      A-1  2\n      B-7  1\n\n  2   5      null\n    items []\n",
+    "input": "orders\n  id=1 total=19.9 note=\"gift wrap\"\n    items\n      sku  qty\n      A-1  2\n      B-7  1\n\n  id=2 total=5 note=null\n    items []\n"
   },
   {
     "name": "repeated summary keys separate orders without blank lines",
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"inlineMaps": true, "tables": true},
     "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
-    "text": "orders\n  id=1 total=19.9 note=\"gift wrap\"\n  items\n    sku  qty\n    A-1  2\n    B-7  1\n\n  id=2 total=5 note=null\n  items\n",
+    "text": "orders\n  id  total  note\n  1   19.9   \"gift wrap\"\n    items\n      sku  qty\n      A-1  2\n      B-7  1\n\n  2   5      null\n    items\n",
     "input": "orders\n  id=1 total=19.9 note=\"gift wrap\"\n    items\n      sku  qty\n      A-1  2\n      B-7  1\n  id=2 total=5 note=null\n    items []\n"
   },
   {

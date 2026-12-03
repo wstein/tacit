@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { parseJson, type Json, type JsonObject } from "./json.js";
 import { TacitError } from "./syntax.js";
 
-export type FormatLayout = "auto" | "inline" | "block" | "groups" | "table" | "markers" | "rows";
+export type FormatLayout = "auto" | "inline" | "block" | "groups" | "table" | "nested-table" | "markers" | "rows";
 type Container = Json[] | JsonObject;
 
-const layouts: readonly FormatLayout[] = ["auto", "inline", "block", "groups", "table", "markers", "rows"];
+const layouts: readonly FormatLayout[] = ["auto", "inline", "block", "groups", "table", "nested-table", "markers", "rows"];
 
 function object(value: Json | undefined, field: string, keys?: string[]): JsonObject {
   if (!(value instanceof Map)) throw new TacitError(`format config: ${field} must be an object`);
