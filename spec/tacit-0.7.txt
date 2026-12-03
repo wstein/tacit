@@ -165,26 +165,36 @@ Köln  22
 5.5 Inline simple lists
 
 When a key's effective schema allows array and disallows object and string,
-and its effective item schema disallows containers, the value may be written on the key line as one or more
-bare tokens separated by ASCII spaces. Decode each token under the item schema
-using the inline rules from Section 4.
+and its effective item schema disallows containers, the value may be written
+on the key line as tokens separated by one or more ASCII spaces. Decode each
+token under the item schema using the inline rules from Section 4.
 
 required id name
 scores 1.0 2 3
+tags admin dev "on call"
+mixed text 42 "42"
 
-Each token must be non-empty, contain no spaces or control characters, and
-must not start with ", [ or {. Inline JSON and standalone quoted values retain
-their existing meanings. A single token matching the syntax of an allowed
-null, boolean or numeric value keeps its scalar interpretation. To write a
-single-item array containing such a token, use an indented list or inline JSON. Use an indented list for values that require quoting
-or contain spaces. A key with an inline simple list cannot also have a child
-block. The shorthand applies only to values after keys, outside table and row
-cells. For example, the lite meta-schema allows array and boolean for required.
+A bare token must be non-empty, contain no spaces or control characters, and
+must not start with ", [ or {. A quoted token is a JSON string literal. Spaces
+and escapes inside it belong to the item. A closing quote before another
+token must be followed by an ASCII space.
+
+Inline JSON and a standalone quoted value retain their existing meanings.
+A single quoted token is a string. A single token matching the syntax of an
+allowed null, boolean or numeric value keeps its scalar interpretation. To
+write a singleton array whose item would be read as a scalar, use an indented
+list or inline JSON.
+
+A key with an inline simple list cannot also have a child block. The
+shorthand applies only to values after keys, outside table and row cells.
+For example, the lite meta-schema allows array and boolean for required.
 Under that schema, required id name is a list, required true is a Boolean,
 and required ["true"] is a list containing the string "true".
 
 Encoders MAY offer an option to emit this form for eligible non-empty arrays.
-Use the normal array rules when the option is disabled or any item is ineligible.
+They MUST quote an item if its bare form has spaces, starts with [ or {, or
+would otherwise be read differently. Use the normal array rules when the
+option is disabled or any item is ineligible.
 
 5.6 Inline simple maps
 

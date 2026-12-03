@@ -23,6 +23,29 @@ export const simpleListWord = (text: string) =>
 export const simpleListSchema = (s: Effective) =>
   allows(s, "array") && !allows(s, "object") && !allows(s, "string");
 
+export function simpleListTokens(text: string, line: number): string[] | undefined {
+  const tokens: string[] = [];
+  let start = 0;
+  while (start < text.length) {
+    let end: number;
+    if (text[start] === '"') {
+      try { end = start + quotedLength(text, start); }
+      catch { throw new TacitError("unterminated quoted list item", line); }
+      if (end < text.length && text[end] !== " ") {
+        throw new TacitError("expected space after quoted list item", line);
+      }
+    } else {
+      const space = text.indexOf(" ", start);
+      end = space < 0 ? text.length : space;
+      if (!simpleListWord(text.slice(start, end))) return;
+    }
+    tokens.push(text.slice(start, end));
+    start = end;
+    while (text[start] === " ") start++;
+  }
+  return tokens;
+}
+
 export const simpleMapKey = (text: string) =>
   simpleListWord(text) && !/[\p{White_Space}\uFEFF]/u.test(text) && !text.startsWith("#") &&
   text !== "-" && !(text.length > 1 && text.endsWith(":"));

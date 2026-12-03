@@ -131,10 +131,13 @@ export class Encoder {
         !value.length || !value.every(scalar)) return;
     const item = this.resolver.item(schema);
     if (container(item)) return;
-    const words = value.map(child => this.token(child, item));
+    const words = value.map(child => {
+      const token = this.token(child, item);
+      return typeof child === "string" && !simpleListWord(token) ? stringifyJson(child) : token;
+    });
     const text = words.join(" ");
     if (this.options.listWidth !== undefined && displayWidth(head + " " + text) > this.options.listWidth) return;
-    if (words.every(simpleListWord) && !literal(text, schema)) return text;
+    if ((words.length > 1 || !text.startsWith('"')) && !literal(text, schema)) return text;
   }
 
   private simpleMap(value: Json, schema: Effective, annotate: boolean): string | undefined {

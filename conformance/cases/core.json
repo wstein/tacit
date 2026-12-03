@@ -164,7 +164,7 @@
     "input": "required id\nscores []\n"
   },
   {
-    "name": "inline lists fall back for strings requiring quotes or spaces",
+    "name": "inline lists quote strings requiring quotes or spaces",
     "schema": {
       "type": "object",
       "properties": {
@@ -201,7 +201,7 @@
         "- x"
       ]
     },
-    "text": "required\n  on call\n  [label\n  \"- x\"\n",
+    "text": "required \"on call\" \"[label\" \"- x\"\n",
     "input": "required [\"on call\",\"[label\",\"- x\"]\n"
   },
   {
@@ -375,5 +375,45 @@
     "schema": {"type": "object", "properties": {"values": {"type": "array", "items": {"type": "integer"}}, "labels": {"type": "array", "items": {"type": "string"}}, "rows": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}}}}},
     "input": "values\n  1 2 nope\n",
     "errorLine": 2
+  },
+  {
+    "name": "inline mixed lists preserve numeric types and quoted escapes",
+    "schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "mixed": {"type": "array", "items": {"type": ["string", "integer"]}}}},
+    "options": {"inlineLists": true},
+    "value": {"tags": ["admin", "dev", "on call"], "mixed": ["text", 42, "42", "he said \"hi\"", "a\tb", ""]},
+    "text": "tags admin dev \"on call\"\nmixed text 42 \"42\" \"he said \\\"hi\\\"\" \"a\\tb\" \"\"\n"
+  },
+  {
+    "name": "single quoted inline value keeps its scalar meaning",
+    "schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "mixed": {"type": "array", "items": {"type": ["string", "integer"]}}}},
+    "options": {"inlineLists": true},
+    "value": {"tags": "on call"},
+    "text": "tags \"on call\"\n"
+  },
+  {
+    "name": "single quoted item uses a block to preserve array type",
+    "schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "mixed": {"type": "array", "items": {"type": ["string", "integer"]}}}},
+    "options": {"inlineLists": true},
+    "value": {"tags": ["[label"]},
+    "text": "tags\n  [label\n",
+    "input": "tags [\"[label\"]\n"
+  },
+  {
+    "name": "quoted inline list item requires a separating space",
+    "schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "mixed": {"type": "array", "items": {"type": ["string", "integer"]}}}},
+    "input": "tags \"on call\"dev\n",
+    "errorLine": 1
+  },
+  {
+    "name": "invalid escape in quoted inline list item",
+    "schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "mixed": {"type": "array", "items": {"type": ["string", "integer"]}}}},
+    "input": "tags admin \"bad\\q\"\n",
+    "errorLine": 1
+  },
+  {
+    "name": "unterminated quoted inline list item",
+    "schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "mixed": {"type": "array", "items": {"type": ["string", "integer"]}}}},
+    "input": "tags admin \"on call\n",
+    "errorLine": 1
   }
 ]

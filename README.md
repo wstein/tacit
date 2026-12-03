@@ -19,8 +19,8 @@ address
 
 A property whose schema allows a string array and disallows objects and strings
 as whole values can use an inline list, as in `required id name`. Both reference CLIs accept it when decoding and can
-emit it with `--inline-lists`. An item such as `on call` still uses the block
-form, where spaces remain part of the item.
+emit it with `--inline-lists`. Quote items with spaces or that would read as
+another type, as in `tags admin dev "on call"` and `mixed text 42 "42"`.
 
 Small objects with bare scalar values can also use an inline map when their
 schema allows objects and disallows strings:

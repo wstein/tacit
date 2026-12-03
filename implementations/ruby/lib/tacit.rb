@@ -27,6 +27,7 @@ module Tacit
 
   INDENT = 2
   NUM = /\A-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?\z/
+  QUOTED_JSON_STRING = %r{\A"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}))*"\z}
   META_LIGHT_PATH = File.join(__dir__, "meta_light.schema.json")
 
   # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
@@ -546,10 +547,13 @@ module Tacit
                     !value.empty? && value.all? { |item| scalar?(item) }
       item = item_schema(schema)
       return if container?(item)
-      words = value.map { |child| scalar(child, item) }
+      words = value.map do |child|
+        token = scalar(child, item)
+        child.is_a?(String) && !simple_list_word?(token) ? JSON.generate(child) : token
+      end
       text = words.join(" ")
       return if @list_width && Tacit.width("#{head} #{text}") > @list_width
-      text if words.all? { |word| simple_list_word?(word) } && !literal_for?(text, schema)
+      text if (words.length > 1 || !text.start_with?('"')) && !literal_for?(text, schema)
     end
 
     def simple_map(value, schema)
@@ -791,11 +795,18 @@ module Tacit
     def member_value(tok, lo, hi, s, l, keyed: false)
       if tok
         raise Error, "line #{l.no}: value and indented block" if (lo...hi).any? { |i| @lines[i].text }
-        if keyed && simple_list_schema?(s) && !literal_for?(tok, s)
+        if keyed && simple_list_schema?(s) && !literal_for?(tok, s) && !tok.start_with?("[", "{")
           item = item_schema(s)
-          words = tok.split(/ +/, -1)
-          if !container?(item) && !words.empty? && words.all? { |word| simple_list_word?(word) }
-            return words.map { |word| inline_value(word, item, l) }
+          unless container?(item)
+            words = simple_list_tokens(tok, l)
+            if words && !words.empty? && (words.length > 1 || !tok.start_with?('"'))
+              return words.map do |word|
+                if word.start_with?('"') && !QUOTED_JSON_STRING.match?(word)
+                  raise Error, "line #{l.no}: invalid quoted list item"
+                end
+                inline_value(word, item, l)
+              end
+            end
           end
         end
         if keyed && compact?(s) && tok.include?(" ") && !tok.start_with?('"', "[", "{")
@@ -807,6 +818,24 @@ module Tacit
       lo += 1 while lo < hi && @lines[lo].text.nil? && (!@lines[lo].comment || @lines[lo].indent <= l.indent)
       return empty_value(s, l) if hi <= lo || (lo...hi).none? { |i| @lines[i].text || @lines[i].comment }
       block_value(lo, hi, s, l)
+    end
+
+    def simple_list_tokens(text, line)
+      words = []
+      until text.empty?
+        if text.start_with?('"')
+          length = json_string_length(text, line)
+          if length < text.length && text[length] != " "
+            raise Error, "line #{line.no}: expected space after quoted list item"
+          end
+        else
+          length = text.index(" ") || text.length
+          return unless simple_list_word?(text[0, length])
+        end
+        words << text[0, length]
+        text = text[length..].sub(/\A +/, "")
+      end
+      words
     end
 
     def decode_simple_map(text, schema, line)

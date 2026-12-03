@@ -2,7 +2,7 @@ import { type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, type Effective } from "./schema.js";
 import {
   canWrapList, compact, empty, headerLine, inline, jsonContainer, literal, marker, readHeader,
-  scan, simpleListSchema, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
+  scan, simpleListSchema, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
 } from "./syntax.js";
 
 export interface DocumentLayout {
@@ -67,11 +67,13 @@ export class Decoder {
   private member(token: string | undefined, start: number, end: number, s: Effective, line: Line, keyed = false): Json {
     if (token !== undefined) {
       if (start < end) throw new TacitError("value and indented block", line.number);
-      if (keyed && simpleListSchema(s) && !literal(token, s)) {
+      if (keyed && simpleListSchema(s) && !literal(token, s) && !jsonContainer(token)) {
         const item = this.resolver.item(s);
-        const words = token.split(/ +/);
-        if (!container(item) && words.every(simpleListWord)) {
-          return words.map(word => inline(word, item, line.number));
+        if (!container(item)) {
+          const words = simpleListTokens(token, line.number);
+          if (words?.length && (words.length > 1 || !token.startsWith('"'))) {
+            return words.map(word => inline(word, item, line.number));
+          }
         }
       }
       if (keyed && compact(s) && token.includes(" ") && !token.startsWith('"') && !jsonContainer(token)) {
