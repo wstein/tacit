@@ -14,13 +14,13 @@ $dynamicAnchor meta
 title Core and Validation specifications meta-schema
 
 allOf
-  - $ref meta/core
-  - $ref meta/applicator
-  - $ref meta/unevaluated
-  - $ref meta/validation
-  - $ref meta/meta-data
-  - $ref meta/format-annotation
-  - $ref meta/content
+  - meta/core
+  - meta/applicator
+  - meta/unevaluated
+  - meta/validation
+  - meta/meta-data
+  - meta/format-annotation
+  - meta/content
 
 type object boolean
 
@@ -38,7 +38,7 @@ properties
     additionalProperties
       anyOf
         - $dynamicRef #meta
-        - $ref meta/validation#/$defs/stringArray
+        - meta/validation#/$defs/stringArray
     deprecated true
     default {}
   $recursiveAnchor:
