@@ -1,3 +1,4 @@
+$schema person.schema.tacit
 # Person
 # A person with contact details, orders, and preferences.
 # Full name
