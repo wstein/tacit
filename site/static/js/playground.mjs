@@ -7,14 +7,21 @@ const modes = {
   encode: { input: "JSON input", output: "Tacit output", reuse: "decode" },
 };
 const examples = {
-  person: { tacit: "person.a.tacit", json: "person.json", schema: "person.schema.json" },
-  "person-positional": { tacit: "person.b.tacit", json: "person.json", schema: "person.schema.json" },
-  catalog: { tacit: "catalog/catalog.tacit", json: "catalog/catalog.json", schema: "catalog/catalog.schema.json" },
+  person: { tacit: "person.a.tacit", json: "person.json", schema: "person.schema" },
+  "person-positional": { tacit: "person.b.tacit", json: "person.json", schema: "person.schema" },
+  catalog: { tacit: "catalog/catalog.tacit", json: "catalog/catalog.json", schema: "catalog/catalog.schema" },
 };
 const rules = compilePatterns(grammar);
 const element = name => document.getElementById("playground-" + name);
 const input = element("input");
 const schema = element("schema");
+const schemaSyntax = element("schema-syntax");
+let schemaDrafts = {
+  tacit: schema.value,
+  json: element("initial-json").content.querySelector("textarea").value,
+};
+let activeSchemaSyntax = schemaSyntax.value;
+schema.value = schemaDrafts[activeSchemaSyntax];
 const mode = element("mode");
 const preset = element("preset");
 const tables = element("tables");
@@ -89,7 +96,7 @@ function schedule() {
     inFlight = { id, mode: mode.value };
     deadline = setTimeout(() => failWorker("Processing took too long."), processingLimit);
     worker.postMessage({
-      ...inFlight, input: input.value, schema: schema.value,
+      ...inFlight, input: input.value, schema: schema.value, schemaSyntax: activeSchemaSyntax,
       preset: preset.value, tables: tables.checked,
     });
   }, 180);
@@ -115,6 +122,12 @@ function showText(text, completedMode) {
 }
 
 for (const field of [input, schema, mode, preset, tables]) field.addEventListener("input", schedule);
+schemaSyntax.addEventListener("input", () => {
+  schemaDrafts[activeSchemaSyntax] = schema.value;
+  activeSchemaSyntax = schemaSyntax.value;
+  schema.value = schemaDrafts[activeSchemaSyntax];
+  schedule();
+});
 load.addEventListener("click", async () => {
   const current = requestId;
   const selectedExample = examples[example.value];
@@ -127,10 +140,13 @@ load.addEventListener("click", async () => {
       if (!response.ok) throw new Error("Could not load the example.");
       return response.text();
     };
-    const [data, definition] = await Promise.all([read(selectedExample[format]), read(selectedExample.schema)]);
+    const [data, tacit, json] = await Promise.all([
+      read(selectedExample[format]), read(selectedExample.schema + ".tacit"), read(selectedExample.schema + ".json"),
+    ]);
     if (current !== requestId) return;
     input.value = data;
-    schema.value = definition;
+    schemaDrafts = { tacit, json };
+    schema.value = schemaDrafts[activeSchemaSyntax];
     schedule();
     status.textContent = "Example loaded.";
   } catch {
