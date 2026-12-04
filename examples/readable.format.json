@@ -3,6 +3,7 @@
   "defaults": {
     "packing": "records",
     "keyColon": "omit",
+    "schemaKeywordPacking": "inline",
     "lineWidth": 100
   }
 }

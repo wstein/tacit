@@ -116,7 +116,9 @@ The formatting annotation never changes how a positional token is decoded.
 
 The [readable sidecar](../examples/readable.format.json) keeps ordinary
 objects on separate key lines and allows compact array records within
-100 Unicode code points. This unit is independent of terminal rendering and
+100 Unicode code points. In schemas, it can also pack keywords after a type
+shorthand, as in `name string minLength=1`. The colon style remains `omit`.
+The width unit is independent of terminal rendering and
 gives ports a simple, reproducible budget. For example, 😀 counts as one
 code point and two display columns. Table alignment, `--list-width` and
 Prettier’s `printWidth` still use display width. An explicit `inline` hint
