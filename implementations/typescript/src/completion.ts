@@ -1,6 +1,6 @@
 import { encode, stringifyJson, type Json } from "./codec.js";
 import { keyToken } from "./encoder.js";
-import { assignmentPairs, bareAssignmentKey, headerLine, scan, splitKey, tableHeader, type Line } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, headerLine, jsonContainer, positionalSplit, scan, splitKey, tableHeader, validJson, type Line } from "./syntax.js";
 import { localSchema } from "./validate.js";
 
 export interface Completion {
@@ -74,7 +74,7 @@ export function complete(
     try { return splitKey({ ...line, text }); } catch { return; }
   };
 
-  const stack: { indent: number; rule?: Json; firstChild?: string }[] = [{ indent: -1, rule: root }];
+  const stack: { indent: number; rule?: Json; firstChild?: string; used?: Set<string> }[] = [{ indent: -1, rule: root }];
   const popTo = (indent: number) => {
     while (stack.at(-1)!.indent >= indent) stack.pop();
   };
@@ -109,16 +109,34 @@ export function complete(
     const [key, value] = parsed;
     const field = fields(parent)?.get(key);
     const fieldShape = dereference(field);
-    const hasContinuation = value === undefined || assignmentPairs(value, 1) ||
-      fieldShape?.has("x-tacit-positional");
+    const named = value === undefined ? undefined : assignmentPairs(value, 1);
+    const positional = fieldShape?.get("x-tacit-positional");
+    const hasContinuation = value === undefined || named || positional !== undefined;
+    const used = new Set(named?.map(([key]) => key));
+    if (value && !named && Array.isArray(positional) &&
+        positional.every(key => typeof key === "string") &&
+        !jsonContainer(value) && !(value.startsWith('"') && validJson(value)) &&
+        !fields(field)?.has(bareMapKey(value.split(" ", 1)[0]))) {
+      try {
+        const split = positionalSplit(value, line.number);
+        if (split && split[0].length <= positional.length) {
+          for (const key of positional.slice(0, split[0].length)) used.add(key);
+          for (const [key] of split[1]) used.add(key);
+        }
+      } catch {
+        // Keep completion available while a header is incomplete.
+      }
+    }
     if (!marked || hasContinuation) {
-      stack.push({ indent: line.indent + (marked ? 2 : 0), rule: hasContinuation ? field : undefined });
+      stack.push({ indent: line.indent + (marked ? 2 : 0), rule: hasContinuation ? field : undefined, used });
     }
   }
 
   const indent = /^ */.exec(prefix)![0].length;
   popTo(indent);
-  const parent = dereference(stack.at(-1)!.rule);
+  const entry = stack.at(-1)!;
+  const parent = dereference(entry.rule);
+  const used = entry.used;
   const context = object(parent);
   const properties = fields(context);
   if (!properties?.size) return [];
@@ -160,7 +178,7 @@ export function complete(
   const activeSlot = (tokens: Span[], offset: number) =>
     tokens.findIndex(token => token.start <= caret - offset && caret - offset <= token.end);
 
-  const packed = (tokens: Span[], index: number, offset: number, props: Map<string, Json>, reserved: string[] = []) => {
+  const packed = (tokens: Span[], index: number, offset: number, props: Map<string, Json>, reserved: Iterable<string> = []) => {
     if (index < 0) return [];
     const slot = tokens[index];
     const pair = assignment.exec(slot.text);
@@ -213,14 +231,14 @@ export function complete(
   }
 
   const tokens = spans(body, 1);
-  if (assignment.test(tokens[0].text)) return packed(tokens, activeSlot(tokens, 0), 0, properties);
+  if (assignment.test(tokens[0].text)) return packed(tokens, activeSlot(tokens, 0), 0, properties, used);
 
   const match = member.exec(body);
   if (match) {
     const [, token, remainder] = match;
     const offset = body.length - remainder.length;
     if (caret < offset) {
-      return keySuggestions(properties, { text: token, start: 0, end: token.length }, 0, " ");
+      return keySuggestions(properties, { text: token, start: 0, end: token.length }, 0, " ", used);
     }
     let key: string;
     try { key = token.startsWith('"') ? name(token) : token.length > 1 ? token.replace(/:$/, "") : token; }
@@ -250,5 +268,5 @@ export function complete(
     }
     return valueSuggestions(rule, { text: remainder, start: 0, end: remainder.length }, offset, "plain");
   }
-  return keySuggestions(properties, { text: body, start: 0, end: body.length }, 0, " ");
+  return keySuggestions(properties, { text: body, start: 0, end: body.length }, 0, " ", used);
 }

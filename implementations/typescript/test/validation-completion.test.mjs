@@ -78,6 +78,10 @@ test("completion uses positional order and named continuations", () => {
   assert.deepEqual(suggest("address 10115 Berlin st").map(x => x.text), ["state="]);
   assert.deepEqual(suggest("address zip=10115 city=N").map(x => x.text), ['"New York"']);
   assert.deepEqual(suggest("address 10115 state=a").map(x => x.text), ["active"]);
+  assert.deepEqual(suggest("address 10115 Berlin\n  state active\n  ").map(x => x.label), ["state"]);
+  assert.deepEqual(suggest('address 10115 "New York" state=active\n  ').map(x => x.label), []);
+  assert.deepEqual(suggest("address 10115\n  ").map(x => x.label), ["city", "state"]);
+  assert.deepEqual(suggest("address zip=10115 city=Berlin\n  ").map(x => x.label), ["state"]);
 });
 
 test("completion maps table cells to schema properties and suggests column headings", () => {
