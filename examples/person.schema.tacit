@@ -7,6 +7,7 @@ x-tacit-format
 title Person
 description A person with contact details, orders, and preferences.
 type object
+additionalProperties false
 properties
   name string
     title Full name
@@ -19,18 +20,21 @@ properties
     title Roles and responsibilities
     items string
   address object
+    additionalProperties false
     description Mailing address and optional coordinates.
     x-tacit-positional zip city
     properties
       city string
       zip string
       geo object
+        additionalProperties false
         x-tacit-positional lat lon
         properties
           lat number
           lon number
   orders array
     items object
+      additionalProperties false
       properties
         id integer
         total number
@@ -43,12 +47,21 @@ properties
     items array
       items integer
   labels object
-    additionalProperties string
+    additionalProperties false
+    properties
+      en string
+      de string
+      "pt br" string
   mixed array
     items string integer
-  meta {}
+  meta object
+    additionalProperties false
+    properties
+      source string
+      version integer
 $defs
   line object
+    additionalProperties false
     properties
       sku string
       qty integer

@@ -17,6 +17,7 @@
   "title": "Person",
   "description": "A person with contact details, orders, and preferences.",
   "type": "object",
+  "additionalProperties": false,
   "properties": {
     "name": {
       "type": "string",
@@ -44,6 +45,7 @@
     },
     "address": {
       "type": "object",
+      "additionalProperties": false,
       "description": "Mailing address and optional coordinates.",
       "x-tacit-positional": ["zip", "city"],
       "properties": {
@@ -55,6 +57,7 @@
         },
         "geo": {
           "type": "object",
+          "additionalProperties": false,
           "x-tacit-positional": ["lat", "lon"],
           "properties": {
             "lat": {
@@ -71,6 +74,7 @@
       "type": "array",
       "items": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "integer"
@@ -110,8 +114,11 @@
     },
     "labels": {
       "type": "object",
-      "additionalProperties": {
-        "type": "string"
+      "additionalProperties": false,
+      "properties": {
+        "en": { "type": "string" },
+        "de": { "type": "string" },
+        "pt br": { "type": "string" }
       }
     },
     "mixed": {
@@ -124,11 +131,18 @@
       }
     },
     "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": { "type": "string" },
+        "version": { "type": "integer" }
+      }
     }
   },
   "$defs": {
     "line": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "sku": {
           "type": "string"

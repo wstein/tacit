@@ -13,6 +13,7 @@ x-tacit-format:
 title: Person
 description: A person with contact details, orders, and preferences.
 type: object
+additionalProperties: false
 properties:
   name:
     type: string
@@ -33,6 +34,7 @@ properties:
       type: string
   address:
     type: object
+    additionalProperties: false
     description: Mailing address and optional coordinates.
     x-tacit-positional: [zip, city]
     properties:
@@ -42,6 +44,7 @@ properties:
         type: string
       geo:
         type: object
+        additionalProperties: false
         x-tacit-positional: [lat, lon]
         properties:
           lat:
@@ -52,6 +55,7 @@ properties:
     type: array
     items:
       type: object
+      additionalProperties: false
       properties:
         id:
           type: integer
@@ -75,16 +79,30 @@ properties:
         type: integer
   labels:
     type: object
-    additionalProperties:
-      type: string
+    additionalProperties: false
+    properties:
+      en:
+        type: string
+      de:
+        type: string
+      pt br:
+        type: string
   mixed:
     type: array
     items:
       type: [string, integer]
-  meta: {}
+  meta:
+    type: object
+    additionalProperties: false
+    properties:
+      source:
+        type: string
+      version:
+        type: integer
 $defs:
   line:
     type: object
+    additionalProperties: false
     properties:
       sku:
         type: string
