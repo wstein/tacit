@@ -1,4 +1,5 @@
-import { FormatConfig, loadFormatConfig } from "./format-config.js";
+import { FormatConfig } from "./format-config.js";
+import { loadFormatConfig } from "./format-config-file.js";
 import { resolve } from "node:path";
 import { doc, type Plugin } from "prettier";
 import { Decoder, type DocumentLayout } from "./decoder.js";
