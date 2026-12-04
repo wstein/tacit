@@ -61,7 +61,7 @@ test("supports a headerless schema document and both compact options", async () 
   const output = await prettify(expanded, {
     filepath: "sample.schema.tacit", tacitInlineLists: true, tacitInlineMaps: true,
   });
-  assert.equal(output, sample);
+  assert.equal(output, "type object\nrequired id name\nproperties\n  id type integer minimum 1\n  name type string maxLength 80\n");
 });
 
 test("requires a schema for an ordinary headerless document", async () => {

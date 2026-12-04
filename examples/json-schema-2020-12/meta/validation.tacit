@@ -9,7 +9,8 @@ properties
       - $ref #/$defs/simpleTypes
       - type array
         items $ref=#/$defs/simpleTypes
-        minItems=1 uniqueItems=true
+        minItems 1
+        uniqueItems true
   const: true
   enum: array
     items true

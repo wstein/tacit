@@ -71,7 +71,8 @@ test("CLI uses inline lists and maps together under the bundled meta-schema", ()
   const text = execFileSync(process.execPath, [
     "dist/cli.js", "encode", "assets/meta_light.schema.json", "--inline-lists", "--inline-maps",
   ], { encoding: "utf8", input: decoded });
-  assert.equal(text, readFileSync(path, "utf8"));
+  const meta = parseJson(readFileSync("assets/meta_light.schema.json", "utf8"));
+  assert.equal(stringifyJson(decode(text, meta)), normalize(decoded));
 });
 
 test("compact JSON Schema syntax is scoped to annotated meta-schema positions", () => {

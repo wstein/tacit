@@ -1,10 +1,13 @@
 $schema https://json-schema.org/draft/2020-12/schema
 $id https://json-schema.org/draft/2020-12/meta/core
 $vocabulary https://json-schema.org/draft/2020-12/vocab/core=true
-$dynamicAnchor=meta title="Core vocabulary meta-schema"
+$dynamicAnchor meta
+title Core vocabulary meta-schema
 type object boolean
 properties
-  $id: #/$defs/uriReferenceString $comment="Non-empty fragments not allowed." pattern=^[^#]*#?$
+  $id: #/$defs/uriReferenceString
+    $comment Non-empty fragments not allowed.
+    pattern ^[^#]*#?$
   $schema: #/$defs/uriString
   $ref: #/$defs/uriReferenceString
   $anchor: #/$defs/anchorString
