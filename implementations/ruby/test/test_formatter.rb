@@ -1,4 +1,6 @@
 require "minitest/autorun"
+require "open3"
+require "rbconfig"
 require_relative "../lib/tacit"
 
 class TestFormatter < Minitest::Test
@@ -12,6 +14,27 @@ class TestFormatter < Minitest::Test
     assert_equal expected, Tacit.format(input, schema)
     assert_equal expected, Tacit.format(expected, schema)
     assert_equal JSON.generate(Tacit.load(input, schema)), JSON.generate(Tacit.load(expected, schema))
+  end
+
+  def test_cli_preserves_comments_and_literal_hashes
+    fixture = JSON.parse(File.read(File.join(__dir__, "../../../conformance/fixtures/format-comments.json")))
+    cli = File.expand_path("../bin/tacit", __dir__)
+    schema = File.expand_path("../../../examples/person.schema.json", __dir__)
+    [fixture.fetch("input"), fixture.fetch("text")].each do |input|
+      output, error, status = Open3.capture3(RbConfig.ruby, cli, "format", schema, "-", stdin_data: input)
+      assert status.success?, error
+      assert_equal fixture.fetch("text"), output
+    end
+
+    annotated, error, status = Open3.capture3(RbConfig.ruby, cli, "format", schema, "-", "--comments", stdin_data: fixture.fetch("input"))
+    assert status.success?, error
+    assert_includes annotated, "# Person
+"
+    assert_includes annotated, "# draft
+"
+    repeated, error, status = Open3.capture3(RbConfig.ruby, cli, "format", schema, "-", "--comments", stdin_data: annotated)
+    assert status.success?, error
+    assert_equal annotated, repeated
   end
 
   def test_table_output_preserves_each_rows_key_order

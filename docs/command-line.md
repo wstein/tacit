@@ -21,6 +21,10 @@ discarded. Hash-prefixed text inside string values is preserved. Use `--comments
 to generate annotations from the schema. Without layout flags, the formatter
 uses the encoder's default block layout.
 
+Both CLIs retain structural comments when formatting. A hash line inside
+a text block remains part of its string. With `--comments`, the formatter
+also emits schema titles and descriptions.
+
 ## Formatting hints
 
 Select layouts per value with a [formatting sidecar](format-config.md).
