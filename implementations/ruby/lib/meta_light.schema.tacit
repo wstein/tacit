@@ -87,6 +87,7 @@ $defs
         items
           type string
       enum
+        x-tacit-schema-syntax enum
         type array
       examples
         type array

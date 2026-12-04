@@ -74,6 +74,12 @@ export class Decoder {
 
   private member(token: string | undefined, start: number, end: number, s: Effective, line: Line, keyed = false): Json {
     if (token !== undefined) {
+      if (keyed && s.schemaSyntax === "enum" && !jsonContainer(token)) {
+        const words = simpleListTokens(token, line.number);
+        if (!words?.length) throw new TacitError("expected scalar enum values", line.number);
+        if (start < end) throw new TacitError("value and indented block", line.number);
+        return words.map(word => inline(word, {}, line.number));
+      }
       if (keyed && s.schemaSyntax === "type") {
         const types = this.schemaTypeList(token, line);
         if (types) {
@@ -87,9 +93,16 @@ export class Decoder {
         let pairs = assignmentPairs(token, compact(s) ? 1 : 2);
         let map: JsonObject | undefined;
         if (!pairs && s.schemaSyntax === "subschema") {
-          const type = schemaTypeName(token) ? token
-            : this.schemaTypeList(prefix === "type" ? token.slice(5).trimStart() : token, line);
-          if (type !== undefined) map = new Map([["type", this.at("type", line, () => type)]]);
+          if (token.startsWith("enum ")) {
+            const values = this.at("enum", line, () => this.member(token.slice(5).trimStart(), end, end,
+              this.resolver.property(s, "enum"), line, true));
+            if (!Array.isArray(values)) throw new TacitError("expected enum array", line.number);
+            map = new Map([["enum", values]]);
+          } else {
+            const type = schemaTypeName(token) ? token
+              : this.schemaTypeList(prefix === "type" ? token.slice(5).trimStart() : token, line);
+            if (type !== undefined) map = new Map([["type", this.at("type", line, () => type)]]);
+          }
         }
         if (!map && !pairs && !jsonContainer(token) && !(token.startsWith('"') && validJson(token))) {
           const fields = this.resolver.positional(s);

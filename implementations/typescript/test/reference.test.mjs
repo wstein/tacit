@@ -92,3 +92,14 @@ test("compact JSON Schema syntax is scoped to annotated meta-schema positions", 
   assert.throws(() => decode("properties\n  name string\n    type boolean\n", meta), /duplicate key/);
   assert.equal(stringifyJson(decode('name string\ntype string "null"\n')), '{"name":"string","type":"string \\"null\\""}');
 });
+
+test("schema enums can share the subschema header and preserve scalar types", () => {
+  const meta = parseJson(readFileSync("assets/meta_light.schema.json", "utf8"));
+  const text = 'properties\n  currency enum EUR CHF 0 "0" null "null" true "true" "Other currency"\n    default EUR\n';
+  const json = '{"properties":{"currency":{"enum":["EUR","CHF",0,"0",null,"null",true,"true","Other currency"],"default":"EUR"}}}';
+  assert.equal(stringifyJson(decode(text, meta)), json);
+  assert.equal(encode(parseJson(json), meta, { compact: true }), text);
+  assert.equal(stringifyJson(decode('properties\n  currency: enum ["EUR", "CHF"]\n', meta)),
+    '{"properties":{"currency":{"enum":["EUR","CHF"]}}}');
+  assert.equal(stringifyJson(decode('enum [{"code":"EUR"}]\n', meta)), '{"enum":[{"code":"EUR"}]}');
+});

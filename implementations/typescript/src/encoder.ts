@@ -123,6 +123,13 @@ export class Encoder {
     return { inline: this.token(v, s) };
   }
 
+  private enumWords(value: Json): string | undefined {
+    if (!Array.isArray(value) || !value.length || !value.every(scalar) ||
+        this.layout(value) === "block" || this.constraints.commentBoundaries?.has(value)) return;
+    return value.map(item => typeof item === "string" && !simpleListWord(item)
+      ? stringifyJson(item) : this.token(item, {})).join(" ");
+  }
+
   private token(value: Json, s: Effective, cell = false, first = cell): string {
     if (typeof value === "string") {
       const quote = !allows(s, "string") || !value || value !== value.trim() || value.startsWith('"') ||
@@ -173,6 +180,26 @@ export class Encoder {
             flush();
             output.push(...this.notes(property, indent, annotate), head + " " + suffix,
               ...this.object(child, property, indent + 2, annotate, false, 1));
+            continue;
+          }
+        }
+        if (property.schemaSyntax === "subschema" && child instanceof Map && child.keys().next().value === "enum" &&
+            !this.constraints.commentBoundaries?.get(child)?.has("enum")) {
+          const values = child.get("enum")!;
+          const words = this.enumWords(values);
+          const line = head + " enum " + words;
+          if (words && this.fits(line)) {
+            flush();
+            output.push(...this.notes(property, indent, annotate), line,
+              ...this.object(child, property, indent + 2, annotate, false, 1));
+            continue;
+          }
+        }
+        if (property.schemaSyntax === "enum") {
+          const words = this.enumWords(child);
+          if (words && this.fits(head + " " + words)) {
+            flush();
+            output.push(...this.notes(property, indent, annotate), head + " " + words);
             continue;
           }
         }

@@ -264,7 +264,7 @@ module Tacit
       part = s.slice("properties", "patternProperties", "additionalProperties", "items", "prefixItems")
       %w[title description].each { |k| part[k] = s[k] if s[k].is_a?(String) }
       syntax = s["x-tacit-schema-syntax"]
-      part["x-tacit-schema-syntax"] = syntax if %w[subschema type].include?(syntax)
+      part["x-tacit-schema-syntax"] = syntax if %w[subschema type enum].include?(syntax)
       positions = s["x-tacit-positional"]
       if positions.is_a?(Array) && positions.length > 1 && positions.all?(String) && positions.uniq.length == positions.length
         part["x-tacit-positional"] = positions
@@ -587,6 +587,13 @@ module Tacit
       @ann = old
     end
 
+    def enum_words(value)
+      return unless value.is_a?(Array) && !value.empty? && value.all? { |item| scalar?(item) } && @layouts&.[](value) != "block"
+      value.map do |item|
+        item.is_a?(String) && !simple_list_word?(item) ? JSON.generate(item) : scalar(item, {})
+      end.join(" ")
+    end
+
     def schema_type_words(value)
       return unless value.is_a?(Array) && value.size > 1 && value.all? { |type| ALL_TYPES.include?(type) }
       value.map { |type| type == "null" ? JSON.generate(type) : type }.join(" ")
@@ -627,6 +634,18 @@ module Tacit
                 output.concat(object_lines(v, ps, ind + INDENT, skip: 1))
                 next
               end
+            end
+            if v.is_a?(Hash) && v.keys.first == "enum" && (words = enum_words(v["enum"]))
+              flush.call
+              output.concat(note) << "#{head} enum #{words}"
+              output.concat(object_lines(v, ps, ind + INDENT, skip: 1))
+              next
+            end
+          when "enum"
+            if (words = enum_words(v))
+              flush.call
+              output.concat(note) << "#{head} #{words}"
+              next
             end
           when "type"
             if (words = schema_type_words(v))
@@ -1012,13 +1031,23 @@ module Tacit
 
     def member_value(tok, lo, hi, s, l, keyed: false)
       if tok
+        if keyed && s["x-tacit-schema-syntax"] == "enum" && !tok.start_with?("[", "{")
+          words = simple_list_tokens(tok, l)
+          raise Error, "line #{l.no}: expected scalar enum values" unless words && !words.empty?
+          raise Error, "line #{l.no}: value and indented block" if hi > lo
+          return words.map { |word| inline_value(word, {}, l) }
+        end
         if keyed && s["x-tacit-schema-syntax"] == "type" && (types = schema_type_list(tok, l))
           raise Error, "line #{l.no}: value and indented block" if hi > lo
           return types
         end
         if keyed && allows?(s, "object")
           pairs = assignment_pairs(tok, compact?(s) ? 1 : 2)
-          if !pairs && s["x-tacit-schema-syntax"] == "subschema"
+          if !pairs && s["x-tacit-schema-syntax"] == "subschema" && tok.start_with?("enum ")
+            values = member_value(tok[5..].lstrip, hi, hi, prop_schema(s, "enum"), l, keyed: true)
+            raise Error, "line #{l.no}: expected enum array" unless values.is_a?(Array)
+            map = { "enum" => values }
+          elsif !pairs && s["x-tacit-schema-syntax"] == "subschema"
             type = if ALL_TYPES.include?(tok)
                      tok
                    else

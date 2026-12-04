@@ -12,7 +12,7 @@ export interface Effective {
   title?: string;
   description?: string;
   positional?: string[];
-  schemaSyntax?: "subschema" | "type";
+  schemaSyntax?: "subschema" | "type" | "enum";
 }
 const kinds: Kind[] = ["null", "boolean", "integer", "number", "string", "object", "array"];
 export const schemaTypeName = (value: Json): value is Kind => kinds.includes(value as Kind);
@@ -222,7 +222,7 @@ export class Resolver {
       if (typeof value === "string") own[key] = value;
     }
     const syntax = node.get("x-tacit-schema-syntax");
-    if (syntax === "subschema" || syntax === "type") own.schemaSyntax = syntax;
+    if (syntax === "subschema" || syntax === "type" || syntax === "enum") own.schemaSyntax = syntax;
     const positions = node.get("x-tacit-positional");
     if (Array.isArray(positions) && positions.length > 1 && positions.every(value => typeof value === "string") &&
         new Set(positions).size === positions.length) own.positional = positions;
