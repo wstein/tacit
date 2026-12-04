@@ -1,4 +1,4 @@
-import { acceptCompletion, autocompletion, closeCompletion, insertCompletionText, pickedCompletion, selectedCompletion } from "@codemirror/autocomplete";
+import { acceptCompletion, autocompletion, closeCompletion, completionKeymap, insertCompletionText, pickedCompletion, selectedCompletion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { Annotation, EditorState, Prec } from "@codemirror/state";
 import { Decoration, EditorView, keymap, ViewPlugin, WidgetType } from "@codemirror/view";
@@ -42,6 +42,16 @@ const ghostText = ViewPlugin.fromClass(class {
   update(update) { this.decorations = inlineSuggestion(update.view); }
 }, { decorations: plugin => plugin.decorations });
 
+function isCurrent(state, completion) {
+  const selection = state.selection.main;
+  return completion?.document === state.doc && selection.empty && selection.head === completion.position;
+}
+
+function acceptCurrent(view, explicitOnly = false) {
+  const completion = selectedCompletion(view.state);
+  return isCurrent(view.state, completion) && (!explicitOnly || completion.explicit) && acceptCompletion(view);
+}
+
 export function createPlaygroundEditor({ parent, value, onChange, requestCompletions }) {
   const view = new EditorView({
     parent,
@@ -60,9 +70,12 @@ export function createPlaygroundEditor({ parent, value, onChange, requestComplet
         autocompletion({
           activateOnTypingDelay: 120,
           icons: false,
+          defaultKeymap: false,
           override: [async context => {
             if (!context.state.selection.main.empty) return null;
-            const suggestions = await requestCompletions(context);
+            const suggestions = (await requestCompletions(context)).filter(item =>
+              item.text.trimEnd() !== context.state.sliceDoc(item.start, item.end),
+            );
             if (context.aborted || !suggestions.length) return null;
             return {
               from: context.pos,
@@ -71,8 +84,10 @@ export function createPlaygroundEditor({ parent, value, onChange, requestComplet
                 label: item.label,
                 suggestion: item,
                 document: context.state.doc,
+                position: context.pos,
+                explicit: context.explicit,
                 apply(editor, completion) {
-                  if (editor.state.doc !== context.state.doc || editor.state.selection.main.head !== context.pos) return;
+                  if (!isCurrent(editor.state, completion)) return;
                   editor.dispatch({
                     ...insertCompletionText(editor.state, item.text, item.start, item.end),
                     annotations: pickedCompletion.of(completion),
@@ -83,7 +98,11 @@ export function createPlaygroundEditor({ parent, value, onChange, requestComplet
           }],
         }),
         ghostText,
-        Prec.high(keymap.of([{ key: "Tab", run: acceptCompletion }])),
+        Prec.high(keymap.of([
+          ...completionKeymap.filter(binding => binding.key !== "Enter"),
+          { key: "Tab", run: view => acceptCurrent(view) },
+          { key: "Enter", run: view => acceptCurrent(view, true) },
+        ])),
         EditorView.updateListener.of(update => {
           if (update.docChanged && !update.transactions.some(tr => tr.annotation(replacement))) onChange();
         }),
