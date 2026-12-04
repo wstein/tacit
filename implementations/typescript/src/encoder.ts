@@ -178,7 +178,8 @@ export class Encoder {
           const suffix = schemaTypeName(type) ? type : words;
           if (suffix && this.fits(head + " " + suffix)) {
             const prefix = head + " " + suffix;
-            const named = keyColon === "maps" ? this.schemaAssignments(child, property, annotate) : undefined;
+            const named = this.formatConfig?.schemaKeywordPacking === "inline"
+              ? this.schemaAssignments(child, property, annotate) : undefined;
             flush();
             output.push(...this.notes(property, indent, annotate));
             if (named && this.fits(prefix + " " + named)) output.push(prefix + " " + named);

@@ -714,7 +714,7 @@ module Tacit
               suffix = ALL_TYPES.include?(type) ? type : words
               if suffix && fits?("#{head} #{suffix}")
                 flush.call
-                named = schema_assignments(v, ps) if @format_config&.key_colon == "maps"
+                named = schema_assignments(v, ps) if @format_config&.schema_keyword_packing == "inline"
                 line = "#{head} #{suffix}"
                 output.concat(note)
                 if named && !named.empty? && (!@line_width || "#{line} #{named}".length <= @line_width)

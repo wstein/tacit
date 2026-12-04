@@ -555,7 +555,11 @@ not declare the key under properties, that is, when the key is a name
 from patternProperties, additionalProperties or an untyped object. In a
 schema written in Tacit this marks property and definition names
 (shop:, product:) and leaves JSON Schema keywords bare. The colon never
-changes the decoded value. A bare empty value
+changes the decoded value. With the compact profile, schemaKeywordPacking
+may be block (default) or inline. Inline permits named keyword assignments
+after a subschema type shorthand when the assignment form is available
+and respects formatting limits. This choice is independent of keyColon.
+A bare empty value
 is permitted only when the effective schema selects the same collection
 type. Formatting preferences never change value types, presence, key
 order, or number kind.

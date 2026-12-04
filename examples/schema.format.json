@@ -1,6 +1,7 @@
 {
   "profile": "compact",
   "defaults": {
-    "keyColon": "maps"
+    "keyColon": "maps",
+    "schemaKeywordPacking": "inline"
   }
 }

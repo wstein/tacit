@@ -2,7 +2,7 @@ module Tacit
   class FormatConfig
     LAYOUTS = %w[auto inline block groups table nested-table markers rows].freeze
 
-    attr_reader :profile, :assignment_separator, :key_colon, :empty_collections, :packing, :line_width
+    attr_reader :profile, :assignment_separator, :key_colon, :empty_collections, :packing, :line_width, :schema_keyword_packing
 
     def self.from_schema(schema, override)
       return override unless schema.is_a?(Hash) && schema.key?("x-tacit-format")
@@ -21,9 +21,10 @@ module Tacit
       config = object(value, "root", %w[profile defaults paths])
       @config = config
       @profile = choice(config, "profile", %w[default compact], "default")
-      defaults = object(config.fetch("defaults", {}), "defaults", %w[assignmentSeparator keyColon emptyCollections packing lineWidth])
+      defaults = object(config.fetch("defaults", {}), "defaults", %w[assignmentSeparator keyColon emptyCollections packing lineWidth schemaKeywordPacking])
       @assignment_separator = choice(defaults, "assignmentSeparator", %w[auto equals], "auto")
       @key_colon = choice(defaults, "keyColon", %w[omit prefer maps], "omit")
+      @schema_keyword_packing = choice(defaults, "schemaKeywordPacking", %w[block inline], "block")
       @packing = choice(defaults, "packing", %w[all records], "all")
       if defaults.key?("lineWidth")
         @line_width = defaults["lineWidth"]
