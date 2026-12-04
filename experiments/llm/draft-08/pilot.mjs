@@ -183,7 +183,9 @@ function score(cases, answerFor, usage = {}) {
       return { ...cell, outcome: "missing" };
     }
     cell.responseBytes = Buffer.byteLength(answer);
-    answer = unwrap(answer);
+    const document = unwrap(answer);
+    cell.fenceRemoved = document !== answer;
+    answer = document;
     cell.offlineTokens.responseDocument = countTokens(answer);
     let decoded;
     try {
