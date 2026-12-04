@@ -65,3 +65,14 @@ test("keyColon maps marks keys that the schema does not declare", () => {
   assert.equal(encode(value, schema, { formatConfig }), result);
   assert.equal(stringifyJson(decode(result, schema)), stringifyJson(value));
 });
+
+test("record-only packing preserves root key lines and measures width in code points", () => {
+  const schema = parseJson('{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"integer"},"rows":{"type":"array","items":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"integer"}}}}}}');
+  const data = parseJson('{"a":"Hello world","b":1,"rows":[{"a":"😀","b":2},{"a":"😀😀","b":3}]}');
+  const formatConfig = config({ profile: "compact", defaults: { packing: "records", lineWidth: 9 } });
+  const result = 'a Hello world\nb 1\nrows\n  a=😀 b=2\n\n  a 😀😀\n  b 3\n';
+  assert.equal(encode(data, schema, { formatConfig }), result);
+  assert.equal(stringifyJson(decode(result, schema)), stringifyJson(data));
+  assert.equal(format(result, schema, { formatConfig }), result);
+  assert.throws(() => config({ defaults: { lineWidth: 0 } }), /positive integer/);
+});
