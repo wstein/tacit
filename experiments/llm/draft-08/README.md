@@ -1,13 +1,16 @@
 # Draft 0.8 LLM benchmark pilot
 
 The pilot crosses Person and Catalog with three styles, two directions
-and comments on or off. It produces 24 independent prompts. The original
+and comments on or off. It also compares pretty and compact JSON, block
+YAML, and XML using the W3C JSON-to-XML mapping. It produces 40 independent
+prompts. The original
 experiment and its archived responses remain in the parent directory.
 
 From the repository root, build the TypeScript reference and prepare a
 fresh workspace outside the checkout.
 
 ```sh
+python3 -m pip install -r experiments/llm/draft-08/requirements.txt
 npm --prefix implementations/typescript ci
 npm --prefix implementations/typescript run build
 node experiments/llm/draft-08/pilot.mjs prepare /tmp/tacit-pilot
@@ -30,7 +33,15 @@ comment setting separately. Use fresh fixtures for scored conclusions
 because Person and Catalog are published examples. Catalog has no positional
 fields, so its positional arm serves as a control for the compact arm.
 Use the same formatter revision to prepare and score the run. Give every model the
-same schema and primer in all conditions.
+same schema in every condition and the same format primer within each
+format. Compare the plain Tacit arms directly with the baseline arms.
+The commented Tacit arms measure the separate effect of schema comments.
+
+All read tasks output JSON. Reading JSON therefore serves as a copy or
+normalization control rather than a format conversion. XML results apply
+to the W3C mapping, since schema-specific XML vocabularies can have very
+different sizes. The YAML baseline uses block layout and JSON-compatible
+scalars. Full prompt token totals include the format-specific instructions.
 
 The scorer distinguishes missing answers, parse errors and incorrect
 data. It ignores JSON object order but retains array order, types, and
