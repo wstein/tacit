@@ -2,6 +2,8 @@
 
 [![Documentation](https://img.shields.io/badge/docs-Tacit-205943)](https://wstein.github.io/tacit/)
 [![Documentation build](https://github.com/wstein/tacit/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/wstein/tacit/actions/workflows/pages.yml)
+[![Reference tests](https://github.com/wstein/tacit/actions/workflows/conformance.yml/badge.svg?branch=main)](https://github.com/wstein/tacit/actions/workflows/conformance.yml)
+[![Format draft 0.8](https://img.shields.io/badge/format-draft%200.8-205943)](spec/tacit-0.8.txt)
 
 Tacit is an experimental low-punctuation, schema-driven text representation
 for JSON. A JSON Schema supplies the types and indentation supplies the structure.
