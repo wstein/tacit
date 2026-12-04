@@ -62,9 +62,12 @@ test("CLI reproduces both compact person examples and resolves their schema head
   }
 });
 
-test("the Person schema rejects undeclared fields at every object level", () => {
+test("the Person schema rejects invalid fields at every object level", () => {
   const schema = parseJson(readFileSync("../../examples/person.schema.json", "utf8"));
   const person = parseJson(readFileSync("../../examples/person.json", "utf8"));
+  const labels = person.get("labels");
+  labels.set("es", "Hola");
+  labels.set("pt-BR", "Olá");
   assert.deepEqual(validate(person, schema), []);
   person.set("extra", true);
   const address = person.get("address");
@@ -73,16 +76,18 @@ test("the Person schema rejects undeclared fields at every object level", () => 
   const order = person.get("orders")[0];
   order.set("extra", true);
   order.get("items")[0].set("extra", true);
-  person.get("labels").set("extra", true);
+  person.get("labels").set("not a tag", "Translation");
   person.get("meta").set("extra", true);
   assert.deepEqual(validate(person, schema).map(issue => issue.path), [
     "/address/geo/extra", "/address/extra", "/orders/0/items/0/extra", "/orders/0/extra",
-    "/labels/extra", "/meta/extra", "/extra",
+    "/labels/not a tag", "/meta/extra", "/extra",
   ]);
 });
 
 test("the Playground examples exercise required, pattern, and numeric validation", () => {
   const personSchema = parseJson(readFileSync("../../examples/person.schema.json", "utf8"));
+  const positional = execFileSync(process.execPath, ["dist/cli.js", "decode", "../../examples/address.positional.tacit"], { encoding: "utf8" });
+  assert.deepEqual(validate(parseJson(positional), personSchema), []);
   const catalogSchema = parseJson(readFileSync("../../examples/catalog/catalog.schema.json", "utf8"));
   const catalog = parseJson(readFileSync("../../examples/catalog/catalog.json", "utf8"));
   assert.deepEqual(validate(catalog, catalogSchema), []);

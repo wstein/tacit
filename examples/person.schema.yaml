@@ -95,12 +95,8 @@ properties:
   labels:
     type: object
     additionalProperties: false
-    properties:
-      en:
-        type: string
-      de:
-        type: string
-      pt br:
+    patternProperties:
+      '^[A-Za-z]{2,3}(?:[- ][A-Za-z0-9]{2,8})*$':
         type: string
   mixed:
     type: array
