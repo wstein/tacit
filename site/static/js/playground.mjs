@@ -32,6 +32,7 @@ const tables = element("tables");
 const comments = element("comments");
 const validate = element("validate");
 const validationStatus = element("validation");
+const uncheckedStatus = element("unchecked");
 const output = element("output");
 const status = element("status");
 const stale = element("stale");
@@ -53,6 +54,12 @@ let completionId = 0;
 const fallbackInput = element("initial-input");
 const inputHelp = element("input-help");
 let input = fallbackInput;
+let diagnostics = { ranges: [] };
+
+function setDiagnostics(ranges = [], line) {
+  diagnostics = { ranges, line };
+  input.setDiagnostics?.(diagnostics);
+}
 
 fallbackInput.addEventListener("input", schedule);
 fallbackInput.addEventListener("focus", async () => {
@@ -68,6 +75,7 @@ fallbackInput.addEventListener("focus", async () => {
       onChange: schedule,
       requestCompletions,
     });
+    input.setDiagnostics(diagnostics);
     fallbackInput.remove();
     inputHelp.hidden = mode.value === "encode";
     if (focused) input.focus();
@@ -134,7 +142,10 @@ function stopWorker() {
 function failWorker(message) {
   const failed = inFlight;
   stopWorker();
-  if (failed?.id === requestId) status.textContent = message;
+  if (failed?.id === requestId) {
+    status.textContent = message;
+    status.classList.add("playground-error");
+  }
 }
 
 function createWorker() {
@@ -145,14 +156,18 @@ function createWorker() {
     const completed = inFlight;
     inFlight = undefined;
     if (data.id === requestId) {
-      if (data.error !== undefined) status.textContent = data.error;
-      else {
+      setDiagnostics(data.diagnostics, data.line);
+      if (data.error !== undefined) {
+        status.textContent = data.error;
+        status.classList.add("playground-error");
+      } else {
         if (data.validation) {
           const { issues, unchecked } = data.validation;
           const summary = issues.length ? issues.map(issue => `${issue.path || "/"}: ${issue.message}`).join("\n")
             : unchecked.length ? "No issues found in the rules checked." : "Valid (supported assertions).";
-          validationStatus.textContent = unchecked.length
-            ? `${summary}\nNot checked: ${unchecked.join(", ")}` : summary;
+          validationStatus.textContent = summary;
+          validationStatus.classList.toggle("playground-error", issues.length > 0);
+          uncheckedStatus.textContent = unchecked.length ? `Not checked: ${unchecked.join(", ")}` : "";
         }
         result = data.result;
         element("output-label").textContent = modes[completed.mode].output;
@@ -178,6 +193,10 @@ function schedule() {
   reuse.disabled = true;
   status.textContent = "";
   validationStatus.textContent = "";
+  uncheckedStatus.textContent = "";
+  status.classList.remove("playground-error");
+  validationStatus.classList.remove("playground-error");
+  setDiagnostics();
   element("input-label").textContent = modes[mode.value].input;
   if (result === undefined) element("output-label").textContent = modes[mode.value].output;
   preset.disabled = mode.value === "decode";
