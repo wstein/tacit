@@ -264,7 +264,7 @@ export class Encoder {
       const value = data.get(key)!;
       if (this.notes(property, 0, annotate).length || !scalar(value)) return;
       let token = this.mapToken(value, property)!;
-      if (typeof value === "string" && (assignmentPairs(token, 1) ||
+      if (typeof value === "string" && (token.includes("=") ||
           (index === 0 && schema.properties?.has(bareMapKey(token))))) token = stringifyJson(value);
       tokens.push(token);
     }

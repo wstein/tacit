@@ -809,5 +809,12 @@
     "value": {"properties":{"tags":{"type":"array","items":{"type":"string"}},"rows":{"type":"array","items":{"$ref":"#/$defs/row"}},"names":{"type":"object","additionalProperties":{"type":"string"}}}},
     "text": "properties\n  tags\n    type array\n    items\n      type string\n  rows\n    type array\n    items\n      $ref #/$defs/row\n  names\n    type object\n    additionalProperties\n      type string\n",
     "input": "properties\n  tags: array items=string\n  rows: array items=#/$defs/row\n  names: object additionalProperties=string\n"
+  },
+  {
+    "name": "positional strings containing equals signs are quoted",
+    "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"}},"x-tacit-positional":["zip","city"]}}},
+    "options": {"positional":true},
+    "value": {"address":{"zip":"a=","city":"Berlin"}},
+    "text": "address \"a=\" Berlin\n"
   }
 ]
