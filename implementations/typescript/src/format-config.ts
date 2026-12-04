@@ -1,5 +1,4 @@
-import { readFileSync } from "node:fs";
-import { JsonNumber, parseJson, type Json, type JsonObject } from "./json.js";
+import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { TacitError } from "./syntax.js";
 
 export type FormatLayout = "auto" | "inline" | "block" | "groups" | "table" | "nested-table" | "markers" | "rows";
@@ -92,8 +91,4 @@ export class FormatConfig {
     }
     return result;
   }
-}
-
-export function loadFormatConfig(path: string): FormatConfig {
-  return new FormatConfig(parseJson(readFileSync(path, "utf8")));
 }
