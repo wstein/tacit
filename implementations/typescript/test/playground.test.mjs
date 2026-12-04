@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { runPlayground } from "../dist/playground.js";
+import { createPlayground } from "../dist/playground.js";
 import { readFileSync } from "node:fs";
 import { FormatConfig, parseJson } from "../dist/codec.js";
 import { metaLight } from "../dist/schema-files.js";
@@ -8,8 +8,7 @@ import { metaLight } from "../dist/schema-files.js";
 const readable = new FormatConfig(parseJson(readFileSync(
   new URL("../../../examples/readable.format.json", import.meta.url), "utf8",
 )));
-const lite = metaLight();
-const run = request => runPlayground(request, readable, lite);
+const run = createPlayground(readable, metaLight());
 
 const schema = '{"type":"object","properties":{"name":{"type":"string"},"score":{"type":"number"}}}';
 const defaults = { schema, preset: "compact", tables: false };
@@ -53,4 +52,12 @@ test("Tacit schema shorthand drives every playground operation", () => {
   assert.throws(() => run({
     ...request, mode: "decode", schema: "properties\n  score: strng minimum=1\n", input: doc,
   }), /Schema:.*line 2/i);
+});
+
+test("schema changes invalidate the playground schema cache", () => {
+  const request = { ...defaults, mode: "decode", schemaSyntax: "tacit", schema: "type object\nproperties\n  score: number\n" };
+  assert.match(run({ ...request, input: "score 1\n" }), /"score": 1/);
+  assert.throws(() => run({ ...request, schemaSyntax: "json", input: "score 2\n" }), /Schema:/);
+  assert.match(run({ ...request, input: "score 2\n" }), /"score": 2/);
+  assert.match(run({ ...request, schema: request.schema.replace("number", "string"), input: "score 2\n" }), /"score": "2"/);
 });
