@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FormatConfig, parseJson, validate } from "../dist/index.js";
+import { FormatConfig, parseJson, validate, validationCoverage } from "../dist/index.js";
 import { createPlayground } from "../dist/playground.js";
 
 const definition = JSON.stringify({
@@ -30,8 +30,14 @@ test("validation compares exact numbers and JSON enum values", () => {
 
 test("Playground validation is opt-in and reports paths", () => {
   assert.match(playground({ ...request, input: "status open\n" }), /open/);
-  assert.throws(() => playground({ ...request, input: "status open\n", validate: true }), /\/status: must match an enum value/);
-  assert.throws(() => playground({ ...request, mode: "encode", input: '{"status":"new","address":{"zip":"bad"}}', validate: true }), /\/address\/zip/);
+  const decoded = playground.inspect({ ...request, input: "status open\n", validate: true });
+  assert.match(decoded.result, /open/);
+  assert.deepEqual(decoded.validation.issues, [{ path: "/status", message: "must match an enum value" }]);
+  const encoded = playground.inspect({
+    ...request, mode: "encode", input: '{"status":"new","address":{"zip":"bad"}}', validate: true,
+  });
+  assert.match(encoded.result, /zip bad/);
+  assert.equal(encoded.validation.issues[0].path, "/address/zip");
 });
 
 test("completion works on incomplete keys and enum values with local references", () => {
@@ -40,6 +46,7 @@ test("completion works on incomplete keys and enum values with local references"
   assert.deepEqual(suggest("address\n  z").map(x => x.text), ["zip "]);
   assert.deepEqual(suggest("status in"), [{ label: '"in review"', text: "in review", start: 7, end: 9 }]);
   assert.deepEqual(suggest("# st"), []);
+  assert.deepEqual(suggest('"sta').map(x => x.text), ['"status" ']);
 });
 
 test("completion edits only the active packed assignment", () => {
@@ -85,4 +92,35 @@ test("completion maps table cells to schema properties and suggests column headi
   const nested = "orders\n  id  status\n  1 in\n    note details";
   assert.deepEqual(suggest(nested, nested.indexOf("in") + 2).map(x => x.text), ['"in review"']);
   assert.deepEqual(suggest("orders\n  id  status\n  1 new\n    no").map(x => x.text), ["note "]);
+});
+
+test("validation checks the reviewed assertions", () => {
+  const cases = [
+    [5, { not: { type: "integer" } }, /not/],
+    [7, { multipleOf: 2 }, /multipleOf/],
+    [{ a: 1 }, { if: { required: ["a"] }, then: { required: ["b"] } }, /required/],
+    [{}, { if: { required: ["a"] }, else: { required: ["b"] } }, /required/],
+    [[1, 2], { contains: { type: "string" } }, /too few/],
+    [[1, 2], { contains: { type: "integer" }, maxContains: 1 }, /too many/],
+    [{ a: 1 }, { dependentRequired: { a: ["b"] } }, /requires/],
+    [{ a: 1 }, { dependentSchemas: { a: { required: ["b"] } } }, /required/],
+    [{ x: 1 }, { propertyNames: { pattern: "^a" } }, /pattern/],
+  ];
+  for (const [data, schema, error] of cases) {
+    const issues = validate(parseJson(JSON.stringify(data)), parseJson(JSON.stringify(schema)));
+    assert.match(issues[0]?.message ?? "", error);
+  }
+  assert.deepEqual(validate(parseJson("1e400"), parseJson('{"multipleOf":0.0005}')), []);
+  assert.equal(validate(parseJson("0.30000000000000001"), parseJson('{"multipleOf":0.1}')).length, 1);
+  assert.deepEqual(validate(parseJson("[1,2]"), parseJson('{"contains":{"type":"string"},"minContains":0}')), []);
+});
+
+test("validation reports unchecked rules and avoids false negatives inside negations", () => {
+  const schema = parseJson('{"not":{"format":"email"},"allOf":[{"$ref":"urn:remote"}],"unevaluatedProperties":false,"default":{"bogus":true}}');
+  assert.deepEqual(validationCoverage(schema), ["$ref urn:remote", "format", "unevaluatedProperties"]);
+  assert.deepEqual(validate(parseJson('"example"'), schema), []);
+  const checked = playground.inspect({
+    ...request, schema: '{"properties":{"status":{"type":"string","format":"email"}}}', input: "status open", validate: true,
+  });
+  assert.deepEqual(checked.validation, { issues: [], unchecked: ["format"] });
 });

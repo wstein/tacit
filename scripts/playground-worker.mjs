@@ -10,7 +10,7 @@ self.addEventListener("message", ({ data: { id, cursor, ...request } }) => {
   let suggestions;
   try {
     if (cursor !== undefined) suggestions = runPlayground.complete(request, cursor);
-    self.postMessage({ id, ...suggestions !== undefined && { suggestions }, result: runPlayground(request) });
+    self.postMessage({ id, ...suggestions !== undefined && { suggestions }, ...runPlayground.inspect(request) });
   } catch (error) {
     self.postMessage({ id, ...suggestions !== undefined && { suggestions }, error: error instanceof Error ? error.message : String(error) });
   }

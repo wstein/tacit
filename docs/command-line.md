@@ -63,14 +63,15 @@ cells, can look like ordinary key lines to a lexical highlighter.
 
 ## Playground validation and suggestions
 
-Enable **Validate data** to check supported JSON Schema assertions before
-formatting or converting. Errors use JSON Pointer paths. The checker
+Enable **Validate data** to check supported JSON Schema assertions while
+formatting or converting. Results remain available alongside validation issues. Errors use JSON Pointer paths. The checker
 supports types, enums and constants, patterns, required properties,
 property and item counts, numeric bounds, uniqueness, and
-`allOf`, `anyOf`, and `oneOf`. It supports local JSON Pointer references
+`allOf`, `anyOf`, `oneOf`, and `not`. It also checks conditionals, `multipleOf`,
+`contains` counts, property names, and dependent requirements and schemas. It supports local JSON Pointer references
 and `prefixItems` with `items` in the Draft 2020-12 form. Other assertions,
-including `format`, are outside this subset. The checker never downloads
-schemas.
+including `format` and `unevaluatedProperties`, appear under **Not checked**.
+The checker never downloads schemas.
 
 Use **Suggest Tacit** or Ctrl+Space in the Tacit input to suggest schema
 property names and scalar values. Suggestions use the field at the caret

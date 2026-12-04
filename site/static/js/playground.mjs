@@ -31,6 +31,7 @@ const positionalHelp = element("positional-help");
 const tables = element("tables");
 const comments = element("comments");
 const validate = element("validate");
+const validationStatus = element("validation");
 const suggest = element("suggest");
 const suggestions = element("suggestions");
 const suggestionStatus = element("suggestion-status");
@@ -74,6 +75,13 @@ function createWorker() {
           input.selectionStart === input.selectionEnd) showSuggestions(data.suggestions ?? []);
       if (data.error !== undefined) status.textContent = data.error;
       else {
+        if (data.validation) {
+          const { issues, unchecked } = data.validation;
+          const summary = issues.length ? issues.map(issue => `${issue.path || "/"}: ${issue.message}`).join("\n")
+            : unchecked.length ? "No issues found in the rules checked." : "Valid (supported assertions).";
+          validationStatus.textContent = unchecked.length
+            ? `${summary}\nNot checked: ${unchecked.join(", ")}` : summary;
+        }
         result = data.result;
         element("output-label").textContent = modes[completed.mode].output;
         output.classList.toggle("language-tacit", completed.mode !== "decode");
@@ -123,6 +131,7 @@ function schedule(requestSuggestions = false) {
   copy.disabled = true;
   reuse.disabled = true;
   status.textContent = "";
+  validationStatus.textContent = "";
   element("input-label").textContent = modes[mode.value].input;
   if (result === undefined) element("output-label").textContent = modes[mode.value].output;
   preset.disabled = mode.value === "decode";
@@ -177,7 +186,14 @@ suggestions.addEventListener("keydown", event => {
   if (event.key === "Escape") {
     clearSuggestions();
     input.focus();
+    return;
   }
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const buttons = [...suggestions.querySelectorAll("button")];
+  const index = buttons.indexOf(document.activeElement);
+  if (index < 0) return;
+  event.preventDefault();
+  buttons[(index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length].focus();
 });
 
 function selectSchemaDraft() {
