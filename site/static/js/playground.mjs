@@ -7,7 +7,9 @@ const modes = {
   encode: { input: "JSON input", output: "Tacit output", reuse: "decode" },
 };
 const examples = {
-  person: { tacit: "person.a.tacit", json: "person.json", schema: "person.schema" },
+  person: { tacit: "person.intro.tacit", json: "person.intro.json", schema: "person.schema", preset: "readable" },
+  "person-compact": { tacit: "person.intro.compact.tacit", json: "person.intro.json", schema: "person.schema", preset: "compact" },
+  "person-full": { tacit: "person.a.tacit", json: "person.json", schema: "person.schema" },
   "person-positional": { tacit: "person.b.tacit", json: "person.json", schema: "person.schema" },
   catalog: { tacit: "catalog/catalog.tacit", json: "catalog/catalog.json", schema: "catalog/catalog.schema" },
 };
@@ -163,6 +165,7 @@ load.addEventListener("click", async () => {
     ]);
     if (current !== requestId) return;
     input.value = data;
+    if (selectedExample.preset) preset.value = selectedExample.preset;
     schemaDrafts = { tacit, json };
     schema.value = schemaDrafts[activeSchemaSyntax];
     schedule();
