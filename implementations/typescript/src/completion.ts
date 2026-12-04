@@ -74,7 +74,8 @@ export function complete(
     try { return splitKey({ ...line, text }); } catch { return; }
   };
 
-  const stack: { indent: number; rule?: Json; firstChild?: string; used?: Set<string> }[] = [{ indent: -1, rule: root }];
+  const stack: { indent: number; rule?: Json; firstChild?: string; used?: Set<string> }[] =
+    [{ indent: -1, rule: root, used: new Set() }];
   const popTo = (indent: number) => {
     while (stack.at(-1)!.indent >= indent) stack.pop();
   };
@@ -86,19 +87,23 @@ export function complete(
     if (dereference(parentEntry.rule)?.has("items")) {
       parentEntry.firstChild ??= line.text;
       if (tableHeader(parentEntry.firstChild)) {
-        stack.push({ indent: line.indent, rule: parent });
+        stack.push({ indent: line.indent, rule: parent, used: new Set() });
         continue;
       }
     }
     if (line.text === "-") {
-      stack.push({ indent: line.indent, rule: parent });
+      stack.push({ indent: line.indent, rule: parent, used: new Set() });
       continue;
     }
     const marked = line.text.startsWith("- ");
     const text = line.text.replace(/^- /, "");
-    if (marked) stack.push({ indent: line.indent, rule: parent });
-    if (assignmentPairs(text, 1)) {
-      if (!marked) stack.push({ indent: line.indent, rule: parent });
+    if (marked) stack.push({ indent: line.indent, rule: parent, used: new Set() });
+    const scope = stack.at(-1)!;
+    const assignments = assignmentPairs(text, 1);
+    if (assignments) {
+      const keys = assignments.map(([key]) => key);
+      for (const key of keys) scope.used?.add(key);
+      if (!marked) stack.push({ indent: line.indent, rule: parent, used: new Set(keys) });
       continue;
     }
     const parsed = parseMember(line, text);
@@ -107,6 +112,7 @@ export function complete(
       continue;
     }
     const [key, value] = parsed;
+    scope.used?.add(key);
     const field = fields(parent)?.get(key);
     const fieldShape = dereference(field);
     const named = value === undefined ? undefined : assignmentPairs(value, 1);
@@ -128,7 +134,7 @@ export function complete(
       }
     }
     if (!marked || hasContinuation) {
-      stack.push({ indent: line.indent + (marked ? 2 : 0), rule: hasContinuation ? field : undefined, used });
+      stack.push({ indent: line.indent + (marked ? 2 : 0), rule: hasContinuation ? field : undefined, used: fieldShape?.has("items") ? undefined : used });
     }
   }
 
