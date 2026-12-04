@@ -1,5 +1,12 @@
 [
   {
+    "name": "marked subschemas accept type and reference shorthand",
+    "schema": "meta-light",
+    "value": {"allOf":[{"$ref":"meta/core"},{"type":"string","minLength":1},true,false]},
+    "text": "allOf\n  - $ref meta/core\n  - type string\n    minLength 1\n  - true\n  - false\n",
+    "input": "allOf\n  - meta/core\n  - string\n    minLength 1\n  - true\n  - false\n"
+  },
+  {
     "name": "lite meta-schema supports legacy dependencies and tuple items",
     "schema": "meta-light",
     "value": {"dependencies":{"a":{"type":"string"},"b":["a","c"]},"items":[{"type":"string"},{"type":"integer"}],"const":42,"default":{}},

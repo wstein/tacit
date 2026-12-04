@@ -1401,7 +1401,11 @@ module Tacit
         raise Error, "line #{l.no}: expected list item \"- \"" unless marker?(l.text)
         cend = block_end(i + 1, ind)
         rest = l.text == "-" ? nil : l.text[2..]
-        if rest && compact?(is) && !literal_for?(rest, is) && !rest.start_with?("[", "{")
+        if rest && simple_list_word?(rest) && !rest.end_with?(":") && !assignment_pairs(rest, 1) &&
+           (shorthand = schema_shorthand(rest, is))
+          child = first_content(i + 1, cend)
+          out << (child < cend ? decode_object(child, cend, @lines[child].indent, is, shorthand) : shorthand)
+        elsif rest && compact?(is) && !literal_for?(rest, is) && !rest.start_with?("[", "{")
           # "- key value": the rest of the line is the first member of an object
           @lines[i] = Line.new(l.no, ind + INDENT, rest, " " * (ind + INDENT) + rest)
           out << decode_object(i, cend, ind + INDENT, is)

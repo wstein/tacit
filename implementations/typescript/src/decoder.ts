@@ -331,6 +331,15 @@ export class Decoder {
       const next = this.blockEnd(index + 1, end, indent);
       const token = line.text === "-" ? undefined : line.text.slice(2);
       result.push(this.at(result.length, line, () => {
+        if (token && simpleListWord(token) && !token.endsWith(":") && !assignmentPairs(token, 1)) {
+          const shorthand = schemaShorthand(token, item);
+          if (shorthand) {
+            for (const [key, value] of shorthand) this.at(key, line, () => value);
+            let child = index + 1;
+            while (child < next && !this.lines[child].text) child++;
+            return child < next ? this.object(child, next, this.lines[child].indent, item, shorthand) : shorthand;
+          }
+        }
         if (token !== undefined && compact(item) && !literal(token, item) && !jsonContainer(token) &&
             !(token.startsWith('"') && next === index + 1 && validJson(token))) {
           this.lines[index] = { ...line, indent: indent + 2, text: token, raw: " ".repeat(indent + 2) + token };
