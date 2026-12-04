@@ -10,6 +10,9 @@ const fixtureRoot = "implementations/typescript/test/fixtures";
 const repository = "https://github.com/wstein/tacit/blob/main/";
 const routes = new Map([
   ["README.md", "using-tacit"],
+  ["docs/language-guide.md", "language-guide"],
+  ["docs/command-line.md", "command-line"],
+  ["docs/contributing.md", "contributing"],
   ["docs/formatting.md", "formatting"],
   ["docs/format-config.md", "format-config"],
   ["docs/fixtures.md", "fixture-guide"],
