@@ -1,15 +1,44 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { decode, parseJson, schemaReference, type Json, type SchemaOptions } from "./index.js";
+import { decode, parseJson, schemaReference, stringifyJson, type Json, type SchemaOptions } from "./index.js";
 
+const metaSchemaUrl = /^https?:\/\/json-schema\.org\/(?:draft-0[3467]\/schema|draft\/(?:2019-09|2020-12)\/schema)#?$/;
 const read = (file: string) => readFileSync(file, "utf8");
 export const metaLight = () => parseJson(read(fileURLToPath(new URL("../assets/meta_light.schema.json", import.meta.url))));
 
 export function loadRegistry(directory: string): Json[] {
-  return readdirSync(directory, { recursive: true, withFileTypes: true })
-    .filter(entry => entry.isFile() && entry.name.endsWith(".json"))
-    .map(entry => join(entry.parentPath, entry.name)).sort().map(file => parseJson(read(file)));
+  const files = readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile() && /\.(json|tacit)$/.test(entry.name))
+    .map(entry => join(entry.parentPath, entry.name)).sort();
+  const registry: Json[] = [];
+  const ids = new Map<string, { index: number; file: string }>();
+  const add = (file: string, schema: Json) => {
+    const rawId = schema instanceof Map ? schema.get("$id") ?? schema.get("id") : undefined;
+    if (typeof rawId === "string" && rawId) {
+      const id = rawId.replace(/#$/, "");
+      const previous = ids.get(id);
+      if (previous) {
+        if (stringifyJson(registry[previous.index]) !== stringifyJson(schema)) {
+          throw new Error(`Conflicting registry schema ${id} in ${previous.file} and ${file}`);
+        }
+        registry[previous.index] = schema;
+        return;
+      }
+      ids.set(id, { index: registry.length, file });
+    }
+    registry.push(schema);
+  };
+  for (const file of files.filter(file => file.endsWith(".json"))) add(file, parseJson(read(file)));
+  const lite = metaLight();
+  for (const file of files.filter(file => file.endsWith(".tacit"))) {
+    const source = read(file);
+    const ref = schemaReference(source);
+    // Bootstrap standard meta-schemas even when their own ID is in the registry.
+    add(file, ref === undefined || metaSchemaUrl.test(ref)
+      ? decode(source, lite) : loadSchema(file, { registry }));
+  }
+  return registry;
 }
 
 export function loadReference(reference: string, document: string, options: SchemaOptions, seen = new Set<string>()): Json {
@@ -18,7 +47,7 @@ export function loadReference(reference: string, document: string, options: Sche
     const found = options.registry?.find(schema => schema instanceof Map &&
       (schema.get("$id") === reference || schema.get("id") === reference));
     if (found !== undefined) return found;
-    if (/^https?:\/\/json-schema\.org\/(?:draft-0[3467]\/schema|draft\/(?:2019-09|2020-12)\/schema)#?$/.test(reference)) return metaLight();
+    if (metaSchemaUrl.test(reference)) return metaLight();
     throw new Error(`Schema ${reference} is absent from the registry`);
   }
   return loadSchema(resolve(dirname(document), reference), options, seen);

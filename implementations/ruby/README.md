@@ -65,7 +65,7 @@ bin/tacit format ../../examples/person.b.tacit --compact --tables --positional
     bin/tacit format SCHEMA data.tacit  # pretty-print using an explicit schema
     bin/tacit decode data.tacit          # schema from its "$schema" line
     bin/tacit encode ... --header REF    # write "$schema REF" as first line
-    bin/tacit ... --registry DIR    # e.g. official 2020-12 meta-schemas (schema.json, meta/*.json)
+    bin/tacit ... --registry DIR    # e.g. official 2020-12 meta-schemas (.json or .tacit)
     bin/tacit ... --draft draft-07  # draft for schemas without $schema
     bin/tacit encode ... --inline-lists # write simple arrays on the key line when eligible
     bin/tacit encode ... --list-width 80 # wrap eligible flat scalar lists to the given display width
@@ -81,7 +81,8 @@ bin/tacit format ../../examples/person.b.tacit --compact --tables --positional
 ## Meta-schema light
 `lib/meta_light.schema.json` (bootstrap) / `.tacit` (same, self-hosted). Only types,
 no validation. Accepts draft-03 .. 2020-12 keywords; unknown keywords are untyped,
-so any schema round-trips. With `--registry` the official 2020-12 meta-schema
+so any schema round-trips. A `--registry` directory accepts JSON and Tacit
+schemas. With `--registry` the official 2020-12 meta-schema
 (allOf of vocabularies, `$dynamicRef`) works as well; output is identical for
 2020-12 schemas, legacy-only syntax is rejected there.
 

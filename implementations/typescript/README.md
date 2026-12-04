@@ -13,7 +13,7 @@ node dist/cli.js format ../../examples/person.b.tacit --compact --tables --posit
 The CLI accepts JSON and Tacit schemas. It supports `--compact`, `--tables`, `--markers`, `--inline-lists`, `--inline-maps`, `--list-width N`, `--comments`,
 `--header REF`, `--registry DIR` and `--draft DRAFT`. A document can refer to a
 local schema relative to its own path, or to a URL resolved from the local
-registry. Registry resolution makes no HTTP requests. Pass `compact: true` to
+registry. A registry directory accepts `.json` and `.tacit` schemas. Registry resolution makes no HTTP requests. Pass `compact: true` to
 `encode` or `format` to select the compact profile. Use `inlineLists: true`
 or `inlineMaps: true` to enable individual forms.
 

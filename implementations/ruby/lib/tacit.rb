@@ -106,9 +106,36 @@ module Tacit
     schema_ref(text) ? load_file(file, registry: registry, draft: draft, depth: depth + 1) : load(text, meta_light)
   end
 
-  # Loads all *.json files below dir, e.g. the official meta-schema documents.
+  # Load JSON first, then bootstrap Tacit entries through the lite meta-schema
+  # for standard headers. An identical Tacit entry can replace its JSON copy.
   def self.load_registry(dir)
-    Dir.glob(File.join(dir, "**", "*.json")).sort.map { |f| JSON.parse(File.read(f, encoding: "UTF-8")) }
+    files = Dir.glob(File.join(dir, "**", "*.{json,tacit}")).select { |file| File.file?(file) }.sort
+    registry = []
+    ids = {}
+    files.partition { |file| file.end_with?(".json") }.flatten.each do |file|
+      text = File.read(file, encoding: "UTF-8")
+      schema = if file.end_with?(".json")
+                 JSON.parse(text)
+               else
+                 ref = schema_ref(text)
+                 ref.nil? || ref.match?(META_URL) ? load(text, meta_light) : load_file(file, registry: registry)
+               end
+      id = schema.is_a?(Hash) && (schema["$id"] || schema["id"])
+      if id.is_a?(String) && !id.empty?
+        id = id.sub(/#\z/, "")
+        if (previous = ids[id])
+          index, original_file = previous
+          unless JSON.generate(registry[index]) == JSON.generate(schema)
+            raise Error, "conflicting registry schema #{id} in #{original_file} and #{file}"
+          end
+          registry[index] = schema
+          next
+        end
+        ids[id] = [registry.length, file]
+      end
+      registry << schema
+    end
+    registry
   end
 
   # ----------------------------------------------------------- text width
