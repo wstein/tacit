@@ -60,7 +60,7 @@ export class FormatConfig {
     this.packing = choice(defaults, "packing", ["all", "records"], "all");
     if (defaults.has("lineWidth")) {
       const value = defaults.get("lineWidth");
-      const width = value instanceof JsonNumber && value.integral ? Number(value.source) : NaN;
+      const width = value instanceof JsonNumber && /^[1-9]\d*$/.test(value.source) ? Number(value.source) : NaN;
       if (!Number.isSafeInteger(width) || width < 1) throw new TacitError("format config: lineWidth must be a positive integer");
       this.lineWidth = width;
     }

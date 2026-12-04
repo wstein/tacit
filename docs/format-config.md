@@ -110,3 +110,15 @@ on an object schema. See Section 5.8 of the
 [language specification](../spec/tacit-0.8.txt) and the
 [positional address example](../examples/address.positional.tacit).
 The formatting annotation never changes how a positional token is decoded.
+
+
+### Keep root fields on separate lines
+
+The [readable sidecar](../examples/readable.format.json) keeps ordinary
+objects on separate key lines and allows compact array records within
+100 Unicode code points. Apply the same sidecar in either CLI.
+
+```sh
+node implementations/typescript/dist/cli.js format examples/person.b.tacit \
+  --format-config examples/readable.format.json --tables
+```
