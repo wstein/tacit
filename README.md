@@ -8,10 +8,12 @@ for JSON. A JSON Schema supplies the types and indentation supplies the structur
 
 ```tacit
 $schema person.schema.tacit
-name="Anna Schmidt" age=34 score=98.5 active=true
+name Anna Schmidt
+age 34
 tags admin dev "on call"
-address city=Berlin zip=10115
-  geo lat=52.53 lon=13.38
+address
+  zip 10115
+  city Berlin
 ```
 
 - [Format specification, draft 0.8](spec/tacit-0.8.txt)
@@ -34,8 +36,8 @@ Small objects with bare scalar values can also use an inline map:
 ```text
 required id name
 properties
-  id type integer minimum 1
-  name type string maxLength 80
+  id: integer minimum=1
+  name: string maxLength=80
 ```
 
 Both reference CLIs decode [the full example](examples/inline.schema.tacit) with the bundled lite meta-schema.
