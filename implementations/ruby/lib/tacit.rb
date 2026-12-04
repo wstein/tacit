@@ -872,9 +872,9 @@ module Tacit
         use_table = %w[table nested-table].include?(layout) || (!%w[groups markers block].include?(layout) && @tables)
         if use_table
           if layout != "nested-table" && tableable?(arr, ind)
-          table = table_lines(arr, is, ind)
-          return table if table.all? { |line| fits?(line) }
-        end
+            table = table_lines(arr, is, ind)
+            return table if table.all? { |line| fits?(line) }
+          end
           unless [nil, "auto"].include?(layout) && @markers
             nested = nested_table_lines(arr, is, ind)
             return nested if nested&.all? { |line| fits?(line) }
