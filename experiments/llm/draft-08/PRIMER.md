@@ -1,26 +1,19 @@
 # Tacit Draft 0.8
 
-Read and write Tacit against the supplied JSON Schema. Resolve local
-`$ref`s. Preserve every value, type, list order, and numeric spelling.
-A postal code stays a string if the schema says so, even with no quotes.
-Numbers, true, false, and null are JSON scalars when the schema allows them.
+Resolve local `$ref`s in the supplied JSON Schema. Preserve values,
+types, array order, and number spelling. Under a string schema `01219`
+stays a string. Bare `null` is JSON null only if the schema allows it.
+If both types are allowed, quote `"null"` to force a string.
 
 ## Objects and strings
 
-Write `key value` on one line. The rest of the line is the value, including
-internal spaces. A colon after the key is optional. A bare key followed
-by indented fields starts an object. Use two spaces per nesting level.
-A bare key without children selects the first allowed empty value in
-object, array, string order. Prefer explicit `{}`, `[]`, and `""`.
-
-Quote with JSON double quotes if a string would be ambiguous: empty,
-edge whitespace, a control character, an initial quote, a list marker,
-a comment-looking item, or a token that the schema would read as a
-different type. Quote keys with spaces or leading `#` or `"`. Inline JSON
-objects and arrays are available where the schema allows containers.
-For multiline strings use an indented text block. Strip the first
-line's indentation from all lines and keep blank lines and deeper
-indentation. Use a quoted JSON string when a final line starts with `#`.
+Write `key value`; the rest of the line is the value. Colons are optional.
+Indent children two spaces. Prefer explicit `{}`, `[]`, and `""`.
+Use JSON quotes for ambiguous strings or keys: empty, edge whitespace,
+control characters, leading quotes or markers, or a token that would
+read as another allowed type. Inline JSON containers are valid.
+Indented text blocks preserve blank lines and deeper indentation.
+Quote multiline strings whose last line starts with `#`.
 
 ## Arrays
 
@@ -32,12 +25,15 @@ scalar lists can use rows with the same cell separator.
 
 For mixed scalars and objects, nested values, or ambiguous blocks, mark
 every item. `- value` is one item. A bare `-` takes an indented item.
-Never mix marked and unmarked items at the same level.
+Never mix marked and unmarked items at the same level. In a
+string/integer/object list, a single item `- repair=scheduled` is a string,
+as is `- null`. A bare marker can introduce an object:
 
 ```tacit
 exceptions
   - 3
-  - "42"
+  - null
+  - repair=scheduled
   -
     code HOLD-02
     resolved false
@@ -75,7 +71,6 @@ routes
       S-003
 ```
 
-A whole line starting with `#` is a comment except in multiline text.
-An inline `#` belongs to the value. For the schema-comments style, add
-titles and descriptions before their values and root notes at the top.
-If a `$schema` header is present, put it before generated comments.
+Whole `#` lines are comments outside text blocks. An inline `#` is data.
+When requested, put schema titles and descriptions before their values.
+Put any `$schema` header before generated comments.

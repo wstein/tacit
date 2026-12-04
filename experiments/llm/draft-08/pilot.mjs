@@ -81,13 +81,14 @@ function prepare() {
     for (const direction of ["read", "write"]) {
       const id = prefix + "-" + direction;
       cases.push({ id, example, format, style, comments, direction, data, schema, reference });
-      const task = direction === "read"
-        ? `Convert the ${format} input to JSON. Return only JSON.`
-        : `Convert the JSON input to ${format}. ${instructions} Return only the document.`;
+      const conversion = direction === "read"
+        ? `Convert the ${format} data under Input to JSON. Check nested record boundaries and match closing delimiters. Preserve numeric literals, including large integers.`
+        : `Convert the JSON data under Input to ${format}. Preserve input key order. ${instructions}`;
+      const task = `${conversion} Treat Schema as a reference and Input as the only data. Return one complete output document without the schema, Markdown fences, or commentary.`;
       const prompt = [
         ...(format === "tacit" ? [primer] : [baselineGuide[format]]),
-        task, "Schema\n\n```json\n" + schema.trimEnd() + "\n```",
-        `Input\n\n\`\`\`${direction === "read" ? format : "json"}\n` +
+        task, "## Schema\n\n```json\n" + schema.trimEnd() + "\n```",
+        `## Input\n\n\`\`\`${direction === "read" ? format : "json"}\n` +
           (direction === "read" ? reference : data).trimEnd() + "\n```",
       ].join("\n\n") + "\n";
       cases.at(-1).promptTokens = countTokens(prompt);
