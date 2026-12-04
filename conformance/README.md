@@ -5,9 +5,9 @@ language-neutral corpus is the executable reference for its rules. If a
 fixture disagrees with the specification, follow the specification until the
 discrepancy is resolved.
 
-Each case in
-`cases/core.json` supplies a schema and optional codec options. Successful cases
-have a JSON `value` and an exact encoder result in `text`, including its final LF.
+Each case in `cases/core.json` supplies a schema and optional codec options.
+Successful cases have a JSON `value` and an exact encoder result in `text`,
+including its final LF.
 The decoder consumes `input` when present, otherwise `text`. Error cases supply
 `input` and the expected 1-based `errorLine`.
 
@@ -21,8 +21,9 @@ runners' serialization conventions.
 TypeScript retains JSON numeric tokens, while Ruby's native number types can
 round decimals or serialize them differently. For schema keywords such as
 `patternProperties`, TypeScript uses ECMAScript regular expressions and Ruby
-uses its native regex engine. For example, Ruby treats ^ and $ as line anchors, while ECMAScript
-anchors to the entire input unless multiline mode is enabled. Prefer patterns with shared semantics in common fixtures and flag
+uses its native regex engine. For example, Ruby treats `^` and `$` as line
+anchors. ECMAScript anchors to the entire input unless multiline mode is
+enabled. Prefer patterns with shared semantics in common fixtures and flag
 engine-sensitive cases when porting to another language.
 
 For a rule change, update the specification and the relevant shared cases in
