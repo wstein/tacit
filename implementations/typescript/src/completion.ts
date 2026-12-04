@@ -126,10 +126,11 @@ export function complete(
   const keySuggestions = (properties: Map<string, Json>, slot: Span, offset: number, delimiter: string, used = new Set<string>()) => {
     const partial = slot.text.slice(0, caret - offset - slot.start);
     return [...properties.keys()].filter(key => !used.has(key) &&
-      (key.startsWith(partial) || keyToken(key).startsWith(partial)))
+      (key.startsWith(partial) || key.startsWith(partial.replace(/^"/, "")) || keyToken(key).startsWith(partial)))
       .slice(0, 12).map(key => ({
         label: key,
-        text: (delimiter === "=" && !bareAssignmentKey(key) ? JSON.stringify(key) : keyToken(key)) +
+        text: (partial.startsWith('"') || delimiter === "=" && !bareAssignmentKey(key)
+          ? JSON.stringify(key) : keyToken(key)) +
           (/[ :]/.test(body[offset + slot.end] ?? "") && delimiter !== "=" ? "" : delimiter),
         start: base + offset + slot.start, end: base + offset + slot.end,
       }));
