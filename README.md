@@ -24,6 +24,9 @@ that `age` is an integer and `zip` is a string. Indentation puts `zip` and
 
 ## Try it
 
+[Open the browser playground](https://wstein.github.io/tacit/playground/) to
+format Tacit or convert it to and from JSON.
+
 From the repository root, with Node.js 24 and npm, build the TypeScript CLI
 and decode the example above to JSON.
 
