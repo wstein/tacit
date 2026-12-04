@@ -16,8 +16,9 @@
         <select id="playground-example">
           <option value="person">Person (readable)</option>
           <option value="person-compact">Person (compact)</option>
+          <option value="person-positional">Person (compact with positions)</option>
           <option value="person-full">Person (full)</option>
-          <option value="person-positional">Person (tabular, positional)</option>
+          <option value="person-table">Person (tabular)</option>
           <option value="catalog">Product catalog</option>
         </select>
       </div>
@@ -26,15 +27,18 @@
     <div class="playground-options" aria-label="Formatting options" role="group">
       <div class="playground-field">
         <label for="playground-preset">Style</label>
-        <select id="playground-preset">
+        <select id="playground-preset" aria-describedby="playground-positional-help">
           <option value="default">Default</option>
           <option value="readable" selected>Readable</option>
           <option value="compact">Compact</option>
+          <option value="compact-positional">Compact with positional fields</option>
         </select>
       </div>
       <label><input id="playground-tables" type="checkbox"> Tables</label>
     </div>
   </div>
+
+  <p id="playground-positional-help" hidden>Positional fields follow the schema. For Person, <code>address</code> uses <code>zip city</code>.</p>
 
   <div class="playground-panes">
     <div class="playground-pane">

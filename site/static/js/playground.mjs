@@ -10,7 +10,8 @@ const examples = {
   person: { tacit: "person.intro.tacit", json: "person.intro.json", schema: "person.schema", preset: "readable" },
   "person-compact": { tacit: "person.intro.compact.tacit", json: "person.intro.json", schema: "person.schema", preset: "compact" },
   "person-full": { tacit: "person.a.tacit", json: "person.json", schema: "person.schema" },
-  "person-positional": { tacit: "person.b.tacit", json: "person.json", schema: "person.schema" },
+  "person-positional": { tacit: "person.intro.positional.tacit", json: "person.intro.json", schema: "person.schema", preset: "compact-positional" },
+  "person-table": { tacit: "person.b.tacit", json: "person.json", schema: "person.schema" },
   catalog: { tacit: "catalog/catalog.tacit", json: "catalog/catalog.json", schema: "catalog/catalog.schema" },
 };
 const rules = compilePatterns(grammar);
@@ -26,6 +27,7 @@ let activeSchemaSyntax = schemaSyntax.value;
 schema.value = schemaDrafts[activeSchemaSyntax];
 const mode = element("mode");
 const preset = element("preset");
+const positionalHelp = element("positional-help");
 const tables = element("tables");
 const output = element("output");
 const status = element("status");
@@ -91,6 +93,7 @@ function schedule() {
   element("input-label").textContent = modes[mode.value].input;
   if (result === undefined) element("output-label").textContent = modes[mode.value].output;
   preset.disabled = mode.value === "decode";
+  positionalHelp.hidden = preset.value !== "compact-positional";
   tables.disabled = mode.value === "decode";
   timer = setTimeout(() => {
     if (inFlight) stopWorker();
