@@ -9,7 +9,7 @@ const styles = {
 // The TextMate grammar uses only match rules supported by both regex engines.
 export function compilePatterns(grammar) {
   return grammar.patterns.map(({ match, name }) => ({
-    pattern: new RegExp(match, "gm"),
+    pattern: new RegExp(match, "gmu"),
     style: styles[name.split(".")[0]],
   }));
 }
