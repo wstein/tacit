@@ -57,6 +57,12 @@ exceptions
   or equals signs. Indented children or named assignments can follow
   the positional prefix.
 
+For exact Compact output, keep input key order. Pack consecutive
+eligible scalars together, with one space between assignments. Use
+inline lists for short scalar lists and named assignments for short
+objects. Keep field names even when the schema declares positions.
+Use no colons, header, or fences unless requested. End with a newline.
+
 ```tacit
 routes
   id=R1 driver="Jules Kim"
