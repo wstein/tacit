@@ -79,3 +79,16 @@ for (const { from, to } of typoRanges) assert.equal(typo.slice(from, to), "sze")
 onMessage({ data: { ...common, id: 12, mode: "decode", input: "\tname Anna" } });
 assert.equal(response.line, 1);
 assert.match(response.error, /tab in indentation/);
+
+for (const name of ["pack-fields", "pack-root", "positional"]) {
+  assert.match(page, new RegExp(`id="playground-${name}" type="checkbox"`));
+}
+assert.doesNotMatch(page, /id="playground-preset"/);
+const positionalRequest = {
+  ...common, id: 13, mode: "encode", preset: "readable", schema: personSchema, schemaSyntax: "tacit", input: personJson,
+};
+onMessage({ data: { ...positionalRequest, positional: true } });
+assert.match(response.result, /^address 10115 Berlin$/m);
+assert.match(response.result, /^name Anna Schmidt$/m);
+onMessage({ data: { ...positionalRequest, positional: false } });
+assert.match(response.result, /^address$/m);

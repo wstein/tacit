@@ -10,6 +10,7 @@ export interface PlaygroundRequest {
   schema: string;
   schemaSyntax?: "json" | "tacit";
   preset: "default" | "readable" | "compact" | "compact-positional";
+  positional?: boolean;
   tables: boolean;
   comments?: boolean;
   validate?: boolean;
@@ -53,7 +54,7 @@ export function createPlayground(readable: FormatConfig, lite: Json) {
     const schema = readSchema(request.schema, request.schemaSyntax ?? "json");
     const options = {
       compact: request.preset === "readable" ? undefined : request.preset !== "default",
-      positional: request.preset === "compact-positional",
+      positional: request.positional ?? (request.preset === "compact-positional"),
       formatConfig: request.preset === "readable" ? readable : undefined,
       tables: request.tables,
       comments: request.comments,
@@ -73,7 +74,7 @@ export function createPlayground(readable: FormatConfig, lite: Json) {
   return Object.assign((request: PlaygroundRequest) => inspect(request).result, { inspect,
     complete(request: PlaygroundRequest, cursor: number) {
       return complete(request.input, cursor, readSchema(request.schema, request.schemaSyntax ?? "json"), {
-        tables: request.tables, positional: request.preset === "compact-positional",
+        tables: request.tables, positional: request.positional ?? (request.preset === "compact-positional"),
       });
     },
   });
