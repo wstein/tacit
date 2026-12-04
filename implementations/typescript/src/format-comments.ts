@@ -59,8 +59,23 @@ export function restoreComments(
 
   const lines = output === "\n" ? [] : output.slice(0, -1).split("\n");
   const insertions = new Map<number, string[]>();
+  const generated = new Map<number, string>();
+  const reusable = new Map<string, number>();
+  for (const { comment, path } of commentAttachments(target.layout!)) {
+    const text = content(comment);
+    const key = JSON.stringify([path, text]);
+    generated.set(comment.number - 1, text);
+    reusable.set(key, (reusable.get(key) ?? 0) + 1);
+  }
+  const expectedComments: string[] = [];
   let previousOffset = -1;
   for (const { comment, path } of commentAttachments(source)) {
+    const key = JSON.stringify([path, content(comment)]);
+    const copies = reusable.get(key);
+    if (copies) {
+      reusable.set(key, copies - 1);
+      continue;
+    }
     const anchor = path === undefined ? undefined : nearestAnchor(path, target.layout!);
     const offset = anchor ? anchor.number - 1 : lines.length;
     if (offset < previousOffset) return original;
@@ -70,8 +85,16 @@ export function restoreComments(
     insertions.set(offset, bucket);
   }
 
-  const candidate = [...lines.flatMap((line, offset) => [...insertions.get(offset) ?? [], line]),
-    ...insertions.get(lines.length) ?? [], ""].join("\n");
+  const candidateLines = lines.flatMap((line, offset) => {
+    const added = insertions.get(offset) ?? [];
+    expectedComments.push(...added.map(text => text.trimStart()));
+    const existing = generated.get(offset);
+    if (existing !== undefined) expectedComments.push(existing);
+    return [...added, line];
+  });
+  const trailing = insertions.get(lines.length) ?? [];
+  expectedComments.push(...trailing.map(text => text.trimStart()));
+  const candidate = [...candidateLines, ...trailing, ""].join("\n");
   // A comment can turn into literal text if a neighboring value changes layout.
   // Keep the original in that case, or if formatting would alter the decoded value.
   const check = new Decoder(candidate, resolver, true);
@@ -81,8 +104,7 @@ export function restoreComments(
     if (error instanceof TacitError) return original;
     throw error;
   }
-  const originalComments = [...source.comments.values()].map(content);
   const formattedComments = [...check.layout!.comments.values()].map(content);
-  return originalComments.length === formattedComments.length &&
-    originalComments.every((comment, index) => comment === formattedComments[index]) ? candidate : original;
+  return expectedComments.length === formattedComments.length &&
+    expectedComments.every((comment, index) => comment === formattedComments[index]) ? candidate : original;
 }

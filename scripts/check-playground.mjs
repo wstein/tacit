@@ -52,3 +52,11 @@ for (const [file, preset] of [
   onMessage({ data: { ...person, id: 6, mode: "format" } });
   assert.deepEqual(response, { id: 6, result: example }, file);
 }
+
+assert.match(page, /id="playground-comments"/);
+onMessage({ data: {
+  ...common, id: 7, mode: "format", comments: true,
+  schema: '{"type":"object","title":"Person","properties":{"name":{"type":"string"}}}',
+  input: "$schema person.schema.tacit\n# local note\nname Anna\n",
+} });
+assert.deepEqual(response, { id: 7, result: "$schema person.schema.tacit\n# Person\n# local note\nname Anna\n" });

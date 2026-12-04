@@ -7,6 +7,7 @@ export interface PlaygroundRequest {
   schemaSyntax?: "json" | "tacit";
   preset: "default" | "readable" | "compact" | "compact-positional";
   tables: boolean;
+  comments?: boolean;
 }
 
 export function createPlayground(readable: FormatConfig, lite: Json) {
@@ -33,6 +34,7 @@ export function createPlayground(readable: FormatConfig, lite: Json) {
       positional: request.preset === "compact-positional",
       formatConfig: request.preset === "readable" ? readable : undefined,
       tables: request.tables,
+      comments: request.comments,
     };
     if (request.mode === "decode") return stringifyJson(decode(request.input, schema), 2) + "\n";
     if (request.mode === "encode") return encode(parseJson(request.input), schema, options);

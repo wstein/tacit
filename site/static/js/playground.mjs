@@ -29,6 +29,7 @@ const mode = element("mode");
 const preset = element("preset");
 const positionalHelp = element("positional-help");
 const tables = element("tables");
+const comments = element("comments");
 const output = element("output");
 const status = element("status");
 const stale = element("stale");
@@ -95,6 +96,7 @@ function schedule() {
   preset.disabled = mode.value === "decode";
   positionalHelp.hidden = preset.value !== "compact-positional";
   tables.disabled = mode.value === "decode";
+  comments.disabled = mode.value === "decode";
   timer = setTimeout(() => {
     if (inFlight) stopWorker();
     if (!worker) worker = createWorker();
@@ -102,7 +104,7 @@ function schedule() {
     deadline = setTimeout(() => failWorker("Processing took too long."), processingLimit);
     worker.postMessage({
       ...inFlight, input: input.value, schema: schema.value, schemaSyntax: activeSchemaSyntax,
-      preset: preset.value, tables: tables.checked,
+      preset: preset.value, tables: tables.checked, comments: comments.checked,
     });
   }, 180);
 }
@@ -126,7 +128,7 @@ function showText(text, completedMode) {
   output.replaceChildren(fragment);
 }
 
-for (const field of [input, schema, mode, preset, tables]) field.addEventListener("input", schedule);
+for (const field of [input, schema, mode, preset, tables, comments]) field.addEventListener("input", schedule);
 function selectSchemaDraft() {
   schemaDrafts[activeSchemaSyntax] = schema.value;
   activeSchemaSyntax = schemaSyntax.value;
