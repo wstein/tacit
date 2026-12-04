@@ -103,3 +103,12 @@ test("schema enums can share the subschema header and preserve scalar types", ()
     '{"properties":{"currency":{"enum":["EUR","CHF"]}}}');
   assert.equal(stringifyJson(decode('enum [{"code":"EUR"}]\n', meta)), '{"enum":[{"code":"EUR"}]}');
 });
+
+test("the lite meta-schema supports legacy dependencies and tuple items", () => {
+  const meta = parseJson(readFileSync("assets/meta_light.schema.json", "utf8"));
+  const text = 'dependencies\n  a: string\n  b ["a", "c"]\nitems\n  - type string\n  - type integer\nconst 42\ndefault {}\n';
+  const expected = '{"dependencies":{"a":{"type":"string"},"b":["a","c"]},"items":[{"type":"string"},{"type":"integer"}],"const":42,"default":{}}';
+  const decoded = decode(text, meta);
+  assert.equal(stringifyJson(decoded), expected);
+  assert.equal(stringifyJson(decode(encode(decoded, meta), meta)), expected);
+});

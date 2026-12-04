@@ -41,6 +41,15 @@ $defs
         $ref #/$defs/schemaMap
       dependentSchemas
         $ref #/$defs/schemaMap
+      dependencies
+        type object
+        additionalProperties
+          x-tacit-schema-syntax subschema
+          anyOf
+            - $ref #/$defs/schema
+            - type array
+              items
+                type string
       additionalProperties
         $ref #/$defs/schema
       unevaluatedProperties
@@ -48,7 +57,10 @@ $defs
       unevaluatedItems
         $ref #/$defs/schema
       items
-        $ref #/$defs/schema
+        x-tacit-schema-syntax subschema
+        anyOf
+          - $ref #/$defs/schema
+          - $ref #/$defs/schemaArray
       additionalItems
         $ref #/$defs/schema
       contains
@@ -86,6 +98,8 @@ $defs
         type array
         items
           type string
+      const {}
+      default {}
       enum
         x-tacit-schema-syntax enum
         type array

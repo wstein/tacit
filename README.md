@@ -38,6 +38,13 @@ properties
 ```
 
 Both reference CLIs decode [the full example](examples/inline.schema.tacit) with the bundled lite meta-schema.
+
+For older JSON Schema drafts, the lite meta-schema also accepts schema-valued
+`dependencies` entries such as `a: string`, property lists such as
+`b ["a", "c"]`, and tuple-form `items` using one marked schema per line.
+`const` and `default` accept any JSON value. Use inline JSON for structured
+values such as `default {}`. The lite meta-schema describes how to read the
+document, and a JSON Schema validator enforces the selected draft's rules.
 Use `--inline-lists --inline-maps` to emit both forms. When the schema also
 allows strings, explicit assignments distinguish a map from text:
 

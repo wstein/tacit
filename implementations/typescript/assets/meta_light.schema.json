@@ -23,11 +23,21 @@
         "properties": { "$ref": "#/$defs/schemaMap" },
         "patternProperties": { "$ref": "#/$defs/schemaMap" },
         "dependentSchemas": { "$ref": "#/$defs/schemaMap" },
+        "dependencies": {
+          "type": "object",
+          "additionalProperties": {
+            "x-tacit-schema-syntax": "subschema",
+            "anyOf": [{ "$ref": "#/$defs/schema" }, { "type": "array", "items": { "type": "string" } }]
+          }
+        },
 
         "additionalProperties": { "$ref": "#/$defs/schema" },
         "unevaluatedProperties": { "$ref": "#/$defs/schema" },
         "unevaluatedItems": { "$ref": "#/$defs/schema" },
-        "items": { "$ref": "#/$defs/schema" },
+        "items": {
+          "x-tacit-schema-syntax": "subschema",
+          "anyOf": [{ "$ref": "#/$defs/schema" }, { "$ref": "#/$defs/schemaArray" }]
+        },
         "additionalItems": { "$ref": "#/$defs/schema" },
         "contains": { "$ref": "#/$defs/schema" },
         "propertyNames": { "$ref": "#/$defs/schema" },
@@ -44,6 +54,8 @@
 
         "type": { "x-tacit-schema-syntax": "type", "type": ["string", "array"], "items": { "type": ["string", "object"] } },
         "x-tacit-positional": { "type": "array", "items": { "type": "string" } },
+        "const": {},
+        "default": {},
         "enum": { "x-tacit-schema-syntax": "enum", "type": "array" },
         "examples": { "type": "array" },
         "required": { "type": ["array", "boolean"], "items": { "type": "string" } },
