@@ -1,3 +1,4 @@
+import { createPlaygroundEditor } from "./playground-editor.mjs";
 import grammar from "./tacit-grammar.mjs";
 import { compilePatterns, tokenizeTacit } from "./tacit-highlight.mjs";
 
@@ -16,7 +17,7 @@ const examples = {
 };
 const rules = compilePatterns(grammar);
 const element = name => document.getElementById("playground-" + name);
-const input = element("input");
+
 const schema = element("schema");
 const schemaSyntax = element("schema-syntax");
 let schemaDrafts = {
@@ -32,9 +33,6 @@ const tables = element("tables");
 const comments = element("comments");
 const validate = element("validate");
 const validationStatus = element("validation");
-const suggest = element("suggest");
-const suggestions = element("suggestions");
-const suggestionStatus = element("suggestion-status");
 const output = element("output");
 const status = element("status");
 const stale = element("stale");
@@ -49,6 +47,64 @@ let deadline;
 let requestId = 0;
 let timer;
 let result;
+let completionWorker;
+let completionRequest;
+let completionId = 0;
+
+const input = createPlaygroundEditor({
+  parent: element("input"),
+  value: element("initial-input").content.querySelector("textarea").value,
+  onChange: schedule,
+  requestCompletions,
+});
+
+function finishCompletion(items, stop = false) {
+  const request = completionRequest;
+  completionRequest = undefined;
+  if (stop) {
+    completionWorker?.terminate();
+    completionWorker = undefined;
+  }
+  if (request) {
+    clearTimeout(request.deadline);
+    request.resolve(items);
+  }
+}
+
+function requestCompletions(context) {
+  if (mode.value === "encode" || context.aborted) return [];
+  if (completionRequest) finishCompletion([], true);
+  if (!completionWorker) {
+    const instance = new Worker(new URL("./playground-worker.mjs", import.meta.url), { type: "module" });
+    completionWorker = instance;
+    instance.addEventListener("message", ({ data }) => {
+      if (completionWorker === instance && data.id === completionRequest?.id) {
+        finishCompletion(data.suggestions ?? []);
+      }
+    });
+    instance.addEventListener("error", () => {
+      if (completionWorker === instance) finishCompletion([], true);
+    });
+  }
+  const id = ++completionId;
+  return new Promise(resolve => {
+    completionRequest = { id, resolve, deadline: setTimeout(() => finishCompletion([], true), processingLimit) };
+    context.addEventListener("abort", () => {
+      if (completionRequest?.id === id) finishCompletion([], true);
+    }, { onDocChange: true });
+    completionWorker.postMessage({
+      id, kind: "complete", cursor: context.pos, input: context.state.doc.toString(),
+      schema: schema.value, schemaSyntax: activeSchemaSyntax, preset: preset.value, tables: tables.checked,
+    });
+  });
+}
+
+function updateContext() {
+  finishCompletion([], !!completionRequest);
+  input.closeCompletion();
+  element("input-help").hidden = mode.value === "encode";
+  schedule();
+}
 
 function stopWorker() {
   clearTimeout(deadline);
@@ -71,8 +127,6 @@ function createWorker() {
     const completed = inFlight;
     inFlight = undefined;
     if (data.id === requestId) {
-      if (completed.cursor !== undefined && completed.cursor === input.selectionStart &&
-          input.selectionStart === input.selectionEnd) showSuggestions(data.suggestions ?? []);
       if (data.error !== undefined) status.textContent = data.error;
       else {
         if (data.validation) {
@@ -98,35 +152,9 @@ function createWorker() {
   return instance;
 }
 
-function showSuggestions(items) {
-  suggestions.replaceChildren();
-  suggestions.hidden = items.length === 0;
-  suggestionStatus.textContent = items.length ? `${items.length} suggestions` : "No suggestions at this position.";
-  for (const item of items) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = item.label;
-    button.addEventListener("click", () => {
-      input.setRangeText(item.text, item.start, item.end, "end");
-      input.focus();
-      schedule();
-    });
-    suggestions.append(button);
-  }
-  if (items.length) suggestions.querySelector("button").focus();
-}
-
-function clearSuggestions() {
-  suggestions.replaceChildren();
-  suggestions.hidden = true;
-  suggestionStatus.textContent = "";
-}
-
-function schedule(requestSuggestions = false) {
+function schedule() {
   const id = ++requestId;
   clearTimeout(timer);
-  clearSuggestions();
-  const cursor = requestSuggestions === true ? input.selectionStart : undefined;
   stale.hidden = result === undefined;
   copy.disabled = true;
   reuse.disabled = true;
@@ -138,11 +166,10 @@ function schedule(requestSuggestions = false) {
   positionalHelp.hidden = preset.value !== "compact-positional";
   tables.disabled = mode.value === "decode";
   comments.disabled = mode.value === "decode";
-  suggest.disabled = mode.value === "encode";
   timer = setTimeout(() => {
     if (inFlight) stopWorker();
     if (!worker) worker = createWorker();
-    inFlight = { id, mode: mode.value, cursor };
+    inFlight = { id, mode: mode.value };
     deadline = setTimeout(() => failWorker("Processing took too long."), processingLimit);
     worker.postMessage({
       ...inFlight, input: input.value, schema: schema.value, schemaSyntax: activeSchemaSyntax,
@@ -170,37 +197,13 @@ function showText(text, completedMode) {
   output.replaceChildren(fragment);
 }
 
-for (const field of [input, schema, mode, preset, tables, comments, validate]) field.addEventListener("input", schedule);
-function requestSuggestions() {
-  if (!suggest.disabled && input.selectionStart === input.selectionEnd) schedule(true);
-}
-suggest.addEventListener("click", requestSuggestions);
-input.addEventListener("pointerdown", clearSuggestions);
-input.addEventListener("keydown", event => {
-  if (event.ctrlKey && event.code === "Space" && !suggest.disabled) {
-    event.preventDefault();
-    requestSuggestions();
-  }
-});
-suggestions.addEventListener("keydown", event => {
-  if (event.key === "Escape") {
-    clearSuggestions();
-    input.focus();
-    return;
-  }
-  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-  const buttons = [...suggestions.querySelectorAll("button")];
-  const index = buttons.indexOf(document.activeElement);
-  if (index < 0) return;
-  event.preventDefault();
-  buttons[(index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length].focus();
-});
+for (const field of [schema, mode, preset, tables, comments, validate]) field.addEventListener("input", updateContext);
 
 function selectSchemaDraft() {
   schemaDrafts[activeSchemaSyntax] = schema.value;
   activeSchemaSyntax = schemaSyntax.value;
   schema.value = schemaDrafts[activeSchemaSyntax];
-  schedule();
+  updateContext();
 }
 
 schemaSyntax.addEventListener("input", selectSchemaDraft);
@@ -240,7 +243,7 @@ load.addEventListener("click", async () => {
     if (selectedExample.preset) preset.value = selectedExample.preset;
     schemaDrafts = { tacit, json };
     schema.value = schemaDrafts[activeSchemaSyntax];
-    schedule();
+    updateContext();
     status.textContent = "Example loaded.";
   } catch {
     if (current === requestId) status.textContent = "Could not load the example.";
@@ -262,7 +265,7 @@ reuse.addEventListener("click", () => {
   if (result === undefined) return;
   input.value = result;
   mode.value = modes[mode.value].reuse;
-  schedule();
+  updateContext();
   input.focus();
 });
 

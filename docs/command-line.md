@@ -73,7 +73,8 @@ and `prefixItems` with `items` in the Draft 2020-12 form. Other assertions,
 including `format` and `unevaluatedProperties`, appear under **Not checked**.
 The checker never downloads schemas.
 
-Use **Suggest Tacit** or Ctrl+Space in the Tacit input to suggest schema
+In the CodeMirror editor, suggestions appear as you type. Use Ctrl+Space
+to open suggestions, then Tab or Enter to accept. Suggestions use schema
 property names and scalar values. Suggestions use the field at the caret
 in ordinary lines, packed assignments, positional objects, and tables.
 For a new positional object or table header, select the corresponding

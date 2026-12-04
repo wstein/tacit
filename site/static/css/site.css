@@ -111,10 +111,10 @@ pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace
   margin-block: 1.25rem 1rem;
 }
 .playground-pane { display: grid; grid-template-rows: auto 1fr; gap: .4rem; }
-.playground-pane > label, #playground-output-label, .playground-schema > label { font-weight: 650; }
+#playground-input-label, #playground-output-label, .playground-schema > label { font-weight: 650; }
 .playground-output-heading { display: flex; justify-content: space-between; gap: .5rem; }
 #playground-stale { color: var(--muted); font-size: .85rem; }
-.playground textarea, .playground-pane pre {
+.playground textarea, .playground-pane pre, #playground-input .cm-editor {
   width: 100%;
   height: clamp(18rem, 52vh, 34rem);
   margin: 0;
@@ -128,8 +128,22 @@ pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace
 .playground-pane code { font: inherit; }
 .playground-actions { align-items: center; min-height: 2.4rem; }
 .playground-actions p { margin: 0; color: var(--muted); white-space: pre-wrap; }
-#playground-suggestions:not([hidden]) { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .35rem; }
-#playground-suggestion-status { color: var(--muted); font-size: .85rem; }
+#playground-input .cm-editor {
+  padding: 0;
+  overflow: visible;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: var(--panel);
+}
+#playground-input .cm-editor.cm-focused { outline: 2px solid var(--accent); outline-offset: 2px; }
+#playground-input .cm-scroller { font: inherit; }
+#playground-input .cm-content { padding: .85rem; }
+#playground-input .cm-line { padding: 0; }
+#playground-input .cm-tooltip { background: var(--panel); color: var(--ink); border-color: var(--line); }
+#playground-input .cm-tooltip-autocomplete li[aria-selected="true"] { background: var(--accent); color: white; }
+.playground-inline-suggestion { color: var(--muted); opacity: .7; }
+#playground-input-help { display: block; color: var(--muted); margin-top: .35rem; }
+#playground-input-help[hidden] { display: none; }
 .playground-schema {
   margin-top: 1.2rem;
   border-top: 1px solid var(--line);

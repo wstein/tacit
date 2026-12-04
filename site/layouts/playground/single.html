@@ -47,12 +47,11 @@
 
   <div class="playground-panes">
     <div class="playground-pane">
-      <label id="playground-input-label" for="playground-input">Tacit input</label>
+      <span id="playground-input-label">Tacit input</span>
       <div>
-        <textarea id="playground-input" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.intro.tacit" }}</textarea>
-        <button id="playground-suggest" type="button" aria-controls="playground-suggestions" aria-keyshortcuts="Control+Space">Suggest Tacit</button>
-        <div id="playground-suggestions" role="group" aria-label="Tacit suggestions" hidden></div>
-        <span id="playground-suggestion-status" role="status"></span>
+        <div id="playground-input"></div>
+        <template id="playground-initial-input"><textarea>{{ readFile "static/examples/person.intro.tacit" }}</textarea></template>
+        <small id="playground-input-help">Tacit suggestions appear as you type. Use Ctrl+Space to open them, then Tab or Enter to accept.</small>
       </div>
     </div>
     <div class="playground-pane">

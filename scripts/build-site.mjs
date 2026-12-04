@@ -78,8 +78,13 @@ try {
   const require = createRequire(join(root, "implementations/typescript/package.json"));
   const { build } = require("esbuild");
   await build({
-    entryPoints: [join(root, "scripts/playground-worker.mjs")],
-    outfile: join(project, "static/js/playground-worker.mjs"),
+    entryPoints: {
+      "playground-worker": join(root, "scripts/playground-worker.mjs"),
+      "playground-editor": join(root, "site/static/js/playground-editor.mjs"),
+    },
+    outdir: join(project, "static/js"),
+    outExtension: { ".js": ".mjs" },
+    nodePaths: [join(root, "implementations/typescript/node_modules")],
     bundle: true,
     platform: "browser",
     format: "esm",
