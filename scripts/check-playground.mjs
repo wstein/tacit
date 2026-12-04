@@ -43,6 +43,7 @@ const personJson = await readFile(new URL("../examples/person.intro.json", impor
 for (const [file, preset] of [
   ["person.intro.tacit", "readable"],
   ["person.intro.compact.tacit", "compact"],
+  ["person.intro.positional.tacit", "compact-positional"],
 ]) {
   const example = await readFile(new URL("../examples/" + file, import.meta.url), "utf8");
   const person = { ...common, schema: personSchema, schemaSyntax: "tacit", preset, input: example };

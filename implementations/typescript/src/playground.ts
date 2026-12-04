@@ -5,7 +5,7 @@ export interface PlaygroundRequest {
   input: string;
   schema: string;
   schemaSyntax?: "json" | "tacit";
-  preset: "default" | "readable" | "compact";
+  preset: "default" | "readable" | "compact" | "compact-positional";
   tables: boolean;
 }
 
@@ -29,7 +29,8 @@ export function createPlayground(readable: FormatConfig, lite: Json) {
   return (request: PlaygroundRequest): string => {
     const schema = readSchema(request.schema, request.schemaSyntax ?? "json");
     const options = {
-      compact: request.preset === "readable" ? undefined : request.preset === "compact",
+      compact: request.preset === "readable" ? undefined : request.preset !== "default",
+      positional: request.preset === "compact-positional",
       formatConfig: request.preset === "readable" ? readable : undefined,
       tables: request.tables,
     };

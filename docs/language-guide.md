@@ -226,3 +226,10 @@ short fields, indent record continuations, retain text blocks, and show empty
 collections explicitly.
 
 The YAML files are comparison references. The Tacit CLI accepts JSON data for encoding and JSON or Tacit schemas.
+
+The Playground lets you compare the same Person record in
+[Readable](../examples/person.intro.tacit),
+[Compact](../examples/person.intro.compact.tacit), and
+[Compact with positional fields](../examples/person.intro.positional.tacit).
+Compact packs the root scalars and keeps the address field names. The
+positional variant uses the schema's `zip city` order for the address.
