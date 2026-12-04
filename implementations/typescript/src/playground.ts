@@ -1,5 +1,7 @@
 import { complete } from "./completion.js";
-import { validate, validationCoverage } from "./validate.js";
+import { Decoder, type DocumentLayout } from "./decoder.js";
+import { Resolver } from "./schema.js";
+import { validate, validationCoverage, type ValidationIssue } from "./validate.js";
 import { FormatConfig, decode, encode, format, parseJson, stringifyJson, type Json } from "./codec.js";
 
 export interface PlaygroundRequest {
@@ -11,6 +13,23 @@ export interface PlaygroundRequest {
   tables: boolean;
   comments?: boolean;
   validate?: boolean;
+}
+
+function locateIssues(issues: ValidationIssue[], layout: DocumentLayout) {
+  return issues.flatMap(({ path, message }) => {
+    if (message === "value is forbidden by the schema") {
+      const slash = path.lastIndexOf("/");
+      const key = path.slice(slash + 1).replace(/~1/g, "/").replace(/~0/g, "~");
+      const column = layout.tableColumns.get(path.slice(0, slash))?.get(key);
+      if (column) return [{ ...column, message }];
+    }
+    let anchor = layout.anchors.get(path);
+    while (!anchor && path) {
+      path = path.slice(0, path.lastIndexOf("/"));
+      anchor = layout.anchors.get(path);
+    }
+    return anchor ? [{ from: anchor.start + anchor.indent, to: anchor.start + anchor.raw.length, message }] : [];
+  });
 }
 
 export function createPlayground(readable: FormatConfig, lite: Json) {
@@ -39,13 +58,16 @@ export function createPlayground(readable: FormatConfig, lite: Json) {
       tables: request.tables,
       comments: request.comments,
     };
+    const decoder = request.validate && request.mode !== "encode"
+      ? new Decoder(request.input, new Resolver(schema), true) : undefined;
     const value = request.mode === "encode" ? parseJson(request.input)
-      : request.mode === "decode" || request.validate ? decode(request.input, schema) : undefined;
+      : decoder ? decoder.decode() : request.mode === "decode" ? decode(request.input, schema) : undefined;
     const validation = request.validate ? { issues: validate(value!, schema), unchecked: validationCoverage(schema) } : undefined;
     const result = request.mode === "decode" ? stringifyJson(value!, 2) + "\n"
       : request.mode === "encode" ? encode(value!, schema, options)
         : format(request.input, schema, { ...options, preserveComments: true });
-    return { result, ...(validation && { validation }) };
+    const diagnostics = validation && decoder?.layout && locateIssues(validation.issues, decoder.layout);
+    return { result, ...(validation && { validation }), ...(diagnostics?.length && { diagnostics }) };
   }
 
   return Object.assign((request: PlaygroundRequest) => inspect(request).result, { inspect,
