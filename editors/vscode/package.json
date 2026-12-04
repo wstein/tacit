@@ -1,0 +1,40 @@
+{
+  "name": "tacit-language",
+  "displayName": "Tacit Language",
+  "description": "Syntax highlighting for Tacit documents and schemas.",
+  "version": "0.1.0",
+  "publisher": "wstein",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wstein/tacit.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "tacit",
+        "aliases": ["Tacit", "tacit"],
+        "extensions": [".tacit"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "tacit",
+        "scopeName": "source.tacit",
+        "path": "./syntaxes/tacit.tmLanguage.json"
+      }
+    ]
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.2.0"
+  }
+}

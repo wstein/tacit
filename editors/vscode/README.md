@@ -1,0 +1,16 @@
+# Tacit for VS Code
+
+Open any `.tacit` file to highlight keys, the `$schema` header, full-line
+comments, quotes, and list markers. The extension also supports toggling
+line comments.
+
+To try the extension from a clone, run this from the repository root.
+
+```sh
+code --extensionDevelopmentPath="$PWD/editors/vscode"
+```
+
+Open an example in the Extension Development Host and select **Tacit**
+if the file's language mode has already been overridden. Use
+`npm ci && npm test` from this directory to test the grammar with VS Code’s
+TextMate engine and with the documentation site’s tokenizer.

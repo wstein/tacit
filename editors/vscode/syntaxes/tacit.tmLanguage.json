@@ -1,0 +1,30 @@
+{
+  "name": "Tacit",
+  "scopeName": "source.tacit",
+  "patterns": [
+    {
+      "name": "comment.line.number-sign.tacit",
+      "match": "^[ \\t]*#[^\\r\\n]*"
+    },
+    {
+      "name": "keyword.control.schema.tacit",
+      "match": "^\\$schema:?(?=[ \\t]|$)"
+    },
+    {
+      "name": "punctuation.definition.list.tacit",
+      "match": "^[ \\t]*-(?=[ \\t]|$)"
+    },
+    {
+      "name": "entity.name.tag.tacit",
+      "match": "(?:\"(?:\\\\.|[^\"\\\\\\r\\n])*\"|[^\\s\"=]+)(?==[^ \\t\\r\\n])"
+    },
+    {
+      "name": "string.quoted.double.tacit",
+      "match": "\"(?:\\\\.|[^\"\\\\\\r\\n])*\""
+    },
+    {
+      "name": "entity.name.tag.tacit",
+      "match": "^[ \\t]*[A-Za-z_$][\\w.$-]*:?(?=[ \\t]|$)"
+    }
+  ]
+}

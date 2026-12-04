@@ -37,3 +37,19 @@ to choose layouts for eligible lists, maps, and tables. See the [formatting spec
 for layout rules and the native printer design, and the
 [Markdown fixtures](fixtures.md) for before-and-after cases tested by
 `npm test`. [Build and configure the plugin](../implementations/typescript/README.md#prettier-plugin).
+
+
+## VS Code syntax highlighting
+
+The [Tacit language extension](../editors/vscode/README.md) highlights `.tacit` files
+and provides line-comment toggling. Open it in an Extension Development Host
+from the repository root.
+
+```sh
+code --extensionDevelopmentPath="$PWD/editors/vscode"
+```
+
+The documentation site uses the same TextMate patterns for its Tacit examples.
+The highlighter works without a schema, so it leaves number-like values
+neutral. Schema-dependent distinctions, including text blocks and table
+cells, can look like ordinary key lines to a lexical highlighter.
