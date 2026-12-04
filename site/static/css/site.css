@@ -82,16 +82,20 @@ pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace
   .site-header { padding-block: .7rem; }
 }
 
-.playground { padding-block: clamp(2rem, 5vw, 4rem); }
-.playground h1 { font: 700 clamp(2.4rem, 5.5vw, 4rem)/1 Georgia, serif; margin: 0 0 1.4rem; }
-.playground-controls, .playground-examples, .playground-options, .playground-actions {
+.playground { padding-block: clamp(1.25rem, 3vw, 2.5rem); }
+.playground h1 { font: 700 clamp(2rem, 4vw, 3rem)/1.1 Georgia, serif; margin: 0 0 1rem; }
+.playground-controls, .playground-examples, .playground-switches, .playground-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
-  gap: .65rem 1rem;
+  gap: .45rem .9rem;
 }
+.playground-controls, .playground-examples { align-items: end; }
+.playground-examples, .playground-field, .playground select { min-width: 0; max-width: 100%; }
 .playground-field { display: grid; gap: .15rem; }
-.playground-options { margin-inline-start: auto; align-self: end; padding-block: .4rem; }
+.playground-options { display: grid; gap: .35rem; margin-top: .9rem; }
+.playground-switches label { display: flex; align-items: center; gap: .35rem; }
+.playground-switches input { margin: 0; accent-color: var(--accent); }
+.playground-options small { color: var(--muted); }
 .playground select, .playground button, .playground textarea {
   border: 1px solid var(--line);
   border-radius: .35rem;
@@ -102,7 +106,7 @@ pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace
 .playground button:enabled { color: var(--accent); cursor: pointer; }
 .playground button:enabled:hover { border-color: var(--accent); }
 .playground button:disabled { opacity: .6; }
-.playground :is(select, button, textarea, summary):focus-visible {
+.playground :is(select, button, textarea, summary, input):focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
@@ -110,21 +114,23 @@ pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
-  margin-block: 1.25rem 1rem;
+  margin-block: .9rem 1rem;
 }
 .playground-pane {
   display: grid;
   /* Keep long CodeMirror lines inside the pane's assigned width. */
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
+  align-content: start;
   gap: .4rem;
 }
 #playground-input-label, #playground-output-label, .playground-schema > label { font-weight: 650; }
-.playground-output-heading { display: flex; justify-content: space-between; gap: .5rem; }
+.playground-pane-heading { display: flex; align-items: center; gap: .5rem; min-height: 2rem; }
+.playground-pane-heading button { margin-inline-start: auto; font-size: .85rem; padding: .2rem .55rem; }
+.playground-pane-heading [hidden] { display: none; }
 #playground-stale { color: var(--muted); font-size: .85rem; }
 .playground textarea, .playground-pane pre, #playground-input .cm-editor {
   width: 100%;
-  height: clamp(18rem, 52vh, 34rem);
+  height: clamp(14rem, 44vh, 30rem);
   margin: 0;
   padding: .85rem;
   overflow: auto;
@@ -133,8 +139,9 @@ pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace
   font: .9rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace;
 }
 .playground textarea { resize: vertical; }
+#playground-input textarea { display: block; }
 .playground-pane code { font: inherit; }
-.playground-actions { align-items: center; min-height: 2.4rem; }
+.playground-actions { align-items: center; }
 .playground-actions p { margin: 0; color: var(--muted); white-space: pre-wrap; }
 #playground-input .cm-editor {
   padding: 0;
@@ -150,7 +157,7 @@ pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace
 #playground-input .cm-tooltip { background: var(--panel); color: var(--ink); border-color: var(--line); }
 #playground-input .cm-tooltip-autocomplete li[aria-selected="true"] { background: var(--accent); color: white; }
 .playground-inline-suggestion { color: var(--muted); opacity: .7; }
-#playground-input-help { display: block; color: var(--muted); margin-top: .35rem; }
+#playground-input-help { color: var(--muted); }
 #playground-input-help[hidden] { display: none; }
 .playground-schema {
   margin-top: 1.2rem;
@@ -161,11 +168,11 @@ pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace
 .playground-schema textarea { display: block; margin-top: .4rem; }
 @media (max-width: 700px) {
   .playground-panes { grid-template-columns: minmax(0, 1fr); }
-  .playground-options { margin-inline-start: 0; }
+  .playground-pane pre, #playground-input textarea, #playground-input .cm-editor { height: clamp(12rem, 38vh, 22rem); }
 }
 
 .playground-diagnostics p { margin: .35rem 0 0; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
-.playground-diagnostics p:empty { display: none; }
+.playground-diagnostics p:empty, .playground-actions p:empty { display: none; }
 .playground .playground-error { color: var(--error); }
 #playground-input .playground-error-mark {
   background: var(--error-tint);
