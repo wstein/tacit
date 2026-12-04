@@ -1,5 +1,26 @@
 [
   {
+    "name": "map colons do not enable schema keyword packing",
+    "schema": "meta-light",
+    "options": {"formatConfig":{"profile":"compact","defaults":{"keyColon":"maps"}}},
+    "value": {"properties":{"name":{"type":"string","minLength":1}}},
+    "text": "properties\n  name: string\n    minLength 1\n"
+  },
+  {
+    "name": "schema keywords pack without map colons",
+    "schema": "meta-light",
+    "options": {"formatConfig":{"profile":"compact","defaults":{"schemaKeywordPacking":"inline"}}},
+    "value": {"properties":{"name":{"type":"string","minLength":1}}},
+    "text": "properties\n  name string minLength=1\n"
+  },
+  {
+    "name": "schema keywords can pack with map colons",
+    "schema": "meta-light",
+    "options": {"formatConfig":{"profile":"compact","defaults":{"keyColon":"maps","schemaKeywordPacking":"inline"}}},
+    "value": {"properties":{"name":{"type":"string","minLength":1}}},
+    "text": "properties\n  name: string minLength=1\n"
+  },
+  {
     "name": "the schema header precedes generated annotations",
     "schema": {"type":"object","title":"Person","description":"Example record.","properties":{"name":{"type":"string","title":"Full name"}}},
     "options": {"schemaRef":"person.schema.tacit","comments":true},

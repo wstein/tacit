@@ -27,6 +27,7 @@ export class FormatConfig {
   readonly profile: "default" | "compact";
   readonly assignmentSeparator: "auto" | "equals";
   readonly keyColon: "omit" | "prefer" | "maps";
+  readonly schemaKeywordPacking: "block" | "inline";
   readonly packing: "all" | "records";
   readonly lineWidth?: number;
   readonly emptyCollections: "explicit" | "implicit-when-safe";
@@ -52,10 +53,11 @@ export class FormatConfig {
     this.config = config;
     this.profile = choice(config, "profile", ["default", "compact"], "default");
     const defaults = config.has("defaults")
-      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections", "packing", "lineWidth"])
+      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections", "packing", "lineWidth", "schemaKeywordPacking"])
       : new Map<string, Json>();
     this.assignmentSeparator = choice(defaults, "assignmentSeparator", ["auto", "equals"], "auto");
     this.keyColon = choice(defaults, "keyColon", ["omit", "prefer", "maps"], "omit");
+    this.schemaKeywordPacking = choice(defaults, "schemaKeywordPacking", ["block", "inline"], "block");
     this.packing = choice(defaults, "packing", ["all", "records"], "all");
     if (defaults.has("lineWidth")) {
       const value = defaults.get("lineWidth");
