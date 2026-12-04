@@ -59,6 +59,7 @@ export function restoreComments(
 
   const lines = output === "\n" ? [] : output.slice(0, -1).split("\n");
   const insertions = new Map<number, string[]>();
+  // With comments: true, an existing annotation may already be in the encoded output.
   const generated = new Map<number, string>();
   const reusable = new Map<string, number>();
   for (const { comment, path } of commentAttachments(target.layout!)) {
