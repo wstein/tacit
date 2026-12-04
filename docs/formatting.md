@@ -126,9 +126,8 @@ all pass.
 The [annotated person example](../examples/person.annotated.tacit) shows
 schema titles and descriptions as comments. Generate that style with
 `--comments` when readers benefit from field descriptions alongside the data.
-Supply the schema separately when decoding this example.
+The first line names the schema for standalone decoding.
 
 ```sh
-node implementations/typescript/dist/cli.js decode examples/person.schema.tacit \
-  examples/person.annotated.tacit
+node implementations/typescript/dist/cli.js decode examples/person.annotated.tacit
 ```
