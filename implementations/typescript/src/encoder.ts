@@ -100,8 +100,7 @@ export class Encoder {
       header.push("$schema " + (!reference || /\s/.test(reference) || reference.startsWith('"') ? JSON.stringify(reference) : reference));
     }
     const notes = this.notes(schema, 0, true);
-    // Root annotations before data are also valid before a schema header.
-    return [...notes, ...header, ...lines].join("\n") + "\n";
+    return [...header, ...notes, ...lines].join("\n") + "\n";
   }
 
   private value(v: Json, s: Effective, indent: number, annotate: boolean, pack = false): Form {

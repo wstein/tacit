@@ -1,5 +1,13 @@
 [
   {
+    "name": "the schema header precedes generated annotations",
+    "schema": {"type":"object","title":"Person","description":"Example record.","properties":{"name":{"type":"string","title":"Full name"}}},
+    "options": {"schemaRef":"person.schema.tacit","comments":true},
+    "value": {"name":"Anna Schmidt"},
+    "text": "$schema person.schema.tacit\n# Person\n# Example record.\n# Full name\nname Anna Schmidt\n",
+    "input": "# Person\n$schema person.schema.tacit\nname Anna Schmidt\n"
+  },
+  {
     "name": "lite meta-schema decodes quoted null as a type name",
     "schema": "meta-light",
     "value": {"properties":{"nick":{"type":["string","null"]}}},

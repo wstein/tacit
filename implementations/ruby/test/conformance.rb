@@ -12,6 +12,7 @@ class Conformance < Minitest::Test
       opts[:inline_lists] = opts.delete(:inlineLists) if opts.key?(:inlineLists)
       opts[:inline_maps] = opts.delete(:inlineMaps) if opts.key?(:inlineMaps)
       opts[:list_width] = opts.delete(:listWidth) if opts.key?(:listWidth)
+      opts[:schema_ref] = opts.delete(:schemaRef) if opts.key?(:schemaRef)
       decode_opts = opts.slice(:registry, :draft)
       input = fixture["input"] || fixture.fetch("text")
       if fixture.key?("errorLine")
