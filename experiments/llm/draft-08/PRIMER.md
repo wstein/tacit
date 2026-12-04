@@ -42,7 +42,7 @@ exceptions
 ## Styles
 
 - Readable uses separate keys for ordinary objects, inline small lists,
-  and grouped records. Tables are off in this benchmark.
+  and grouped records. Use tables only when requested.
 - Compact also packs adjacent fields as `name="A B" age=34` or
   `address zip=10115 city=Berlin`. In assignments, quote strings
   containing spaces or equals signs. An indented object can continue a

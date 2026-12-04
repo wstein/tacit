@@ -100,12 +100,15 @@ function prepare() {
     const data = read(join(root, dataFile));
     const schema = read(join(root, schemaFile));
     for (const [style, options] of Object.entries(styles)) {
-      for (const comments of [false, true]) {
-        addPair({
-          example, data, schema, format: "tacit", style, comments,
-          reference: encode(parseJson(data), parseJson(schema), { ...options, comments }),
-          instructions: `Use the ${style} style and ${comments ? "include comments from schema titles and descriptions" : "omit comments"}.`,
-        });
+      for (const tables of [false, true]) {
+        const tableInstruction = tables ? "Use tables for eligible records." : "Use grouped records instead of tables.";
+        for (const comments of [false, true]) {
+          addPair({
+            example, data, schema, format: "tacit", style: tables ? style + "-tables" : style, comments,
+            reference: encode(parseJson(data), parseJson(schema), { ...options, tables, comments }),
+            instructions: `Use the ${style} style and ${comments ? "include comments from schema titles and descriptions" : "omit comments"}. ${tableInstruction}`,
+          });
+        }
       }
     }
     for (const [format, style] of [["json", "json-pretty"], ["json", "json-compact"], ["yaml", "yaml-block"], ["xml", "xml-w3c"]]) {
