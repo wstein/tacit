@@ -28,29 +28,22 @@ const example = element("example");
 const processingLimit = 5_000;
 let worker;
 let inFlight;
-let queued;
 let deadline;
 let requestId = 0;
 let timer;
 let result;
 
-function startNext() {
-  if (!queued || inFlight) return;
-  if (!worker) worker = createWorker();
-  inFlight = queued;
-  queued = undefined;
-  deadline = setTimeout(() => resetWorker("Processing took too long."), processingLimit);
-  worker.postMessage(inFlight);
-}
-
-function resetWorker(message) {
-  const failed = inFlight;
+function stopWorker() {
   clearTimeout(deadline);
   worker?.terminate();
   worker = undefined;
   inFlight = undefined;
+}
+
+function failWorker(message) {
+  const failed = inFlight;
+  stopWorker();
   if (failed?.id === requestId) status.textContent = message;
-  startNext();
 }
 
 function createWorker() {
@@ -72,10 +65,9 @@ function createWorker() {
         reuse.disabled = false;
       }
     }
-    startNext();
   });
   instance.addEventListener("error", () => {
-    if (worker === instance) resetWorker("The playground worker could not process the input. Try again.");
+    if (worker === instance) failWorker("The playground worker could not process the input. Try again.");
   });
   return instance;
 }
@@ -83,7 +75,6 @@ function createWorker() {
 function schedule() {
   const id = ++requestId;
   clearTimeout(timer);
-  queued = undefined;
   stale.hidden = result === undefined;
   copy.disabled = true;
   reuse.disabled = true;
@@ -93,11 +84,14 @@ function schedule() {
   preset.disabled = mode.value === "decode";
   tables.disabled = mode.value === "decode";
   timer = setTimeout(() => {
-    queued = {
-      id, mode: mode.value, input: input.value, schema: schema.value,
+    if (inFlight) stopWorker();
+    if (!worker) worker = createWorker();
+    inFlight = { id, mode: mode.value };
+    deadline = setTimeout(() => failWorker("Processing took too long."), processingLimit);
+    worker.postMessage({
+      ...inFlight, input: input.value, schema: schema.value,
       preset: preset.value, tables: tables.checked,
-    };
-    startNext();
+    });
   }, 180);
 }
 
@@ -123,7 +117,7 @@ function showText(text, completedMode) {
 for (const field of [input, schema, mode, preset, tables]) field.addEventListener("input", schedule);
 load.addEventListener("click", async () => {
   const current = requestId;
-  const preset = examples[example.value];
+  const selectedExample = examples[example.value];
   const format = mode.value === "encode" ? "json" : "tacit";
   load.disabled = true;
   status.textContent = "Loading example…";
@@ -133,7 +127,7 @@ load.addEventListener("click", async () => {
       if (!response.ok) throw new Error("Could not load the example.");
       return response.text();
     };
-    const [data, definition] = await Promise.all([read(preset[format]), read(preset.schema)]);
+    const [data, definition] = await Promise.all([read(selectedExample[format]), read(selectedExample.schema)]);
     if (current !== requestId) return;
     input.value = data;
     schema.value = definition;
