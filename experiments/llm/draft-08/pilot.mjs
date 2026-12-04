@@ -1,3 +1,5 @@
+import { Tiktoken } from "js-tiktoken/lite";
+import ranks from "js-tiktoken/ranks/o200k_base";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -5,6 +7,9 @@ import { execFileSync } from "node:child_process";
 import {
   decode, encode, FormatConfig, parseJson, stringifyJson,
 } from "../../../implementations/typescript/dist/codec.js";
+
+const tokenizer = new Tiktoken(ranks);
+const countTokens = text => tokenizer.encode(text, [], []).length;
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const read = path => readFileSync(path, "utf8");
@@ -26,15 +31,26 @@ if (!["prepare", "smoke", "score"].includes(command) || !workspace || (command =
   throw new Error("Usage: node pilot.mjs prepare|smoke|score WORKSPACE [RESPONSES]");
 }
 
-function comparable(value) {
-  if (value instanceof Map) {
-    return new Map([...value.keys()].sort().map(key => [key, comparable(value.get(key))]));
+function* differences(expected, actual, path = "") {
+  if (expected instanceof Map && actual instanceof Map) {
+    for (const key of new Set([...expected.keys(), ...actual.keys()])) {
+      const field = path + "/" + key.replace(/~/g, "~0").replace(/\//g, "~1");
+      yield* differences(expected.get(key), actual.get(key), field);
+    }
+  } else if (Array.isArray(expected) && Array.isArray(actual)) {
+    for (let i = 0; i < Math.max(expected.length, actual.length); i++) {
+      yield* differences(expected[i], actual[i], path + "/" + i);
+    }
+  } else {
+    const want = expected === undefined ? undefined : stringifyJson(expected);
+    const got = actual === undefined ? undefined : stringifyJson(actual);
+    if (want !== got) yield { path, expected: want?.slice(0, 160), actual: got?.slice(0, 160) };
   }
-  return Array.isArray(value) ? value.map(comparable) : value;
 }
 
-function equalData(a, b) {
-  return stringifyJson(comparable(a)) === stringifyJson(comparable(b));
+function unwrap(answer) {
+  const match = answer.match(/^\s*(`{3,}|~{3,})[\w+-]*[ \t]*\r?\n([\s\S]*?)\r?\n\1[ \t]*\s*$/);
+  return match ? match[2] + "\n" : answer;
 }
 
 const baselineGuide = {
@@ -68,12 +84,14 @@ function prepare() {
       const task = direction === "read"
         ? `Convert the ${format} input to JSON. Return only JSON.`
         : `Convert the JSON input to ${format}. ${instructions} Return only the document.`;
-      writeFileSync(join(prompts, id + ".md"), [
+      const prompt = [
         ...(format === "tacit" ? [primer, brief] : [baselineGuide[format]]),
         task, "Schema\n\n```json\n" + schema.trimEnd() + "\n```",
         `Input\n\n\`\`\`${direction === "read" ? format : "json"}\n` +
           (direction === "read" ? reference : data).trimEnd() + "\n```",
-      ].join("\n\n") + "\n", { flag: "wx" });
+      ].join("\n\n") + "\n";
+      cases.at(-1).promptTokens = countTokens(prompt);
+      writeFileSync(join(prompts, id + ".md"), prompt, { flag: "wx" });
     }
   }
 
@@ -148,11 +166,14 @@ function summarizeTokens(results) {
 }
 
 function score(cases, answerFor, usage = {}) {
-  return cases.map(({ id, example, format, style, comments, direction, schema, data, reference }) => {
+  return cases.map(({ id, example, format, style, comments, direction, schema, data, reference, promptTokens }) => {
     const cell = {
       id, example, format, style, comments, direction,
       referenceBytes: { json: Buffer.byteLength(data), document: Buffer.byteLength(reference) },
       tokens: usage[id],
+      offlineTokens: {
+        json: countTokens(data), document: countTokens(reference), prompt: promptTokens,
+      },
     };
     let answer;
     try {
@@ -162,6 +183,8 @@ function score(cases, answerFor, usage = {}) {
       return { ...cell, outcome: "missing" };
     }
     cell.responseBytes = Buffer.byteLength(answer);
+    answer = unwrap(answer);
+    cell.offlineTokens.responseDocument = countTokens(answer);
     let decoded;
     try {
       if (direction === "read" || format === "json") decoded = parseJson(answer);
@@ -171,7 +194,12 @@ function score(cases, answerFor, usage = {}) {
       if (error.code === "ENOENT" || error.stderr) throw error;
       return { ...cell, outcome: "parse_error", detail: error.message };
     }
-    const result = { ...cell, outcome: equalData(decoded, parseJson(data)) ? "correct" : "wrong_data" };
+    const mismatches = [...differences(parseJson(data), decoded)];
+    const result = { ...cell, outcome: mismatches.length ? "wrong_data" : "correct" };
+    if (mismatches.length) {
+      result.mismatchCount = mismatches.length;
+      result.mismatches = mismatches.slice(0, 20);
+    }
     if (direction === "write") {
       result.exactStyleMatch = answer.replace(/\r\n/g, "\n").replace(/\n?$/, "\n") === reference;
     }
@@ -188,7 +216,7 @@ if (command === "prepare") {
     : id => read(join(responses, id + ".txt")), smoke ? {} : readUsage(responses, cases));
   const counts = {};
   for (const { outcome } of results) counts[outcome] = (counts[outcome] ?? 0) + 1;
-  console.log(JSON.stringify({ revision, dirty, smoke, counts, tokenEfficiency: summarizeTokens(results), results }, null, 2));
+  console.log(JSON.stringify({ revision, dirty, smoke, counts, offlineTokenizer: "o200k_base", tokenEfficiency: summarizeTokens(results), results }, null, 2));
   if (smoke && results.some(result => result.outcome !== "correct" || result.exactStyleMatch === false)) {
     process.exitCode = 1;
   }

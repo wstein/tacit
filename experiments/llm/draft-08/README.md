@@ -14,6 +14,7 @@ fresh workspace outside the checkout.
 
 ```sh
 python3 -m pip install -r experiments/llm/draft-08/requirements.txt
+npm --prefix experiments/llm/draft-08 ci
 npm --prefix implementations/typescript ci
 npm --prefix implementations/typescript run build
 node experiments/llm/draft-08/pilot.mjs prepare /tmp/tacit-pilot
@@ -49,7 +50,9 @@ runs with tables off, matching the Playground default. Catalog variants in
 this arm are grouped records.
 
 The scorer distinguishes missing answers, parse errors and incorrect
-data. It ignores JSON object order but retains array order, types, and
+data and reports up to 20 differing JSON Pointer paths. It accepts a
+single outer Markdown fence and retains the raw response for inspection.
+It ignores JSON object order but retains array order, types, and
 number spellings. Writing also reports an exact canonical-layout match.
 This is stricter than style adherence: a different valid layout can still
 follow the requested style. Inspect such answers before drawing style
@@ -77,7 +80,11 @@ comparisons, report the provider and model ID alongside the counts.
 
 Reference document sizes and response sizes are also reported in UTF-8
 bytes. Provider token counts require real usage data, so a smoke run has
-no measured tokens.
+no measured provider tokens. The pinned `o200k_base` tokenizer separately
+counts document, JSON source, full prompt, and response-document tokens
+offline. Use its document-only counts to compare representations without
+primer or schema overhead. Full provider usage includes that overhead.
+Offline counts use a common tokenizer and can differ from provider billing.
 
 ## Optional model runner
 
@@ -97,4 +104,6 @@ node experiments/llm/draft-08/pilot.mjs score /tmp/tacit-pilot /tmp/model-run
 Omit the case IDs to run the full matrix. An interrupted run can resume
 with the same arguments. The runner records its settings, preserves the
 raw answer, and records token usage when returned by the endpoint. Use
-the manual path for APIs that do not support this protocol.
+the manual path for APIs that do not support this protocol. The runner
+retries HTTP 429 and 5xx three times with backoff and honors Retry-After
+up to a minute.
