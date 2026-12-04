@@ -70,3 +70,12 @@ assert.match(response.validation.issues[0].message, /enum/);
 assert.match(response.result, /Nobody/);
 onMessage({ data: { ...common, id: 9, schema: enumSchema, mode: "decode", input: "name A", kind: "complete", cursor: 6 } });
 assert.deepEqual(response, { id: 9, suggestions: [{ label: '"Anna Schmidt"', text: "Anna Schmidt", start: 5, end: 6 }] });
+
+const typo = input.replace(/\bsize(?= {2,}color)/, "sze");
+onMessage({ data: { ...common, id: 11, mode: "decode", schemaSyntax: "tacit", schema, input: typo, validate: true } });
+const typoRanges = response.diagnostics.filter(({ message }) => /forbidden/.test(message));
+assert.ok(typoRanges.length > 0);
+for (const { from, to } of typoRanges) assert.equal(typo.slice(from, to), "sze");
+onMessage({ data: { ...common, id: 12, mode: "decode", input: "\tname Anna" } });
+assert.equal(response.line, 1);
+assert.match(response.error, /tab in indentation/);

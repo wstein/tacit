@@ -1,3 +1,4 @@
+import { TacitError } from "../implementations/typescript/src/syntax.ts";
 import metaLightSchema from "../implementations/typescript/assets/meta_light.schema.json" with { type: "json" };
 import readablePreset from "../examples/readable.format.json" with { type: "json" };
 import { FormatConfig, parseJson } from "../implementations/typescript/src/codec.ts";
@@ -14,6 +15,9 @@ self.addEventListener("message", ({ data: { id, kind, cursor, ...request } }) =>
     }
     self.postMessage({ id, ...runPlayground.inspect(request) });
   } catch (error) {
-    self.postMessage({ id, error: error instanceof Error ? error.message : String(error) });
+    self.postMessage({
+      id, error: error instanceof Error ? error.message : String(error),
+      ...(error instanceof TacitError && error.line !== undefined && { line: error.line }),
+    });
   }
 });

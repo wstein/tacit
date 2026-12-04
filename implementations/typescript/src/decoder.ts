@@ -5,9 +5,12 @@ import {
   scan, schemaRefWord, simpleListSchema, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
 } from "./syntax.js";
 
+export interface SourceRange { from: number; to: number }
+
 export interface DocumentLayout {
   comments: Map<number, Line>;
   anchors: Map<string, Line>;
+  tableColumns: Map<string, Map<string, SourceRange>>;
 }
 
 export class Decoder {
@@ -21,6 +24,7 @@ export class Decoder {
       this.layout = {
         comments: new Map(this.lines.filter(line => line.comment).map(line => [line.number, line])),
         anchors: new Map(),
+        tableColumns: new Map(),
       };
     }
   }
@@ -279,7 +283,9 @@ export class Decoder {
     if (only(item, "object")) {
       const keys = this.tableKeys(rows.shift()!);
       if (new Set(keys).size !== keys.length) throw new TacitError("duplicate table key", first.number);
+      const columns = this.columnRanges(first, keys);
       return rows.map((line, index) => this.at(index, line, () => {
+        if (columns) this.layout!.tableColumns.set(this.path, columns);
         const tokens = this.cells(line);
         if (tokens.length !== keys.length) throw new TacitError(`expected ${keys.length} cells, got ${tokens.length}`, line.number);
         return new Map(keys.map((key, index) => [key, inline(tokens[index], this.resolver.property(item, key), line.number)]));
@@ -304,6 +310,7 @@ export class Decoder {
     if (new Set(keys).size !== keys.length) {
       throw new TacitError("duplicate table key", header.number);
     }
+    const columns = this.columnRanges(header, keys);
     const rows: Json[] = [];
     for (let index = start; index < end;) {
       const line = this.lines[index++];
@@ -315,6 +322,7 @@ export class Decoder {
       }
       const next = this.blockEnd(index, end, indent);
       rows.push(this.at(rows.length, line, () => {
+        if (columns) this.layout!.tableColumns.set(this.path, columns);
         const record: JsonObject = new Map();
         this.assign(record, tokens.map((token, column) => [keys[column], token]), item, line);
         if (next > index) {
@@ -387,6 +395,16 @@ export class Decoder {
     }
     result.push(this.at(result.length, this.lines[group], () => this.object(group, end, indent, item, new Map(), true)));
     return result;
+  }
+
+  private columnRanges(line: Line, keys: string[]) {
+    if (!this.layout) return;
+    let offset = line.indent;
+    return new Map(this.cells(line).map((token, index) => {
+      const start = line.raw.indexOf(token, offset);
+      offset = start + token.length;
+      return [keys[index], { from: line.start + start, to: line.start + offset }];
+    }));
   }
 
   private tableKeys(line: Line): string[] {
