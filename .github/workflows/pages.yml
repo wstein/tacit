@@ -25,6 +25,11 @@ jobs:
           npm ci
           npm run build
           node --test test/formatting-fixtures.test.mjs
+      - name: Verify the shared syntax grammar
+        working-directory: editors/vscode
+        run: |
+          npm ci
+          npm test
       - name: Install Hugo
         env:
           HUGO_VERSION: 0.154.5

@@ -37,6 +37,21 @@ nav a:hover { text-decoration: underline; }
 .example figcaption { color: #c6d9cd; border-bottom: 1px solid #40534a; padding: .75rem 1.2rem; font: .81rem ui-monospace, monospace; }
 pre { margin-block: 1rem; overflow: auto; padding: 1rem; border-radius: .45rem; background: var(--code); }
 pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace; }
+.language-tacit {
+  --tacit-key: #205943;
+  --tacit-comment: #545950;
+  --tacit-string: #684536;
+}
+.example .language-tacit {
+  --tacit-key: #9bd6b6;
+  --tacit-comment: #aec4b6;
+  --tacit-string: #f3cfac;
+}
+.language-tacit .tacit-key { color: var(--tacit-key); font-weight: 600; }
+.language-tacit .tacit-header { color: var(--tacit-key); font-weight: 700; }
+.language-tacit .tacit-marker { color: var(--tacit-key); }
+.language-tacit .tacit-comment { color: var(--tacit-comment); font-style: italic; }
+.language-tacit .tacit-string { color: var(--tacit-string); }
 .example pre { margin: 0; padding: 1.1rem 1.2rem; border-radius: 0; background: transparent; }
 .home-links { display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1px solid var(--line); }
 .home-links a { display: grid; gap: .3rem; padding: 1.2rem; text-decoration: none; }

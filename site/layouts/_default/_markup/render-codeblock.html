@@ -1,0 +1,5 @@
+{{- if eq .Type "tacit" -}}
+<pre tabindex="0"><code class="language-tacit">{{ .Inner }}</code></pre>
+{{- else -}}
+{{- (transform.HighlightCodeBlock .).Wrapped -}}
+{{- end -}}

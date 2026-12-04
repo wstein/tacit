@@ -72,6 +72,8 @@ try {
     cpSync(join(site, path), join(project, path), { recursive: true });
   }
   cpSync(join(root, "examples"), join(project, "static/examples"), { recursive: true });
+  const grammar = JSON.parse(readFileSync(join(root, "editors/vscode/syntaxes/tacit.tmLanguage.json"), "utf8"));
+  writeFileSync(join(project, "static/js/tacit-grammar.mjs"), `export default ${JSON.stringify(grammar)};\n`);
 
   page(project, "fixtures/", "Formatting fixtures",
     "Executable examples from the Prettier test suite, grouped by the rule they exercise. See the [fixture guide](../fixture-guide/) for the format and test commands.");
