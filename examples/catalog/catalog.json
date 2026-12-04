@@ -1,0 +1,29 @@
+{
+  "shop": "Nordlicht Outdoor",
+  "currency": "EUR",
+  "updated": "2026-12-01",
+  "products": [
+    {
+      "sku": "JK-101",
+      "name": "Fjord Rain Jacket",
+      "price": 149.9,
+      "discount": 0.1,
+      "tags": ["waterproof", "lightweight", "unisex"],
+      "description": "Breathable three-layer jacket.\nTaped seams and an adjustable hood.\n\nCare: Wash at 30 °C. Do not bleach.",
+      "names": {"de": "Regenjacke Fjord", "en": "Fjord Rain Jacket", "pt-br": "Jaqueta Fjord"},
+      "variants": [
+        {"size": "S", "color": "petrol", "stock": 12},
+        {"size": "M", "color": "petrol", "stock": 0},
+        {"size": "L", "color": "mustard yellow", "stock": 7}
+      ]
+    },
+    {
+      "sku": "BT-220",
+      "name": "0.75 L Water Bottle",
+      "price": 24,
+      "discount": null,
+      "tags": [],
+      "variants": []
+    }
+  ]
+}
