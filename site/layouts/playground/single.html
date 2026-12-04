@@ -56,9 +56,17 @@
 
   <details class="playground-schema">
     <summary>JSON Schema</summary>
-    <p id="playground-schema-help">The playground uses this schema and runs locally in your browser. It never fetches a schema named in the input.</p>
+    <p id="playground-schema-help">The playground uses this schema and runs locally in your browser. Tacit schemas use the bundled lite meta-schema. Schema headers do not trigger downloads.</p>
+    <div class="playground-field">
+      <label for="playground-schema-syntax">Schema syntax</label>
+      <select id="playground-schema-syntax">
+        <option value="tacit">Tacit</option>
+        <option value="json">JSON</option>
+      </select>
+    </div>
     <label for="playground-schema">Edit JSON Schema</label>
-    <textarea id="playground-schema" aria-describedby="playground-schema-help" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.schema.json" }}</textarea>
+    <textarea id="playground-schema" aria-describedby="playground-schema-help" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.schema.tacit" }}</textarea>
+    <template id="playground-initial-json"><textarea>{{ readFile "static/examples/person.schema.json" }}</textarea></template>
   </details>
   <noscript><p>Enable JavaScript to run the playground.</p></noscript>
 </section>

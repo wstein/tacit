@@ -28,3 +28,12 @@ onMessage({ data: {
   input: '# keep this comment\nname: Anna Schmidt\n',
 } });
 assert.deepEqual(response, { id: 3, result: "# keep this comment\nname Anna Schmidt\n" });
+
+assert.match(page, /id="playground-schema-syntax"/);
+const schema = await readFile(new URL("../examples/catalog/catalog.schema.tacit", import.meta.url), "utf8");
+const input = await readFile(new URL("../examples/catalog/catalog.tacit", import.meta.url), "utf8");
+const expected = await readFile(new URL("../examples/catalog/catalog.json", import.meta.url), "utf8");
+onMessage({ data: { ...common, id: 4, mode: "decode", schemaSyntax: "tacit", schema, input } });
+assert.equal(response.id, 4);
+assert.equal(response.error, undefined);
+assert.deepEqual(JSON.parse(response.result), JSON.parse(expected));

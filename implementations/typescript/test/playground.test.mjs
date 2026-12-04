@@ -3,11 +3,13 @@ import test from "node:test";
 import { runPlayground } from "../dist/playground.js";
 import { readFileSync } from "node:fs";
 import { FormatConfig, parseJson } from "../dist/codec.js";
+import { metaLight } from "../dist/schema-files.js";
 
 const readable = new FormatConfig(parseJson(readFileSync(
   new URL("../../../examples/readable.format.json", import.meta.url), "utf8",
 )));
-const run = request => runPlayground(request, readable);
+const lite = metaLight();
+const run = request => runPlayground(request, readable, lite);
 
 const schema = '{"type":"object","properties":{"name":{"type":"string"},"score":{"type":"number"}}}';
 const defaults = { schema, preset: "compact", tables: false };
@@ -36,4 +38,19 @@ test("the playground reports schema and document errors", () => {
 test("the readable preset keeps root fields unpacked", () => {
   const output = run({ ...defaults, preset: "readable", mode: "encode", input: json });
   assert.equal(output, "name Anna Schmidt\nscore 9007199254740993\n");
+});
+
+test("Tacit schema shorthand drives every playground operation", () => {
+  const request = {
+    ...defaults, schemaSyntax: "tacit", schema: "type object\nproperties\n  score: number\n",
+  };
+  const doc = "score 9007199254740993\n";
+  const encoded = run({ ...request, mode: "encode", input: '{"score":9007199254740993}' });
+  assert.equal(encoded, doc);
+  assert.equal(run({ ...request, mode: "format", input: "# keep\n" + doc }), "# keep\n" + doc);
+  assert.equal(run({ ...request, mode: "decode", input: doc }), '{\n  "score": 9007199254740993\n}\n');
+  assert.throws(() => run({ ...request, mode: "decode", input: "score nope\n" }), /line 1/);
+  assert.throws(() => run({
+    ...request, mode: "decode", schema: "properties\n  score: strng minimum=1\n", input: doc,
+  }), /Schema:.*line 2/i);
 });
