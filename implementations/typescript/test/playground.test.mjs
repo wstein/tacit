@@ -61,3 +61,16 @@ test("schema changes invalidate the playground schema cache", () => {
   assert.match(run({ ...request, input: "score 2\n" }), /"score": 2/);
   assert.match(run({ ...request, schema: request.schema.replace("number", "string"), input: "score 2\n" }), /"score": "2"/);
 });
+
+test("schema comments are added without losing or duplicating existing comments", () => {
+  const request = {
+    ...defaults, mode: "format", preset: "readable", comments: true,
+    schema: '{"type":"object","title":"Person","properties":{"name":{"type":"string","description":"Full name"}}}',
+    input: "$schema person.schema.tacit\n# local note\nname Anna\n",
+  };
+  const formatted = run(request);
+  assert.match(formatted, /^\$schema person.schema.tacit\n# Person\n/);
+  assert.match(formatted, /# Full name\n# local note\nname Anna\n$/);
+  assert.equal(run({ ...request, input: formatted }), formatted);
+  assert.equal(run({ ...request, mode: "encode", input: '{"name":"Anna"}' }), "# Person\n# Full name\nname Anna\n");
+});
