@@ -193,9 +193,17 @@ Scores reflect suitability for the current format-development stage.
 | Split out mature ports and pin the central corpus version in each port | 4/5 once maintainer teams diverge | Independent ownership and permissions then justify cross-repo coordination. |
 | Create a separate repository for every port now | 2/5 | The draft and test corpus are still evolving, so everyday changes would require coordinated PRs. |
 
-The specification governs the format. The references give runnable examples,
-and the shared corpus records agreed results across languages. When the draft
-and a reference differ, document the discrepancy and add a focused case once the
-rule is settled. TypeScript preserves numeric tokens and uses ECMAScript regular
-expressions. Ruby's native number representation and regular expressions can
-produce different results on edge cases.
+### Conformance and the 1.0 reference
+
+The specification defines the format, and the shared corpus is its executable
+reference. Run the same schema, Tacit text, and expected JSON cases against
+every implementation. When a rule changes, update the specification and add or
+update a focused case in the same change. The Conformance workflow runs the
+corpus against TypeScript and Ruby on pull requests and pushes to main.
+
+For 1.0, add a ReScript reference implementation that runs on Node.js and passes
+the shared corpus. Use variants and exhaustive pattern matching to make the
+format rules explicit. Represent JSON null separately from an absent value,
+preserve object key order, and keep numeric kind and precision across the Node
+boundary. TypeScript remains a supported implementation, including its Prettier
+integration. The corpus stays shared across languages.

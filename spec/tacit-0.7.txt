@@ -17,7 +17,7 @@ Symbol      Meaning               When used
 
 There are also two words: null, where the schema allows it, and the $schema header. One or more ASCII spaces separate a key from its value, optionally preceded by a colon. Two or more spaces separate cells on table and row lines.
 
-Status: Draft 0.7, derived from the Ruby spike (implementations/ruby/lib/tacit.rb). This specification takes precedence if the two differ.
+Status: Draft 0.7. This specification defines the format. The language-neutral conformance corpus is its executable reference and records the expected results across implementations.
 
 Goal: For every schema S and every JSON value v that the encoder accepts under S, decode(encode(v, S), S) = v. Equality means identical types, values and key order.
 
