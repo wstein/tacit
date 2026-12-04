@@ -17,9 +17,15 @@ Symbol      Meaning               When used
 
 There are also two words: null, where the schema allows it, and the $schema header. One or more ASCII spaces separate a key from its value, optionally preceded by a colon. Two or more spaces separate cells on table and row lines.
 
-Status: Draft 0.7. This specification defines the format. The language-neutral conformance corpus is its executable reference and records the expected results across implementations.
+Status: Draft 0.8. This specification defines the format. The language-neutral conformance corpus is its executable reference and records the expected results across implementations.
 
 Goal: For every schema S and every JSON value v that the encoder accepts under S, decode(encode(v, S), S) = v. Equality means identical types, values and key order.
+
+Changes in Draft 0.8
+• Positional objects accept a prefix of declared fields followed by named assignments.
+• Subschema shorthand supports references and named schema keywords.
+• In a bare inline map, quote values containing =. Positional strings containing = also require quotes.
+• The keyColon maps setting adds colons to keys supplied by a map schema.
 
 Terminology
 • The decoder reads Tacit as JSON. The encoder writes JSON as Tacit.

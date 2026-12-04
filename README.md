@@ -14,7 +14,7 @@ address city=Berlin zip=10115
   geo lat=52.53 lon=13.38
 ```
 
-- [Format specification, draft 0.7](spec/tacit-0.7.txt)
+- [Format specification, draft 0.8](spec/tacit-0.8.txt)
 - [Formatting specification](docs/formatting.md) and [Markdown fixtures](docs/fixtures.md)
 - [Shared conformance cases](conformance/README.md)
 - [TypeScript reference](implementations/typescript/README.md)
@@ -198,8 +198,9 @@ Scores reflect suitability for the current format-development stage.
 The specification defines the format, and the shared corpus is its executable
 reference. Run the same schema, Tacit text, and expected JSON cases against
 every implementation. When a rule changes, update the specification and add or
-update a focused case in the same change. The Conformance workflow runs the
-corpus against TypeScript and Ruby on pull requests and pushes to main.
+update a focused case in the same change. The Reference tests workflow runs the
+full TypeScript and Ruby suites, including the shared corpus, on pull requests
+and pushes to main.
 
 For 1.0, add a ReScript reference implementation that runs on Node.js and passes
 the shared corpus. Use variants and exhaustive pattern matching to make the

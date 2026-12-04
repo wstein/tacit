@@ -1,6 +1,6 @@
 # TypeScript reference
 
-Standalone Tacit 0.7 codec and CLI for Node.js 24+.
+Standalone Tacit 0.8 codec and CLI for Node.js 24+.
 
 ```sh
 npm ci

@@ -13,7 +13,7 @@ const routes = new Map([
   ["docs/formatting.md", "formatting"],
   ["docs/format-config.md", "format-config"],
   ["docs/fixtures.md", "fixture-guide"],
-  ["spec/tacit-0.7.txt", "specification"],
+  ["spec/tacit-0.8.txt", "specification"],
   ["implementations/typescript/README.md", "typescript"],
   ["implementations/ruby/README.md", "ruby"],
   ["conformance/README.md", "conformance"],

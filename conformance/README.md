@@ -1,8 +1,11 @@
 # Tacit conformance cases
 
-The [specification](../spec/tacit-0.7.txt) defines the format. This language-neutral corpus is the executable reference
-for its rules. If a case disagrees with the specification, resolve the
-discrepancy in the specification and fixtures. Each case in
+The [specification](../spec/tacit-0.8.txt) defines the format. This
+language-neutral corpus is the executable reference for its rules. If a
+fixture disagrees with the specification, follow the specification until the
+discrepancy is resolved.
+
+Each case in
 `cases/core.json` supplies a schema and optional codec options. Successful cases
 have a JSON `value` and an exact encoder result in `text`, including its final LF.
 The decoder consumes `input` when present, otherwise `text`. Error cases supply
@@ -15,10 +18,17 @@ can hide. When adding numbers whose spelling differs across languages, compare
 numeric value and numeric kind explicitly or use a fixture supported by both
 runners' serialization conventions.
 
+TypeScript retains JSON numeric tokens, while Ruby's native number types can
+round decimals or serialize them differently. For schema keywords such as
+`patternProperties`, TypeScript uses ECMAScript regular expressions and Ruby
+uses its native regex engine. Their semantics can differ for constructs such
+as anchors. Prefer patterns with shared semantics in common fixtures and flag
+engine-sensitive cases when porting to another language.
+
 For a rule change, update the specification and the relevant shared cases in
 the same pull request. Include an error case when a rule rejects input.
-The GitHub Conformance workflow runs both suites on pull requests and pushes
-to main. ReScript will use this same corpus for the 1.0 reference.
+The GitHub Reference tests workflow runs the full Ruby and TypeScript suites
+on pull requests and pushes to main. ReScript will use this same corpus for the 1.0 reference.
 
 Run the shared cases locally.
 
@@ -28,4 +38,15 @@ cd implementations/typescript
 npm ci
 npm run build
 node --test test/conformance.test.mjs
+```
+
+To run the full TypeScript suite, use `npm test` from
+`implementations/typescript`. From the repository root, run the remaining Ruby
+tests with the same Minitest version as CI.
+
+```sh
+gem install minitest --version 5.25.4 --no-document
+ruby implementations/ruby/test/test_tacit.rb
+ruby implementations/ruby/test/test_formatter.rb
+ruby implementations/ruby/test/test_format_config.rb
 ```
