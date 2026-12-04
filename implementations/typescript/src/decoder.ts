@@ -99,9 +99,15 @@ export class Decoder {
             if (!Array.isArray(values)) throw new TacitError("expected enum array", line.number);
             map = new Map([["enum", values]]);
           } else {
-            const type = schemaTypeName(token) ? token
-              : this.schemaTypeList(prefix === "type" ? token.slice(5).trimStart() : token, line);
-            if (type !== undefined) map = new Map([["type", this.at("type", line, () => type)]]);
+            const split = positionalSplit(prefix === "type" ? token.slice(5).trimStart() : token, line.number);
+            const text = split?.[0].join(" ");
+            const type = text === undefined ? undefined : schemaTypeName(text) ? text : this.schemaTypeList(text, line);
+            if (type !== undefined) {
+              map = new Map([["type", this.at("type", line, () => type)]]);
+              this.assign(map, split![1], s, line);
+            } else if (split && split[1].length && split[0].length === 1 && !split[0][0].startsWith('"')) {
+              throw new TacitError(`${JSON.stringify(split[0][0])} is not a JSON Schema type`, line.number);
+            }
           }
         }
         if (!map && !pairs && !jsonContainer(token) && !(token.startsWith('"') && validJson(token))) {

@@ -1049,12 +1049,19 @@ module Tacit
             raise Error, "line #{l.no}: expected enum array" unless values.is_a?(Array)
             map = { "enum" => values }
           elsif !pairs && s["x-tacit-schema-syntax"] == "subschema"
-            type = if ALL_TYPES.include?(tok)
-                     tok
-                   else
-                     schema_type_list(tok.delete_prefix("type ").lstrip, l)
+            words, named = positional_split(tok.delete_prefix("type ").lstrip, l)
+            text = words&.join(" ")
+            type = if text && ALL_TYPES.include?(text)
+                     text
+                   elsif text
+                     schema_type_list(text, l)
                    end
-            map = { "type" => type } if type
+            if type
+              map = { "type" => type }
+              add_assignments(map, named, s, l)
+            elsif named && !named.empty? && words.length == 1 && !words.first.start_with?('"')
+              raise Error, "line #{l.no}: #{words.first.inspect} is not a JSON Schema type"
+            end
           end
           if !map && !pairs && !tok.start_with?("[", "{") && !QUOTED_JSON_STRING.match?(tok)
             fields = positional_fields(s)

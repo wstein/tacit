@@ -769,5 +769,31 @@
     "schema": {"type":"object","properties":{"meta":{"type":"object","additionalProperties":{"type":"string"}}}},
     "input": "meta source a=b\n",
     "errorLine": 1
+  },
+  {
+    "name": "schema type shorthand can be followed by named keywords",
+    "schema": {"$defs":{"s":{"type":["object","boolean"],"x-tacit-schema-syntax":"subschema","properties":{"type":{"type":["string","array"],"x-tacit-schema-syntax":"type","items":{"type":"string"}},"format":{"type":"string"},"minLength":{"type":"number"},"properties":{"type":"object","additionalProperties":{"$ref":"#/$defs/s"}}}}},"$ref":"#/$defs/s"},
+    "value": {"properties":{"updated":{"type":"string","format":"date","minLength":10}}},
+    "text": "properties\n  updated\n    type string\n    format date\n    minLength 10\n",
+    "input": "properties\n  updated: string format=date minLength=10\n"
+  },
+  {
+    "name": "schema type lists can be followed by named keywords",
+    "schema": {"$defs":{"s":{"type":["object","boolean"],"x-tacit-schema-syntax":"subschema","properties":{"type":{"type":["string","array"],"x-tacit-schema-syntax":"type","items":{"type":"string"}},"format":{"type":"string"},"minLength":{"type":"number"},"properties":{"type":"object","additionalProperties":{"$ref":"#/$defs/s"}}}}},"$ref":"#/$defs/s"},
+    "value": {"properties":{"nick":{"type":["string","null"],"minLength":1}}},
+    "text": "properties\n  nick\n    type\n      string\n      null\n    minLength 1\n",
+    "input": "properties\n  nick string \"null\" minLength=1\n"
+  },
+  {
+    "name": "a schema keyword cannot repeat the shorthand type",
+    "schema": {"$defs":{"s":{"type":["object","boolean"],"x-tacit-schema-syntax":"subschema","properties":{"type":{"type":["string","array"],"x-tacit-schema-syntax":"type","items":{"type":"string"}},"format":{"type":"string"},"minLength":{"type":"number"},"properties":{"type":"object","additionalProperties":{"$ref":"#/$defs/s"}}}}},"$ref":"#/$defs/s"},
+    "input": "properties\n  updated: string type=number\n",
+    "errorLine": 2
+  },
+  {
+    "name": "an unknown type word before named keywords is an error",
+    "schema": {"$defs":{"s":{"type":["object","boolean"],"x-tacit-schema-syntax":"subschema","properties":{"type":{"type":["string","array"],"x-tacit-schema-syntax":"type","items":{"type":"string"}},"format":{"type":"string"},"minLength":{"type":"number"},"properties":{"type":"object","additionalProperties":{"$ref":"#/$defs/s"}}}}},"$ref":"#/$defs/s"},
+    "input": "properties\n  updated: strng format=date\n",
+    "errorLine": 2
   }
 ]
