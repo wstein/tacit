@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { parseJson, type Json, type JsonObject } from "./json.js";
+import { JsonNumber, parseJson, type Json, type JsonObject } from "./json.js";
 import { TacitError } from "./syntax.js";
 
 export type FormatLayout = "auto" | "inline" | "block" | "groups" | "table" | "nested-table" | "markers" | "rows";
@@ -28,6 +28,8 @@ export class FormatConfig {
   readonly profile: "default" | "compact";
   readonly assignmentSeparator: "auto" | "equals";
   readonly keyColon: "omit" | "prefer" | "maps";
+  readonly packing: "all" | "records";
+  readonly lineWidth?: number;
   readonly emptyCollections: "explicit" | "implicit-when-safe";
   private readonly paths = new Map<string[], FormatLayout>();
 
@@ -51,10 +53,17 @@ export class FormatConfig {
     this.config = config;
     this.profile = choice(config, "profile", ["default", "compact"], "default");
     const defaults = config.has("defaults")
-      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections"])
+      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections", "packing", "lineWidth"])
       : new Map<string, Json>();
     this.assignmentSeparator = choice(defaults, "assignmentSeparator", ["auto", "equals"], "auto");
     this.keyColon = choice(defaults, "keyColon", ["omit", "prefer", "maps"], "omit");
+    this.packing = choice(defaults, "packing", ["all", "records"], "all");
+    if (defaults.has("lineWidth")) {
+      const value = defaults.get("lineWidth");
+      const width = value instanceof JsonNumber && /^[1-9]\d*$/.test(value.source) ? Number(value.source) : NaN;
+      if (!Number.isSafeInteger(width) || width < 1) throw new TacitError("format config: lineWidth must be a positive integer");
+      this.lineWidth = width;
+    }
     this.emptyCollections = choice(defaults, "emptyCollections", ["explicit", "implicit-when-safe"], "explicit");
     if (!config.has("paths")) return;
     for (const [pointer, layout] of object(config.get("paths"), "paths")) {

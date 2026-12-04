@@ -1,6 +1,6 @@
+import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { decode, format, parseJson, stringifyJson } from "../dist/index.js";
 
@@ -16,7 +16,7 @@ test("formats indentation and retains schema references, order and data", () => 
 
 test("CLI derives the meta-schema and applies both inline options", () => {
   const path = "../../examples/inline.schema.tacit";
-  const expected = readFileSync(path, "utf8");
+  const expected = '$schema https://json-schema.org/draft/2020-12/schema\ntype object\nrequired id name\nproperties\n  id type integer minimum 1\n  name type string maxLength 80\n';
   const result = spawnSync(process.execPath, ["dist/cli.js", "format", path, "--inline-lists", "--inline-maps"], {
     encoding: "utf8", input: "",
   });
@@ -31,4 +31,12 @@ test("CLI reads stdin and reports syntax errors without emitting output", () => 
   assert.equal(result.status, 1);
   assert.match(result.stderr, /line 2: duplicate key/);
   assert.equal(result.stdout, "");
+});
+
+test("the compact schema preset reproduces the inline schema example", () => {
+  const path = "../../examples/inline.schema.tacit";
+  const result = spawnSync(process.execPath, ["dist/cli.js", "format", path,
+    "--format-config", "../../examples/schema.format.json"], { encoding: "utf8", input: "" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, readFileSync(path, "utf8"));
 });

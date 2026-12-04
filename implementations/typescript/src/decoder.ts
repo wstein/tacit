@@ -2,7 +2,7 @@ import { type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
   assignmentPairs, bareMapKey, positionalSplit, canWrapList, compact, empty, headerLine, inline, jsonContainer, literal, mapValueToken, marker, readHeader,
-  scan, simpleListSchema, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
+  scan, schemaRefWord, simpleListSchema, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
 } from "./syntax.js";
 
 export interface DocumentLayout {
@@ -72,6 +72,25 @@ export class Decoder {
     if (values.every(schemaTypeName)) return values;
   }
 
+  private subschemaHead(token: string, schema: Effective, line: Line): JsonObject | undefined {
+    const split = positionalSplit(token, line.number);
+    if (!split) return;
+    const [words, assignments] = split;
+    const text = words.join(" ");
+    const type = schemaTypeName(text) ? text : this.schemaTypeList(text, line);
+    const ref = words.length === 1 && schemaRefWord(words[0]) ? words[0] : undefined;
+    const key = type === undefined ? "$ref" : "type";
+    const value = type ?? ref;
+    if (value !== undefined) {
+      const result: JsonObject = new Map([[key, this.at(key, line, () => value)]]);
+      this.assign(result, assignments, schema, line);
+      return result;
+    }
+    if (assignments.length && words.length === 1 && !words[0].startsWith('"')) {
+      throw new TacitError(`${JSON.stringify(words[0])} is not a JSON Schema type`, line.number);
+    }
+  }
+
   private member(token: string | undefined, start: number, end: number, s: Effective, line: Line, keyed = false): Json {
     if (token !== undefined) {
       if (keyed && s.schemaSyntax === "enum" && !jsonContainer(token)) {
@@ -99,18 +118,7 @@ export class Decoder {
             if (!Array.isArray(values)) throw new TacitError("expected enum array", line.number);
             map = new Map([["enum", values]]);
           } else {
-            const split = positionalSplit(prefix === "type" ? token.slice(5).trimStart() : token, line.number);
-            const text = split?.[0].join(" ");
-            const type = text === undefined ? undefined : schemaTypeName(text) ? text : this.schemaTypeList(text, line);
-            if (type === undefined && split?.[0].length === 1 && schemaRefWord(split[0][0])) {
-              map = new Map([["$ref", split[0][0]]]);
-              this.assign(map, split[1], s, line);
-            } else if (type !== undefined) {
-              map = new Map([["type", this.at("type", line, () => type)]]);
-              this.assign(map, split![1], s, line);
-            } else if (split && split[1].length && split[0].length === 1 && !split[0][0].startsWith('"')) {
-              throw new TacitError(`${JSON.stringify(split[0][0])} is not a JSON Schema type`, line.number);
-            }
+            map = this.subschemaHead(prefix === "type" ? token.slice(5).trimStart() : token, s, line);
           }
         }
         if (!map && !pairs && !jsonContainer(token) && !(token.startsWith('"') && validJson(token))) {
@@ -331,6 +339,20 @@ export class Decoder {
       const next = this.blockEnd(index + 1, end, indent);
       const token = line.text === "-" ? undefined : line.text.slice(2);
       result.push(this.at(result.length, line, () => {
+        if (token && item.schemaSyntax === "subschema" && !literal(token, item)) {
+          const prefix = token.split(" ", 1)[0];
+          if (simpleListWord(prefix) && !prefix.endsWith(":") && !assignmentPairs(token, 1) &&
+              (schemaTypeName(prefix) || schemaRefWord(prefix))) {
+            const shorthand = this.subschemaHead(token, item, line);
+            if (!shorthand) throw new TacitError("invalid marked subschema shorthand", line.number);
+            let child = index + 1;
+            while (child < next && !this.lines[child].text) child++;
+            return child < next ? this.object(child, next, this.lines[child].indent, item, shorthand) : shorthand;
+          }
+          if (simpleListWord(token) && !assignmentPairs(token, 1) && !item.properties?.has(bareMapKey(token))) {
+            throw new TacitError(`${JSON.stringify(token)} is not a JSON Schema type, keyword or reference`, line.number);
+          }
+        }
         if (token !== undefined && compact(item) && !literal(token, item) && !jsonContainer(token) &&
             !(token.startsWith('"') && next === index + 1 && validJson(token))) {
           this.lines[index] = { ...line, indent: indent + 2, text: token, raw: " ".repeat(indent + 2) + token };
@@ -388,9 +410,6 @@ export class Decoder {
     return result;
   }
 }
-
-/** Type names never contain "#", "/" or ":", so such a word is a reference. */
-const schemaRefWord = (word: string) => !/^["[{]/.test(word) && /[#/:]/.test(word);
 
 /** In an assignment value, a subschema can be a bare type name or a reference. */
 function schemaShorthand(token: string, schema: Effective): JsonObject | undefined {

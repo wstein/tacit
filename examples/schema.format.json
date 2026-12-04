@@ -1,0 +1,6 @@
+{
+  "profile": "compact",
+  "defaults": {
+    "keyColon": "maps"
+  }
+}

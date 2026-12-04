@@ -61,7 +61,7 @@ test("supports a headerless schema document and both compact options", async () 
   const output = await prettify(expanded, {
     filepath: "sample.schema.tacit", tacitInlineLists: true, tacitInlineMaps: true,
   });
-  assert.equal(output, sample);
+  assert.equal(output, "type object\nrequired id name\nproperties\n  id type integer minimum 1\n  name type string maxLength 80\n");
 });
 
 test("requires a schema for an ordinary headerless document", async () => {
@@ -89,4 +89,12 @@ test("wraps flat numeric lists and keeps comments attached to their next item", 
   const options = { filepath: "../fixtures/sample.tacit", tacitListWidth: 5 };
   assert.equal(await prettify(input, options), expected);
   assert.equal(await prettify(expected, options), expected);
+});
+
+test("the schema preset preserves the inline schema example in Prettier", async () => {
+  const filepath = "../../examples/inline.schema.tacit";
+  const sample = readFileSync(filepath, "utf8");
+  assert.equal(await prettify(sample, {
+    filepath, tacitFormatConfig: "../../examples/schema.format.json",
+  }), sample);
 });

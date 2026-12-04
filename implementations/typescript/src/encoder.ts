@@ -3,7 +3,7 @@ import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
-import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, compact, jsonContainer, literal, marker, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, compact, jsonContainer, literal, marker, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -155,12 +155,10 @@ export class Encoder {
   private object(data: JsonObject, schema: Effective, indent: number, annotate: boolean, pack = false, skip = 0): string[] {
     const output: string[] = [];
     let pending: { assignment: string; ordinary: string }[] = [];
-    let pendingWidth = indent;
     const flush = () => {
       if (pending.length === 1) output.push(pending[0].ordinary);
       if (pending.length > 1) output.push(pad(indent) + pending.map(pair => pair.assignment).join(" "));
       pending = [];
-      pendingWidth = indent;
     };
     for (const [index, [key, child]] of [...data].slice(skip).entries()) {
       const property = this.resolver.property(schema, key);
@@ -180,9 +178,12 @@ export class Encoder {
             ? undefined : schemaTypeWords(type);
           const suffix = schemaTypeName(type) ? type : words;
           if (suffix && this.fits(head + " " + suffix)) {
+            const prefix = head + " " + suffix;
+            const named = keyColon === "maps" ? this.schemaAssignments(child, property, annotate) : undefined;
             flush();
-            output.push(...this.notes(property, indent, annotate), head + " " + suffix,
-              ...this.object(child, property, indent + 2, annotate, false, 1));
+            output.push(...this.notes(property, indent, annotate));
+            if (named && this.fits(prefix + " " + named)) output.push(prefix + " " + named);
+            else output.push(prefix, ...this.object(child, property, indent + 2, annotate, false, 1));
             continue;
           }
         }
@@ -228,18 +229,15 @@ export class Encoder {
       const lines = "inline" in form ? [head + " " + form.inline]
         : child instanceof Map && this.layout(child) !== "block" ? this.objectMemberLines(head, form.block, indent) : [head, ...form.block];
       const notes = this.notes(property, indent, annotate);
-      const canPack = this.layout(data) !== "block" && (this.compactProfile || (pack && this.options.inlineMaps)) && "inline" in form &&
+      const canPack = this.layout(data) !== "block" && (this.formatConfig?.packing !== "records" || pack) &&
+        (this.compactProfile || (pack && this.options.inlineMaps)) && "inline" in form &&
         !notes.length && bareAssignmentKey(key) && !(indent === 0 && key === "$schema");
       const assignment = canPack ? this.mapToken(child, property)
         : undefined;
       if (assignment !== undefined && !this.constraints.commentBoundaries?.get(data)?.has(key)) {
         const pair = key + "=" + assignment;
-        const width = this.constraints.printWidth;
-        if (width !== undefined) {
-          const pairWidth = displayWidth(pair);
-          if (pending.length && pendingWidth + 1 + pairWidth > width) flush();
-          pendingWidth += pairWidth + (pending.length ? 1 : 0);
-        }
+        if (pending.length && (this.constraints.printWidth !== undefined || this.formatConfig?.lineWidth !== undefined) &&
+            !this.fits(pad(indent) + [...pending.map(item => item.assignment), pair].join(" "))) flush();
         pending.push({ assignment: pair, ordinary: lines[0] });
       } else {
         flush();
@@ -248,6 +246,19 @@ export class Encoder {
     }
     flush();
     return output;
+  }
+
+  private schemaAssignments(data: JsonObject, schema: Effective, annotate: boolean): string | undefined {
+    if (this.constraints.commentBoundaries?.has(data)) return;
+    const assignments: string[] = [];
+    for (const [key, value] of [...data].slice(1)) {
+      const property = this.resolver.property(schema, key);
+      if (!bareAssignmentKey(key) || this.notes(property, 0, annotate).length) return;
+      const token = this.mapToken(value, property);
+      if (token === undefined) return;
+      assignments.push(key + "=" + token);
+    }
+    return assignments.join(" ");
   }
 
   private positionalLines(
@@ -282,7 +293,9 @@ export class Encoder {
 
   private fits(line: string): boolean {
     const width = this.constraints.printWidth;
-    return width === undefined || displayWidth(line) <= width;
+    const codePoints = this.formatConfig?.lineWidth;
+    return (width === undefined || displayWidth(line) <= width) &&
+      (codePoints === undefined || [...line].length <= codePoints);
   }
 
   private simpleList(value: Json, schema: Effective, head: string): string | undefined {
@@ -297,6 +310,7 @@ export class Encoder {
     });
     const text = words.join(" ");
     if (this.options.listWidth !== undefined && displayWidth(head + " " + text) > this.options.listWidth) return;
+    if (this.formatConfig?.lineWidth !== undefined && !this.fits(head + " " + text)) return;
     if ((words.length > 1 || !text.startsWith('"')) && !literal(text, schema)) return text;
   }
 
@@ -305,6 +319,7 @@ export class Encoder {
     const layout = this.layout(value);
     if (layout === "block" || !(layout === "inline" || this.options.inlineMaps || this.compactProfile)) return;
     if (this.constraints.commentBoundaries?.has(value)) return;
+    if (this.formatConfig?.packing === "records" && layout !== "inline" && !this.options.inlineMaps) return;
     const separator = this.formatConfig?.assignmentSeparator;
     const positionalOverlap = this.resolver.positional(schema) && !schema.properties?.has(value.keys().next().value!);
     const explicit = separator === "equals" || (separator === undefined && this.compactProfile) ||
@@ -360,7 +375,8 @@ export class Encoder {
       } else if (only(item, "array")) {
         const cell = this.resolver.item(item);
         if (!container(cell) && data.every((value): value is Json[] => Array.isArray(value) && value.length > 0 && value.every(scalar))) {
-          return this.rows(data.map(row => row.map(value => this.token(value, cell, true))), indent);
+          const rows = this.rows(data.map(row => row.map(value => this.token(value, cell, true))), indent);
+          if (this.formatConfig?.lineWidth === undefined || rows.every(line => this.fits(line))) return rows;
         }
       } else if (!only(item, "object") && data.every(scalar)) {
         const words = data.map(value => this.token(value, item, false, true));
@@ -376,6 +392,15 @@ export class Encoder {
 
   private markedItems(data: Json[], item: Effective, indent: number, annotate: boolean): string[] {
     return data.flatMap((value, index) => {
+      if (this.compactProfile && item.schemaSyntax === "subschema" && value instanceof Map && value.size === 1 &&
+          this.layout(value) !== "block" && !this.constraints.commentBoundaries?.has(value) &&
+          !this.notes(this.resolver.property(item, "$ref"), indent + 2, annotate && index === 0).length) {
+        const ref = value.get("$ref");
+        if (typeof ref === "string" && simpleListWord(ref) && schemaRefWord(ref) && !ref.endsWith(":") && !assignmentPairs(ref, 1)) {
+          const line = pad(indent) + "- " + ref;
+          if (this.fits(line)) return [line];
+        }
+      }
       const form = this.value(value, item, indent + 2, annotate && index === 0, true);
       if ("inline" in form) return [pad(indent) + "- " + form.inline];
       if (value instanceof Map && value.size && compact(item)) {

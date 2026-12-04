@@ -27,4 +27,17 @@ class TestFormatter < Minitest::Test
 
     assert_equal input, Tacit.format(input, schema, tables: true)
   end
+
+  def test_intro_and_compact_schema_examples
+    directory = File.expand_path("../../../examples", __dir__)
+    intro = Tacit.load_file(File.join(directory, "person.intro.tacit"))
+    assert_equal({
+      "name" => "Anna Schmidt", "age" => 34, "tags" => ["admin", "dev", "on call"],
+      "address" => { "zip" => "10115", "city" => "Berlin" }
+    }, intro)
+
+    inline = File.read(File.join(directory, "inline.schema.tacit"))
+    settings = Tacit::FormatConfig.new(JSON.parse(File.read(File.join(directory, "schema.format.json"))))
+    assert_equal inline, Tacit.format(inline, Tacit.meta_light, format_config: settings)
+  end
 end

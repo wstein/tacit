@@ -466,6 +466,11 @@ module Tacit
       !allows?(item, "string") && !container?(item)
     end
 
+    # Type names never contain "#", "/" or ":", so such a word is a reference.
+    def schema_ref_word?(word)
+      !word.start_with?('"', "[", "{") && word.match?(%r{[#/:]})
+    end
+
     def simple_list_word?(text)
       !text.empty? && !text.start_with?('"', "[", "{") && !text.match?(/[ \x00-\x1f\x7f]/)
     end
@@ -557,6 +562,7 @@ module Tacit
         raise Error, "list width must be a positive integer"
       end
       @list_width = list_width
+      @line_width = @format_config&.line_width
       @comments = comments
       @schema_ref = schema_ref
       @ann = true # false inside the 2nd+ item of an array: annotate the first one only
@@ -669,6 +675,10 @@ module Tacit
       value.map { |type| type == "null" ? JSON.generate(type) : type }.join(" ")
     end
 
+    def fits?(line)
+      !@line_width || line.length <= @line_width
+    end
+
     def object_lines(obj, s, ind, pack: false, skip: 0)
       output = []
       pending = []
@@ -702,27 +712,34 @@ module Tacit
               type = v["type"]
               words = schema_type_words(type) unless @layouts&.[](type) == "block"
               suffix = ALL_TYPES.include?(type) ? type : words
-              if suffix
+              if suffix && fits?("#{head} #{suffix}")
                 flush.call
-                output.concat(note) << "#{head} #{suffix}"
-                output.concat(object_lines(v, ps, ind + INDENT, skip: 1))
+                named = schema_assignments(v, ps) if @format_config&.key_colon == "maps"
+                line = "#{head} #{suffix}"
+                output.concat(note)
+                if named && !named.empty? && (!@line_width || "#{line} #{named}".length <= @line_width)
+                  output << "#{line} #{named}"
+                else
+                  output << line
+                  output.concat(object_lines(v, ps, ind + INDENT, skip: 1))
+                end
                 next
               end
             end
-            if v.is_a?(Hash) && v.keys.first == "enum" && (words = enum_words(v["enum"]))
+            if v.is_a?(Hash) && v.keys.first == "enum" && (words = enum_words(v["enum"])) && fits?("#{head} enum #{words}")
               flush.call
               output.concat(note) << "#{head} enum #{words}"
               output.concat(object_lines(v, ps, ind + INDENT, skip: 1))
               next
             end
           when "enum"
-            if (words = enum_words(v))
+            if (words = enum_words(v)) && fits?("#{head} #{words}")
               flush.call
               output.concat(note) << "#{head} #{words}"
               next
             end
           when "type"
-            if (words = schema_type_words(v))
+            if (words = schema_type_words(v)) && fits?("#{head} #{words}")
               flush.call
               output.concat(note) << "#{head} #{words}"
               next
@@ -734,7 +751,7 @@ module Tacit
           output.concat(note).concat(positional)
           next
         end
-        compact_value = simple_list(v, ps, head) || simple_map(v, ps)
+        compact_value = simple_list(v, ps, head) || simple_map(v, ps, head)
         kind, x = compact_value ? [:inline, compact_value] : value(v, ps, ind + INDENT)
         lines = if kind == :inline
                   ["#{head} #{x}"]
@@ -743,11 +760,14 @@ module Tacit
                 else
                   [head, *x]
                 end
-        can_pack = @layouts&.[](obj) != "block" && (@compact || (pack && @inline_maps)) && kind == :inline && note.empty? &&
+        can_pack = @layouts&.[](obj) != "block" && (@format_config&.packing != "records" || pack) &&
+                   (@compact || (pack && @inline_maps)) && kind == :inline && note.empty? &&
                    k.is_a?(String) && bare_assignment_key?(k) && !(ind.zero? && k == "$schema")
         assignment = can_pack ? map_token(v, ps) : nil
         if assignment
-          pending << ["#{k}=#{assignment}", lines.first]
+          pair = "#{k}=#{assignment}"
+          flush.call if @line_width && !pending.empty? && !fits?(pad(ind) + (pending.map(&:first) + [pair]).join(" "))
+          pending << [pair, lines.first]
         else
           flush.call
           output.concat(note).concat(lines)
@@ -761,6 +781,16 @@ module Tacit
     # from patternProperties or additionalProperties, or from an untyped map.
     def map_key?(schema, key)
       !(schema["properties"].is_a?(Hash) && schema["properties"].key?(key)) && !(key == "$schema")
+    end
+
+    def schema_assignments(value, schema)
+      value.drop(1).map do |key, child|
+        property = prop_schema(schema, key)
+        return unless bare_assignment_key?(key) && notes(property, 0).empty?
+        token = map_token(child, property)
+        return unless token
+        "#{key}=#{token}"
+      end.join(" ")
     end
 
     def positional_lines(value, schema, head, indent)
@@ -777,13 +807,14 @@ module Tacit
         end
         token
       end
-      [head + " " + tokens.join(" "), *object_lines(value, schema, indent + INDENT, skip: fields.length)]
+      header = head + " " + tokens.join(" ")
+      [header, *object_lines(value, schema, indent + INDENT, skip: fields.length)] if fits?(header)
     end
 
     def object_member_lines(head, block, indent)
       if @compact && block.length > 1
         first = block.first[(indent + INDENT)..]
-        return ["#{head} #{first}", *block.drop(1)] if first && assignment_pairs(first, 2)
+        return ["#{head} #{first}", *block.drop(1)] if first && assignment_pairs(first, 2) && fits?("#{head} #{first}")
       end
       [head, *block]
     end
@@ -800,14 +831,15 @@ module Tacit
         child.is_a?(String) && !simple_list_word?(token) ? JSON.generate(child) : token
       end
       text = words.join(" ")
-      return if @list_width && Tacit.width("#{head} #{text}") > @list_width
+      return if !fits?("#{head} #{text}") || (@list_width && Tacit.width("#{head} #{text}") > @list_width)
       text if (words.length > 1 || !text.start_with?('"')) && !literal_for?(text, schema)
     end
 
-    def simple_map(value, schema)
+    def simple_map(value, schema, head)
       return unless value.is_a?(Hash) && allows?(schema, "object") && !value.empty?
       layout = @layouts&.[](value)
       return if layout == "block" || !(layout == "inline" || @inline_maps || @compact)
+      return if @format_config&.packing == "records" && layout != "inline" && !@inline_maps
       return unless value.keys.all?(String)
       separator = @format_config&.assignment_separator
       positional_overlap = positional_fields(schema) && !schema["properties"].key?(value.keys.first)
@@ -826,7 +858,8 @@ module Tacit
         token = JSON.generate(child) if !explicit && child.is_a?(String) && token.include?("=") && !token.start_with?('"')
         words << (explicit ? "#{name}=#{token}" : "#{name} #{token}")
       end
-      words.join(" ")
+      text = words.join(" ")
+      text if fits?("#{head} #{text}")
     end
 
     def map_token(child, property)
@@ -838,6 +871,13 @@ module Tacit
     def marker_lines(arr, s, ind)
       is = item_schema(s)
       arr.each_with_index.flat_map do |v, i|
+        if @compact && is["x-tacit-schema-syntax"] == "subschema" && v.is_a?(Hash) && v.size == 1 && @layouts&.[](v) != "block"
+          ref = v["$ref"]
+          if ref.is_a?(String) && simple_list_word?(ref) && schema_ref_word?(ref) && !ref.end_with?(":") &&
+             !assignment_pairs(ref, 1) && quietly(i.positive?) { notes(prop_schema(is, "$ref"), ind + INDENT).empty? }
+            next ["#{pad(ind)}- #{ref}"]
+          end
+        end
         kind, x = quietly(i.positive?) { value(v, is, ind + INDENT, pack: true) }
         if kind == :inline
           ["#{pad(ind)}- #{x}"]
@@ -860,17 +900,21 @@ module Tacit
         layout = @layouts&.[](arr)
         use_table = %w[table nested-table].include?(layout) || (!%w[groups markers block].include?(layout) && @tables)
         if use_table
-          return table_lines(arr, is, ind) if layout != "nested-table" && tableable?(arr, ind)
+          if layout != "nested-table" && tableable?(arr, ind)
+            table = table_lines(arr, is, ind)
+            return table if table.all? { |line| fits?(line) }
+          end
           unless [nil, "auto"].include?(layout) && @markers
             nested = nested_table_lines(arr, is, ind)
-            return nested if nested
+            return nested if nested&.all? { |line| fits?(line) }
           end
         end
         return nil if layout == "markers" || (!%w[groups table nested-table block].include?(layout) && @markers)
         groups = arr.each_with_index.map do |o, i|
           lines = quietly(i.positive?) { object_lines(o, is, ind, pack: true) }
           if @compact && lines.length > 1 && assignment_pairs(lines.first[ind..], 2)
-            [lines.first, *lines.drop(1).map { |line| line.empty? ? line : pad(INDENT) + line }]
+            continued = [lines.first, *lines.drop(1).map { |line| line.empty? ? line : pad(INDENT) + line }]
+            continued.all? { |line| fits?(line) } ? continued : lines
           else
             lines
           end
@@ -882,7 +926,8 @@ module Tacit
         iis = item_schema(is)
         return nil if container?(iis)
         return nil unless arr.all? { |a| a.is_a?(Array) && !a.empty? && a.all? { |v| scalar?(v) } }
-        row_lines(arr.map { |a| a.map { |v| scalar(v, iis, cell: true) } }, ind)
+        rows = row_lines(arr.map { |a| a.map { |v| scalar(v, iis, cell: true) } }, ind)
+        rows if rows.all? { |line| fits?(line) }
       elsif arr.all? { |v| scalar?(v) }
         words = arr.map { |v| scalar(v, is, line_start: true) }
         return wrapped_list(words, ind) if @list_width && wrap_list?(is) && words.all? { |word| simple_list_word?(word) }
@@ -1113,6 +1158,21 @@ module Tacit
       values if values.all? { |type| ALL_TYPES.include?(type) }
     end
 
+    def subschema_head(token, schema, line)
+      words, named = positional_split(token, line)
+      return unless words
+      text = words.join(" ")
+      type = ALL_TYPES.include?(text) ? text : schema_type_list(text, line)
+      return add_assignments({ "type" => type }, named, schema, line) if type
+      if words.length == 1 && schema_ref_word?(words.first)
+        return add_assignments({ "$ref" => words.first }, named, schema, line)
+      end
+      if !named.empty? && words.length == 1 && !words.first.start_with?('"')
+        raise Error, "line #{line.no}: #{words.first.inspect} is not a JSON Schema type"
+      end
+      nil
+    end
+
     def member_value(tok, lo, hi, s, l, keyed: false)
       if tok
         if keyed && s["x-tacit-schema-syntax"] == "enum" && !tok.start_with?("[", "{")
@@ -1132,22 +1192,7 @@ module Tacit
             raise Error, "line #{l.no}: expected enum array" unless values.is_a?(Array)
             map = { "enum" => values }
           elsif !pairs && s["x-tacit-schema-syntax"] == "subschema"
-            words, named = positional_split(tok.delete_prefix("type ").lstrip, l)
-            text = words&.join(" ")
-            type = if text && ALL_TYPES.include?(text)
-                     text
-                   elsif text
-                     schema_type_list(text, l)
-                   end
-            if !type && words&.length == 1 && schema_ref_word?(words.first)
-              map = { "$ref" => words.first }
-              add_assignments(map, named, s, l)
-            elsif type
-              map = { "type" => type }
-              add_assignments(map, named, s, l)
-            elsif named && !named.empty? && words.length == 1 && !words.first.start_with?('"')
-              raise Error, "line #{l.no}: #{words.first.inspect} is not a JSON Schema type"
-            end
+            map = subschema_head(tok.delete_prefix("type ").lstrip, s, l)
           end
           if !map && !pairs && !tok.start_with?("[", "{") && !QUOTED_JSON_STRING.match?(tok)
             fields = positional_fields(s)
@@ -1292,11 +1337,6 @@ module Tacit
       { "$ref" => token } if schema_ref_word?(token)
     end
 
-    # Type names never contain "#", "/" or ":", so such a word is a reference.
-    def schema_ref_word?(word)
-      !word.start_with?('"', "[", "{") && word.match?(%r{[#/:]})
-    end
-
     # lo = first non-blank line (may be a comment: content if this is a text block)
     def block_value(lo, hi, s, l)
       fc = first_content(lo, hi)
@@ -1401,7 +1441,21 @@ module Tacit
         raise Error, "line #{l.no}: expected list item \"- \"" unless marker?(l.text)
         cend = block_end(i + 1, ind)
         rest = l.text == "-" ? nil : l.text[2..]
-        if rest && compact?(is) && !literal_for?(rest, is) && !rest.start_with?("[", "{")
+        shorthand = nil
+        if rest && is["x-tacit-schema-syntax"] == "subschema" && !literal_for?(rest, is)
+          prefix = rest.partition(" ").first
+          if simple_list_word?(prefix) && !prefix.end_with?(":") && !assignment_pairs(rest, 1) &&
+             (ALL_TYPES.include?(prefix) || schema_ref_word?(prefix))
+            shorthand = subschema_head(rest, is, l)
+            raise Error, "line #{l.no}: invalid marked subschema shorthand" unless shorthand
+          elsif simple_list_word?(rest) && !assignment_pairs(rest, 1) && !is.fetch("properties", {}).key?(bare_map_key(rest))
+            raise Error, "line #{l.no}: #{rest.inspect} is not a JSON Schema type, keyword or reference"
+          end
+        end
+        if shorthand
+          child = first_content(i + 1, cend)
+          out << (child < cend ? decode_object(child, cend, @lines[child].indent, is, shorthand) : shorthand)
+        elsif rest && compact?(is) && !literal_for?(rest, is) && !rest.start_with?("[", "{")
           # "- key value": the rest of the line is the first member of an object
           @lines[i] = Line.new(l.no, ind + INDENT, rest, " " * (ind + INDENT) + rest)
           out << decode_object(i, cend, ind + INDENT, is)

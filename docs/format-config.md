@@ -32,6 +32,8 @@ All three fields are optional. The profile defaults to `default`. The
 | Default | Values | Behavior |
 | --- | --- | --- |
 | `assignmentSeparator` | `auto`, `equals` | Use spaces for unambiguous inline maps with `auto`. Use `=` when the schema or the key spelling requires explicit assignments. `equals` prefers explicit assignments wherever an inline map can use them. Packed record summaries keep `=`. |
+| `packing` | `all`, `records` | With `records`, automatic packing applies to object array records. Ordinary objects keep separate key lines. Explicit inline map options and path hints can still select inline maps. |
+| `lineWidth` | Positive integer | A soft limit in Unicode code points, including indentation. Use `100` for readable examples. Packed forms fall back to narrower layouts where possible. A single long value, comment, or reference can exceed the limit. |
 | `keyColon` | `omit`, `prefer`, `maps` | Prefer `key:` on ordinary key lines when requested. `maps` writes the colon only on keys the schema does not declare under `properties`: names from `additionalProperties` or `patternProperties`. In a Tacit schema this marks property and definition names and leaves keywords bare. This option leaves the schema header, explicit assignments, and table column headers alone. |
 | `emptyCollections` | `explicit`, `implicit-when-safe` | Prefer `[]` and `{}` explicitly, or omit the value when the bare key decodes to the same empty collection. |
 
@@ -108,3 +110,20 @@ on an object schema. See Section 5.8 of the
 [language specification](../spec/tacit-0.8.txt) and the
 [positional address example](../examples/address.positional.tacit).
 The formatting annotation never changes how a positional token is decoded.
+
+### Keep root fields on separate lines
+
+The [readable sidecar](../examples/readable.format.json) keeps ordinary
+objects on separate key lines and allows compact array records within
+100 Unicode code points. This unit is independent of terminal rendering and
+gives ports a simple, reproducible budget. For example, 😀 counts as one
+code point and two display columns. Table alignment, `--list-width` and
+Prettier’s `printWidth` still use display width. An explicit `inline` hint
+yields to `lineWidth` when a narrower layout is available.
+
+Apply the same sidecar in either CLI.
+
+```sh
+node implementations/typescript/dist/cli.js format examples/person.b.tacit \
+  --format-config examples/readable.format.json --tables
+```

@@ -1,0 +1,8 @@
+{
+  "profile": "compact",
+  "defaults": {
+    "packing": "records",
+    "keyColon": "omit",
+    "lineWidth": 100
+  }
+}

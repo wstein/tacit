@@ -1,5 +1,32 @@
 [
   {
+    "name": "marked subschema heads accept unions and named keywords",
+    "schema": "meta-light",
+    "value": {"allOf":[{"type":["string","null"]},{"type":"string","minLength":1},{"$ref":"meta/core","description":"x"}]},
+    "text": "allOf\n  - type\n      string\n      null\n  - type string\n    minLength 1\n  - $ref meta/core\n    description x\n",
+    "input": "allOf\n  - string \"null\"\n  - string minLength=1\n  - meta/core description=x\n"
+  },
+  {
+    "name": "marked subschemas reject misspelled bare keywords",
+    "schema": "meta-light",
+    "input": "allOf\n  - strng\n",
+    "errorLine": 2
+  },
+  {
+    "name": "compact marked references use the reference shorthand",
+    "schema": "meta-light",
+    "options": {"compact":true},
+    "value": {"allOf":[{"$ref":"meta/core"}]},
+    "text": "allOf\n  - meta/core\n"
+  },
+  {
+    "name": "marked subschemas accept type and reference shorthand",
+    "schema": "meta-light",
+    "value": {"allOf":[{"$ref":"meta/core"},{"type":"string","minLength":1},true,false]},
+    "text": "allOf\n  - $ref meta/core\n  - type string\n    minLength 1\n  - true\n  - false\n",
+    "input": "allOf\n  - meta/core\n  - string\n    minLength 1\n  - true\n  - false\n"
+  },
+  {
     "name": "lite meta-schema supports legacy dependencies and tuple items",
     "schema": "meta-light",
     "value": {"dependencies":{"a":{"type":"string"},"b":["a","c"]},"items":[{"type":"string"},{"type":"integer"}],"const":42,"default":{}},

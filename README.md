@@ -8,10 +8,12 @@ for JSON. A JSON Schema supplies the types and indentation supplies the structur
 
 ```tacit
 $schema person.schema.tacit
-name="Anna Schmidt" age=34 score=98.5 active=true
+name Anna Schmidt
+age 34
 tags admin dev "on call"
-address city=Berlin zip=10115
-  geo lat=52.53 lon=13.38
+address
+  zip 10115
+  city Berlin
 ```
 
 - [Format specification, draft 0.8](spec/tacit-0.8.txt)
@@ -29,16 +31,16 @@ must rule out containers. Both reference CLIs accept it when decoding and can
 emit it with `--inline-lists`. Quote items with spaces or that would read as
 another type, as in `tags admin dev "on call"` and `mixed text 42 "42"`.
 
-Small objects with bare scalar values can also use an inline map:
+A subschema can start with its type and add scalar keywords as assignments.
 
 ```text
 required id name
 properties
-  id type integer minimum 1
-  name type string maxLength 80
+  id: integer minimum=1
+  name: string maxLength=80
 ```
 
-Both reference CLIs decode [the full example](examples/inline.schema.tacit) with the bundled lite meta-schema.
+Both reference CLIs decode [the full example](examples/inline.schema.tacit) with the bundled lite meta-schema. The [schema formatting preset](examples/schema.format.json) reproduces this compact style.
 
 For older JSON Schema drafts, the lite meta-schema also accepts schema-valued
 `dependencies` entries such as `a: string`, property lists such as
@@ -110,6 +112,12 @@ The same person data and JSON Schema are available side by side.
 | Tacit | [Tabular with a positional address](examples/person.b.tacit), [grouped](examples/person.a.tacit) | [person.schema.tacit](examples/person.schema.tacit) |
 | JSON | [person.json](examples/person.json) | [person.schema.json](examples/person.schema.json) |
 | YAML | [person.yaml](examples/person.yaml) | [person.schema.yaml](examples/person.schema.yaml) |
+
+Start with named fields when showing Tacit to readers without the schema.
+The [positional address example](examples/address.positional.tacit) assumes
+the reader knows the address field order from the schema. Use the
+[product catalog](examples/catalog/catalog.tacit) to see how schema titles
+and descriptions can appear as comments.
 
 Start with the tabular example to compare repeated records at a glance. The
 grouped example repeats each field name, so individual records are readable
