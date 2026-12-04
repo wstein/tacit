@@ -1,8 +1,8 @@
 # Draft 0.8 LLM benchmark pilot
 
-The pilot crosses Person, Catalog, and Dispatch with three styles, two directions
-and comments on or off. It also compares pretty and compact JSON, block
-YAML, and XML using the W3C JSON-to-XML mapping. It produces 60 independent
+The pilot crosses Person, Catalog, and Dispatch with three styles, two directions,
+and independent switches for tables and schema comments. It also compares pretty and compact JSON, block
+YAML, and XML using the W3C JSON-to-XML mapping. It produces 96 independent
 prompts. Dispatch is a larger synthetic logistics ledger with three depots,
 six routes, twelve shipments and 48 scans. It exercises deep continuations,
 positional addresses, mixed lists, nullable amounts, leading-zero identifiers,
@@ -22,7 +22,7 @@ node experiments/llm/draft-08/pilot.mjs smoke /tmp/tacit-pilot
 ```
 
 The [Draft 0.8 primer](PRIMER.md) is supplied with each Tacit prompt.
-The harness enforces a 800-token ceiling with the pinned offline tokenizer.
+The harness enforces an 800-token ceiling with the pinned offline tokenizer.
 
 The smoke test scores reference answers. For a model run, submit only one
 file from `prompts/` per independent session. Keep `manifest.json`
@@ -48,9 +48,9 @@ All read tasks output JSON. Reading JSON therefore serves as a copy or
 normalization control rather than a format conversion. XML results apply
 to the W3C mapping, since schema-specific XML vocabularies can have very
 different sizes. The YAML baseline uses block layout and JSON-compatible
-scalars. Full prompt token totals include the format-specific instructions. Readable
-runs with tables off, matching the Playground default. Catalog variants in
-this arm are grouped records.
+scalars. Full prompt token totals include the format-specific instructions. The
+plain styles leave tables off, matching the Playground default. The
+`-tables` styles enable tables where the encoder can use them.
 
 The scorer distinguishes missing answers, parse errors and incorrect
 data and reports up to 20 differing JSON Pointer paths. It accepts a
