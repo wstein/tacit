@@ -122,11 +122,29 @@ function showText(text, completedMode) {
 }
 
 for (const field of [input, schema, mode, preset, tables]) field.addEventListener("input", schedule);
-schemaSyntax.addEventListener("input", () => {
+function selectSchemaDraft() {
   schemaDrafts[activeSchemaSyntax] = schema.value;
   activeSchemaSyntax = schemaSyntax.value;
   schema.value = schemaDrafts[activeSchemaSyntax];
   schedule();
+}
+
+schemaSyntax.addEventListener("input", selectSchemaDraft);
+schema.addEventListener("paste", event => {
+  if (activeSchemaSyntax !== "tacit") return;
+  const text = event.clipboardData?.getData("text/plain");
+  if (!text || !/^(?:\s*\{|\s*(?:true|false)\s*$)/.test(text)) return;
+
+  try {
+    JSON.parse(text);
+  } catch {
+    return;
+  }
+  event.preventDefault();
+  schemaDrafts.json = text;
+  schemaSyntax.value = "json";
+  selectSchemaDraft();
+  status.textContent = "Pasted schema. Switched to JSON.";
 });
 load.addEventListener("click", async () => {
   const current = requestId;
