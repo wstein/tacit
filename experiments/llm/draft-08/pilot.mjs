@@ -69,9 +69,55 @@ function prepare() {
   return cases;
 }
 
-function score(cases, answerFor) {
+function readUsage(directory, cases) {
+  let usage;
+  try {
+    usage = JSON.parse(read(join(directory, "usage.json")));
+  } catch (error) {
+    if (error.code === "ENOENT") return {};
+    throw error;
+  }
+  if (!usage || typeof usage !== "object" || Array.isArray(usage)) throw new Error("usage.json must be an object");
+  const ids = new Set(cases.map(({ id }) => id));
+  for (const [id, counts] of Object.entries(usage)) {
+    if (!ids.has(id) || !["inputTokens", "outputTokens"].every(key =>
+      Number.isSafeInteger(counts?.[key]) && counts[key] >= 0)) {
+      throw new Error(`Invalid token usage for ${id}`);
+    }
+  }
+  return usage;
+}
+
+function summarizeTokens(results) {
+  const groups = new Map();
+  for (const result of results) {
+    const { direction, style, comments } = result;
+    const key = JSON.stringify([direction, style, comments]);
+    if (!groups.has(key)) {
+      groups.set(key, { direction, style, comments, cases: 0, measured: 0, correctMeasured: 0, inputTokens: 0, outputTokens: 0 });
+    }
+    const group = groups.get(key);
+    group.cases++;
+    if (!result.tokens) continue;
+    group.measured++;
+    group.inputTokens += result.tokens.inputTokens;
+    group.outputTokens += result.tokens.outputTokens;
+    if (result.outcome === "correct") group.correctMeasured++;
+  }
+  return [...groups.values()].map(group => ({
+    ...group,
+    tokensPerCorrect: group.correctMeasured
+      ? (group.inputTokens + group.outputTokens) / group.correctMeasured : null,
+  }));
+}
+
+function score(cases, answerFor, usage = {}) {
   return cases.map(({ id, example, style, comments, direction, schema, data, tacit }) => {
-    const cell = { id, example, style, comments, direction };
+    const cell = {
+      id, example, style, comments, direction,
+      referenceBytes: { json: Buffer.byteLength(data), tacit: Buffer.byteLength(tacit) },
+      tokens: usage[id],
+    };
     let answer;
     try {
       answer = answerFor(id, direction, tacit, data);
@@ -79,6 +125,7 @@ function score(cases, answerFor) {
       if (error.code !== "ENOENT") throw error;
       return { ...cell, outcome: "missing" };
     }
+    cell.responseBytes = Buffer.byteLength(answer);
     let decoded;
     try {
       decoded = direction === "read" ? parseJson(answer) : decode(answer, parseJson(schema));
@@ -99,10 +146,10 @@ if (command === "prepare") {
   const { revision, dirty, cases } = JSON.parse(read(join(workspace, "manifest.json")));
   const smoke = command === "smoke";
   const results = score(cases, smoke ? (_id, direction, tacit, data) => direction === "read" ? data : tacit
-    : id => read(join(responses, id + ".txt")));
+    : id => read(join(responses, id + ".txt")), smoke ? {} : readUsage(responses, cases));
   const counts = {};
   for (const { outcome } of results) counts[outcome] = (counts[outcome] ?? 0) + 1;
-  console.log(JSON.stringify({ revision, dirty, smoke, counts, results }, null, 2));
+  console.log(JSON.stringify({ revision, dirty, smoke, counts, tokenEfficiency: summarizeTokens(results), results }, null, 2));
   if (smoke && results.some(result => result.outcome !== "correct" || result.exactStyleMatch === false)) {
     process.exitCode = 1;
   }

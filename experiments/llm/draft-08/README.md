@@ -38,3 +38,27 @@ number spellings. Writing also reports an exact canonical-layout match.
 This is stricter than style adherence: a different valid layout can still
 follow the requested style. Inspect such answers before drawing style
 conclusions. Pilot results are harness checks only.
+
+## Token efficiency
+
+Save provider-reported usage in `usage.json` alongside the responses.
+Use one entry per prompt, including attempts with incorrect or malformed
+responses. Use total input tokens including any cached input, and keep the
+provider's convention for output tokens consistent across the run.
+
+```json
+{
+  "person-readable-plain-read": { "inputTokens": 1200, "outputTokens": 85 }
+}
+```
+
+The report totals input and output tokens separately by direction, style,
+and comment setting. It divides total measured tokens by the number of
+correct measured answers, so failed attempts count toward the cost.
+A group with zero correct measured answers reports `null` for that ratio.
+Check measured coverage before comparing groups. For cross-model
+comparisons, report the provider and model ID alongside the counts.
+
+Reference document sizes and response sizes are also reported in UTF-8
+bytes. Provider token counts require real usage data, so a smoke run has
+no measured tokens.
