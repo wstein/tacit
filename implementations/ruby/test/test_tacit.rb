@@ -416,4 +416,11 @@ class TestTacit < Minitest::Test
       assert_equal d, Tacit.load(lines.join, SCHEMA), "comments changed the data:\n#{lines.join}"
     end
   end
+
+  def test_draft_2020_12_meta_schema_example_matches_source
+    directory = File.expand_path("../../../examples/json-schema-2020-12", __dir__)
+    expected = JSON.parse(File.read(File.join(directory, "schema.json")))
+    actual = Tacit.load_schema(File.join(directory, "schema.tacit"))
+    assert_equal JSON.generate(expected), JSON.generate(actual)
+  end
 end

@@ -103,9 +103,3 @@ test("schema enums can share the subschema header and preserve scalar types", ()
     '{"properties":{"currency":{"enum":["EUR","CHF"]}}}');
   assert.equal(stringifyJson(decode('enum [{"code":"EUR"}]\n', meta)), '{"enum":[{"code":"EUR"}]}');
 });
-
-test("the Draft 2020-12 meta-schema example matches its source JSON", () => {
-  const dir = "../../examples/json-schema-2020-12/";
-  const decoded = execFileSync(process.execPath, ["dist/cli.js", "decode", dir + "schema.tacit"], { encoding: "utf8" });
-  assert.equal(normalize(decoded), normalize(readFileSync(dir + "schema.json", "utf8")));
-});
