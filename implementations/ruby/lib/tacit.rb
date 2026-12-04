@@ -714,8 +714,15 @@ module Tacit
               suffix = ALL_TYPES.include?(type) ? type : words
               if suffix && fits?("#{head} #{suffix}")
                 flush.call
-                output.concat(note) << "#{head} #{suffix}"
-                output.concat(object_lines(v, ps, ind + INDENT, skip: 1))
+                named = schema_assignments(v, ps) if @format_config&.key_colon == "maps"
+                line = "#{head} #{suffix}"
+                output.concat(note)
+                if named && !named.empty?
+                  output << "#{line} #{named}"
+                else
+                  output << line
+                  output.concat(object_lines(v, ps, ind + INDENT, skip: 1))
+                end
                 next
               end
             end
@@ -774,6 +781,16 @@ module Tacit
     # from patternProperties or additionalProperties, or from an untyped map.
     def map_key?(schema, key)
       !(schema["properties"].is_a?(Hash) && schema["properties"].key?(key)) && !(key == "$schema")
+    end
+
+    def schema_assignments(value, schema)
+      value.drop(1).map do |key, child|
+        property = prop_schema(schema, key)
+        return unless bare_assignment_key?(key) && notes(property, 0).empty?
+        token = map_token(child, property)
+        return unless token
+        "#{key}=#{token}"
+      end.join(" ")
     end
 
     def positional_lines(value, schema, head, indent)

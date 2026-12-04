@@ -31,7 +31,7 @@ must rule out containers. Both reference CLIs accept it when decoding and can
 emit it with `--inline-lists`. Quote items with spaces or that would read as
 another type, as in `tags admin dev "on call"` and `mixed text 42 "42"`.
 
-Small objects with bare scalar values can also use an inline map:
+A subschema can start with its type and add scalar keywords as assignments.
 
 ```text
 required id name
@@ -40,7 +40,7 @@ properties
   name: string maxLength=80
 ```
 
-Both reference CLIs decode [the full example](examples/inline.schema.tacit) with the bundled lite meta-schema.
+Both reference CLIs decode [the full example](examples/inline.schema.tacit) with the bundled lite meta-schema. The [schema formatting preset](examples/schema.format.json) reproduces this compact style.
 
 For older JSON Schema drafts, the lite meta-schema also accepts schema-valued
 `dependencies` entries such as `a: string`, property lists such as
