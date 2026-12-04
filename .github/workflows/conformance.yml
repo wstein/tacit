@@ -1,4 +1,4 @@
-name: Conformance
+name: Reference tests
 
 on:
   pull_request:
@@ -7,6 +7,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   typescript:
@@ -22,8 +26,7 @@ jobs:
           cache: npm
           cache-dependency-path: implementations/typescript/package-lock.json
       - run: npm ci
-      - run: npm run build
-      - run: node --test test/conformance.test.mjs
+      - run: npm test
 
   ruby:
     runs-on: ubuntu-latest
@@ -32,5 +35,8 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.4'
-      - run: gem install minitest --no-document
+      - run: gem install minitest --version 5.25.4 --no-document
       - run: ruby implementations/ruby/test/conformance.rb
+      - run: ruby implementations/ruby/test/test_tacit.rb
+      - run: ruby implementations/ruby/test/test_formatter.rb
+      - run: ruby implementations/ruby/test/test_format_config.rb
