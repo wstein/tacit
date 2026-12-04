@@ -20,10 +20,6 @@
   },
   "types": "./dist/index.d.ts",
   "devDependencies": {
-    "@codemirror/autocomplete": "6.20.4",
-    "@codemirror/commands": "6.11.2",
-    "@codemirror/state": "6.7.6",
-    "@codemirror/view": "6.44.2",
     "@types/node": "24.10.1",
     "esbuild": "0.25.12",
     "prettier": "3.6.2",

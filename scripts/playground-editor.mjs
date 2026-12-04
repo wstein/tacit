@@ -52,11 +52,12 @@ function acceptCurrent(view, explicitOnly = false) {
   return isCurrent(view.state, completion) && (!explicitOnly || completion.explicit) && acceptCompletion(view);
 }
 
-export function createPlaygroundEditor({ parent, value, onChange, requestCompletions }) {
+export function createPlaygroundEditor({ parent, value, selection, onChange, requestCompletions }) {
   const view = new EditorView({
     parent,
     state: EditorState.create({
       doc: value,
+      selection,
       extensions: [
         history(),
         keymap.of([...defaultKeymap, ...historyKeymap]),

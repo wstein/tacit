@@ -1,4 +1,3 @@
-import { createPlaygroundEditor } from "./playground-editor.mjs";
 import grammar from "./tacit-grammar.mjs";
 import { compilePatterns, tokenizeTacit } from "./tacit-highlight.mjs";
 
@@ -51,12 +50,31 @@ let completionWorker;
 let completionRequest;
 let completionId = 0;
 
-const input = createPlaygroundEditor({
-  parent: element("input"),
-  value: element("initial-input").content.querySelector("textarea").value,
-  onChange: schedule,
-  requestCompletions,
-});
+const fallbackInput = element("initial-input");
+const inputHelp = element("input-help");
+let input = fallbackInput;
+
+fallbackInput.addEventListener("input", schedule);
+fallbackInput.addEventListener("focus", async () => {
+  try {
+    const { createPlaygroundEditor } = await import("./playground-editor.mjs");
+    const focused = document.activeElement === fallbackInput;
+    const { selectionStart, selectionEnd, selectionDirection } = fallbackInput;
+    const backward = selectionDirection === "backward";
+    input = createPlaygroundEditor({
+      parent: element("input"),
+      value: fallbackInput.value,
+      selection: { anchor: backward ? selectionEnd : selectionStart, head: backward ? selectionStart : selectionEnd },
+      onChange: schedule,
+      requestCompletions,
+    });
+    fallbackInput.remove();
+    inputHelp.hidden = mode.value === "encode";
+    if (focused) input.focus();
+  } catch (error) {
+    console.error("Could not load the Playground editor", error);
+  }
+}, { once: true });
 
 function finishCompletion(items, stop = false) {
   const request = completionRequest;
@@ -101,8 +119,8 @@ function requestCompletions(context) {
 
 function updateContext() {
   finishCompletion([]);
-  input.closeCompletion();
-  element("input-help").hidden = mode.value === "encode";
+  input.closeCompletion?.();
+  inputHelp.hidden = input === fallbackInput || mode.value === "encode";
   schedule();
 }
 
