@@ -99,7 +99,7 @@ const plugin: Plugin<Document> = {
           commentBoundaries: commentBoundaries(value, layout),
           printWidth: options.printWidth,
         }).encode(value);
-        const output = layout.comments.size ? restoreComments(source, encoded, value, layout, resolver) : encoded;
+        const output = layout.comments.size ? (restoreComments(encoded, value, layout, resolver) ?? source) : encoded;
         return doc.builders.join(doc.builders.literalline, output.split("\n"));
       },
     },

@@ -17,13 +17,14 @@ class TestFormatter < Minitest::Test
   end
 
   def test_cli_preserves_comments_and_literal_hashes
-    fixture = JSON.parse(File.read(File.join(__dir__, "../../../conformance/fixtures/format-comments.json")))
+    fixture = JSON.parse(File.read(File.join(__dir__, "../../fixtures/format-comments.json")))
     cli = File.expand_path("../bin/tacit", __dir__)
     schema = File.expand_path("../../../examples/person.schema.json", __dir__)
     [fixture.fetch("input"), fixture.fetch("text")].each do |input|
       output, error, status = Open3.capture3(RbConfig.ruby, cli, "format", schema, "-", stdin_data: input)
       assert status.success?, error
       assert_equal fixture.fetch("text"), output
+      assert_empty error
     end
 
     annotated, error, status = Open3.capture3(RbConfig.ruby, cli, "format", schema, "-", "--comments", stdin_data: fixture.fetch("input"))

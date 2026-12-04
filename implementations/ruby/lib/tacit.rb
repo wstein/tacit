@@ -56,13 +56,17 @@ module Tacit
   end
 
   # Normalize a Tacit document through its data model, retaining its schema header.
-  def self.format(text, schema, registry: [], draft: nil, schema_ref: nil, preserve_comments: false, **options)
+  def self.format(text, schema, registry: [], draft: nil, schema_ref: nil, preserve_comments: false, on_comment_fallback: nil, **options)
     decoder = Decoder.new(schema, registry: registry, draft: draft, track_layout: preserve_comments)
     data = decoder.decode(text)
     output = dump(data, schema, registry: registry, draft: draft, schema_ref: schema_ref || self.schema_ref(text), **options)
     return output if decoder.comments.nil? || decoder.comments.empty?
 
-    FormatComments.restore(text, output, data, decoder, schema, registry: registry, draft: draft)
+    restored = FormatComments.restore(output, data, decoder, schema, registry: registry, draft: draft)
+    return restored if restored
+
+    on_comment_fallback&.call
+    text
   end
 
   def self.meta_light

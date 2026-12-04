@@ -48,12 +48,12 @@ export function commentBoundaries(value: Json, layout: DocumentLayout): WeakMap<
 
 /** Reattach each comment before the next value, or at EOF if there is none. */
 export function restoreComments(
-  original: string, output: string, value: Json, source: DocumentLayout, resolver: Resolver,
-): string {
+  output: string, value: Json, source: DocumentLayout, resolver: Resolver,
+): string | undefined {
   const target = new Decoder(output, resolver, true);
   try { target.decode(); }
   catch (error) {
-    if (error instanceof TacitError) return original;
+    if (error instanceof TacitError) return;
     throw error;
   }
 
@@ -79,7 +79,7 @@ export function restoreComments(
     }
     const anchor = path === undefined ? undefined : nearestAnchor(path, target.layout!);
     const offset = anchor ? anchor.number - 1 : lines.length;
-    if (offset < previousOffset) return original;
+    if (offset < previousOffset) return;
     previousOffset = offset;
     const bucket = insertions.get(offset) ?? [];
     bucket.push(" ".repeat(anchor?.indent ?? comment.indent) + content(comment));
@@ -100,12 +100,12 @@ export function restoreComments(
   // Keep the original in that case, or if formatting would alter the decoded value.
   const check = new Decoder(candidate, resolver, true);
   try {
-    if (stringifyJson(check.decode()) !== stringifyJson(value)) return original;
+    if (stringifyJson(check.decode()) !== stringifyJson(value)) return;
   } catch (error) {
-    if (error instanceof TacitError) return original;
+    if (error instanceof TacitError) return;
     throw error;
   }
   const formattedComments = [...check.layout!.comments.values()].map(content);
   return expectedComments.length === formattedComments.length &&
-    expectedComments.every((comment, index) => comment === formattedComments[index]) ? candidate : original;
+    expectedComments.every((comment, index) => comment === formattedComments[index]) ? candidate : undefined;
 }

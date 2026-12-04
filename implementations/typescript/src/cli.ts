@@ -66,7 +66,11 @@ function main(): void {
   const resolved = ref === undefined
     ? loadSchema(schema, options)
     : loadReference(ref, resolve(schema), options);
-  if (command === "format") process.stdout.write(format(text, resolved, { ...rendering, preserveComments: true }));
+  if (command === "format") process.stdout.write(format(text, resolved, {
+    ...rendering,
+    preserveComments: true,
+    onCommentFallback: () => process.stderr.write("warning: comments prevented reformatting, output unchanged\n"),
+  }));
   else process.stdout.write(stringifyJson(decode(text, resolved, options), 2) + "\n");
 }
 
