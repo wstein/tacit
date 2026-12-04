@@ -180,9 +180,12 @@ export class Encoder {
             ? undefined : schemaTypeWords(type);
           const suffix = schemaTypeName(type) ? type : words;
           if (suffix && this.fits(head + " " + suffix)) {
+            const prefix = head + " " + suffix;
+            const named = keyColon === "maps" ? this.schemaAssignments(child, property, annotate) : undefined;
             flush();
-            output.push(...this.notes(property, indent, annotate), head + " " + suffix,
-              ...this.object(child, property, indent + 2, annotate, false, 1));
+            output.push(...this.notes(property, indent, annotate));
+            if (named && this.fits(prefix + " " + named)) output.push(prefix + " " + named);
+            else output.push(prefix, ...this.object(child, property, indent + 2, annotate, false, 1));
             continue;
           }
         }
@@ -248,6 +251,19 @@ export class Encoder {
     }
     flush();
     return output;
+  }
+
+  private schemaAssignments(data: JsonObject, schema: Effective, annotate: boolean): string | undefined {
+    if (this.constraints.commentBoundaries?.has(data)) return;
+    const assignments: string[] = [];
+    for (const [key, value] of [...data].slice(1)) {
+      const property = this.resolver.property(schema, key);
+      if (!bareAssignmentKey(key) || this.notes(property, 0, annotate).length) return;
+      const token = this.mapToken(value, property);
+      if (token === undefined) return;
+      assignments.push(key + "=" + token);
+    }
+    return assignments.join(" ");
   }
 
   private positionalLines(

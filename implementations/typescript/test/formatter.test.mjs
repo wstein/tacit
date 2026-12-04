@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -30,4 +31,12 @@ test("CLI reads stdin and reports syntax errors without emitting output", () => 
   assert.equal(result.status, 1);
   assert.match(result.stderr, /line 2: duplicate key/);
   assert.equal(result.stdout, "");
+});
+
+test("the compact schema preset reproduces the inline schema example", () => {
+  const path = "../../examples/inline.schema.tacit";
+  const result = spawnSync(process.execPath, ["dist/cli.js", "format", path,
+    "--format-config", "../../examples/schema.format.json"], { encoding: "utf8", input: "" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, readFileSync(path, "utf8"));
 });
