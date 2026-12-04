@@ -74,7 +74,7 @@ properties
     oneOf
       - $ref #/$defs/line
       - type boolean
-      - enum ["x","y"]
+      - enum x y
 $defs
   line object
     properties
