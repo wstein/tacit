@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { mkdirSync, readFileSync, writeFileSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -38,6 +39,28 @@ function writeJson(path, data) {
   renameSync(path + ".tmp", path);
 }
 
+async function complete(id, prompt) {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(url, {
+      method: "POST",
+      redirect: "error",
+      headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+      body: JSON.stringify({ model, temperature: settings.temperature, messages: [{ role: "user", content: prompt }] }),
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (response.ok) return response.json();
+    const status = response.status;
+    const retryAfter = response.headers.get("retry-after");
+    await response.body?.cancel();
+    if (attempt === 3 || (status !== 429 && (status < 500 || status > 599))) {
+      throw new Error(`Completion failed for ${id}: HTTP ${status}.`);
+    }
+    const serverDelay = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000
+      : retryAfter ? Date.parse(retryAfter) - Date.now() : 0;
+    await delay(Math.min(60_000, Math.max(1000 * 2 ** attempt, serverDelay || 0)));
+  }
+}
+
 const metadataPath = join(output, "run.json");
 const savedSettings = optionalJson(metadataPath);
 if (savedSettings && JSON.stringify(savedSettings) !== JSON.stringify(settings)) {
@@ -53,15 +76,7 @@ for (const id of ids) {
   let result = optionalJson(resultPath);
   if (result && result.promptHash !== promptHash) throw new Error(`Prompt changed for ${id}. Use a fresh output directory.`);
   if (!result) {
-    const response = await fetch(url, {
-      method: "POST",
-      redirect: "error",
-      headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
-      body: JSON.stringify({ model, temperature: settings.temperature, messages: [{ role: "user", content: prompt }] }),
-      signal: AbortSignal.timeout(120_000),
-    });
-    if (!response.ok) throw new Error(`Completion failed for ${id}: HTTP ${response.status}.`);
-    const data = await response.json();
+    const data = await complete(id, prompt);
     const text = data.choices?.[0]?.message?.content;
     if (typeof text !== "string") throw new Error(`Missing response text for ${id}.`);
     const { prompt_tokens: inputTokens, completion_tokens: outputTokens } = data.usage ?? {};
