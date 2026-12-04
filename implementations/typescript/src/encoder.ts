@@ -3,7 +3,7 @@ import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
-import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, compact, jsonContainer, literal, marker, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, compact, jsonContainer, literal, marker, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -376,6 +376,15 @@ export class Encoder {
 
   private markedItems(data: Json[], item: Effective, indent: number, annotate: boolean): string[] {
     return data.flatMap((value, index) => {
+      if (this.compactProfile && item.schemaSyntax === "subschema" && value instanceof Map && value.size === 1 &&
+          this.layout(value) !== "block" && !this.constraints.commentBoundaries?.has(value) &&
+          !this.notes(this.resolver.property(item, "$ref"), indent + 2, annotate && index === 0).length) {
+        const ref = value.get("$ref");
+        if (typeof ref === "string" && simpleListWord(ref) && schemaRefWord(ref) && !ref.endsWith(":") && !assignmentPairs(ref, 1)) {
+          const line = pad(indent) + "- " + ref;
+          if (this.fits(line)) return [line];
+        }
+      }
       const form = this.value(value, item, indent + 2, annotate && index === 0, true);
       if ("inline" in form) return [pad(indent) + "- " + form.inline];
       if (value instanceof Map && value.size && compact(item)) {

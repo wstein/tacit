@@ -466,6 +466,11 @@ module Tacit
       !allows?(item, "string") && !container?(item)
     end
 
+    # Type names never contain "#", "/" or ":", so such a word is a reference.
+    def schema_ref_word?(word)
+      !word.start_with?('"', "[", "{") && word.match?(%r{[#/:]})
+    end
+
     def simple_list_word?(text)
       !text.empty? && !text.start_with?('"', "[", "{") && !text.match?(/[ \x00-\x1f\x7f]/)
     end
@@ -838,6 +843,13 @@ module Tacit
     def marker_lines(arr, s, ind)
       is = item_schema(s)
       arr.each_with_index.flat_map do |v, i|
+        if @compact && is["x-tacit-schema-syntax"] == "subschema" && v.is_a?(Hash) && v.size == 1 && @layouts&.[](v) != "block"
+          ref = v["$ref"]
+          if ref.is_a?(String) && simple_list_word?(ref) && schema_ref_word?(ref) && !ref.end_with?(":") &&
+             !assignment_pairs(ref, 1) && quietly(i.positive?) { notes(prop_schema(is, "$ref"), ind + INDENT).empty? }
+            next ["#{pad(ind)}- #{ref}"]
+          end
+        end
         kind, x = quietly(i.positive?) { value(v, is, ind + INDENT, pack: true) }
         if kind == :inline
           ["#{pad(ind)}- #{x}"]
@@ -1113,6 +1125,21 @@ module Tacit
       values if values.all? { |type| ALL_TYPES.include?(type) }
     end
 
+    def subschema_head(token, schema, line)
+      words, named = positional_split(token, line)
+      return unless words
+      text = words.join(" ")
+      type = ALL_TYPES.include?(text) ? text : schema_type_list(text, line)
+      return add_assignments({ "type" => type }, named, schema, line) if type
+      if words.length == 1 && schema_ref_word?(words.first)
+        return add_assignments({ "$ref" => words.first }, named, schema, line)
+      end
+      if !named.empty? && words.length == 1 && !words.first.start_with?('"')
+        raise Error, "line #{line.no}: #{words.first.inspect} is not a JSON Schema type"
+      end
+      nil
+    end
+
     def member_value(tok, lo, hi, s, l, keyed: false)
       if tok
         if keyed && s["x-tacit-schema-syntax"] == "enum" && !tok.start_with?("[", "{")
@@ -1132,22 +1159,7 @@ module Tacit
             raise Error, "line #{l.no}: expected enum array" unless values.is_a?(Array)
             map = { "enum" => values }
           elsif !pairs && s["x-tacit-schema-syntax"] == "subschema"
-            words, named = positional_split(tok.delete_prefix("type ").lstrip, l)
-            text = words&.join(" ")
-            type = if text && ALL_TYPES.include?(text)
-                     text
-                   elsif text
-                     schema_type_list(text, l)
-                   end
-            if !type && words&.length == 1 && schema_ref_word?(words.first)
-              map = { "$ref" => words.first }
-              add_assignments(map, named, s, l)
-            elsif type
-              map = { "type" => type }
-              add_assignments(map, named, s, l)
-            elsif named && !named.empty? && words.length == 1 && !words.first.start_with?('"')
-              raise Error, "line #{l.no}: #{words.first.inspect} is not a JSON Schema type"
-            end
+            map = subschema_head(tok.delete_prefix("type ").lstrip, s, l)
           end
           if !map && !pairs && !tok.start_with?("[", "{") && !QUOTED_JSON_STRING.match?(tok)
             fields = positional_fields(s)
@@ -1292,11 +1304,6 @@ module Tacit
       { "$ref" => token } if schema_ref_word?(token)
     end
 
-    # Type names never contain "#", "/" or ":", so such a word is a reference.
-    def schema_ref_word?(word)
-      !word.start_with?('"', "[", "{") && word.match?(%r{[#/:]})
-    end
-
     # lo = first non-blank line (may be a comment: content if this is a text block)
     def block_value(lo, hi, s, l)
       fc = first_content(lo, hi)
@@ -1401,8 +1408,18 @@ module Tacit
         raise Error, "line #{l.no}: expected list item \"- \"" unless marker?(l.text)
         cend = block_end(i + 1, ind)
         rest = l.text == "-" ? nil : l.text[2..]
-        if rest && simple_list_word?(rest) && !rest.end_with?(":") && !assignment_pairs(rest, 1) &&
-           (shorthand = schema_shorthand(rest, is))
+        shorthand = nil
+        if rest && is["x-tacit-schema-syntax"] == "subschema" && !literal_for?(rest, is)
+          prefix = rest.partition(" ").first
+          if simple_list_word?(prefix) && !prefix.end_with?(":") && !assignment_pairs(rest, 1) &&
+             (ALL_TYPES.include?(prefix) || schema_ref_word?(prefix))
+            shorthand = subschema_head(rest, is, l)
+            raise Error, "line #{l.no}: invalid marked subschema shorthand" unless shorthand
+          elsif simple_list_word?(rest) && !assignment_pairs(rest, 1) && !is.fetch("properties", {}).key?(bare_map_key(rest))
+            raise Error, "line #{l.no}: #{rest.inspect} is not a JSON Schema type, keyword or reference"
+          end
+        end
+        if shorthand
           child = first_content(i + 1, cend)
           out << (child < cend ? decode_object(child, cend, @lines[child].indent, is, shorthand) : shorthand)
         elsif rest && compact?(is) && !literal_for?(rest, is) && !rest.start_with?("[", "{")

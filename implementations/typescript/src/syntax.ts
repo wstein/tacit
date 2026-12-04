@@ -46,6 +46,8 @@ export function simpleListTokens(text: string, line: number): string[] | undefin
   return tokens;
 }
 
+export const schemaRefWord = (word: string) => !/^["[{]/.test(word) && /[#/:]/.test(word);
+
 export const simpleMapKey = (text: string) =>
   simpleListWord(text) && !/[\p{White_Space}\uFEFF]/u.test(text) && !text.startsWith("#") &&
   text !== "-" && !(text.length > 1 && text.endsWith(":"));
