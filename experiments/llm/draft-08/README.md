@@ -27,7 +27,9 @@ Report the exact model ID, repetition count, sampling settings and
 formatter revision. Start with Haiku, Sonnet and Opus and add at least
 one model from a different vendor. Compare each direction, style, and
 comment setting separately. Use fresh fixtures for scored conclusions
-because Person and Catalog are published examples. Give every model the
+because Person and Catalog are published examples. Catalog has no positional
+fields, so its positional arm serves as a control for the compact arm.
+Use the same formatter revision to prepare and score the run. Give every model the
 same schema and primer in all conditions.
 
 The scorer distinguishes missing answers, parse errors and incorrect
