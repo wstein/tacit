@@ -73,7 +73,7 @@ function finishCompletion(items, stop = false) {
 
 function requestCompletions(context) {
   if (mode.value === "encode" || context.aborted) return [];
-  if (completionRequest) finishCompletion([], true);
+  if (completionRequest) finishCompletion([]);
   if (!completionWorker) {
     const instance = new Worker(new URL("./playground-worker.mjs", import.meta.url), { type: "module" });
     completionWorker = instance;
@@ -90,7 +90,7 @@ function requestCompletions(context) {
   return new Promise(resolve => {
     completionRequest = { id, resolve, deadline: setTimeout(() => finishCompletion([], true), processingLimit) };
     context.addEventListener("abort", () => {
-      if (completionRequest?.id === id) finishCompletion([], true);
+      if (completionRequest?.id === id) finishCompletion([]);
     }, { onDocChange: true });
     completionWorker.postMessage({
       id, kind: "complete", cursor: context.pos, input: context.state.doc.toString(),
@@ -100,7 +100,7 @@ function requestCompletions(context) {
 }
 
 function updateContext() {
-  finishCompletion([], !!completionRequest);
+  finishCompletion([]);
   input.closeCompletion();
   element("input-help").hidden = mode.value === "encode";
   schedule();
