@@ -66,7 +66,7 @@ function main(): void {
   const resolved = ref === undefined
     ? loadSchema(schema, options)
     : loadReference(ref, resolve(schema), options);
-  if (command === "format") process.stdout.write(format(text, resolved, rendering));
+  if (command === "format") process.stdout.write(format(text, resolved, { ...rendering, preserveComments: true }));
   else process.stdout.write(stringifyJson(decode(text, resolved, options), 2) + "\n");
 }
 
