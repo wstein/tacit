@@ -702,7 +702,7 @@ module Tacit
         child = value[key]
         return unless scalar?(child) && notes(property, 0).empty?
         token = map_token(child, property)
-        if child.is_a?(String) && (assignment_pairs(token, 1) || (index.zero? && schema["properties"].key?(bare_map_key(token))))
+        if child.is_a?(String) && (token.include?("=") || (index.zero? && schema["properties"].key?(bare_map_key(token))))
           token = JSON.generate(child)
         end
         token
