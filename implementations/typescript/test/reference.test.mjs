@@ -66,15 +66,35 @@ test("the Person schema rejects undeclared fields at every object level", () => 
   const schema = parseJson(readFileSync("../../examples/person.schema.json", "utf8"));
   const person = parseJson(readFileSync("../../examples/person.json", "utf8"));
   assert.deepEqual(validate(person, schema), []);
-  const unknown = parseJson(JSON.stringify({
-    extra: true,
-    address: { extra: true, geo: { extra: true } },
-    orders: [{ extra: true, items: [{ extra: true }] }],
-    labels: { extra: true }, meta: { extra: true },
-  }));
-  assert.deepEqual(validate(unknown, schema).map(issue => issue.path), [
-    "/extra", "/address/extra", "/address/geo/extra", "/orders/0/extra", "/orders/0/items/0/extra",
-    "/labels/extra", "/meta/extra",
+  person.set("extra", true);
+  const address = person.get("address");
+  address.set("extra", true);
+  address.get("geo").set("extra", true);
+  const order = person.get("orders")[0];
+  order.set("extra", true);
+  order.get("items")[0].set("extra", true);
+  person.get("labels").set("extra", true);
+  person.get("meta").set("extra", true);
+  assert.deepEqual(validate(person, schema).map(issue => issue.path), [
+    "/address/geo/extra", "/address/extra", "/orders/0/items/0/extra", "/orders/0/extra",
+    "/labels/extra", "/meta/extra", "/extra",
+  ]);
+});
+
+test("the Playground examples exercise required, pattern, and numeric validation", () => {
+  const personSchema = parseJson(readFileSync("../../examples/person.schema.json", "utf8"));
+  const catalogSchema = parseJson(readFileSync("../../examples/catalog/catalog.schema.json", "utf8"));
+  const catalog = parseJson(readFileSync("../../examples/catalog/catalog.json", "utf8"));
+  assert.deepEqual(validate(catalog, catalogSchema), []);
+  const person = parseJson('{"name":"Anna","age":-1,"address":{"zip":"bad","city":"Berlin"}}');
+  assert.deepEqual(validate(person, personSchema).map(issue => issue.path), ["/age", "/address/zip"]);
+  assert.match(validate(parseJson('{"name":"Anna"}'), personSchema)[0].message, /required.*age/);
+  const product = catalog.get("products")[0];
+  product.set("discount", parseJson("1.1"));
+  product.get("names").set("invalid key", "Translation");
+  product.get("variants")[0].delete("stock");
+  assert.deepEqual(validate(catalog, catalogSchema).map(issue => issue.path), [
+    "/products/0/discount", "/products/0/names/invalid key", "/products/0/variants/0",
   ]);
 });
 

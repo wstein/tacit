@@ -4,29 +4,35 @@ $schema https://json-schema.org/draft/2020-12/schema
 title Product catalog
 description A catalog of products, variants, and translations.
 type object
+additionalProperties false
 required shop currency products
 properties
-  shop: string
+  shop: string minLength=1
   currency: enum EUR CHF
   updated: type string format date
   products: array items=#/$defs/product
 $defs
   product: object
+    additionalProperties false
     required sku name price
     properties
       sku: string title="Item number" pattern=^[A-Z]{2}-[0-9]{3}$
-      name: string
+      name: string minLength=1
       price: number minimum=0
         description Price including tax, in the catalog currency.
-      discount: number "null"
-      tags: array items=string
+      discount: number "null" minimum=0 maximum=1
+      tags: array items=string uniqueItems=true
       description: string
       names: object
         description Translated names keyed by language code.
-        additionalProperties string
+        additionalProperties false
+        patternProperties
+          "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$": string minLength=1
       variants: array items=#/$defs/variant
   variant: object
+    additionalProperties false
+    required size color stock
     properties
       size: enum S M L XL
-      color: string
+      color: string minLength=1
       stock: integer minimum=0
