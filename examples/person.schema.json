@@ -50,6 +50,7 @@
     },
     "address": {
       "type": "object",
+      "description": "Mailing address and optional coordinates.",
       "x-tacit-positional": ["zip", "city"],
       "properties": {
         "city": {

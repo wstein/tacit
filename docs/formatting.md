@@ -119,3 +119,10 @@ migrate scalar lists and maps to Doc alternatives, followed by records and table
 formatter as the comparison baseline during migration. Promote a `todo`
 fixture once its expected output, data and comment checks, and idempotence
 all pass.
+
+
+### Annotated examples
+
+The [annotated person example](../examples/person.annotated.tacit) shows
+schema titles and descriptions as comments. Generate that style with
+`--comments` when readers benefit from field descriptions alongside the data.

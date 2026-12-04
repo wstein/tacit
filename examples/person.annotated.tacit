@@ -1,0 +1,10 @@
+# Person
+# A person with contact details, orders, and preferences.
+$schema person.schema.tacit
+name Anna Schmidt
+age 34
+tags admin dev "on call"
+# Mailing address and optional coordinates.
+address
+  zip 10115
+  city Berlin
