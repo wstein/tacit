@@ -40,3 +40,23 @@ test("the compact schema preset reproduces the inline schema example", () => {
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, readFileSync(path, "utf8"));
 });
+
+test("CLI formatting preserves document comments and literal hashes", () => {
+  const fixture = JSON.parse(readFileSync(new URL("../../../conformance/fixtures/format-comments.json", import.meta.url), "utf8"));
+  const schemaFile = "../../examples/person.schema.json";
+  const args = ["dist/cli.js", "format", schemaFile, "-"];
+  for (const input of [fixture.input, fixture.text]) {
+    const result = spawnSync(process.execPath, args, { encoding: "utf8", input });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, fixture.text);
+  }
+
+  const argsWithComments = [...args, "--comments"];
+  const annotated = spawnSync(process.execPath, argsWithComments, { encoding: "utf8", input: fixture.input });
+  assert.equal(annotated.status, 0, annotated.stderr);
+  assert.match(annotated.stdout, /^# Person$/m);
+  assert.match(annotated.stdout, /^# draft$/m);
+  const repeated = spawnSync(process.execPath, argsWithComments, { encoding: "utf8", input: annotated.stdout });
+  assert.equal(repeated.status, 0, repeated.stderr);
+  assert.equal(repeated.stdout, annotated.stdout);
+});

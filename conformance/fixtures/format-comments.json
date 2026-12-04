@@ -1,0 +1,4 @@
+{
+  "input": "$schema: \"person.schema.json\"\n# draft\nname: Anna\naddress:\n    # city note\n    city: Berlin  \nbio:\n    Intro\n    # literal text\n    End\n# end note\n",
+  "text": "$schema person.schema.json\n# draft\nname Anna\naddress\n  # city note\n  city Berlin\nbio\n  Intro\n  # literal text\n  End\n# end note\n"
+}
