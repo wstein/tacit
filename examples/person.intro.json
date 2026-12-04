@@ -1,0 +1,9 @@
+{
+  "name": "Anna Schmidt",
+  "age": 34,
+  "tags": ["admin", "dev", "on call"],
+  "address": {
+    "zip": "10115",
+    "city": "Berlin"
+  }
+}

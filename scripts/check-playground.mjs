@@ -37,3 +37,17 @@ onMessage({ data: { ...common, id: 4, mode: "decode", schemaSyntax: "tacit", sch
 assert.equal(response.id, 4);
 assert.equal(response.error, undefined);
 assert.deepEqual(JSON.parse(response.result), JSON.parse(expected));
+
+const personSchema = await readFile(new URL("../examples/person.schema.tacit", import.meta.url), "utf8");
+const personJson = await readFile(new URL("../examples/person.intro.json", import.meta.url), "utf8");
+for (const [file, preset] of [
+  ["person.intro.tacit", "readable"],
+  ["person.intro.compact.tacit", "compact"],
+]) {
+  const example = await readFile(new URL("../examples/" + file, import.meta.url), "utf8");
+  const person = { ...common, schema: personSchema, schemaSyntax: "tacit", preset, input: example };
+  onMessage({ data: { ...person, id: 5, mode: "decode" } });
+  assert.deepEqual(JSON.parse(response.result), JSON.parse(personJson), file);
+  onMessage({ data: { ...person, id: 6, mode: "format" } });
+  assert.deepEqual(response, { id: 6, result: example }, file);
+}
