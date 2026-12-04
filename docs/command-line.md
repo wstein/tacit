@@ -72,8 +72,9 @@ and `prefixItems` with `items` in the Draft 2020-12 form. Other assertions,
 including `format`, are outside this subset. The checker never downloads
 schemas.
 
-Use **Suggest Tacit** or Ctrl+Space at the end of a Tacit input line to
-suggest schema property names and scalar enum or const values. Suggestions
-work on ordinary keys, nested keys, and simple list records. Compact
-assignments, positional fields, and table cells need their own completion
-rules.
+Use **Suggest Tacit** or Ctrl+Space in the Tacit input to suggest schema
+property names and scalar values. Suggestions use the field at the caret
+in ordinary lines, packed assignments, positional objects, and tables.
+For a new positional object or table header, select the corresponding
+formatting option. Suggestions leave surrounding assignments and cells
+in place.

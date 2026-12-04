@@ -41,3 +41,48 @@ test("completion works on incomplete keys and enum values with local references"
   assert.deepEqual(suggest("status in"), [{ label: '"in review"', text: "in review", start: 7, end: 9 }]);
   assert.deepEqual(suggest("# st"), []);
 });
+
+test("completion edits only the active packed assignment", () => {
+  const input = 'status=n address=unchanged';
+  const [candidate] = playground.complete({ ...request, input }, "status=n".length);
+  assert.deepEqual(candidate, { label: '"new"', text: "new", start: 7, end: 8 });
+  assert.equal(input.slice(0, candidate.start) + candidate.text + input.slice(candidate.end), "status=new address=unchanged");
+  const second = 'address=unchanged st';
+  assert.deepEqual(playground.complete({ ...request, input: second }, second.length).map(x => x.text), ["status="]);
+});
+
+const structured = JSON.stringify({
+  type: "object",
+  properties: {
+    address: {
+      type: "object", "x-tacit-positional": ["zip", "city"],
+      properties: { zip: { enum: ["10115"] }, city: { enum: ["New York", "Berlin"] }, state: { enum: ["active"] } },
+    },
+    orders: {
+      type: "array", items: { type: "object", properties: { id: { type: "integer" }, status: { enum: ["new", "in review"] }, note: { type: "string" } } },
+    },
+  },
+});
+
+test("completion uses positional order and named continuations", () => {
+  const suggest = input => playground.complete({ ...request, schema: structured, preset: "compact-positional", input }, input.length);
+  assert.deepEqual(suggest("address 10").map(x => x.text), ["10115"]);
+  assert.deepEqual(suggest("address 10115 N").map(x => x.text), ['"New York"']);
+  assert.deepEqual(suggest("address 10115 Berlin st").map(x => x.text), ["state="]);
+  assert.deepEqual(suggest("address zip=10115 city=N").map(x => x.text), ['"New York"']);
+  assert.deepEqual(suggest("address 10115 state=a").map(x => x.text), ["active"]);
+});
+
+test("completion maps table cells to schema properties and suggests column headings", () => {
+  const suggest = (input, cursor = input.length) => playground.complete({ ...request, schema: structured, tables: true, input }, cursor);
+  const input = "orders\n  id  status\n  1   in rev\n  2   new";
+  const cursor = input.indexOf("rev") + 1;
+  const [candidate] = suggest(input, cursor);
+  assert.equal(candidate.text, "in review");
+  assert.equal(input.slice(0, candidate.start) + candidate.text + input.slice(candidate.end),
+    "orders\n  id  status\n  1   in review\n  2   new");
+  assert.deepEqual(suggest("orders\n  id  st").map(x => x.text), ["status  "]);
+  const nested = "orders\n  id  status\n  1 in\n    note details";
+  assert.deepEqual(suggest(nested, nested.indexOf("in") + 2).map(x => x.text), ['"in review"']);
+  assert.deepEqual(suggest("orders\n  id  status\n  1 new\n    no").map(x => x.text), ["note "]);
+});
