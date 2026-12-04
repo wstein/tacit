@@ -20,6 +20,7 @@ address city=Berlin zip=10115
 - [TypeScript reference](implementations/typescript/README.md)
 - [Original Ruby reference](implementations/ruby/README.md)
 - [Product catalog](examples/catalog/catalog.tacit) and its [schema](examples/catalog/catalog.schema.tacit). After building the TypeScript reference, decode it from the repository root with `node implementations/typescript/dist/cli.js decode examples/catalog/catalog.tacit`.
+- [JSON Schema Draft 2020-12 meta-schema](examples/json-schema-2020-12/schema.tacit), with a typed `$vocabulary` map and relative schema references. [Source and usage](examples/json-schema-2020-12/README.md)
 - [More examples](examples/) and [LLM experiments](experiments/llm/)
 
 A property whose schema allows an array but rules out object and string
