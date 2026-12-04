@@ -1,5 +1,32 @@
 [
   {
+    "name": "lite meta-schema decodes quoted null as a type name",
+    "schema": "meta-light",
+    "value": {"properties":{"nick":{"type":["string","null"]}}},
+    "text": "properties\n  nick\n    type\n      string\n      null\n",
+    "input": "properties\n  nick\n    type string \"null\"\n"
+  },
+  {
+    "name": "legacy tuple items can mix marked type, boolean, and reference schemas",
+    "schema": "meta-light",
+    "value": {"items":[{"type":"string"},false,{"$ref":"#/$defs/row"}]},
+    "text": "items\n  - type string\n  - false\n  - $ref #/$defs/row\n",
+    "input": "items\n  - string\n  - false\n  - #/$defs/row\n"
+  },
+  {
+    "name": "legacy dependencies distinguish references, empty lists, and false schemas",
+    "schema": "meta-light",
+    "value": {"dependencies":{"a":{"$ref":"#/$defs/row"},"b":[],"c":false}},
+    "text": "dependencies\n  a\n    $ref #/$defs/row\n  b []\n  c false\n",
+    "input": "dependencies\n  a: #/$defs/row\n  b []\n  c false\n"
+  },
+  {
+    "name": "marked reference shorthand rejects a duplicate explicit reference",
+    "schema": "meta-light",
+    "input": "oneOf\n  - #/$defs/row $ref=meta/core\n",
+    "errorLine": 2
+  },
+  {
     "name": "marked subschema heads accept unions and named keywords",
     "schema": "meta-light",
     "value": {"allOf":[{"type":["string","null"]},{"type":"string","minLength":1},{"$ref":"meta/core","description":"x"}]},
