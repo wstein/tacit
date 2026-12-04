@@ -22,7 +22,7 @@ node experiments/llm/draft-08/pilot.mjs smoke /tmp/tacit-pilot
 ```
 
 The [Draft 0.8 primer](PRIMER.md) is supplied with each Tacit prompt.
-The harness enforces a 1,000-token ceiling with the pinned offline tokenizer.
+The harness enforces a 500-token ceiling with the pinned offline tokenizer.
 
 The smoke test scores reference answers. For a model run, submit only one
 file from `prompts/` per independent session. Keep `manifest.json`
