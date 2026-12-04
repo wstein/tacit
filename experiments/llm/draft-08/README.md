@@ -78,3 +78,23 @@ comparisons, report the provider and model ID alongside the counts.
 Reference document sizes and response sizes are also reported in UTF-8
 bytes. Provider token counts require real usage data, so a smoke run has
 no measured tokens.
+
+## Optional model runner
+
+The runner supports endpoints that implement the OpenAI Chat Completions
+request and response format. Set `TACIT_BENCHMARK_ENDPOINT` to the full
+completion URL and `TACIT_BENCHMARK_API_KEY` through your environment
+when authentication is required. Each selected prompt is sent separately
+to that endpoint. Specify the exact model ID and use a separate output
+directory per repetition.
+
+```sh
+node experiments/llm/draft-08/run.mjs /tmp/tacit-pilot /tmp/model-run MODEL_ID \
+  dispatch-positional-plain-read dispatch-yaml-block-read
+node experiments/llm/draft-08/pilot.mjs score /tmp/tacit-pilot /tmp/model-run
+```
+
+Omit the case IDs to run the full matrix. An interrupted run can resume
+with the same arguments. The runner records its settings, preserves the
+raw answer, and records token usage when returned by the endpoint. Use
+the manual path for APIs that do not support this protocol.
