@@ -17,7 +17,7 @@ address
 ```
 
 The `$schema` header points to the schema for this document. It tells Tacit
-that `age` is a number and `zip` is a string. Indentation puts `zip` and
+that `age` is an integer and `zip` is a string. Indentation puts `zip` and
 `city` inside `address`.
 
 ## Try it
