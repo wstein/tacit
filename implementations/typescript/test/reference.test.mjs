@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { decode, displayWidth, encode, parseJson, stringifyJson } from "../dist/index.js";
+import { decode, displayWidth, encode, parseJson, stringifyJson, validate } from "../dist/index.js";
 
 const normalize = text => stringifyJson(parseJson(text));
 const schema = parseJson('{"type":"object","properties":{"$schema":{"type":"string"}}}');
@@ -60,6 +60,22 @@ test("CLI reproduces both compact person examples and resolves their schema head
     assert.equal(text, readFileSync(file, "utf8"));
     assert.equal(normalize(run("decode", file)), source);
   }
+});
+
+test("the Person schema rejects undeclared fields at every object level", () => {
+  const schema = parseJson(readFileSync("../../examples/person.schema.json", "utf8"));
+  const person = parseJson(readFileSync("../../examples/person.json", "utf8"));
+  assert.deepEqual(validate(person, schema), []);
+  const unknown = parseJson(JSON.stringify({
+    extra: true,
+    address: { extra: true, geo: { extra: true } },
+    orders: [{ extra: true, items: [{ extra: true }] }],
+    labels: { extra: true }, meta: { extra: true },
+  }));
+  assert.deepEqual(validate(unknown, schema).map(issue => issue.path), [
+    "/extra", "/address/extra", "/address/geo/extra", "/orders/0/extra", "/orders/0/items/0/extra",
+    "/labels/extra", "/meta/extra",
+  ]);
 });
 
 test("the person edge-case schema fixture preserves its JSON representation", () => {
