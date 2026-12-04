@@ -113,6 +113,12 @@ The same person data and JSON Schema are available side by side.
 | JSON | [person.json](examples/person.json) | [person.schema.json](examples/person.schema.json) |
 | YAML | [person.yaml](examples/person.yaml) | [person.schema.yaml](examples/person.schema.yaml) |
 
+Start with named fields when showing Tacit to readers without the schema.
+The [positional address example](examples/address.positional.tacit) assumes
+the reader knows the address field order from the schema. Use the
+[product catalog](examples/catalog/catalog.tacit) to see how schema titles
+and descriptions can appear as comments.
+
 Start with the tabular example to compare repeated records at a glance. The
 grouped example repeats each field name, so individual records are readable
 when copied on their own. Both are 29 lines. They use `--compact` to pack
