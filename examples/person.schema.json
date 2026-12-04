@@ -19,10 +19,12 @@
   "type": "object",
   "properties": {
     "name": {
-      "type": "string"
+      "type": "string",
+      "title": "Full name"
     },
     "age": {
-      "type": "integer"
+      "type": "integer",
+      "title": "Age in years"
     },
     "score": {
       "type": "number"
@@ -30,20 +32,12 @@
     "active": {
       "type": "boolean"
     },
-    "nick": {
-      "type": [
-        "string",
-        "null"
-      ]
-    },
     "bio": {
-      "type": "string"
-    },
-    "zip": {
       "type": "string"
     },
     "tags": {
       "type": "array",
+      "title": "Roles and responsibilities",
       "items": {
         "type": "string"
       }

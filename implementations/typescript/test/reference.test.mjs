@@ -63,7 +63,7 @@ test("CLI reproduces both compact person examples and resolves their schema head
 });
 
 test("the person edge-case schema fixture preserves its JSON representation", () => {
-  const dir = "../../conformance/fixtures/";
+  const dir = "../fixtures/";
   const decoded = execFileSync(process.execPath, ["dist/cli.js", "decode", dir + "person-edge.schema.tacit"], { encoding: "utf8" });
   assert.equal(normalize(decoded), normalize(readFileSync(dir + "person-edge.schema.json", "utf8")));
 });

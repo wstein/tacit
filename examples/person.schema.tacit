@@ -1,4 +1,5 @@
 $schema https://json-schema.org/draft/2020-12/schema
+# Optional formatting preferences for the full person example.
 x-tacit-format
   profile compact
   defaults assignmentSeparator=auto keyColon=omit emptyCollections=explicit
@@ -8,13 +9,14 @@ description A person with contact details, orders, and preferences.
 type object
 properties
   name string
+    title Full name
   age integer
+    title Age in years
   score number
   active boolean
-  nick string "null"
   bio string
-  zip string
   tags array
+    title Roles and responsibilities
     items string
   address object
     description Mailing address and optional coordinates.
