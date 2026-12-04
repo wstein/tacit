@@ -4,7 +4,8 @@ Open any `.tacit` file to highlight keys, the `$schema` header, full-line
 comments, quotes, and list markers. The extension also supports toggling
 line comments. Highlighting is lexical, so text-block lines, unmarked list items,
 and table rows can resemble keys, and a `#` line inside a text block receives
-comment coloring.
+comment coloring. Bare key-like tokens beginning with a digit or a symbol
+such as `@` stay neutral. A quoted key such as `"@type" value` is highlighted.
 
 To try the extension from a clone, run this from the repository root.
 
