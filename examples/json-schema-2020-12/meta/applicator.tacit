@@ -4,29 +4,29 @@ $vocabulary https://json-schema.org/draft/2020-12/vocab/applicator=true
 $dynamicAnchor=meta title="Applicator vocabulary meta-schema"
 type object boolean
 properties
-  prefixItems $ref=#/$defs/schemaArray
-  items $dynamicRef=#meta
-  contains $dynamicRef=#meta
-  additionalProperties $dynamicRef=#meta
-  properties object
+  prefixItems: #/$defs/schemaArray
+  items: $dynamicRef=#meta
+  contains: $dynamicRef=#meta
+  additionalProperties: $dynamicRef=#meta
+  properties: object
     additionalProperties $dynamicRef=#meta
     default {}
-  patternProperties object
+  patternProperties: object
     additionalProperties $dynamicRef=#meta
     propertyNames format=regex
     default {}
-  dependentSchemas object
+  dependentSchemas: object
     additionalProperties $dynamicRef=#meta
     default {}
-  propertyNames $dynamicRef=#meta
-  if $dynamicRef=#meta
-  then $dynamicRef=#meta
-  else $dynamicRef=#meta
-  allOf $ref=#/$defs/schemaArray
-  anyOf $ref=#/$defs/schemaArray
-  oneOf $ref=#/$defs/schemaArray
-  not $dynamicRef=#meta
+  propertyNames: $dynamicRef=#meta
+  if: $dynamicRef=#meta
+  then: $dynamicRef=#meta
+  else: $dynamicRef=#meta
+  allOf: #/$defs/schemaArray
+  anyOf: #/$defs/schemaArray
+  oneOf: #/$defs/schemaArray
+  not: $dynamicRef=#meta
 $defs
-  schemaArray array
+  schemaArray: array
     minItems 1
     items $dynamicRef=#meta

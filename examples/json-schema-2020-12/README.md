@@ -2,11 +2,13 @@
 
 [schema.tacit](schema.tacit) is the top-level [Draft 2020-12
 meta-schema](https://json-schema.org/draft/2020-12/schema) written in Tacit.
-The JSON snapshots are [from Ajv's bundled Draft 2020-12
-schemas](https://github.com/ajv-validator/ajv/tree/ecb78b25e50c76bea299c9dfb3e47ae32720f35c/lib/refs/json-schema-2020-12).
+The schemas are published by [json-schema.org](https://json-schema.org/draft/2020-12).
+The JSON snapshots are copied from [Ajv's bundled Draft 2020-12 schemas](https://github.com/ajv-validator/ajv/tree/ecb78b25e50c76bea299c9dfb3e47ae32720f35c/lib/refs/json-schema-2020-12).
 See the accompanying [Ajv MIT license and copyright notice](LICENSE.ajv).
 
 The seven relative references in the root resolve by `$id` to these files.
+Property and definition names use the `keyColon: maps` style. Keyed
+reference subschemas use Tacit’s reference shorthand.
 
 | Vocabulary | Tacit | JSON |
 | --- | --- | --- |
@@ -44,7 +46,9 @@ to either CLI. Matching JSON and Tacit entries with the same ID load as one
 schema. A conflict is reported if their ordered JSON differs. Tacit entries
 with standard meta-schema headers are read through the bundled lite
 meta-schema so the official root can register itself. Other headers can
-select a local file or a meta-schema already loaded into the registry.
+select a local file or another registry entry. The loaders retry unresolved
+registry headers after each pass, so filenames do not determine resolution
+order. If a pass makes no progress, they report every unresolved header.
 The CLIs resolve schema URLs locally.
 
 This command uses the official root and its registered references to read

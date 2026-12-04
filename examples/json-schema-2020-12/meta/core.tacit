@@ -4,22 +4,22 @@ $vocabulary https://json-schema.org/draft/2020-12/vocab/core=true
 $dynamicAnchor=meta title="Core vocabulary meta-schema"
 type object boolean
 properties
-  $id $ref=#/$defs/uriReferenceString $comment="Non-empty fragments not allowed." pattern=^[^#]*#?$
-  $schema $ref=#/$defs/uriString
-  $ref $ref=#/$defs/uriReferenceString
-  $anchor $ref=#/$defs/anchorString
-  $dynamicRef $ref=#/$defs/uriReferenceString
-  $dynamicAnchor $ref=#/$defs/anchorString
-  $vocabulary object
+  $id: #/$defs/uriReferenceString $comment="Non-empty fragments not allowed." pattern=^[^#]*#?$
+  $schema: #/$defs/uriString
+  $ref: #/$defs/uriReferenceString
+  $anchor: #/$defs/anchorString
+  $dynamicRef: #/$defs/uriReferenceString
+  $dynamicAnchor: #/$defs/anchorString
+  $vocabulary: object
     propertyNames $ref=#/$defs/uriString
     additionalProperties boolean
-  $comment string
-  $defs object
+  $comment: string
+  $defs: object
     additionalProperties $dynamicRef=#meta
 $defs
-  anchorString string
+  anchorString: string
     pattern ^[A-Za-z_][-A-Za-z0-9._]*$
-  uriString string
+  uriString: string
     format uri
-  uriReferenceString string
+  uriReferenceString: string
     format uri-reference

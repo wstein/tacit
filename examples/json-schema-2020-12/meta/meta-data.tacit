@@ -4,14 +4,14 @@ $vocabulary https://json-schema.org/draft/2020-12/vocab/meta-data=true
 $dynamicAnchor=meta title="Meta-data vocabulary meta-schema"
 type object boolean
 properties
-  title string
-  description string
-  default true
-  deprecated boolean
+  title: string
+  description: string
+  default: true
+  deprecated: boolean
     default false
-  readOnly boolean
+  readOnly: boolean
     default false
-  writeOnly boolean
+  writeOnly: boolean
     default false
-  examples array
+  examples: array
     items true
