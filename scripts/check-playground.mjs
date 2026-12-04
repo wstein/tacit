@@ -60,3 +60,10 @@ onMessage({ data: {
   input: "$schema person.schema.tacit\n# local note\nname Anna\n",
 } });
 assert.deepEqual(response, { id: 7, result: "$schema person.schema.tacit\n# Person\n# local note\nname Anna\n" });
+assert.match(page, /id="playground-validate"/);
+assert.match(page, /id="playground-suggest"/);
+const enumSchema = '{"type":"object","properties":{"name":{"enum":["Anna Schmidt"]}}}';
+onMessage({ data: { ...common, id: 8, schema: enumSchema, mode: "decode", input: "name Nobody", validate: true } });
+assert.match(response.error, /\/name.*enum/);
+onMessage({ data: { ...common, id: 9, schema: enumSchema, mode: "decode", input: "name A", cursor: 6 } });
+assert.deepEqual(response.suggestions, [{ label: '"Anna Schmidt"', text: "Anna Schmidt", start: 5, end: 6 }]);

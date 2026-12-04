@@ -60,3 +60,20 @@ The documentation site uses the same TextMate patterns for its Tacit examples.
 The highlighter works without a schema, so it leaves number-like values
 neutral. Schema-dependent distinctions, including text blocks and table
 cells, can look like ordinary key lines to a lexical highlighter.
+
+## Playground validation and suggestions
+
+Enable **Validate data** to check supported JSON Schema assertions before
+formatting or converting. Errors use JSON Pointer paths. The checker
+supports types, enums and constants, patterns, required properties,
+property and item counts, numeric bounds, uniqueness, and
+`allOf`, `anyOf`, and `oneOf`. It supports local JSON Pointer references
+and `prefixItems` with `items` in the Draft 2020-12 form. Other assertions,
+including `format`, are outside this subset. The checker never downloads
+schemas.
+
+Use **Suggest Tacit** or Ctrl+Space at the end of a Tacit input line to
+suggest schema property names and scalar enum or const values. Suggestions
+work on ordinary keys, nested keys, and simple list records. Compact
+assignments, positional fields, and table cells need their own completion
+rules.
