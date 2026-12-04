@@ -185,7 +185,7 @@ export class Decoder {
   }
 
   private packedPairs(line: Line, schema: Effective): [string, string][] | undefined {
-    const explicit = assignmentPairs(line.text, 2);
+    const explicit = assignmentPairs(line.text, 1);
     if (explicit) return explicit;
     // A normal string value may consume the entire line. Only infer bare
     // pairs when the first declared property's schema rules that out.
@@ -268,7 +268,7 @@ export class Decoder {
     if (only(item, "object")) {
       if (!tableHeader(first.text)) return this.groups(start, end, indent, item);
       if (this.lines.slice(start + 1, end).some(line => line.text && line.indent > indent)) {
-        return this.extendedTable(start + 1, end, indent, item, this.cells(first));
+        return this.extendedTable(start + 1, end, indent, item, this.tableKeys(first));
       }
     }
     const rows = this.lines.slice(start, end).filter(line => line.text);
@@ -277,7 +277,7 @@ export class Decoder {
       if (marker(line.text)) throw new TacitError("marker in an unmarked array", line.number);
     }
     if (only(item, "object")) {
-      const keys = this.cells(rows.shift()!);
+      const keys = this.tableKeys(rows.shift()!);
       if (new Set(keys).size !== keys.length) throw new TacitError("duplicate table key", first.number);
       return rows.map((line, index) => this.at(index, line, () => {
         const tokens = this.cells(line);
@@ -387,6 +387,14 @@ export class Decoder {
     }
     result.push(this.at(result.length, this.lines[group], () => this.object(group, end, indent, item, new Map(), true)));
     return result;
+  }
+
+  private tableKeys(line: Line): string[] {
+    return this.cells(line).map(key => {
+      if (key.startsWith('"')) return splitKey({ ...line, text: key })[0];
+      if (key.includes("=")) throw new TacitError("quote object keys containing =", line.number);
+      return key;
+    });
   }
 
   private cells(line: Line): string[] {

@@ -9,7 +9,7 @@ export class TacitError extends Error {
 export const marker = (text: string) => text === "-" || text.startsWith("- ");
 export const compact = (s: Effective) => allows(s, "object") && !allows(s, "string");
 export const jsonContainer = (text: string) => text.startsWith("[") || text.startsWith("{");
-export const tableHeader = (text: string) => !text.startsWith('"') && /^\S+ {2,}\S/.test(text) && !assignmentPairs(text, 2);
+export const tableHeader = (text: string) => !text.startsWith('"') && /^[^\s=]+ {2,}\S/.test(text);
 export const literal = (text: string, s: Effective) =>
   (text === "null" && allows(s, "null")) ||
   ((text === "true" || text === "false") && allows(s, "boolean")) ||
@@ -201,6 +201,7 @@ export function splitKey(line: Line): [string, string | undefined] {
     const gap = text.indexOf(" ");
     key = gap === -1 ? text : text.slice(0, gap);
     rest = gap === -1 ? "" : text.slice(gap);
+    if (key.includes("=")) throw new TacitError("quote object keys containing =", line.number);
     if (key.length > 1 && key.endsWith(":")) key = key.slice(0, -1);
   }
   if (rest && !rest.startsWith(" ")) throw new TacitError("expected space after key", line.number);

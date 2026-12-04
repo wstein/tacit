@@ -26,6 +26,8 @@ Changes in Draft 0.8
 • Subschema shorthand supports references and named schema keywords.
 • Breaking: Bare inline map values containing = now require quotes, as in meta source "a=b".
 • Breaking: Positional strings containing = now require quotes, as in address "a=" Berlin.
+• Breaking: Quote object keys containing =. A single key=value on an
+  object line is an assignment, including at the head of a grouped record.
 • The keyColon maps setting adds colons to keys supplied by a map schema.
 • Formatting: Encoders write the $schema header before generated annotations.
 • Formatting: Set schemaKeywordPacking to inline to pack named keywords
@@ -132,7 +134,7 @@ Arrays can use the following forms. For unmarked arrays, the item schema I deter
 
 5.2 Objects (T(I) = {object}):
 • Groups (Variant A): objects appear consecutively. A blank line followed by a line at the block's indentation separates them. The decoder also starts a new object when a key repeats.
-• Table (Variant B): the first line is the header if it does not start with a quoted string and the first word is followed by two or more spaces. The header cells are the keys. In a flat table, each subsequent line is an object with the same number of cells. Each cell contains an inline value under its property schema.
+• Table (Variant B): the first line is the header if it does not start with a quoted string and the first word is followed by two or more spaces. The header cells are the keys. Quote a column name containing =. A first word containing = does not introduce a table. In a flat table, each subsequent line is an object with the same number of cells. Each cell contains an inline value under its property schema.
 
 • Table with nested fields: use the same header as Variant B, with two or more spaces between column names. When at least one row has an indented object block, each row uses one or more spaces between scalar tokens, with JSON quotes for values containing spaces. Rows may omit trailing columns, subject to schema validation. An explicit null is a value. The indented object block adds named fields to the preceding row. Duplicate fields are errors. Blank and comment lines do not delimit rows. See Section 6 for when the encoder selects this form.
 
@@ -236,7 +238,7 @@ meta source a=b is therefore rejected rather than read as a value "a=b".
 
 meta source=import version=3
 
-An object block can also contain a line of two or more assignments:
+An object block can also contain a line of one or more assignments:
 
 meta
   source=import version=3
@@ -251,8 +253,8 @@ string containing a space, note=null is null when the schema allows it,
 and note="null" is a string. Separate assignments with ASCII spaces.
 
 A line qualifies as explicit assignments only when every token is an
-assignment. Inside an object block, two or more complete assignments form
-a packed line. Other properties can follow on sibling lines. In a grouped
+assignment. Inside an object block, one or more complete assignments form
+an assignment line. An unquoted object key MUST NOT contain =. Other properties can follow on sibling lines. In a grouped
 array of objects, a packed line may also introduce a deeper block of members
 that continues the same record:
 
@@ -263,7 +265,8 @@ orders
       A-1  2
       B-7  1
 
-  id=2 total=5
+  id=2
+    total 5
     items []
 
 Read the packed pairs before the indented members and reject duplicate keys
@@ -284,8 +287,9 @@ string value, preserve that reading unless it consists of explicit
 assignments. One key per line remains valid.
 
 Standalone quoted values and inline JSON retain their existing meanings.
-Quote a data key that itself looks like an assignment, or a string value
-that would otherwise be read as a sequence of assignments in its schema.
+Quote a data key containing =. This rule applies to keys, not ordinary
+string values. Under a list item schema allowing strings, a single marked
+token such as - repair=scheduled remains a string.
 
 An inline map in either form may continue with additional object members
 in an indented child block:
@@ -403,7 +407,7 @@ A string that would start a line with # MUST be quoted. This applies to list ite
 
 Multiline strings SHOULD be written as text blocks if E allows string and no container, the string contains LF but no CR, it has no leading or trailing space, no line ends with a space or tab, and the only control characters present are tabs and LF.
 
-Quote keys that are empty, contain spaces or control characters, begin with ", or are exactly "-". Also quote the first key of an object if the object's schema would interpret it as a literal or if it begins with [ or {. This keeps its meaning clear after a marker: - "true" 1 means {"true": 1}, while - true means true.
+Quote keys that are empty, contain =, spaces or control characters, begin with ", or are exactly "-". Also quote the first key of an object if the object's schema would interpret it as a literal or if it begins with [ or {. This keeps its meaning clear after a marker: - "true" 1 means {"true": 1}, while - true means true.
 
 A key longer than one character that itself ends in : MUST be quoted ("k:" v) to prevent the decoder from treating that colon as an optional separator.
 
