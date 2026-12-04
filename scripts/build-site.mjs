@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writ
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const site = join(root, "site");
@@ -74,6 +75,17 @@ try {
   cpSync(join(root, "examples"), join(project, "static/examples"), { recursive: true });
   const grammar = JSON.parse(readFileSync(join(root, "editors/vscode/syntaxes/tacit.tmLanguage.json"), "utf8"));
   writeFileSync(join(project, "static/js/tacit-grammar.mjs"), `export default ${JSON.stringify(grammar)};\n`);
+  const require = createRequire(join(root, "implementations/typescript/package.json"));
+  const { build } = require("esbuild");
+  await build({
+    entryPoints: [join(root, "scripts/playground-worker.mjs")],
+    outfile: join(project, "static/js/playground-worker.mjs"),
+    bundle: true,
+    platform: "browser",
+    format: "esm",
+    target: "es2022",
+    minify: true,
+  });
 
   page(project, "fixtures/", "Formatting fixtures",
     "Executable examples from the Prettier test suite, grouped by the rule they exercise. See the [fixture guide](../fixture-guide/) for the format and test commands.");

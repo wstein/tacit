@@ -79,3 +79,61 @@ pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace
   .home-links a + a { border-left: 0; border-top: 1px solid var(--line); }
   .site-header { padding-block: .7rem; }
 }
+
+.playground { padding-block: clamp(2rem, 5vw, 4rem); }
+.playground h1 { font: 700 clamp(2.4rem, 5.5vw, 4rem)/1 Georgia, serif; margin: 0 0 1.4rem; }
+.playground-controls, .playground-examples, .playground-options, .playground-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .65rem 1rem;
+}
+.playground-field { display: grid; gap: .15rem; }
+.playground-options { margin-inline-start: auto; align-self: end; padding-block: .4rem; }
+.playground select, .playground button, .playground textarea {
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  color: var(--ink);
+  background: var(--panel);
+}
+.playground select, .playground button { font: inherit; padding: .35rem .7rem; }
+.playground button:enabled { color: var(--accent); cursor: pointer; }
+.playground button:enabled:hover { border-color: var(--accent); }
+.playground button:disabled { opacity: .6; }
+.playground :is(select, button, textarea, summary):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.playground-panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-block: 1.25rem 1rem;
+}
+.playground-pane { display: grid; grid-template-rows: auto 1fr; gap: .4rem; }
+.playground-pane > :is(label, span), .playground-schema > label { font-weight: 650; }
+.playground textarea, .playground-pane pre {
+  width: 100%;
+  height: clamp(18rem, 52vh, 34rem);
+  margin: 0;
+  padding: .85rem;
+  overflow: auto;
+  tab-size: 2;
+  white-space: pre;
+  font: .9rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+.playground textarea { resize: vertical; }
+.playground-pane code { font: inherit; }
+.playground-actions { align-items: center; min-height: 2.4rem; }
+.playground-actions p { margin: 0; color: var(--muted); }
+.playground-schema {
+  margin-top: 1.2rem;
+  border-top: 1px solid var(--line);
+  padding-top: .75rem;
+}
+.playground-schema summary { cursor: pointer; font-weight: 650; }
+.playground-schema textarea { display: block; margin-top: .4rem; }
+@media (max-width: 700px) {
+  .playground-panes { grid-template-columns: minmax(0, 1fr); }
+  .playground-options { margin-inline-start: 0; }
+}

@@ -1,0 +1,55 @@
+{{ define "main" }}
+<section class="playground" aria-labelledby="playground-title">
+  <h1 id="playground-title">Tacit playground</h1>
+  <div class="playground-controls">
+    <div class="playground-field">
+      <label for="playground-mode">Operation</label>
+      <select id="playground-mode">
+        <option value="format">Format Tacit</option>
+        <option value="decode">Tacit → JSON</option>
+        <option value="encode">JSON → Tacit</option>
+      </select>
+    </div>
+    <div class="playground-examples">
+      <div class="playground-field">
+        <label for="playground-example">Example</label>
+        <select id="playground-example">
+          <option value="person">Person</option>
+          <option value="catalog">Product catalog</option>
+        </select>
+      </div>
+      <button id="playground-load" type="button">Load example</button>
+    </div>
+    <div class="playground-options" aria-label="Formatting options" role="group">
+      <label><input id="playground-compact" type="checkbox"> Compact</label>
+      <label><input id="playground-tables" type="checkbox"> Tables</label>
+    </div>
+  </div>
+
+  <div class="playground-panes">
+    <div class="playground-pane">
+      <label id="playground-input-label" for="playground-input">Tacit input</label>
+      <textarea id="playground-input" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.intro.tacit" }}</textarea>
+    </div>
+    <div class="playground-pane">
+      <span id="playground-output-label">Formatted Tacit</span>
+      <pre tabindex="0" aria-labelledby="playground-output-label"><code id="playground-output" class="language-tacit"></code></pre>
+    </div>
+  </div>
+
+  <div class="playground-actions">
+    <button id="playground-copy" type="button" disabled>Copy result</button>
+    <button id="playground-reuse" type="button" disabled>Use result as input</button>
+    <p id="playground-status" role="status"></p>
+  </div>
+
+  <details class="playground-schema">
+    <summary>JSON Schema</summary>
+    <p id="playground-schema-help">The playground uses this schema and runs locally in your browser. It never fetches a schema named in the input.</p>
+    <label for="playground-schema">Edit JSON Schema</label>
+    <textarea id="playground-schema" aria-describedby="playground-schema-help" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.schema.json" }}</textarea>
+  </details>
+  <noscript><p>Enable JavaScript to run the playground.</p></noscript>
+</section>
+<script type="module" src="{{ "js/playground.mjs" | relURL }}"></script>
+{{ end }}

@@ -43,6 +43,8 @@ jobs:
           echo "$RUNNER_TEMP/hugo" >> "$GITHUB_PATH"
       - name: Build Hugo site
         run: node scripts/build-site.mjs
+      - name: Verify the built playground
+        run: node scripts/check-playground.mjs
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:

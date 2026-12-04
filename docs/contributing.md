@@ -19,6 +19,7 @@ The Hugo site includes the language specification, formatting guide, and
 repository sources. Use Node.js 24 and Hugo 0.154.5:
 
 ```sh
+npm ci --prefix implementations/typescript
 node scripts/build-site.mjs
 ```
 
