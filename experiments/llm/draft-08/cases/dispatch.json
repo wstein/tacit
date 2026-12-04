@@ -1,0 +1,690 @@
+{
+  "network": "Ridge and Harbor",
+  "reportDate": "2026-01-18",
+  "revision": 9007199254740993,
+  "dispatchNotes": "Load chilled parcels first.\n\nHold any shipment tagged for manual review.",
+  "depots": [
+    {
+      "code": "D-01",
+      "address": {
+        "postal": "01219",
+        "city": "Dresden",
+        "coordinates": {
+          "lat": 51.031,
+          "lon": 13.412
+        }
+      },
+      "routes": [
+        {
+          "id": "1-1",
+          "driver": "Jules Kim",
+          "vehicle": "V-01",
+          "shipments": [
+            {
+              "id": "S-001",
+              "destination": {
+                "postal": "08056",
+                "city": "Zwickau"
+              },
+              "priority": true,
+              "declaredValue": null,
+              "packages": [
+                {
+                  "sku": "PX-01 left",
+                  "quantity": 1,
+                  "unitPrice": 12.5,
+                  "insured": true
+                },
+                {
+                  "sku": "PX-01 right",
+                  "quantity": 2,
+                  "unitPrice": 13.5,
+                  "insured": false
+                }
+              ],
+              "scans": [
+                {
+                  "time": "08:00",
+                  "station": "Intake north",
+                  "units": 4,
+                  "status": "held"
+                },
+                {
+                  "time": "09:07",
+                  "station": "Blue gate",
+                  "units": 3,
+                  "status": "cleared"
+                },
+                {
+                  "time": "10:14",
+                  "station": "Transfer west",
+                  "units": 2,
+                  "status": "cleared"
+                },
+                {
+                  "time": "11:21",
+                  "station": "Final release",
+                  "units": 1,
+                  "status": "cleared"
+                }
+              ],
+              "remarks": "Leave at reception.\n\nCall after 14:30."
+            },
+            {
+              "id": "S-002",
+              "destination": {
+                "postal": "09111",
+                "city": "Chemnitz"
+              },
+              "priority": false,
+              "declaredValue": 35.5,
+              "packages": [
+                {
+                  "sku": "PX-02 left",
+                  "quantity": 2,
+                  "unitPrice": 13.5,
+                  "insured": true
+                },
+                {
+                  "sku": "PX-02 right",
+                  "quantity": 3,
+                  "unitPrice": 14.5,
+                  "insured": false
+                }
+              ],
+              "scans": [
+                {
+                  "time": "08:03",
+                  "station": "Intake north",
+                  "units": 4,
+                  "status": "cleared"
+                },
+                {
+                  "time": "09:10",
+                  "station": "Blue gate",
+                  "units": 3,
+                  "status": "held"
+                },
+                {
+                  "time": "10:17",
+                  "station": "Transfer west",
+                  "units": 2,
+                  "status": "cleared"
+                },
+                {
+                  "time": "11:24",
+                  "station": "Final release",
+                  "units": 1,
+                  "status": "cleared"
+                }
+              ],
+              "remarks": "gate=west"
+            }
+          ]
+        },
+        {
+          "id": "1-2",
+          "driver": "Alex Quinn",
+          "vehicle": "V-02",
+          "shipments": [
+            {
+              "id": "S-003",
+              "destination": {
+                "postal": "07545",
+                "city": "Gera"
+              },
+              "priority": false,
+              "declaredValue": 46.5,
+              "packages": [
+                {
+                  "sku": "PX-03 left",
+                  "quantity": 1,
+                  "unitPrice": 14.5,
+                  "insured": true
+                },
+                {
+                  "sku": "PX-03 right",
+                  "quantity": 2,
+                  "unitPrice": 15.5,
+                  "insured": false
+                }
+              ],
+              "scans": [
+                {
+                  "time": "09:06",
+                  "station": "Intake north",
+                  "units": 4,
+                  "status": "cleared"
+                },
+                {
+                  "time": "10:13",
+                  "station": "Blue gate",
+                  "units": 3,
+                  "status": "cleared"
+                },
+                {
+                  "time": "11:20",
+                  "station": "Transfer west",
+                  "units": 2,
+                  "status": "held"
+                },
+                {
+                  "time": "12:27",
+                  "station": "Final release",
+                  "units": 1,
+                  "status": "cleared"
+                }
+              ],
+              "remarks": "No signature required."
+            },
+            {
+              "id": "S-004",
+              "destination": {
+                "postal": "01219",
+                "city": "Dresden"
+              },
+              "priority": true,
+              "declaredValue": 57.5,
+              "packages": [
+                {
+                  "sku": "PX-04 left",
+                  "quantity": 2,
+                  "unitPrice": 15.5,
+                  "insured": true
+                },
+                {
+                  "sku": "PX-04 right",
+                  "quantity": 3,
+                  "unitPrice": 16.5,
+                  "insured": false
+                }
+              ],
+              "scans": [
+                {
+                  "time": "09:09",
+                  "station": "Intake north",
+                  "units": 4,
+                  "status": "cleared"
+                },
+                {
+                  "time": "10:16",
+                  "station": "Blue gate",
+                  "units": 3,
+                  "status": "cleared"
+                },
+                {
+                  "time": "11:23",
+                  "station": "Transfer west",
+                  "units": 2,
+                  "status": "cleared"
+                },
+                {
+                  "time": "12:30",
+                  "station": "Final release",
+                  "units": 1,
+                  "status": "held"
+                }
+              ],
+              "remarks": "Leave at reception.\n\nCall after 14:30."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "D-02",
+      "address": {
+        "postal": "04107",
+        "city": "Leipzig",
+        "coordinates": {
+          "lat": 51.181,
+          "lon": 13.182
+        }
+      },
+      "routes": [
+        {
+          "id": "2-1",
+          "driver": "Alex Quinn",
+          "vehicle": "V-03",
+          "shipments": [
+            {
+              "id": "S-005",
+              "destination": {
+                "postal": "04107",
+                "city": "Leipzig"
+              },
+              "priority": false,
+              "declaredValue": null,
+              "packages": [
+                {
+                  "sku": "PX-05 left",
+                  "quantity": 1,
+                  "unitPrice": 16.5,
+                  "insured": true
+                },
+                {
+                  "sku": "PX-05 right",
+                  "quantity": 2,
+                  "unitPrice": 17.5,
+                  "insured": false
+                }
+              ],
+              "scans": [
+                {
+                  "time": "08:12",
+                  "station": "Intake north",
+                  "units": 4,
+                  "status": "cleared"
+                },
+                {
+                  "time": "09:19",
+                  "station": "Blue gate",
+                  "units": 3,
+                  "status": "cleared"
+                },
+                {
+                  "time": "10:26",
+                  "station": "Transfer west",
+                  "units": 2,
+                  "status": "cleared"
+                },
+                {
+                  "time": "11:33",
+                  "station": "Final release",
+                  "units": 1,
+                  "status": "cleared"
+                }
+              ],
+              "remarks": "gate=west"
+            },
+            {
+              "id": "S-006",
+              "destination": {
+                "postal": "01067",
+                "city": "Dresden Altstadt"
+              },
+              "priority": false,
+              "declaredValue": 79.5,
+              "packages": [
+                {
+                  "sku": "PX-06 left",
+                  "quantity": 2,
+                  "unitPrice": 17.5,
+                  "insured": true
+                },
+                {
+                  "sku": "PX-06 right",
+                  "quantity": 3,
+                  "unitPrice": 18.5,
+                  "insured": false
+                }
+              ],
+              "scans": [
+                {
+                  "time": "08:15",
+                  "station": "Intake north",
+                  "units": 4,
+                  "status": "held"
+                },
+                {
+                  "time": "09:22",
+                  "station": "Blue gate",
+                  "units": 3,
+                  "status": "cleared"
+                },
+                {
+                  "time": "10:29",
+                  "station": "Transfer west",
+                  "units": 2,
+                  "status": "cleared"
+                },
+                {
+                  "time": "11:36",
+                  "station": "Final release",
+                  "units": 1,
+                  "status": "cleared"
+                }
+              ],
+              "remarks": "No signature required."
+            }
+          ]
+        },
+        {
+          "id": "2-2",
+          "driver": "Noa Durand",
+          "vehicle": "V-04",
+          "shipments": [
+            {
+              "id": "S-007",
+              "destination": {
+                "postal": "08056",
+                "city": "Zwickau"
+              },
+              "priority": true,
+              "declaredValue": 90.5,
+              "packages": [
+                {
+                  "sku": "PX-07 left",
+                  "quantity": 1,
+                  "unitPrice": 18.5,
+                  "insured": true
+                },
+                {
+                  "sku": "PX-07 right",
+                  "quantity": 2,
+                  "unitPrice": 19.5,
+                  "insured": false
+                }
+              ],
+              "scans": [
+                {
+                  "time": "09:18",
+                  "station": "Intake north",
+                  "units": 4,
+                  "status": "cleared"
+                },
+                {
+                  "time": "10:25",
+                  "station": "Blue gate",
+                  "units": 3,
+                  "status": "held"
+                },
+                {
+                  "time": "11:32",
+                  "station": "Transfer west",
+                  "units": 2,
+                  "status": "cleared"
+                },
+                {
+                  "time": "12:39",
+                  "station": "Final release",
+                  "units": 1,
+                  "status": "cleared"
+                }
+              ],
+              "remarks": "Leave at reception.\n\nCall after 14:30."
+            },
+            {
+              "id": "S-008",
+              "destination": {
+                "postal": "09111",
+                "city": "Chemnitz"
+              },
+              "priority": false,
+              "declaredValue": 101.5,
+              "packages": [
+                {
+                  "sku": "PX-08 left",
+                  "quantity": 2,
+                  "unitPrice": 19.5,
+                  "insured": true
+                },
+                {
+                  "sku": "PX-08 right",
+                  "quantity": 3,
+                  "unitPrice": 20.5,
+                  "insured": false
+                }
+              ],
+              "scans": [
+                {
+                  "time": "09:21",
+                  "station": "Intake north",
+                  "units": 4,
+                  "status": "cleared"
+                },
+                {
+                  "time": "10:28",
+                  "station": "Blue gate",
+                  "units": 3,
+                  "status": "cleared"
+                },
+                {
+                  "time": "11:35",
+                  "station": "Transfer west",
+                  "units": 2,
+                  "status": "held"
+                },
+                {
+                  "time": "12:42",
+                  "station": "Final release",
+                  "units": 1,
+                  "status": "cleared"
+                }
+              ],
+              "remarks": "gate=west"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "D-03",
+      "address": {
+        "postal": "01067",
+        "city": "Dresden Altstadt",
+        "coordinates": {
+          "lat": 51.330999999999996,
+          "lon": 12.952
+        }
+      },
+      "routes": [
+        {
+          "id": "3-1",
+          "driver": "Noa Durand",
+          "vehicle": "V-05",
+          "shipments": [
+            {
+              "id": "S-009",
+              "destination": {
+                "postal": "07545",
+                "city": "Gera"
+              },
+              "priority": false,
+              "declaredValue": null,
+              "packages": [
+                {
+                  "sku": "PX-09 left",
+                  "quantity": 1,
+                  "unitPrice": 20.5,
+                  "insured": true
+                },
+                {
+                  "sku": "PX-09 right",
+                  "quantity": 2,
+                  "unitPrice": 21.5,
+                  "insured": false
+                }
+              ],
+              "scans": [
+                {
+                  "time": "08:24",
+                  "station": "Intake north",
+                  "units": 4,
+                  "status": "cleared"
+                },
+                {
+                  "time": "09:31",
+                  "station": "Blue gate",
+                  "units": 3,
+                  "status": "cleared"
+                },
+                {
+                  "time": "10:38",
+                  "station": "Transfer west",
+                  "units": 2,
+                  "status": "cleared"
+                },
+                {
+                  "time": "11:45",
+                  "station": "Final release",
+                  "units": 1,
+                  "status": "held"
+                }
+              ],
+              "remarks": "No signature required."
+            },
+            {
+              "id": "S-010",
+              "destination": {
+                "postal": "01219",
+                "city": "Dresden"
+              },
+              "priority": true,
+              "declaredValue": 123.5,
+              "packages": [
+                {
+                  "sku": "PX-10 left",
+                  "quantity": 2,
+                  "unitPrice": 21.5,
+                  "insured": true
+                },
+                {
+                  "sku": "PX-10 right",
+                  "quantity": 3,
+                  "unitPrice": 22.5,
+                  "insured": false
+                }
+              ],
+              "scans": [
+                {
+                  "time": "08:27",
+                  "station": "Intake north",
+                  "units": 4,
+                  "status": "cleared"
+                },
+                {
+                  "time": "09:34",
+                  "station": "Blue gate",
+                  "units": 3,
+                  "status": "cleared"
+                },
+                {
+                  "time": "10:41",
+                  "station": "Transfer west",
+                  "units": 2,
+                  "status": "cleared"
+                },
+                {
+                  "time": "11:48",
+                  "station": "Final release",
+                  "units": 1,
+                  "status": "cleared"
+                }
+              ],
+              "remarks": "Leave at reception.\n\nCall after 14:30."
+            }
+          ]
+        },
+        {
+          "id": "3-2",
+          "driver": "Jules Kim",
+          "vehicle": "V-06",
+          "shipments": [
+            {
+              "id": "S-011",
+              "destination": {
+                "postal": "04107",
+                "city": "Leipzig"
+              },
+              "priority": false,
+              "declaredValue": 134.5,
+              "packages": [
+                {
+                  "sku": "PX-11 left",
+                  "quantity": 1,
+                  "unitPrice": 22.5,
+                  "insured": true
+                },
+                {
+                  "sku": "PX-11 right",
+                  "quantity": 2,
+                  "unitPrice": 23.5,
+                  "insured": false
+                }
+              ],
+              "scans": [
+                {
+                  "time": "09:30",
+                  "station": "Intake north",
+                  "units": 4,
+                  "status": "held"
+                },
+                {
+                  "time": "10:37",
+                  "station": "Blue gate",
+                  "units": 3,
+                  "status": "cleared"
+                },
+                {
+                  "time": "11:44",
+                  "station": "Transfer west",
+                  "units": 2,
+                  "status": "cleared"
+                },
+                {
+                  "time": "12:51",
+                  "station": "Final release",
+                  "units": 1,
+                  "status": "cleared"
+                }
+              ],
+              "remarks": "gate=west"
+            },
+            {
+              "id": "S-012",
+              "destination": {
+                "postal": "01067",
+                "city": "Dresden Altstadt"
+              },
+              "priority": false,
+              "declaredValue": 145.5,
+              "packages": [],
+              "scans": [
+                {
+                  "time": "09:33",
+                  "station": "Intake north",
+                  "units": 4,
+                  "status": "cleared"
+                },
+                {
+                  "time": "10:40",
+                  "station": "Blue gate",
+                  "units": 3,
+                  "status": "held"
+                },
+                {
+                  "time": "11:47",
+                  "station": "Transfer west",
+                  "units": 2,
+                  "status": "cleared"
+                },
+                {
+                  "time": "12:54",
+                  "station": "Final release",
+                  "units": 1,
+                  "status": "cleared"
+                }
+              ],
+              "remarks": "No signature required."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exceptions": [
+    "null",
+    3,
+    {
+      "code": "HOLD-02",
+      "resolved": false
+    },
+    "repair=scheduled",
+    0,
+    {
+      "code": "SPLIT-11",
+      "resolved": true
+    }
+  ]
+}

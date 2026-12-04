@@ -17,8 +17,9 @@ const styles = {
 const brief = read(new URL("./STYLES.md", import.meta.url));
 const primer = read(new URL("../PRIMER.md", import.meta.url));
 const examples = {
-  person: ["person.intro.json", "person.schema.json"],
-  catalog: ["catalog/catalog.json", "catalog/catalog.schema.json"],
+  person: ["examples/person.intro.json", "examples/person.schema.json"],
+  catalog: ["examples/catalog/catalog.json", "examples/catalog/catalog.schema.json"],
+  dispatch: ["experiments/llm/draft-08/cases/dispatch.json", "experiments/llm/draft-08/cases/dispatch.schema.json"],
 };
 const [command, workspace, responses] = process.argv.slice(2);
 if (!["prepare", "smoke", "score"].includes(command) || !workspace || (command === "score" && !responses)) {
@@ -77,8 +78,8 @@ function prepare() {
   }
 
   for (const [example, [dataFile, schemaFile]] of Object.entries(examples)) {
-    const data = read(join(root, "examples", dataFile));
-    const schema = read(join(root, "examples", schemaFile));
+    const data = read(join(root, dataFile));
+    const schema = read(join(root, schemaFile));
     for (const [style, options] of Object.entries(styles)) {
       for (const comments of [false, true]) {
         addPair({
