@@ -30,6 +30,10 @@ const preset = element("preset");
 const positionalHelp = element("positional-help");
 const tables = element("tables");
 const comments = element("comments");
+const validate = element("validate");
+const suggest = element("suggest");
+const suggestions = element("suggestions");
+const suggestionStatus = element("suggestion-status");
 const output = element("output");
 const status = element("status");
 const stale = element("stale");
@@ -66,6 +70,8 @@ function createWorker() {
     const completed = inFlight;
     inFlight = undefined;
     if (data.id === requestId) {
+      if (completed.cursor !== undefined && completed.cursor === input.selectionStart &&
+          input.selectionStart === input.selectionEnd) showSuggestions(data.suggestions ?? []);
       if (data.error !== undefined) status.textContent = data.error;
       else {
         result = data.result;
@@ -84,9 +90,35 @@ function createWorker() {
   return instance;
 }
 
-function schedule() {
+function showSuggestions(items) {
+  suggestions.replaceChildren();
+  suggestions.hidden = items.length === 0;
+  suggestionStatus.textContent = items.length ? `${items.length} suggestions` : "No suggestions at this position.";
+  for (const item of items) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = item.label;
+    button.addEventListener("click", () => {
+      input.setRangeText(item.text, item.start, item.end, "end");
+      input.focus();
+      schedule();
+    });
+    suggestions.append(button);
+  }
+  if (items.length) suggestions.querySelector("button").focus();
+}
+
+function clearSuggestions() {
+  suggestions.replaceChildren();
+  suggestions.hidden = true;
+  suggestionStatus.textContent = "";
+}
+
+function schedule(requestSuggestions = false) {
   const id = ++requestId;
   clearTimeout(timer);
+  clearSuggestions();
+  const cursor = requestSuggestions === true ? input.selectionStart : undefined;
   stale.hidden = result === undefined;
   copy.disabled = true;
   reuse.disabled = true;
@@ -97,14 +129,15 @@ function schedule() {
   positionalHelp.hidden = preset.value !== "compact-positional";
   tables.disabled = mode.value === "decode";
   comments.disabled = mode.value === "decode";
+  suggest.disabled = mode.value === "encode";
   timer = setTimeout(() => {
     if (inFlight) stopWorker();
     if (!worker) worker = createWorker();
-    inFlight = { id, mode: mode.value };
+    inFlight = { id, mode: mode.value, cursor };
     deadline = setTimeout(() => failWorker("Processing took too long."), processingLimit);
     worker.postMessage({
       ...inFlight, input: input.value, schema: schema.value, schemaSyntax: activeSchemaSyntax,
-      preset: preset.value, tables: tables.checked, comments: comments.checked,
+      preset: preset.value, tables: tables.checked, comments: comments.checked, validate: validate.checked,
     });
   }, 180);
 }
@@ -128,7 +161,25 @@ function showText(text, completedMode) {
   output.replaceChildren(fragment);
 }
 
-for (const field of [input, schema, mode, preset, tables, comments]) field.addEventListener("input", schedule);
+for (const field of [input, schema, mode, preset, tables, comments, validate]) field.addEventListener("input", schedule);
+function requestSuggestions() {
+  if (!suggest.disabled && input.selectionStart === input.selectionEnd) schedule(true);
+}
+suggest.addEventListener("click", requestSuggestions);
+input.addEventListener("pointerdown", clearSuggestions);
+input.addEventListener("keydown", event => {
+  if (event.ctrlKey && event.code === "Space" && !suggest.disabled) {
+    event.preventDefault();
+    requestSuggestions();
+  }
+});
+suggestions.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    clearSuggestions();
+    input.focus();
+  }
+});
+
 function selectSchemaDraft() {
   schemaDrafts[activeSchemaSyntax] = schema.value;
   activeSchemaSyntax = schemaSyntax.value;

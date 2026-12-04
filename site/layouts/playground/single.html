@@ -39,6 +39,7 @@
         <label><input id="playground-comments" type="checkbox" aria-describedby="playground-comments-help"> Comments from schema</label>
         <small id="playground-comments-help">Turning this off keeps comments already in the input.</small>
       </div>
+      <label><input id="playground-validate" type="checkbox" aria-describedby="playground-validation-help"> Validate data</label>
     </div>
   </div>
 
@@ -47,7 +48,12 @@
   <div class="playground-panes">
     <div class="playground-pane">
       <label id="playground-input-label" for="playground-input">Tacit input</label>
-      <textarea id="playground-input" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.intro.tacit" }}</textarea>
+      <div>
+        <textarea id="playground-input" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.intro.tacit" }}</textarea>
+        <button id="playground-suggest" type="button" aria-controls="playground-suggestions" aria-keyshortcuts="Control+Space">Suggest Tacit</button>
+        <div id="playground-suggestions" role="group" aria-label="Tacit suggestions" hidden></div>
+        <span id="playground-suggestion-status" role="status"></span>
+      </div>
     </div>
     <div class="playground-pane">
       <div class="playground-output-heading">
@@ -66,6 +72,7 @@
 
   <details class="playground-schema">
     <summary>Schema</summary>
+    <p id="playground-validation-help">Validate data checks supported JSON Schema constraints, including enums, patterns, required fields and bounds. Local JSON Pointer references are supported. This check covers a subset of JSON Schema.</p>
     <p id="playground-schema-help">The playground uses this schema and runs locally in your browser. Tacit schemas use the bundled lite meta-schema. Schema headers do not trigger downloads. Tacit and JSON keep separate drafts. Changing the syntax shows that draft. Pasting a complete JSON schema into the Tacit editor replaces the JSON draft and selects JSON.</p>
     <div class="playground-field">
       <label for="playground-schema-syntax">Schema syntax</label>

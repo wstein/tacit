@@ -6,10 +6,12 @@ import { createPlayground } from "../implementations/typescript/src/playground.t
 const readable = new FormatConfig(parseJson(JSON.stringify(readablePreset)));
 const runPlayground = createPlayground(readable, parseJson(JSON.stringify(metaLightSchema)));
 
-self.addEventListener("message", ({ data: { id, ...request } }) => {
+self.addEventListener("message", ({ data: { id, cursor, ...request } }) => {
+  let suggestions;
   try {
-    self.postMessage({ id, result: runPlayground(request) });
+    if (cursor !== undefined) suggestions = runPlayground.complete(request, cursor);
+    self.postMessage({ id, ...suggestions !== undefined && { suggestions }, result: runPlayground(request) });
   } catch (error) {
-    self.postMessage({ id, error: error instanceof Error ? error.message : String(error) });
+    self.postMessage({ id, ...suggestions !== undefined && { suggestions }, error: error instanceof Error ? error.message : String(error) });
   }
 });
