@@ -110,7 +110,13 @@ pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace
   gap: 1rem;
   margin-block: 1.25rem 1rem;
 }
-.playground-pane { display: grid; grid-template-rows: auto 1fr; gap: .4rem; }
+.playground-pane {
+  display: grid;
+  /* Keep long CodeMirror lines inside the pane's assigned width. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: .4rem;
+}
 #playground-input-label, #playground-output-label, .playground-schema > label { font-weight: 650; }
 .playground-output-heading { display: flex; justify-content: space-between; gap: .5rem; }
 #playground-stale { color: var(--muted); font-size: .85rem; }
