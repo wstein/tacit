@@ -320,7 +320,7 @@ class TestTacit < Minitest::Test
       assert_equal EXAMPLE, Tacit.load_file(File.join(dir, "b.tacit"))
       File.write(File.join(dir, "c.tacit"), Tacit.dump(EXAMPLE, SCHEMA, schema_ref: "https://example.com/p"))
       err = assert_raises(Tacit::Error) { Tacit.load_file(File.join(dir, "c.tacit")) }
-      assert_match(/not in the registry/, err.message) # URLs are never fetched
+      assert_match(/absent from the registry/, err.message) # URLs are never fetched
       assert_equal EXAMPLE, Tacit.load_file(File.join(dir, "c.tacit"), registry: [SCHEMA.merge("$id" => "https://example.com/p")])
       File.write(File.join(dir, "d.tacit"), "name x\n")
       assert_raises(Tacit::Error) { Tacit.load_file(File.join(dir, "d.tacit")) }
@@ -444,7 +444,24 @@ class TestTacit < Minitest::Test
 
       File.write(File.join(dir, "duplicate.json"), JSON.generate("$id" => ref, "type" => "string"))
       error = assert_raises(Tacit::Error) { Tacit.load_registry(dir) }
-      assert_match(/conflicting registry schema/, error.message)
+      assert_match(/Conflicting registry schema/, error.message)
+    end
+  end
+
+  def test_registry_headers_resolve_across_filenames
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "a.tacit"), "$schema https://example.test/meta#\n$id https://example.test/entry\nlabel 42\n")
+      File.write(File.join(dir, "z.tacit"), "$id https://example.test/meta\nproperties\n  label string\n")
+      registry = Tacit.load_registry(dir)
+      entry = registry.find { |schema| schema["$id"] == "https://example.test/entry" }
+      assert_equal "42", entry["label"]
+
+      File.write(File.join(dir, "b.tacit"), "$schema https://example.test/missing\n$id https://example.test/b\n")
+      File.write(File.join(dir, "c.tacit"), "$schema https://example.test/other\n$id https://example.test/c\n")
+      error = assert_raises(Tacit::Error) { Tacit.load_registry(dir) }
+      assert_match(/Unresolved registry schema headers/, error.message)
+      assert_includes error.message, "b.tacit: Schema https://example.test/missing"
+      assert_includes error.message, "c.tacit: Schema https://example.test/other"
     end
   end
 end

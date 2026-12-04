@@ -44,3 +44,20 @@ test("a Tacit-only registry resolves the official relative and dynamic reference
     assert.throws(() => loadRegistry(registryDir), /Conflicting registry schema/);
   } finally { rmSync(temp, { recursive: true, force: true }); }
 });
+
+test("registry headers resolve across filenames and normalize empty fragments", () => {
+  const temp = mkdtempSync(join(tmpdir(), "tacit-registry-order-"));
+  try {
+    writeFileSync(join(temp, "a.tacit"), "$schema https://example.test/meta#\n$id https://example.test/entry\nlabel 42\n");
+    writeFileSync(join(temp, "z.tacit"), "$id https://example.test/meta\nproperties\n  label string\n");
+    const entry = loadRegistry(temp).find(schema => schema.get("$id") === "https://example.test/entry");
+    assert.equal(entry.get("label"), "42");
+
+    writeFileSync(join(temp, "b.tacit"), "$schema https://example.test/missing\n$id https://example.test/b\n");
+    writeFileSync(join(temp, "c.tacit"), "$schema https://example.test/other\n$id https://example.test/c\n");
+    assert.throws(() => loadRegistry(temp), error =>
+      /Unresolved registry schema headers/.test(error.message) &&
+      /b\.tacit: Schema https:\/\/example\.test\/missing/.test(error.message) &&
+      /c\.tacit: Schema https:\/\/example\.test\/other/.test(error.message));
+  } finally { rmSync(temp, { recursive: true, force: true }); }
+});

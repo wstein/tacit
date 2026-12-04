@@ -5,6 +5,14 @@ import { decode, parseJson, schemaReference, stringifyJson, type Json, type Sche
 
 const metaSchemaUrl = /^https?:\/\/json-schema\.org\/(?:draft-0[3467]\/schema|draft\/(?:2019-09|2020-12)\/schema)#?$/;
 const read = (file: string) => readFileSync(file, "utf8");
+const normalizeId = (id: string) => id.replace(/#$/, "");
+const registryId = (schema: Json): string | undefined => {
+  const id = schema instanceof Map ? schema.get("$id") ?? schema.get("id") : undefined;
+  return typeof id === "string" && id ? normalizeId(id) : undefined;
+};
+
+class MissingRegistrySchema extends Error {}
+
 export const metaLight = () => parseJson(read(fileURLToPath(new URL("../assets/meta_light.schema.json", import.meta.url))));
 
 export function loadRegistry(directory: string): Json[] {
@@ -14,9 +22,8 @@ export function loadRegistry(directory: string): Json[] {
   const registry: Json[] = [];
   const ids = new Map<string, { index: number; file: string }>();
   const add = (file: string, schema: Json) => {
-    const rawId = schema instanceof Map ? schema.get("$id") ?? schema.get("id") : undefined;
-    if (typeof rawId === "string" && rawId) {
-      const id = rawId.replace(/#$/, "");
+    const id = registryId(schema);
+    if (id !== undefined) {
       const previous = ids.get(id);
       if (previous) {
         if (stringifyJson(registry[previous.index]) !== stringifyJson(schema)) {
@@ -31,12 +38,30 @@ export function loadRegistry(directory: string): Json[] {
   };
   for (const file of files.filter(file => file.endsWith(".json"))) add(file, parseJson(read(file)));
   const lite = metaLight();
-  for (const file of files.filter(file => file.endsWith(".tacit"))) {
+  let pending = files.filter(file => file.endsWith(".tacit")).map(file => {
     const source = read(file);
-    const ref = schemaReference(source);
-    // Bootstrap standard meta-schemas even when their own ID is in the registry.
-    add(file, ref === undefined || metaSchemaUrl.test(ref)
-      ? decode(source, lite) : loadSchema(file, { registry }));
+    return { file, source, ref: schemaReference(source) };
+  });
+  while (pending.length) {
+    const deferred: typeof pending = [];
+    const missing: string[] = [];
+    for (const entry of pending) {
+      const { file, source, ref } = entry;
+      try {
+        // Use the lite schema to bootstrap official self-describing resources.
+        const schema = ref === undefined || metaSchemaUrl.test(ref)
+          ? lite : loadReference(ref, file, { registry });
+        add(file, decode(source, schema, { registry }));
+      } catch (error) {
+        if (!(error instanceof MissingRegistrySchema)) throw error;
+        deferred.push(entry);
+        missing.push(`${relative(directory, file)}: ${error.message}`);
+      }
+    }
+    if (deferred.length === pending.length) {
+      throw new Error(`Unresolved registry schema headers:\n${missing.join("\n")}`);
+    }
+    pending = deferred;
   }
   return registry;
 }
@@ -44,11 +69,10 @@ export function loadRegistry(directory: string): Json[] {
 export function loadReference(reference: string, document: string, options: SchemaOptions, seen = new Set<string>()): Json {
   if (reference.startsWith("file:")) return loadSchema(fileURLToPath(reference), options, seen);
   if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(reference)) {
-    const found = options.registry?.find(schema => schema instanceof Map &&
-      (schema.get("$id") === reference || schema.get("id") === reference));
+    const found = options.registry?.find(schema => registryId(schema) === normalizeId(reference));
     if (found !== undefined) return found;
     if (metaSchemaUrl.test(reference)) return metaLight();
-    throw new Error(`Schema ${reference} is absent from the registry`);
+    throw new MissingRegistrySchema(`Schema ${reference} is absent from the registry`);
   }
   return loadSchema(resolve(dirname(document), reference), options, seen);
 }
@@ -61,7 +85,7 @@ export function loadSchema(file: string, options: SchemaOptions, seen = new Set<
   seen.add(path);
   try {
     const ref = schemaReference(source);
-    const schema = ref === undefined ? (options.registry?.find(doc => doc instanceof Map && doc.get("$id") === "https://json-schema.org/draft/2020-12/schema") ?? metaLight()) : loadReference(ref, path, options, seen);
+    const schema = ref === undefined ? (options.registry?.find(doc => registryId(doc) === "https://json-schema.org/draft/2020-12/schema") ?? metaLight()) : loadReference(ref, path, options, seen);
     return decode(source, schema, options);
   } finally { seen.delete(path); }
 }

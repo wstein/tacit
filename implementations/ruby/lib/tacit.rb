@@ -25,6 +25,8 @@ require_relative "format_config"
 
 module Tacit
   class Error < StandardError; end
+  class MissingRegistrySchema < Error; end
+  private_constant :MissingRegistrySchema
 
   INDENT = 2
   NUM = /\A-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?\z/
@@ -94,10 +96,10 @@ module Tacit
 
   def self.find_schema(ref, dir, registry, draft, depth)
     if ref.match?(/\A[a-z][a-z0-9+.-]*:/i) && !ref.start_with?("file:")
-      doc = registry.find { |d| d.is_a?(Hash) && d["$id"].to_s.sub(/#\z/, "") == ref.sub(/#\z/, "") }
+      doc = registry.find { |d| registry_id(d) == ref.sub(/#\z/, "") }
       return doc if doc
       return meta_light if ref.match?(META_URL)
-      raise Error, "schema #{ref} is not in the registry (URLs are not fetched; use --registry or a local path)"
+      raise MissingRegistrySchema, "Schema #{ref} is absent from the registry"
     end
     file = ref.start_with?("file:") ? URI.decode_www_form_component(URI(ref).path) : File.expand_path(ref, dir)
     raise Error, "schema file not found: #{file}" unless File.exist?(file)
@@ -106,34 +108,54 @@ module Tacit
     schema_ref(text) ? load_file(file, registry: registry, draft: draft, depth: depth + 1) : load(text, meta_light)
   end
 
-  # Load JSON first, then bootstrap Tacit entries through the lite meta-schema
-  # for standard headers. An identical Tacit entry can replace its JSON copy.
+  def self.registry_id(schema)
+    id = schema.is_a?(Hash) && (schema["$id"] || schema["id"])
+    id.sub(/#\z/, "") if id.is_a?(String) && !id.empty?
+  end
+  private_class_method :registry_id
+
+  # Load standard meta-schemas through the lite schema so an official resource
+  # can register itself. Other headers can resolve entries from earlier passes.
   def self.load_registry(dir)
     files = Dir.glob(File.join(dir, "**", "*.{json,tacit}")).select { |file| File.file?(file) }.sort
     registry = []
     ids = {}
-    files.partition { |file| file.end_with?(".json") }.flatten.each do |file|
-      text = File.read(file, encoding: "UTF-8")
-      schema = if file.end_with?(".json")
-                 JSON.parse(text)
-               else
-                 ref = schema_ref(text)
-                 ref.nil? || ref.match?(META_URL) ? load(text, meta_light) : load_file(file, registry: registry)
-               end
-      id = schema.is_a?(Hash) && (schema["$id"] || schema["id"])
-      if id.is_a?(String) && !id.empty?
-        id = id.sub(/#\z/, "")
-        if (previous = ids[id])
-          index, original_file = previous
-          unless JSON.generate(registry[index]) == JSON.generate(schema)
-            raise Error, "conflicting registry schema #{id} in #{original_file} and #{file}"
-          end
-          registry[index] = schema
-          next
+    add = lambda do |file, schema|
+      id = registry_id(schema)
+      if id && (previous = ids[id])
+        index, original_file = previous
+        unless JSON.generate(registry[index]) == JSON.generate(schema)
+          raise Error, "Conflicting registry schema #{id} in #{original_file} and #{file}"
         end
-        ids[id] = [registry.length, file]
+        registry[index] = schema
+      else
+        ids[id] = [registry.length, file] if id
+        registry << schema
       end
-      registry << schema
+    end
+
+    json, tacit = files.partition { |file| file.end_with?(".json") }
+    json.each { |file| add.call(file, JSON.parse(File.read(file, encoding: "UTF-8"))) }
+    pending = tacit.map do |file|
+      text = File.read(file, encoding: "UTF-8")
+      [file, text, schema_ref(text)]
+    end
+    until pending.empty?
+      missing = []
+      deferred = pending.filter_map do |file, text, ref|
+        begin
+          meta = ref.nil? || ref.match?(META_URL) ? meta_light : find_schema(ref, File.dirname(file), registry, nil, 0)
+          add.call(file, load(text, meta, registry: registry))
+          nil
+        rescue MissingRegistrySchema => e
+          missing << "#{file}: #{e.message}"
+          [file, text, ref]
+        end
+      end
+      if deferred.length == pending.length
+        raise Error, "Unresolved registry schema headers:\n#{missing.join("\n")}"
+      end
+      pending = deferred
     end
     registry
   end
