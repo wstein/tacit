@@ -1,0 +1,1 @@
+Draft 0.7 has been superseded by Draft 0.8. See spec/tacit-0.8.txt.

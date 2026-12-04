@@ -24,7 +24,8 @@ Goal: For every schema S and every JSON value v that the encoder accepts under S
 Changes in Draft 0.8
 • Positional objects accept a prefix of declared fields followed by named assignments.
 • Subschema shorthand supports references and named schema keywords.
-• In a bare inline map, quote values containing =. Positional strings containing = also require quotes.
+• Breaking: Bare inline map values containing = now require quotes, as in meta source "a=b".
+• Breaking: Positional strings containing = now require quotes, as in address "a=" Berlin.
 • The keyColon maps setting adds colons to keys supplied by a map schema.
 
 Terminology

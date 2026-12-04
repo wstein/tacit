@@ -21,14 +21,15 @@ runners' serialization conventions.
 TypeScript retains JSON numeric tokens, while Ruby's native number types can
 round decimals or serialize them differently. For schema keywords such as
 `patternProperties`, TypeScript uses ECMAScript regular expressions and Ruby
-uses its native regex engine. Their semantics can differ for constructs such
-as anchors. Prefer patterns with shared semantics in common fixtures and flag
+uses its native regex engine. For example, Ruby treats ^ and $ as line anchors, while ECMAScript
+anchors to the entire input unless multiline mode is enabled. Prefer patterns with shared semantics in common fixtures and flag
 engine-sensitive cases when porting to another language.
 
 For a rule change, update the specification and the relevant shared cases in
 the same pull request. Include an error case when a rule rejects input.
 The GitHub Reference tests workflow runs the full Ruby and TypeScript suites
-on pull requests and pushes to main. ReScript will use this same corpus for the 1.0 reference.
+on pull requests and pushes to main. ReScript will use this same corpus for
+the 1.0 reference.
 
 Run the shared cases locally.
 
