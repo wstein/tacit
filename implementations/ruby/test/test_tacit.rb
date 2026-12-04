@@ -417,10 +417,34 @@ class TestTacit < Minitest::Test
     end
   end
 
-  def test_draft_2020_12_meta_schema_example_matches_source
+  def test_draft_2020_12_meta_schema_registry
     directory = File.expand_path("../../../examples/json-schema-2020-12", __dir__)
-    expected = JSON.parse(File.read(File.join(directory, "schema.json")))
-    actual = Tacit.load_schema(File.join(directory, "schema.tacit"))
-    assert_equal JSON.generate(expected), JSON.generate(actual)
+    files = Dir.glob(File.join(directory, "**", "*.tacit")).sort
+    assert_equal 8, files.length
+    files.each do |file|
+      expected = JSON.parse(File.read(file.sub(/\.tacit\z/, ".json")))
+      assert_equal JSON.generate(expected), JSON.generate(Tacit.load_schema(file)), file
+    end
+    assert_equal 8, Tacit.load_registry(directory).length
+
+    Dir.mktmpdir do |dir|
+      files.each do |file|
+        target = File.join(dir, file.delete_prefix(directory + "/"))
+        FileUtils.mkdir_p(File.dirname(target))
+        FileUtils.cp(file, target)
+      end
+      registry = Tacit.load_registry(dir)
+      assert_equal 8, registry.length
+      ref = "https://json-schema.org/draft/2020-12/schema"
+      probe = File.join(dir, "probe.tacit")
+      File.write(probe, "$schema #{ref}\n$id 42\nnot\n  $id 43\n")
+      expected = { "$schema" => ref, "$id" => "42", "not" => { "$id" => "43" } }
+      assert_equal expected, Tacit.load_file(probe, registry: registry)
+      File.unlink(probe)
+
+      File.write(File.join(dir, "duplicate.json"), JSON.generate("$id" => ref, "type" => "string"))
+      error = assert_raises(Tacit::Error) { Tacit.load_registry(dir) }
+      assert_match(/conflicting registry schema/, error.message)
+    end
   end
 end
