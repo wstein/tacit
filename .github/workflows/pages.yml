@@ -18,7 +18,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: implementations/typescript/package-lock.json
+          cache-dependency-path: |
+            implementations/typescript/package-lock.json
+            site/package-lock.json
       - name: Verify the formatting fixtures
         working-directory: implementations/typescript
         run: |
@@ -41,6 +43,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/hugo"
           tar -xzf "$archive" -C "$RUNNER_TEMP/hugo" hugo
           echo "$RUNNER_TEMP/hugo" >> "$GITHUB_PATH"
+      - run: npm ci --prefix site
       - name: Build Hugo site
         run: node scripts/build-site.mjs
       - name: Verify the built playground

@@ -20,6 +20,7 @@ repository sources. Use Node.js 24 and Hugo 0.154.5:
 
 ```sh
 npm ci --prefix implementations/typescript
+npm ci --prefix site
 node scripts/build-site.mjs
 ```
 

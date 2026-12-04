@@ -80,11 +80,11 @@ try {
   await build({
     entryPoints: {
       "playground-worker": join(root, "scripts/playground-worker.mjs"),
-      "playground-editor": join(root, "site/static/js/playground-editor.mjs"),
+      "playground-editor": join(root, "scripts/playground-editor.mjs"),
     },
     outdir: join(project, "static/js"),
     outExtension: { ".js": ".mjs" },
-    nodePaths: [join(root, "implementations/typescript/node_modules")],
+    nodePaths: [join(site, "node_modules"), join(root, "implementations/typescript/node_modules")],
     bundle: true,
     platform: "browser",
     format: "esm",

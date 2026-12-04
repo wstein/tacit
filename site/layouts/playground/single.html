@@ -49,9 +49,10 @@
     <div class="playground-pane">
       <span id="playground-input-label">Tacit input</span>
       <div>
-        <div id="playground-input"></div>
-        <template id="playground-initial-input"><textarea>{{ readFile "static/examples/person.intro.tacit" }}</textarea></template>
-        <small id="playground-input-help">Press Tab to accept a suggestion. Use Ctrl+Space to open suggestions manually, then Tab or Enter to accept.</small>
+        <div id="playground-input">
+          <textarea id="playground-initial-input" aria-labelledby="playground-input-label" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.intro.tacit" }}</textarea>
+        </div>
+        <small id="playground-input-help" hidden>Press Tab to accept a suggestion. Use Ctrl+Space to open suggestions manually, then Tab or Enter to accept.</small>
       </div>
     </div>
     <div class="playground-pane">
