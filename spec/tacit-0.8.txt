@@ -27,6 +27,10 @@ Changes in Draft 0.8
 • Breaking: Bare inline map values containing = now require quotes, as in meta source "a=b".
 • Breaking: Positional strings containing = now require quotes, as in address "a=" Berlin.
 • The keyColon maps setting adds colons to keys supplied by a map schema.
+• Formatting: Encoders write the $schema header before generated annotations.
+• Formatting: Set schemaKeywordPacking to inline to pack named keywords
+  after a type shorthand. Sidecars that used keyColon maps to get this
+  layout need the new setting to retain it.
 
 Terminology
 • The decoder reads Tacit as JSON. The encoder writes JSON as Tacit.
