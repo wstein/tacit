@@ -90,3 +90,11 @@ test("wraps flat numeric lists and keeps comments attached to their next item", 
   assert.equal(await prettify(input, options), expected);
   assert.equal(await prettify(expected, options), expected);
 });
+
+test("the schema preset preserves the inline schema example in Prettier", async () => {
+  const filepath = "../../examples/inline.schema.tacit";
+  const sample = readFileSync(filepath, "utf8");
+  assert.equal(await prettify(sample, {
+    filepath, tacitFormatConfig: "../../examples/schema.format.json",
+  }), sample);
+});

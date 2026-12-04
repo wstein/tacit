@@ -707,7 +707,7 @@ module Tacit
                 named = schema_assignments(v, ps) if @format_config&.key_colon == "maps"
                 line = "#{head} #{suffix}"
                 output.concat(note)
-                if named && !named.empty?
+                if named && !named.empty? && (!@line_width || "#{line} #{named}".length <= @line_width)
                   output << "#{line} #{named}"
                 else
                   output << line
