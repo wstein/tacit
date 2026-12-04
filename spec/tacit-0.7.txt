@@ -322,11 +322,21 @@ map, and each named property's schema must disallow containers. The effective
 schema of the positional object must allow only object. A declaration that
 does not meet these requirements does not enable positional syntax.
 
-A keyed object may use one token for each declared position, in order.
-Tokens follow the rules for inline simple lists (Section 5.5), including
-JSON-quoted strings. Decode each token under the property schema of that
-position. Indented members may continue the object. Preserve the order
-of positional and indented members, and reject duplicate keys.
+A keyed object may start with positional tokens, followed by named
+assignments, in the way function calls combine positional and named
+arguments. Positional tokens fill the declared positions from the left; at
+least one is required, trailing positions may be omitted, and none may be
+skipped. Tokens follow the rules for inline simple lists (Section 5.5),
+including JSON-quoted strings. Decode each token under the property schema
+of that position. After the first key=value assignment (Section 5.6), only
+assignments may follow; a bare token after an assignment is an error.
+Indented members may continue the object. Preserve the order of positional,
+named and indented members, and reject duplicate keys, including a named
+assignment for a position already filled.
+
+address 10115
+address 10115 Berlin country=DE
+address 10115 city="Bad Homburg"
 
 With positions [zip, city] for address and [lat, lon] for geo:
 
@@ -337,7 +347,8 @@ Explicit assignments and standalone inline JSON or quoted strings retain
 their ordinary meanings. If the first bare token is a declared property
 name, including a key with its optional colon, interpret the line as
 ordinary named pairs. Quote a positional value that would look like such
-a name. Otherwise the positional token count must match the declaration.
+a name, or that contains =. Otherwise there must be at least one and at
+most as many positional tokens as the declaration names.
 Named block properties remain available.
 
 Take the first well-formed positional name list from the schema itself,
