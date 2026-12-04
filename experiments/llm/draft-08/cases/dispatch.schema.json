@@ -1,0 +1,195 @@
+{
+  "type": "object",
+  "properties": {
+    "network": {
+      "type": "string"
+    },
+    "reportDate": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "dispatchNotes": {
+      "type": "string"
+    },
+    "depots": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/depot"
+      }
+    },
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "resolved": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "description": "Ordered audit entries. Entries can be strings, counts, or structured exceptions."
+    }
+  },
+  "additionalProperties": false,
+  "title": "Regional dispatch ledger",
+  "description": "Routes, outbound shipments, and scan records for one dispatch day.",
+  "$defs": {
+    "address": {
+      "type": "object",
+      "properties": {
+        "postal": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
+        "coordinates": {
+          "type": "object",
+          "properties": {
+            "lat": {
+              "type": "number"
+            },
+            "lon": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "x-tacit-positional": [
+        "postal",
+        "city"
+      ],
+      "description": "Delivery address. Postal identifiers retain leading zeroes."
+    },
+    "scan": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": "string"
+        },
+        "station": {
+          "type": "string"
+        },
+        "units": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "package": {
+      "type": "object",
+      "properties": {
+        "sku": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "insured": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "shipment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "destination": {
+          "$ref": "#/$defs/address"
+        },
+        "priority": {
+          "type": "boolean"
+        },
+        "declaredValue": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/package"
+          }
+        },
+        "scans": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scan"
+          }
+        },
+        "remarks": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "title": "Outbound shipment"
+    },
+    "route": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "driver": {
+          "type": "string"
+        },
+        "vehicle": {
+          "type": "string"
+        },
+        "shipments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shipment"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "depot": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "address": {
+          "$ref": "#/$defs/address"
+        },
+        "routes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/route"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
