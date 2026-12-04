@@ -14,12 +14,15 @@ title: Person
 description: A person with contact details, orders, and preferences.
 type: object
 additionalProperties: false
+required: [name, age]
 properties:
   name:
     type: string
+    minLength: 1
     title: Full name
   age:
     type: integer
+    minimum: 0
     title: Age in years
   score:
     type: number
@@ -30,6 +33,7 @@ properties:
   tags:
     type: array
     title: Roles and responsibilities
+    uniqueItems: true
     items:
       type: string
   address:
@@ -37,30 +41,41 @@ properties:
     additionalProperties: false
     description: Mailing address and optional coordinates.
     x-tacit-positional: [zip, city]
+    required: [zip, city]
     properties:
       city:
         type: string
+        minLength: 1
       zip:
         type: string
+        pattern: "^[0-9]{5}$"
       geo:
         type: object
         additionalProperties: false
         x-tacit-positional: [lat, lon]
+        required: [lat, lon]
         properties:
           lat:
             type: number
+            minimum: -90
+            maximum: 90
           lon:
             type: number
+            minimum: -180
+            maximum: 180
   orders:
     type: array
     items:
       type: object
       additionalProperties: false
+      required: [id, total]
       properties:
         id:
           type: integer
+          minimum: 1
         total:
           type: number
+          minimum: 0
         note:
           type: [string, 'null']
         items:
@@ -103,8 +118,11 @@ $defs:
   line:
     type: object
     additionalProperties: false
+    required: [sku, qty]
     properties:
       sku:
         type: string
+        minLength: 1
       qty:
         type: integer
+        minimum: 1

@@ -3,6 +3,7 @@
   "title": "Product catalog",
   "description": "A catalog of products, variants, and translations.",
   "type": "object",
+  "additionalProperties": false,
   "required": [
     "shop",
     "currency",
@@ -10,7 +11,8 @@
   ],
   "properties": {
     "shop": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "currency": {
       "enum": [
@@ -32,6 +34,7 @@
   "$defs": {
     "product": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "sku",
         "name",
@@ -44,7 +47,8 @@
           "pattern": "^[A-Z]{2}-[0-9]{3}$"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "price": {
           "type": "number",
@@ -55,10 +59,13 @@
           "type": [
             "number",
             "null"
-          ]
+          ],
+          "minimum": 0,
+          "maximum": 1
         },
         "tags": {
           "type": "array",
+          "uniqueItems": true,
           "items": {
             "type": "string"
           }
@@ -69,8 +76,12 @@
         "names": {
           "type": "object",
           "description": "Translated names keyed by language code.",
-          "additionalProperties": {
-            "type": "string"
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
         "variants": {
@@ -83,6 +94,8 @@
     },
     "variant": {
       "type": "object",
+      "additionalProperties": false,
+      "required": ["size", "color", "stock"],
       "properties": {
         "size": {
           "enum": [
@@ -93,7 +106,8 @@
           ]
         },
         "color": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "stock": {
           "type": "integer",

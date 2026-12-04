@@ -8,36 +8,51 @@ title Person
 description A person with contact details, orders, and preferences.
 type object
 additionalProperties false
+required name age
 properties
   name string
+    minLength 1
     title Full name
   age integer
+    minimum 0
     title Age in years
   score number
   active boolean
   bio string
   tags array
     title Roles and responsibilities
+    uniqueItems true
     items string
   address object
     additionalProperties false
     description Mailing address and optional coordinates.
     x-tacit-positional zip city
+    required zip city
     properties
       city string
+        minLength 1
       zip string
+        pattern ^[0-9]{5}$
       geo object
         additionalProperties false
         x-tacit-positional lat lon
+        required lat lon
         properties
           lat number
+            minimum -90
+            maximum 90
           lon number
+            minimum -180
+            maximum 180
   orders array
     items object
       additionalProperties false
+      required id total
       properties
         id integer
+          minimum 1
         total number
+          minimum 0
         note string "null"
         items array
           items $ref=#/$defs/line
@@ -62,6 +77,9 @@ properties
 $defs
   line object
     additionalProperties false
+    required sku qty
     properties
       sku string
+        minLength 1
       qty integer
+        minimum 1
