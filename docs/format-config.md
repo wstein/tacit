@@ -111,12 +111,17 @@ on an object schema. See Section 5.8 of the
 [positional address example](../examples/address.positional.tacit).
 The formatting annotation never changes how a positional token is decoded.
 
-
 ### Keep root fields on separate lines
 
 The [readable sidecar](../examples/readable.format.json) keeps ordinary
 objects on separate key lines and allows compact array records within
-100 Unicode code points. Apply the same sidecar in either CLI.
+100 Unicode code points. This unit is independent of terminal rendering and
+gives ports a simple, reproducible budget. For example, 😀 counts as one
+code point and two display columns. Table alignment, `--list-width` and
+Prettier’s `printWidth` still use display width. An explicit `inline` hint
+yields to `lineWidth` when a narrower layout is available.
+
+Apply the same sidecar in either CLI.
 
 ```sh
 node implementations/typescript/dist/cli.js format examples/person.b.tacit \
