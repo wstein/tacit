@@ -17,6 +17,7 @@ properties
   tags array
     items string
   address object
+    description Mailing address and optional coordinates.
     x-tacit-positional zip city
     properties
       city string
