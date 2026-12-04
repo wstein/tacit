@@ -1,59 +1,61 @@
 # Tacit language guide
 
-## Inline lists and schema shorthand
+## Keys and values
 
-A property whose schema allows an array but rules out object and string
-values can use an inline list, as in `required id name`. Its item schema
-must rule out containers. Both reference CLIs accept it when decoding and can
-emit it with `--inline-lists`. Quote items with spaces or that would read as
-another type, as in `tags admin dev "on call"` and `mixed text 42 "42"`.
+An object member is a key followed by a space and its value. A colon after
+the key is optional. The `$schema` header identifies the schema that gives
+each value its type.
 
-A subschema can start with its type and add scalar keywords as assignments.
-
-```text
-required id name
-properties
-  id: integer minimum=1
-  name: string maxLength=80
+```tacit
+$schema person.schema.tacit
+name Anna Schmidt
+age 34
 ```
 
-Both reference CLIs decode [the full example](../examples/inline.schema.tacit) with the bundled lite meta-schema. The [schema formatting preset](../examples/schema.format.json) reproduces this compact style.
+Here, `name` is a string and `age` is an integer. Spaces within an ordinary
+string value can stay bare.
 
-For older JSON Schema drafts, the lite meta-schema also accepts schema-valued
-`dependencies` entries such as `a: string`, property lists such as
-`b ["a", "c"]`, and tuple-form `items` using one marked schema per line.
-`const` and `default` accept any JSON value. Use inline JSON for structured
-values such as `default {}`. The lite meta-schema describes how to read the
-document, and a JSON Schema validator enforces the selected draft's rules.
-Use `--inline-lists --inline-maps` to emit both forms. When the schema also
-allows strings, explicit assignments distinguish a map from text:
+## Nested objects
 
-```text
-meta source=import version=3
+Put a child object on indented lines below its key. Keys at the same
+indentation belong to the same object. The reference formatters use two
+spaces per level.
+
+```tacit
+address
+  zip 10115
+  city Berlin
+  geo
+    lat 52.53
+    lon 13.38
 ```
 
-The same assignments can go on an indented line beneath `meta`. With a
-schema that allows objects and disallows strings, `meta source import version 3`
-also works. JSON-quoted strings such as `note="gift wrap"` can appear in
-assignments. Keys can also use JSON quotes, as in
-`labels en=Hello de=Hallo "pt br"=Olá`. Within array records, `--inline-maps` packs consecutive scalar
-fields and leaves nested fields on sibling lines. An inline map can also
-continue in a child block:
+The schema keeps `zip` as a string and reads the coordinates as numbers.
 
-```text
-address zip=10115 city=Berlin
-  geo lat=52.53 lon=13.38
+## Lists and markers
+
+An array can put each item on its own indented line. Use a `-` marker to make
+item boundaries explicit, especially when items contain nested values. Use
+markers for every item in that array.
+
+```tacit
+tags
+  - admin
+  - dev
+  - on call
 ```
 
-All keys must be distinct across the inline pairs and the block. Packed
-summaries in grouped arrays can continue into a deeper block in the same
-way. In the person example, each order's `items` sits under its packed
-summary. Use `--markers` to mark object records explicitly. For one key
-per line, leave both `--compact` and `--inline-maps` off.
+When the property's schema allows an array and rules out objects and strings,
+and the item schema rules out containers, a scalar list can be written inline.
 
-Flat lists whose items disallow strings and containers can wrap across lines:
+```tacit
+tags admin dev "on call"
+```
 
-```text
+Use `--inline-lists` to emit eligible inline lists. Flat arrays whose items
+disallow strings and containers can also wrap across lines.
+
+```tacit
 values
   1 2 3 4
   8 4 2 2
@@ -62,6 +64,112 @@ values
 
 All ten numbers belong to the same array. Use `--list-width 9` to emit this
 layout for these values. The width includes indentation.
+
+## Quoting and null
+
+Use JSON double quotes for keys with spaces, inline items with spaces, and
+strings that would otherwise read as a different type. Within a type union,
+the schema determines which bare values can be numbers, booleans, or null.
+
+```tacit
+labels
+  "pt br" Olá
+mixed text 42 "42"
+```
+
+In this list, `42` is an integer and `"42"` is a string. Bare `null` is the
+JSON null value where the schema allows it. `"null"` is the string. A missing
+key leaves the property absent, and `[]` and `{}` explicitly represent empty
+collections.
+
+## Text blocks
+
+Put multiline strings on indented lines below their key. The schema must
+allow the value to be read as a string block. The decoder removes the
+block’s common indentation and preserves blank lines within the value.
+
+```tacit
+bio
+  Backend developer.
+  Likes Ruby and long walks.
+
+  Based in Berlin.
+```
+
+## Tables and grouped records
+
+For arrays of similarly shaped objects, a header can name the columns once.
+Separate cells with two or more spaces. An indented block under a row can
+carry nested fields.
+
+```tacit
+points
+  sku    qty
+  X-1    10
+  "Y 2"  3
+```
+
+Use `--tables` to emit eligible tables. Grouped records repeat their keys
+and remain easy to read individually. Use `--markers` to make record
+boundaries explicit when writing grouped arrays.
+
+## Comments
+
+A line beginning with `#` after indentation is a comment in a data block.
+A `#` in a key's value or a reference is part of that value. Within a text
+block, a `#` line at the block’s indentation or deeper is literal text when
+followed by more block content.
+
+```tacit
+# Product translations are keyed by language code.
+labels
+  en Hello
+  de Hallo
+```
+
+The [product catalog](../examples/catalog/catalog.tacit) shows comments
+generated from schema titles and descriptions.
+
+## Compact maps
+
+Explicit assignments such as `meta source=import version=3` distinguish a
+map from text when the schema allows both. With a schema that allows objects
+and disallows strings, `meta source import version 3` also works. Assignments
+can use quoted values such as `note="gift wrap"` and quoted keys.
+
+```tacit
+labels en=Hello de=Hallo "pt br"=Olá
+address zip=10115 city=Berlin
+  geo lat=52.53 lon=13.38
+```
+
+The assignments and the indented continuation form one object with distinct
+keys. Within array records, `--inline-maps` packs consecutive scalar fields
+and leaves nested fields on sibling lines. Use `--inline-lists --inline-maps`
+to enable both compact forms. For one key per line, leave `--compact` and
+`--inline-maps` off.
+
+## JSON Schema shorthand
+
+A subschema can start with its type and add scalar keywords as assignments.
+
+```tacit
+required id name
+properties
+  id: integer minimum=1
+  name: string maxLength=80
+```
+
+Both reference CLIs decode [the full example](../examples/inline.schema.tacit) with the bundled lite
+meta-schema. The [schema formatting preset](../examples/schema.format.json) reproduces
+this compact style.
+
+For older JSON Schema drafts, the lite meta-schema also accepts schema-valued
+`dependencies` entries such as `a: string`, property lists such as
+`b ["a", "c"]`, and tuple-form `items` using one marked schema per line.
+`const` and `default` accept any JSON value. Use inline JSON for structured
+values such as `default {}`. The lite meta-schema describes how to read the
+document, and a JSON Schema validator enforces the selected draft's rules.
 
 ## Positional objects
 
