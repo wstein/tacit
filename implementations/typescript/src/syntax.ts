@@ -169,7 +169,7 @@ export function splitKey(line: Line): [string, string | undefined] {
     if (key.length > 1 && key.endsWith(":")) key = key.slice(0, -1);
   }
   if (rest && !rest.startsWith(" ")) throw new TacitError("expected space after key", line.number);
-  return [key, rest ? rest.slice(1) : undefined];
+  return [key, rest ? rest.replace(/^ +/, "") : undefined];
 }
 
 export function headerLine(lines: Line[]): Line | undefined {

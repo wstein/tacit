@@ -999,7 +999,7 @@ module Tacit
         key = key[0...-1] if key.length > 1 && key.end_with?(":") # optional colon: name: x
       end
       raise Error, "line #{l.no}: expected space after key" unless rest.empty? || rest.start_with?(" ")
-      [key, rest.empty? ? nil : rest[1..]]
+      [key, rest.empty? ? nil : rest.sub(/\A +/, "")]
     end
 
     def schema_type_list(text, line)

@@ -1,5 +1,12 @@
 [
   {
+    "name": "aligned key values preserve quoted whitespace and numeric types",
+    "schema": {"type":"object","properties":{"name":{"type":"string"},"count":{"type":"integer"},"display name":{"type":"string"}}},
+    "value": {"name":"Anna","count":42,"display name":"  Anna"},
+    "text": "name Anna\ncount 42\n\"display name\" \"  Anna\"\n",
+    "input": "name    Anna\ncount:     42\n\"display name\":   \"  Anna\"\n"
+  },
+  {
     "name": "table rows with nested fields and an omitted trailing column",
     "schema": {"type":"object","properties":{"orders":{"type":"array","items":{"type":"object","required":["id","total","items"],"properties":{"id":{"type":"integer"},"total":{"type":"number"},"note":{"type":"string"},"items":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string"},"qty":{"type":"integer"}}}}}}}}},
     "options": {"tables":true},

@@ -12,9 +12,10 @@ Symbol      Meaning               When used
 "- "        List marker           When an array would otherwise look like an object. Optional elsewhere (Section 5)
 #           Comment line          Comments and annotations only
 […] {…}     Inline JSON           An escape hatch for rare cases
+:           Optional key separator After an object key or $schema before the usual space
 =           Map assignment        Explicit key=value pairs on a single line (Section 5.6)
 
-There are also two words: null, where the schema allows it, and the $schema header. A single space separates a key from its value, optionally preceded by a colon. Two or more spaces separate cells.
+There are also two words: null, where the schema allows it, and the $schema header. One or more ASCII spaces separate a key from its value, optionally preceded by a colon. Two or more spaces separate cells on table and row lines.
 
 Status: Draft 0.7, derived from the Ruby spike (implementations/ruby/lib/tacit.rb). This specification takes precedence if the two differ.
 
@@ -34,7 +35,7 @@ A document is UTF-8 text with lines separated by LF. The decoder removes trailin
 • Indentation: the number of leading spaces. Tabs in indentation are an error. The encoder indents by two spaces per level. The decoder accepts any deeper indentation as a child block and requires consistent indentation within each block.
 • Blank line: a line with no characters after trimming. Blank lines at the start and end of the document are ignored.
 • Block of a line at indentation i: all subsequent lines with indentation greater than i. Blank lines belong to the block only if a more deeply indented line follows.
-• Key line: key or key value. The key extends up to the first space. The value is everything after exactly one space.
+• Key line: key or key value. The key extends up to the first space. The separator includes all consecutive ASCII spaces after the key or its optional colon. The value starts after the separator. Use a quoted string to preserve leading spaces in a value.
 • Marker line: a line whose text is exactly "-" or begins with "- ".
 • Cells: two or more spaces separate cells in table and row lines.
 • Quoted string: a JSON string literal (RFC 8259), including escape sequences, for example "a  b". It can appear as a value, a cell or a key. A quoted string is always a string.
@@ -403,7 +404,7 @@ The encoder MUST:
 
 The decoder MUST report an error and include the line number for a tab in indentation, incorrect block indentation, a child block following an inline value other than an inline map, a duplicate key, a marker line in an object or in a mixed marked and unmarked array, an incorrect number of cells, an invalid or incomplete quoted string or inline JSON value, a token that is not a value under Section 4, or a block where E allows only scalars. Error messages SHOULD be specific enough for an LLM to correct its output, for example line 2: "abc" is not a valid integer.
 
-The decoder also accepts optional quoting, indentation increments greater than two spaces, a missing blank line between objects when a key repeats, and trailing spaces. The encoder does not produce these forms.
+Once a line is classified as a key line, the decoder also accepts extra spaces in its separator. Table and row classification uses the original spacing. The decoder also accepts optional quoting, indentation increments greater than two spaces, a missing blank line between objects when a key repeats, and trailing spaces. The encoder does not produce these forms.
 
 Annotations (encoder option comments): write the effective schema's title and description as comment lines above the key at the same indentation. Write the title first, then the description, with one comment line per line of text. Blank lines become #. Take annotations from the schema itself when present, then from the $ref target, then from the first allOf branch. anyOf and oneOf provide no annotations. Annotate the root at the beginning of the document. For a table column, write # key: Title - Description above the header. In arrays, annotate only the first item. Annotations never change the data.
 
@@ -462,7 +463,7 @@ orders
   1   19.9
   22  5
 
-Conformance: an implementation SHOULD pass the spike's unit and fuzz tests and round-trip every schema and valid test instance in the official JSON Schema Test Suite in both variants.
+Conformance: an implementation SHOULD pass the language-neutral cases in conformance/cases/core.json and round-trip every schema and valid test instance in the official JSON Schema Test Suite in both variants. The shared cases specify schema, Tacit text, and expected JSON values or error lines. See conformance/README.md for the comparison rules.
 
 Open questions
 [ ] Final name (working title Tacit, extension .tacit) and media type.
@@ -521,7 +522,7 @@ type. Formatting preferences never change value types, presence, key
 order, or number kind.
 
 The paths object maps RFC 6901 JSON Pointers into the input data to one
-of auto, inline, block, groups, table, markers, or rows. A path hint
+of auto, inline, block, groups, table, nested-table, markers, or rows. A path hint
 applies to the selected value only. A formatter MUST preserve the value
 if the requested form is unavailable under the effective schema. It may
 use the ordinary layout in that case.
