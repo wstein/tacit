@@ -25,8 +25,16 @@ require_relative "format_config"
 
 module Tacit
   class Error < StandardError; end
-  class MissingRegistrySchema < Error; end
-  private_constant :MissingRegistrySchema
+  REGISTRY_HINT = "URLs are not fetched. Use --registry or a local path."
+  class MissingRegistrySchema < Error
+    attr_reader :detail
+
+    def initialize(reference)
+      @detail = "Schema #{reference} is absent from the registry"
+      super("#{@detail}. #{REGISTRY_HINT}")
+    end
+  end
+  private_constant :MissingRegistrySchema, :REGISTRY_HINT
 
   INDENT = 2
   NUM = /\A-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?\z/
@@ -99,7 +107,7 @@ module Tacit
       doc = registry.find { |d| registry_id(d) == ref.sub(/#\z/, "") }
       return doc if doc
       return meta_light if ref.match?(META_URL)
-      raise MissingRegistrySchema, "Schema #{ref} is absent from the registry"
+      raise MissingRegistrySchema, ref
     end
     file = ref.start_with?("file:") ? URI.decode_www_form_component(URI(ref).path) : File.expand_path(ref, dir)
     raise Error, "schema file not found: #{file}" unless File.exist?(file)
@@ -113,6 +121,15 @@ module Tacit
     id.sub(/#\z/, "") if id.is_a?(String) && !id.empty?
   end
   private_class_method :registry_id
+
+  def self.bootstrap_self(text, ref)
+    candidate = load(text, meta_light)
+    candidate if registry_id(candidate) == ref.sub(/#\z/, "")
+  rescue Error
+    # The source may require its own meta-schema to decode.
+    nil
+  end
+  private_class_method :bootstrap_self
 
   # Load standard meta-schemas through the lite schema so an official resource
   # can register itself. Other headers can resolve entries from earlier passes.
@@ -148,12 +165,16 @@ module Tacit
           add.call(file, load(text, meta, registry: registry))
           nil
         rescue MissingRegistrySchema => e
-          missing << "#{file}: #{e.message}"
+          if (candidate = bootstrap_self(text, ref))
+            add.call(file, candidate)
+            next
+          end
+          missing << "#{file}: #{e.detail}"
           [file, text, ref]
         end
       end
       if deferred.length == pending.length
-        raise Error, "Unresolved registry schema headers:\n#{missing.join("\n")}"
+        raise Error, "Unresolved registry schema headers:\n#{missing.join("\n")}\n#{REGISTRY_HINT}"
       end
       pending = deferred
     end

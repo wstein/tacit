@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { parseJson, stringifyJson } from "../dist/index.js";
-import { loadRegistry } from "../dist/schema-files.js";
+import { loadReference, loadRegistry } from "../dist/schema-files.js";
 
 const dir = "../../examples/json-schema-2020-12";
 const files = [
@@ -49,7 +49,7 @@ test("registry headers resolve across filenames and normalize empty fragments", 
   const temp = mkdtempSync(join(tmpdir(), "tacit-registry-order-"));
   try {
     writeFileSync(join(temp, "a.tacit"), "$schema https://example.test/meta#\n$id https://example.test/entry\nlabel 42\n");
-    writeFileSync(join(temp, "z.tacit"), "$id https://example.test/meta\nproperties\n  label string\n");
+    writeFileSync(join(temp, "z.tacit"), "$schema https://example.test/meta#\n$id https://example.test/meta\nproperties\n  label string\n");
     const entry = loadRegistry(temp).find(schema => schema.get("$id") === "https://example.test/entry");
     assert.equal(entry.get("label"), "42");
 
@@ -58,6 +58,13 @@ test("registry headers resolve across filenames and normalize empty fragments", 
     assert.throws(() => loadRegistry(temp), error =>
       /Unresolved registry schema headers/.test(error.message) &&
       /b\.tacit: Schema https:\/\/example\.test\/missing/.test(error.message) &&
-      /c\.tacit: Schema https:\/\/example\.test\/other/.test(error.message));
+      /c\.tacit: Schema https:\/\/example\.test\/other/.test(error.message) &&
+      /URLs are not fetched. Use --registry or a local path/.test(error.message));
+    assert.throws(() => loadReference("https://example.test/missing", join(temp, "b.tacit"), {}),
+      /URLs are not fetched. Use --registry or a local path/);
+
+    writeFileSync(join(temp, "b.tacit"), "$schema https://example.test/c\n$id https://example.test/b\n");
+    writeFileSync(join(temp, "c.tacit"), "$schema https://example.test/b\n$id https://example.test/c\n");
+    assert.throws(() => loadRegistry(temp), /Unresolved registry schema headers/);
   } finally { rmSync(temp, { recursive: true, force: true }); }
 });

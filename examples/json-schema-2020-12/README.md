@@ -48,7 +48,9 @@ with standard meta-schema headers are read through the bundled lite
 meta-schema so the official root can register itself. Other headers can
 select a local file or another registry entry. The loaders retry unresolved
 registry headers after each pass, so filenames do not determine resolution
-order. If a pass makes no progress, they report every unresolved header.
+order. A missing header that matches the entry’s own ID can bootstrap through
+the lite meta-schema. If a pass makes no progress, the loaders report every
+unresolved header.
 The CLIs resolve schema URLs locally.
 
 This command uses the official root and its registered references to read

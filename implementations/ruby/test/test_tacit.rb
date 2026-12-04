@@ -320,7 +320,7 @@ class TestTacit < Minitest::Test
       assert_equal EXAMPLE, Tacit.load_file(File.join(dir, "b.tacit"))
       File.write(File.join(dir, "c.tacit"), Tacit.dump(EXAMPLE, SCHEMA, schema_ref: "https://example.com/p"))
       err = assert_raises(Tacit::Error) { Tacit.load_file(File.join(dir, "c.tacit")) }
-      assert_match(/absent from the registry/, err.message) # URLs are never fetched
+      assert_match(/URLs are not fetched. Use --registry or a local path/, err.message)
       assert_equal EXAMPLE, Tacit.load_file(File.join(dir, "c.tacit"), registry: [SCHEMA.merge("$id" => "https://example.com/p")])
       File.write(File.join(dir, "d.tacit"), "name x\n")
       assert_raises(Tacit::Error) { Tacit.load_file(File.join(dir, "d.tacit")) }
@@ -451,7 +451,7 @@ class TestTacit < Minitest::Test
   def test_registry_headers_resolve_across_filenames
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "a.tacit"), "$schema https://example.test/meta#\n$id https://example.test/entry\nlabel 42\n")
-      File.write(File.join(dir, "z.tacit"), "$id https://example.test/meta\nproperties\n  label string\n")
+      File.write(File.join(dir, "z.tacit"), "$schema https://example.test/meta#\n$id https://example.test/meta\nproperties\n  label string\n")
       registry = Tacit.load_registry(dir)
       entry = registry.find { |schema| schema["$id"] == "https://example.test/entry" }
       assert_equal "42", entry["label"]
@@ -462,6 +462,12 @@ class TestTacit < Minitest::Test
       assert_match(/Unresolved registry schema headers/, error.message)
       assert_includes error.message, "b.tacit: Schema https://example.test/missing"
       assert_includes error.message, "c.tacit: Schema https://example.test/other"
+      assert_includes error.message, "URLs are not fetched. Use --registry or a local path"
+
+      File.write(File.join(dir, "b.tacit"), "$schema https://example.test/c\n$id https://example.test/b\n")
+      File.write(File.join(dir, "c.tacit"), "$schema https://example.test/b\n$id https://example.test/c\n")
+      error = assert_raises(Tacit::Error) { Tacit.load_registry(dir) }
+      assert_match(/Unresolved registry schema headers/, error.message)
     end
   end
 end

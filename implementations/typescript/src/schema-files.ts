@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { decode, parseJson, schemaReference, stringifyJson, type Json, type SchemaOptions } from "./index.js";
+import { decode, parseJson, schemaReference, stringifyJson, TacitError, type Json, type SchemaOptions } from "./index.js";
 
 const metaSchemaUrl = /^https?:\/\/json-schema\.org\/(?:draft-0[3467]\/schema|draft\/(?:2019-09|2020-12)\/schema)#?$/;
 const read = (file: string) => readFileSync(file, "utf8");
@@ -11,7 +11,27 @@ const registryId = (schema: Json): string | undefined => {
   return typeof id === "string" && id ? normalizeId(id) : undefined;
 };
 
-class MissingRegistrySchema extends Error {}
+const registryHint = "URLs are not fetched. Use --registry or a local path.";
+
+class MissingRegistrySchema extends Error {
+  readonly detail: string;
+
+  constructor(reference: string) {
+    const detail = `Schema ${reference} is absent from the registry`;
+    super(`${detail}. ${registryHint}`);
+    this.detail = detail;
+  }
+}
+
+function bootstrapSelf(source: string, ref: string, lite: Json): Json | undefined {
+  try {
+    const candidate = decode(source, lite);
+    if (registryId(candidate) === normalizeId(ref)) return candidate;
+  } catch (error) {
+    // The source may require its own meta-schema to decode.
+    if (!(error instanceof TacitError)) throw error;
+  }
+}
 
 export const metaLight = () => parseJson(read(fileURLToPath(new URL("../assets/meta_light.schema.json", import.meta.url))));
 
@@ -54,12 +74,17 @@ export function loadRegistry(directory: string): Json[] {
         add(file, decode(source, schema, { registry }));
       } catch (error) {
         if (!(error instanceof MissingRegistrySchema)) throw error;
+        const candidate = ref === undefined ? undefined : bootstrapSelf(source, ref, lite);
+        if (candidate !== undefined) {
+          add(file, candidate);
+          continue;
+        }
         deferred.push(entry);
-        missing.push(`${relative(directory, file)}: ${error.message}`);
+        missing.push(`${relative(directory, file)}: ${error.detail}`);
       }
     }
     if (deferred.length === pending.length) {
-      throw new Error(`Unresolved registry schema headers:\n${missing.join("\n")}`);
+      throw new Error(`Unresolved registry schema headers:\n${missing.join("\n")}\n${registryHint}`);
     }
     pending = deferred;
   }
@@ -72,7 +97,7 @@ export function loadReference(reference: string, document: string, options: Sche
     const found = options.registry?.find(schema => registryId(schema) === normalizeId(reference));
     if (found !== undefined) return found;
     if (metaSchemaUrl.test(reference)) return metaLight();
-    throw new MissingRegistrySchema(`Schema ${reference} is absent from the registry`);
+    throw new MissingRegistrySchema(reference);
   }
   return loadSchema(resolve(dirname(document), reference), options, seen);
 }
