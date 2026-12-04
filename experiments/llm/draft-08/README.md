@@ -1,0 +1,38 @@
+# Draft 0.8 LLM benchmark pilot
+
+The pilot crosses Person and Catalog with three styles, two directions
+and comments on or off. It produces 24 independent prompts. The original
+experiment and its archived responses remain in the parent directory.
+
+From the repository root, build the TypeScript reference and prepare a
+fresh workspace outside the checkout.
+
+```sh
+npm --prefix implementations/typescript ci
+npm --prefix implementations/typescript run build
+node experiments/llm/draft-08/pilot.mjs prepare /tmp/tacit-pilot
+node experiments/llm/draft-08/pilot.mjs smoke /tmp/tacit-pilot
+```
+
+The smoke test scores reference answers. For a model run, submit only one
+file from `prompts/` per independent session. Keep `manifest.json`
+private because it contains the expected results. Save each response as
+`<prompt basename>.txt` in a directory per model and repetition, then run:
+
+```sh
+node experiments/llm/draft-08/pilot.mjs score /tmp/tacit-pilot /tmp/model-run
+```
+
+Report the exact model ID, repetition count, sampling settings and
+formatter revision. Start with Haiku, Sonnet and Opus and add at least
+one model from a different vendor. Compare each direction, style, and
+comment setting separately. Use fresh fixtures for scored conclusions
+because Person and Catalog are published examples. Give every model the
+same schema and primer in all conditions.
+
+The scorer distinguishes missing answers, parse errors and incorrect
+data. It ignores JSON object order but retains array order, types, and
+number spellings. Writing also reports an exact canonical-layout match.
+This is stricter than style adherence: a different valid layout can still
+follow the requested style. Inspect such answers before drawing style
+conclusions. Pilot results are harness checks only.
