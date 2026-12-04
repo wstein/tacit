@@ -1056,7 +1056,10 @@ module Tacit
                    elsif text
                      schema_type_list(text, l)
                    end
-            if type
+            if !type && words&.length == 1 && schema_ref_word?(words.first)
+              map = { "$ref" => words.first }
+              add_assignments(map, named, s, l)
+            elsif type
               map = { "type" => type }
               add_assignments(map, named, s, l)
             elsif named && !named.empty? && words.length == 1 && !words.first.start_with?('"')
@@ -1188,9 +1191,23 @@ module Tacit
     def add_assignments(object, pairs, schema, line)
       pairs.each do |key, token|
         raise Error, "line #{line.no}: duplicate key #{key.inspect}" if object.key?(key)
-        object[key] = inline_value(token, prop_schema(schema, key), line)
+        property = prop_schema(schema, key)
+        object[key] = schema_shorthand(token, property) || inline_value(token, property, line)
       end
       object
+    end
+
+    # In an assignment value, a subschema can be a bare type name (items=string)
+    # or a reference (items=#/$defs/item).
+    def schema_shorthand(token, schema)
+      return unless schema["x-tacit-schema-syntax"] == "subschema" && !token.start_with?('"')
+      return { "type" => token } if ALL_TYPES.include?(token) && !literal_for?(token, schema)
+      { "$ref" => token } if schema_ref_word?(token)
+    end
+
+    # Type names never contain "#", "/" or ":", so such a word is a reference.
+    def schema_ref_word?(word)
+      !word.start_with?('"', "[", "{") && word.match?(%r{[#/:]})
     end
 
     # lo = first non-blank line (may be a comment: content if this is a text block)

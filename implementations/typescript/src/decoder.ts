@@ -102,7 +102,10 @@ export class Decoder {
             const split = positionalSplit(prefix === "type" ? token.slice(5).trimStart() : token, line.number);
             const text = split?.[0].join(" ");
             const type = text === undefined ? undefined : schemaTypeName(text) ? text : this.schemaTypeList(text, line);
-            if (type !== undefined) {
+            if (type === undefined && split?.[0].length === 1 && schemaRefWord(split[0][0])) {
+              map = new Map([["$ref", split[0][0]]]);
+              this.assign(map, split[1], s, line);
+            } else if (type !== undefined) {
               map = new Map([["type", this.at("type", line, () => type)]]);
               this.assign(map, split![1], s, line);
             } else if (split && split[1].length && split[0].length === 1 && !split[0][0].startsWith('"')) {
@@ -188,7 +191,8 @@ export class Decoder {
   private assign(result: JsonObject, pairs: Iterable<[string, string]>, schema: Effective, line: Line): void {
     for (const [key, token] of pairs) {
       if (result.has(key)) throw new TacitError(`duplicate key ${JSON.stringify(key)}`, line.number);
-      result.set(key, this.at(key, line, () => inline(token, this.resolver.property(schema, key), line.number)));
+      const property = this.resolver.property(schema, key);
+      result.set(key, this.at(key, line, () => schemaShorthand(token, property) ?? inline(token, property, line.number)));
     }
   }
 
@@ -379,4 +383,14 @@ export class Decoder {
     }
     return result;
   }
+}
+
+/** Type names never contain "#", "/" or ":", so such a word is a reference. */
+const schemaRefWord = (word: string) => !/^["[{]/.test(word) && /[#/:]/.test(word);
+
+/** In an assignment value, a subschema can be a bare type name or a reference. */
+function schemaShorthand(token: string, schema: Effective): JsonObject | undefined {
+  if (schema.schemaSyntax !== "subschema" || token.startsWith('"')) return;
+  if (schemaTypeName(token) && !literal(token, schema)) return new Map([["type", token]]);
+  if (schemaRefWord(token)) return new Map([["$ref", token]]);
 }
