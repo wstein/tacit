@@ -1,75 +1,37 @@
 # Tacit Draft 0.8
 
-Read and write Tacit against the supplied JSON Schema. Resolve local
-`$ref`s. Preserve every value, type, list order, and numeric spelling.
-A postal code stays a string if the schema says so, even with no quotes.
-Numbers, true, false, and null are JSON scalars when the schema allows them.
+Use the supplied JSON Schema, including local `$ref`s. Preserve types,
+values, array order, and number spelling. Under a string schema `01219`
+stays a string. Bare `null` means JSON null only where allowed. In a
+string/integer/object list, `- null` and `- repair=scheduled` are strings.
+If both string and null are allowed, quote `"null"` to force a string.
 
-## Objects and strings
+Write `key value`; the rest of the line is the value. Colons are optional.
+Indent children two spaces. Prefer explicit `{}`, `[]`, and `""`.
+Use JSON quotes for ambiguous strings and keys, including edge spaces,
+markers, leading quotes, and strings that look like another allowed type.
+Inline JSON containers are valid. Indented text blocks preserve blank
+lines and indentation beyond the first text line. Quote multiline strings
+whose last line starts with `#`.
 
-Write `key value` on one line. The rest of the line is the value, including
-internal spaces. A colon after the key is optional. A bare key followed
-by indented fields starts an object. Use two spaces per nesting level.
-A bare key without children selects the first allowed empty value in
-object, array, string order. Prefer explicit `{}`, `[]`, and `""`.
+Scalar lists use one item per line or inline tokens:
+`tags admin dev "on call"`. Separate unmarked object records with a
+blank line. Tables use a key header and two or more spaces between
+cells. Arrays of scalar arrays use rows with the same separator.
+Mark every item in mixed or ambiguous lists. `- value` is one item,
+and a bare `-` takes an indented item. Never mix marked and unmarked items.
 
-Quote with JSON double quotes if a string would be ambiguous: empty,
-edge whitespace, a control character, an initial quote, a list marker,
-a comment-looking item, or a token that the schema would read as a
-different type. Quote keys with spaces or leading `#` or `"`. Inline JSON
-objects and arrays are available where the schema allows containers.
-For multiline strings use an indented text block. Strip the first
-line's indentation from all lines and keep blank lines and deeper
-indentation. Use a quoted JSON string when a final line starts with `#`.
+- Readable uses separate keys, inline small lists, and grouped records.
+  Tables are off in the benchmark.
+- Compact packs adjacent fields together as `name="A B" age=34`.
+  Use `key value` for one ordinary field. Inline objects keep names:
+  `address zip=10115 city=Berlin`. Quote assignment strings containing
+  spaces or equals signs. Indented fields continue the same record.
+  Do not read a single token containing `=` as a packed map.
+- Positional uses the order in `x-tacit-positional`. For `["zip","city"]`,
+  write `address 10115 Berlin`. Quote positional strings containing spaces
+  or equals signs. Named assignments or indented fields may follow.
 
-## Arrays
-
-A scalar list can put one item on each indented line, or use inline
-tokens such as `tags admin dev "on call"`. A list of object records can
-separate records with a blank line. Uniform scalar records can use a
-header and table rows with two or more spaces between cells. A list of
-scalar lists can use rows with the same cell separator.
-
-For mixed scalars and objects, nested values, or ambiguous blocks, mark
-every item. `- value` is one item. A bare `-` takes an indented item.
-Never mix marked and unmarked items at the same level.
-
-```tacit
-exceptions
-  - 3
-  - "42"
-  -
-    code HOLD-02
-    resolved false
-```
-
-## Styles
-
-- Readable uses separate keys for ordinary objects, inline small lists,
-  and grouped records. Tables are off in this benchmark.
-- Compact also packs adjacent fields as `name="A B" age=34` or
-  `address zip=10115 city=Berlin`. In assignments, quote strings
-  containing spaces or equals signs. An indented object can continue a
-  packed record. The continuation adds fields, without repeating keys.
-- Positional adds ordered fields where the schema declares
-  `x-tacit-positional`. With `["zip", "city"]`, write
-  `address 10115 Berlin`. Quote positional strings containing spaces
-  or equals signs. Indented children or named assignments can follow
-  the positional prefix.
-
-```tacit
-routes
-  id=R1 driver="Jules Kim"
-    shipments
-      S-001
-      S-002
-
-  id=R2 driver="Alex Quinn"
-    shipments
-      S-003
-```
-
-A whole line starting with `#` is a comment except in multiline text.
-An inline `#` belongs to the value. For the schema-comments style, add
-titles and descriptions before their values and root notes at the top.
-If a `$schema` header is present, put it before generated comments.
+Whole `#` lines are comments outside text blocks. An inline `#` is data.
+When requested, emit schema titles and descriptions before their values.
+Put any `$schema` header first. Return only the document, without fences.

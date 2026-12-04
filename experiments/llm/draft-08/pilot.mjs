@@ -20,7 +20,7 @@ const styles = {
   positional: { compact: true, positional: true },
 };
 const primer = read(new URL("./PRIMER.md", import.meta.url));
-if (countTokens(primer) > 1000) throw new Error("Tacit primer exceeds 1,000 o200k_base tokens");
+if (countTokens(primer) > 500) throw new Error("Tacit primer exceeds 500 o200k_base tokens");
 const examples = {
   person: ["examples/person.intro.json", "examples/person.schema.json"],
   catalog: ["examples/catalog/catalog.json", "examples/catalog/catalog.schema.json"],
