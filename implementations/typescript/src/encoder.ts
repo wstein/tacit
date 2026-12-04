@@ -233,7 +233,8 @@ export class Encoder {
         : undefined;
       if (assignment !== undefined && !this.constraints.commentBoundaries?.get(data)?.has(key)) {
         const pair = key + "=" + assignment;
-        if (pending.length && !this.fits(pad(indent) + [...pending.map(item => item.assignment), pair].join(" "))) flush();
+        if (pending.length && (this.constraints.printWidth !== undefined || this.formatConfig?.lineWidth !== undefined) &&
+            !this.fits(pad(indent) + [...pending.map(item => item.assignment), pair].join(" "))) flush();
         pending.push({ assignment: pair, ordinary: lines[0] });
       } else {
         flush();

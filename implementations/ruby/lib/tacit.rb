@@ -754,7 +754,7 @@ module Tacit
         assignment = can_pack ? map_token(v, ps) : nil
         if assignment
           pair = "#{k}=#{assignment}"
-          flush.call if !pending.empty? && !fits?(pad(ind) + (pending.map(&:first) + [pair]).join(" "))
+          flush.call if @line_width && !pending.empty? && !fits?(pad(ind) + (pending.map(&:first) + [pair]).join(" "))
           pending << [pair, lines.first]
         else
           flush.call
