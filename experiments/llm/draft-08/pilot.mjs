@@ -19,8 +19,8 @@ const styles = {
   compact: { compact: true },
   positional: { compact: true, positional: true },
 };
-const brief = read(new URL("./STYLES.md", import.meta.url));
-const primer = read(new URL("../PRIMER.md", import.meta.url));
+const primer = read(new URL("./PRIMER.md", import.meta.url));
+if (countTokens(primer) > 1000) throw new Error("Tacit primer exceeds 1,000 o200k_base tokens");
 const examples = {
   person: ["examples/person.intro.json", "examples/person.schema.json"],
   catalog: ["examples/catalog/catalog.json", "examples/catalog/catalog.schema.json"],
@@ -85,7 +85,7 @@ function prepare() {
         ? `Convert the ${format} input to JSON. Return only JSON.`
         : `Convert the JSON input to ${format}. ${instructions} Return only the document.`;
       const prompt = [
-        ...(format === "tacit" ? [primer, brief] : [baselineGuide[format]]),
+        ...(format === "tacit" ? [primer] : [baselineGuide[format]]),
         task, "Schema\n\n```json\n" + schema.trimEnd() + "\n```",
         `Input\n\n\`\`\`${direction === "read" ? format : "json"}\n` +
           (direction === "read" ? reference : data).trimEnd() + "\n```",
