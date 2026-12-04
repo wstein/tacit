@@ -80,13 +80,16 @@ mixed text 42 "42"
 In this list, `42` is an integer and `"42"` is a string. Bare `null` is the
 JSON null value where the schema allows it. `"null"` is the string. A missing
 key leaves the property absent, and `[]` and `{}` explicitly represent empty
-collections.
+collections. See Section 6 of the [specification](../spec/tacit-0.8.txt)
+for the full quoting rules, including leading spaces, a leading
+`"`, `- `, or `#`, and consecutive spaces inside a table cell.
 
 ## Text blocks
 
 Put multiline strings on indented lines below their key. The schema must
-allow the value to be read as a string block. The decoder removes the
-block’s common indentation and preserves blank lines within the value.
+allow the value to be read as a string block. The decoder removes the first
+line’s indentation from the block. Deeper indentation stays in the value, as
+do blank lines within the block.
 
 ```tacit
 bio
@@ -163,6 +166,18 @@ properties
 Both reference CLIs decode [the full example](../examples/inline.schema.tacit) with the bundled lite
 meta-schema. The [schema formatting preset](../examples/schema.format.json) reproduces
 this compact style.
+
+A reference can stand in for a subschema. Use `items=#/$defs/row` as an
+assignment or a bare reference as a marked item.
+
+```tacit
+allOf
+  - meta/core
+```
+
+The marked item expands to `{"$ref":"meta/core"}`. The [Draft 2020-12
+meta-schema](../examples/json-schema-2020-12/schema.tacit) uses this form
+for its vocabulary references.
 
 For older JSON Schema drafts, the lite meta-schema also accepts schema-valued
 `dependencies` entries such as `a: string`, property lists such as
