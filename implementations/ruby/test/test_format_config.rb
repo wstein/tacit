@@ -35,4 +35,24 @@ class TestFormatConfig < Minitest::Test
     assert_equal "a: first=1 second=2\nitems: []\n", Tacit.dump(data, schema, schema_format: true)
     assert_equal "a:\n  first: 1\n  second: 2\nitems:\n", Tacit.dump(data, schema, schema_format: true, format_config: override)
   end
+
+  def test_key_colon_maps_marks_undeclared_keys
+    schema = {
+      "type" => "object",
+      "properties" => {
+        "shop" => { "type" => "string" },
+        "names" => { "type" => "object", "additionalProperties" => { "type" => "string" } }
+      }
+    }
+    data = { "shop" => "Nordlicht", "names" => { "de" => "Jacke", "en" => "Jacket" } }
+    config = Tacit::FormatConfig.new("defaults" => { "keyColon" => "maps" })
+    text = "shop Nordlicht\nnames\n  de: Jacke\n  en: Jacket\n"
+    assert_equal text, Tacit.dump(data, schema, format_config: config)
+    assert_equal JSON.generate(data), JSON.generate(Tacit.load(text, schema))
+
+    meta = Tacit.meta_light
+    source = "type object\nproperties\n  shop string\n  names object\n    additionalProperties string\n"
+    expected = "type object\nproperties\n  shop: string\n  names: object\n    additionalProperties string\n"
+    assert_equal expected, Tacit.format(source, meta, compact: true, format_config: config)
+  end
 end
