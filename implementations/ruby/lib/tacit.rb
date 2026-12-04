@@ -1059,14 +1059,11 @@ module Tacit
             fields = positional_fields(s)
             prefix = bare_map_key(tok.partition(" ").first)
             if fields && !s["properties"].key?(prefix)
-              words = simple_list_tokens(tok, l)
-              unless words && words.length == fields.length
-                raise Error, "line #{l.no}: expected #{fields.length} positional values"
+              words, named = positional_split(tok, l)
+              unless words && !words.empty? && words.length <= fields.length
+                raise Error, "line #{l.no}: expected 1 to #{fields.length} positional values before named values"
               end
-              if words.any? { |word| word.start_with?('"') && !QUOTED_JSON_STRING.match?(word) }
-                raise Error, "line #{l.no}: invalid quoted positional value"
-              end
-              pairs = fields.zip(words)
+              pairs = fields.zip(words).take(words.length) + named
             elsif compact?(s) && tok.include?(" ") && !tok.start_with?('"')
               map = decode_simple_map(tok, s, l)
             end
@@ -1098,6 +1095,34 @@ module Tacit
       lo += 1 while lo < hi && @lines[lo].text.nil? && (!@lines[lo].comment || @lines[lo].indent <= l.indent)
       return empty_value(s, l) if hi <= lo || (lo...hi).none? { |i| @lines[i].text || @lines[i].comment }
       block_value(lo, hi, s, l)
+    end
+
+    # Positional values first, then key=value pairs, as with named arguments.
+    # Returns [words, pairs]; nil if the text holds an unquoted word that is
+    # neither a plain token nor part of a well-formed assignment tail.
+    def positional_split(text, line)
+      words = []
+      until text.empty?
+        if (pairs = assignment_pairs(text, 1))
+          return [words, pairs]
+        end
+        if text.start_with?('"')
+          length = json_string_length(text, line)
+          word = text[0, length]
+          raise Error, "line #{line.no}: invalid quoted positional value" unless QUOTED_JSON_STRING.match?(word)
+          raise Error, "line #{line.no}: expected space after quoted value" if length < text.length && text[length] != " "
+        else
+          length = text.index(" ") || text.length
+          word = text[0, length]
+          return unless simple_list_word?(word)
+          if word.include?("=")
+            raise Error, "line #{line.no}: positional value after a named value, or quote #{word.inspect}"
+          end
+        end
+        words << word
+        text = text[length..].sub(/\A +/, "")
+      end
+      [words, []]
     end
 
     def simple_list_tokens(text, line)

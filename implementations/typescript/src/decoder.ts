@@ -1,7 +1,7 @@
 import { type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
-  assignmentPairs, bareMapKey, canWrapList, compact, empty, headerLine, inline, jsonContainer, literal, mapValueToken, marker, readHeader,
+  assignmentPairs, bareMapKey, positionalSplit, canWrapList, compact, empty, headerLine, inline, jsonContainer, literal, mapValueToken, marker, readHeader,
   scan, simpleListSchema, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
 } from "./syntax.js";
 
@@ -107,11 +107,12 @@ export class Decoder {
         if (!map && !pairs && !jsonContainer(token) && !(token.startsWith('"') && validJson(token))) {
           const fields = this.resolver.positional(s);
           if (fields && !s.properties?.has(bareMapKey(prefix))) {
-            const words = simpleListTokens(token, line.number);
-            if (!words || words.length !== fields.length) {
-              throw new TacitError(`expected ${fields.length} positional values`, line.number);
+            const split = positionalSplit(token, line.number);
+            if (!split || !split[0].length || split[0].length > fields.length) {
+              throw new TacitError(`expected 1 to ${fields.length} positional values before named values`, line.number);
             }
-            pairs = fields.map((key, index) => [key, words[index]]);
+            const [words, named] = split;
+            pairs = [...words.map((word, index): [string, string] => [fields[index], word]), ...named];
           } else if (compact(s) && token.includes(" ") && !token.startsWith('"')) {
             map = this.simpleMap(token, s, line);
           }

@@ -699,12 +699,6 @@
     "input": "address city=Berlin zip=10115\n"
   },
   {
-    "name": "positional fields reject an incomplete prefix",
-    "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}, "x-tacit-positional": ["lat", "lon"]}}, "x-tacit-positional": ["zip", "city"]}}},
-    "input": "address 10115\n",
-    "errorLine": 1
-  },
-  {
     "name": "positional fields reject a duplicate in the continuation",
     "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}, "x-tacit-positional": ["lat", "lon"]}}, "x-tacit-positional": ["zip", "city"]}}},
     "input": "address 10115 Berlin\n  zip 20222\n",
@@ -723,5 +717,44 @@
     "options": {"positional": true},
     "value": {"geo": {"lat": 52.53, "lon": 13.38}},
     "text": "geo 52.53 13.38\n"
+  },
+  {
+    "name": "positional fields may omit trailing positions",
+    "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"},"country":{"type":"string"}},"x-tacit-positional":["zip","city"]}}},
+    "value": {"address":{"zip":"10115"}},
+    "text": "address\n  zip 10115\n",
+    "input": "address 10115\n"
+  },
+  {
+    "name": "positional values can be followed by named values",
+    "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"},"country":{"type":"string"}},"x-tacit-positional":["zip","city"]}}},
+    "value": {"address":{"zip":"10115","city":"Berlin","country":"DE"}},
+    "text": "address\n  zip 10115\n  city Berlin\n  country DE\n",
+    "input": "address 10115 Berlin country=DE\n"
+  },
+  {
+    "name": "named values after positions may be quoted",
+    "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"},"country":{"type":"string"}},"x-tacit-positional":["zip","city"]}}},
+    "value": {"address":{"zip":"10115","city":"Bad Homburg"}},
+    "text": "address\n  zip 10115\n  city Bad Homburg\n",
+    "input": "address 10115 city=\"Bad Homburg\"\n"
+  },
+  {
+    "name": "a positional value after a named value is an error",
+    "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"},"country":{"type":"string"}},"x-tacit-positional":["zip","city"]}}},
+    "input": "address zip=10115 Berlin\n",
+    "errorLine": 1
+  },
+  {
+    "name": "a named value cannot repeat a positional field",
+    "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"},"country":{"type":"string"}},"x-tacit-positional":["zip","city"]}}},
+    "input": "address 10115 zip=10116\n",
+    "errorLine": 1
+  },
+  {
+    "name": "too many positional values are an error",
+    "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"},"country":{"type":"string"}},"x-tacit-positional":["zip","city"]}}},
+    "input": "address 10115 Berlin Mitte\n",
+    "errorLine": 1
   }
 ]

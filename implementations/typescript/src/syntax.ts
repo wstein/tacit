@@ -95,6 +95,39 @@ export function assignmentPairs(text: string, minimum: number): [string, string]
   if (pairs.length >= minimum) return pairs;
 }
 
+/**
+ * Positional values first, then key=value pairs, as with named arguments.
+ * Returns undefined if an unquoted word is neither a plain token nor part of
+ * a well-formed assignment tail.
+ */
+export function positionalSplit(text: string, line: number): [string[], [string, string][]] | undefined {
+  const words: string[] = [];
+  let start = 0;
+  while (start < text.length) {
+    const pairs = assignmentPairs(text.slice(start), 1);
+    if (pairs) return [words, pairs];
+    let end: number;
+    if (text[start] === '"') {
+      try { end = start + quotedLength(text, start); }
+      catch { throw new TacitError("unterminated string", line); }
+      if (!validJson(text.slice(start, end))) throw new TacitError("invalid quoted positional value", line);
+      if (end < text.length && text[end] !== " ") throw new TacitError("expected space after quoted value", line);
+    } else {
+      const space = text.indexOf(" ", start);
+      end = space < 0 ? text.length : space;
+      const word = text.slice(start, end);
+      if (!simpleListWord(word)) return;
+      if (word.includes("=")) {
+        throw new TacitError(`positional value after a named value, or quote ${JSON.stringify(word)}`, line);
+      }
+    }
+    words.push(text.slice(start, end));
+    start = end;
+    while (text[start] === " ") start++;
+  }
+  return [words, []];
+}
+
 export function validJson(text: string): boolean {
   try { parseJson(text); return true; }
   catch { return false; }
