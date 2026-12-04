@@ -308,7 +308,8 @@ export class Encoder {
     const separator = this.formatConfig?.assignmentSeparator;
     const positionalOverlap = this.resolver.positional(schema) && !schema.properties?.has(value.keys().next().value!);
     const explicit = separator === "equals" || (separator === undefined && this.compactProfile) ||
-      positionalOverlap || !compact(schema) || [...value.keys()].some(key => !bareAssignmentKey(key));
+      positionalOverlap || !compact(schema) || [...value.keys()].some(key =>
+        !bareAssignmentKey(key) || (schema.schemaSyntax === "subschema" && !schema.properties?.has(key)));
     if (!compact(schema) && value.size < 2) return;
     const words: string[] = [];
     for (const [key, child] of value) {

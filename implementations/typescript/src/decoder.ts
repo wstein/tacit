@@ -156,7 +156,11 @@ export class Decoder {
     const words = simpleListTokens(text, line.number);
     if (!words?.length || words.length % 2 !== 0) throw new TacitError("expected key-value pairs in inline map", line.number);
     const result: JsonObject = new Map();
-    this.assign(result, this.mapPairs(words, line.number), schema, line);
+    const pairs = [...this.mapPairs(words, line.number)];
+    if (schema.schemaSyntax === "subschema" && pairs.some(([key]) => !schema.properties?.has(key))) {
+      throw new TacitError("unknown keyword in bare subschema pairs; use explicit assignments or a JSON array", line.number);
+    }
+    this.assign(result, pairs, schema, line);
     return result;
   }
 

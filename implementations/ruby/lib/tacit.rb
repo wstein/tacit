@@ -741,7 +741,10 @@ module Tacit
       return unless value.keys.all?(String)
       separator = @format_config&.assignment_separator
       positional_overlap = positional_fields(schema) && !schema["properties"].key?(value.keys.first)
-      explicit = separator == "equals" || (separator.nil? && @compact) || positional_overlap || !compact?(schema) || value.keys.any? { |key| !bare_assignment_key?(key) }
+      explicit = separator == "equals" || (separator.nil? && @compact) || positional_overlap || !compact?(schema) ||
+                 value.keys.any? do |key|
+                   !bare_assignment_key?(key) || (schema["x-tacit-schema-syntax"] == "subschema" && !schema.fetch("properties", {}).key?(key))
+                 end
       return if !compact?(schema) && value.size < 2
       words = []
       value.each do |key, child|
@@ -1169,7 +1172,11 @@ module Tacit
       if !words || words.empty? || words.length.odd?
         raise Error, "line #{line.no}: expected key-value pairs in inline map"
       end
-      add_assignments({}, map_pairs(words, line), schema, line)
+      pairs = map_pairs(words, line)
+      if schema["x-tacit-schema-syntax"] == "subschema" && pairs.any? { |key, _| !schema.fetch("properties", {}).key?(key) }
+        raise Error, "line #{line.no}: unknown keyword in bare subschema pairs; use explicit assignments or a JSON array"
+      end
+      add_assignments({}, pairs, schema, line)
     end
 
     def map_pairs(words, line)

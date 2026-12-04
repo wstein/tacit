@@ -7,28 +7,11 @@ SCHEMA = JSON.parse(File.read(File.join(__dir__, "..", "examples", "person.schem
 EXAMPLE = JSON.parse(File.read(File.join(__dir__, "..", "examples", "person.json")))
 
 class TestTacit < Minitest::Test
-  def test_lite_meta_schema_accepts_legacy_schema_keywords
-    path = File.join(__dir__, "../lib/meta_light.schema.tacit")
-    assert_equal Tacit.meta_light, Tacit.load_schema(path)
-
-    text = <<~TXT
-      dependencies
-        a: string
-        b ["a", "c"]
-      items
-        - type string
-        - type integer
-      const 42
-      default {}
-    TXT
-    expected = {
-      "dependencies" => { "a" => { "type" => "string" }, "b" => ["a", "c"] },
-      "items" => [{ "type" => "string" }, { "type" => "integer" }],
-      "const" => 42,
-      "default" => {}
-    }
-    assert_equal expected, Tacit.load(text, Tacit.meta_light)
-    assert_equal expected, Tacit.load(Tacit.dump(expected, Tacit.meta_light), Tacit.meta_light)
+  def test_lite_meta_schema_copies_match
+    directory = File.expand_path("../lib", __dir__)
+    ts_path = File.expand_path("../../typescript/assets/meta_light.schema.json", __dir__)
+    assert_equal Tacit.meta_light, JSON.parse(File.read(ts_path))
+    assert_equal Tacit.meta_light, Tacit.load_schema(File.join(directory, "meta_light.schema.tacit"))
   end
 
   def rt(data, tables)

@@ -6,6 +6,7 @@ fixture disagrees with the specification, follow the specification until the
 discrepancy is resolved.
 
 Each case in `cases/core.json` supplies a schema and optional codec options.
+The string `"meta-light"` selects the implementation’s bundled lite meta-schema.
 Successful cases have a JSON `value` and an exact encoder result in `text`,
 including its final LF.
 The decoder consumes `input` when present, otherwise `text`. Error cases supply

@@ -1,5 +1,25 @@
 [
   {
+    "name": "lite meta-schema supports legacy dependencies and tuple items",
+    "schema": "meta-light",
+    "value": {"dependencies":{"a":{"type":"string"},"b":["a","c"]},"items":[{"type":"string"},{"type":"integer"}],"const":42,"default":{}},
+    "text": "dependencies\n  a\n    type string\n  b\n    - a\n    - c\nitems\n  - type string\n  - type integer\nconst 42\ndefault\n",
+    "input": "dependencies\n  a: string\n  b [\"a\", \"c\"]\nitems\n  - type string\n  - type integer\nconst 42\ndefault {}\n"
+  },
+  {
+    "name": "bare dependency lists cannot become unknown subschema pairs",
+    "schema": "meta-light",
+    "input": "dependencies\n  b a c\n",
+    "errorLine": 2
+  },
+  {
+    "name": "schema extension keywords can use explicit assignments",
+    "schema": "meta-light",
+    "options": {"inlineMaps":true},
+    "value": {"properties":{"a":{"x-unit":"kg"}}},
+    "text": "properties\n  a x-unit=kg\n"
+  },
+  {
     "name": "aligned key values preserve quoted whitespace and numeric types",
     "schema": {"type":"object","properties":{"name":{"type":"string"},"count":{"type":"integer"},"display name":{"type":"string"}}},
     "value": {"name":"Anna","count":42,"display name":"  Anna"},

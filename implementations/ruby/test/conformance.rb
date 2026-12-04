@@ -7,6 +7,7 @@ class Conformance < Minitest::Test
   fixtures.each do |fixture|
     define_method("test_#{fixture.fetch('name').tr(' ', '_')}") do
       schema = fixture.fetch("schema")
+      schema = Tacit.meta_light if schema == "meta-light"
       opts = fixture.fetch("options", {}).transform_keys(&:to_sym)
       opts[:inline_lists] = opts.delete(:inlineLists) if opts.key?(:inlineLists)
       opts[:inline_maps] = opts.delete(:inlineMaps) if opts.key?(:inlineMaps)
