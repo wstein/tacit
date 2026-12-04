@@ -43,6 +43,62 @@ function compare(left: JsonNumber, right: JsonNumber): number {
   return (a.digits === b.digits ? 0 : a.digits < b.digits ? -1 : 1) * a.sign;
 }
 
+function isMultiple(value: JsonNumber, divisor: JsonNumber): boolean {
+  const a = decimal(value), b = decimal(divisor);
+  if (b.sign <= 0) throw new Error("multipleOf must be positive");
+  if (a.sign === 0) return true;
+  let shift = a.magnitude - BigInt(a.digits.length) - b.magnitude + BigInt(b.digits.length);
+  if (shift < 0n) return false;
+  const modulus = BigInt(b.digits);
+  let remainder = BigInt(a.digits) % modulus;
+  let factor = 10n % modulus;
+  while (shift > 0n && remainder !== 0n) {
+    if (shift % 2n === 1n) remainder = remainder * factor % modulus;
+    factor = factor * factor % modulus;
+    shift /= 2n;
+  }
+  return remainder === 0n;
+}
+
+const metadata = new Set([
+  "$schema", "$id", "$anchor", "$dynamicAnchor", "$vocabulary", "$comment", "$defs", "definitions",
+  "title", "description", "default", "examples", "deprecated", "readOnly", "writeOnly",
+]);
+const assertions = new Set([
+  "type", "enum", "const", "required", "minProperties", "maxProperties", "minLength", "maxLength",
+  "pattern", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
+  "minItems", "maxItems", "uniqueItems", "minContains", "maxContains", "dependentRequired",
+]);
+const directRules = new Set(["items", "additionalProperties", "not", "if", "then", "else", "contains", "propertyNames"]);
+const arrayRules = new Set(["prefixItems", "allOf", "anyOf", "oneOf"]);
+const mappedRules = new Set(["properties", "patternProperties", "dependentSchemas"]);
+
+function skippedAssertions(root: Json, start: Json): string[] {
+  const skipped = new Set<string>();
+  const visited = new Set<Json>();
+  const visit = (rule: Json) => {
+    if (!(rule instanceof Map) || visited.has(rule)) return;
+    visited.add(rule);
+    for (const [key, value] of rule) {
+      if (metadata.has(key) || assertions.has(key) || key.startsWith("x-")) continue;
+      if (key === "$ref" && typeof value === "string") {
+        const target = localSchema(root, value);
+        if (target === undefined) skipped.add(`$ref ${value}`);
+        else visit(target);
+      } else if (directRules.has(key) && (value instanceof Map || typeof value === "boolean")) visit(value);
+      else if (arrayRules.has(key) && Array.isArray(value)) value.forEach(visit);
+      else if (mappedRules.has(key) && value instanceof Map) value.forEach(visit);
+      else skipped.add(key);
+    }
+  };
+  visit(start);
+  return [...skipped].sort();
+}
+
+export function validationCoverage(schema: Json): string[] {
+  return skippedAssertions(schema, schema);
+}
+
 function equal(left: Json, right: Json): boolean {
   if (left instanceof JsonNumber && right instanceof JsonNumber) return compare(left, right) === 0;
   if (left instanceof Map && right instanceof Map) {
@@ -67,6 +123,14 @@ function matchesType(value: Json, type: Json): boolean {
 export function validate(value: Json, schema: Json): ValidationIssue[] {
   const active = new Map<Json, Set<string>>();
   const regexes = new Map<string, RegExp>();
+  const coverage = new Map<Json, boolean>();
+  const matches = (node: Json, rule: Json, path: string): boolean | undefined => {
+    const failures: ValidationIssue[] = [];
+    check(node, rule, path, failures);
+    if (failures.length) return false;
+    if (!coverage.has(rule)) coverage.set(rule, skippedAssertions(schema, rule).length === 0);
+    return coverage.get(rule) ? true : undefined;
+  };
   const check = (node: Json, rule: Json, path: string, issues: ValidationIssue[]) => {
     if (issues.length >= 20) return;
     const issue = (message: string) => {
@@ -82,10 +146,7 @@ export function validate(value: Json, schema: Json): ValidationIssue[] {
       const ref = rule.get("$ref");
       if (typeof ref === "string") {
         const target = localSchema(schema, ref);
-        if (!(target instanceof Map) && typeof target !== "boolean") {
-          throw new Error(`unresolved or unsupported schema reference ${JSON.stringify(ref)}`);
-        }
-        check(node, target, path, issues);
+        if (target instanceof Map || typeof target === "boolean") check(node, target, path, issues);
       }
 
       const type = rule.get("type");
@@ -103,12 +164,22 @@ export function validate(value: Json, schema: Json): ValidationIssue[] {
         if (keyword === "allOf") {
           for (const branch of branches) check(node, branch, path, issues);
         } else {
-          const count = branches.filter(branch => {
-            const failures: ValidationIssue[] = [];
-            check(node, branch, path, failures);
-            return failures.length === 0;
-          }).length;
-          if (keyword === "anyOf" ? count === 0 : count !== 1) issue(`must satisfy ${keyword}`);
+          const outcomes = branches.map(branch => matches(node, branch, path));
+          const count = outcomes.filter(outcome => outcome === true).length;
+          const unknown = outcomes.includes(undefined);
+          if (keyword === "anyOf" ? count === 0 && !unknown : count > 1 || !unknown && count !== 1) {
+            issue(`must satisfy ${keyword}`);
+          }
+        }
+      }
+      const not = rule.get("not");
+      if (not !== undefined && matches(node, not, path) === true) issue("must not satisfy not");
+      const condition = rule.get("if");
+      if (condition !== undefined) {
+        const selected = matches(node, condition, path);
+        if (selected !== undefined) {
+          const branch = rule.get(selected ? "then" : "else");
+          if (branch !== undefined) check(node, branch, path, issues);
         }
       }
 
@@ -135,6 +206,8 @@ export function validate(value: Json, schema: Json): ValidationIssue[] {
         const pattern = rule.get("pattern");
         if (typeof pattern === "string" && !regex(pattern).test(node)) issue(`does not match pattern ${JSON.stringify(pattern)}`);
       } else if (node instanceof JsonNumber) {
+        const multiple = rule.get("multipleOf");
+        if (multiple instanceof JsonNumber && !isMultiple(node, multiple)) issue(`violates multipleOf ${multiple.source}`);
         for (const [keyword, sign, strict] of [
           ["minimum", 1, false], ["maximum", -1, false],
           ["exclusiveMinimum", 1, true], ["exclusiveMaximum", -1, true],
@@ -148,6 +221,15 @@ export function validate(value: Json, schema: Json): ValidationIssue[] {
         limits(node.length, "minItems", "maxItems");
         const items = rule.get("items");
         const prefix = rule.get("prefixItems");
+        const contains = rule.get("contains");
+        if (contains !== undefined) {
+          const outcomes = node.map((item, index) => matches(item, contains, childPath(path, index)));
+          const certain = outcomes.filter(outcome => outcome === true).length;
+          const possible = outcomes.filter(outcome => outcome !== false).length;
+          const min = rule.get("minContains"), max = rule.get("maxContains");
+          if (compare(new JsonNumber(String(possible)), min instanceof JsonNumber ? min : new JsonNumber("1")) < 0) issue("too few items match contains");
+          if (max instanceof JsonNumber && compare(new JsonNumber(String(certain)), max) > 0) issue("too many items match contains");
+        }
         if (rule.get("uniqueItems") === true && node.some((item, index) => node.slice(0, index).some(other => equal(item, other)))) {
           issue("items must be unique");
         }
@@ -162,6 +244,25 @@ export function validate(value: Json, schema: Json): ValidationIssue[] {
           for (const key of required) {
             if (typeof key === "string" && !node.has(key)) issue(`missing required property ${JSON.stringify(key)}`);
           }
+        }
+        const dependent = rule.get("dependentRequired");
+        if (dependent instanceof Map) {
+          for (const [trigger, keys] of dependent) {
+            if (!node.has(trigger) || !Array.isArray(keys)) continue;
+            for (const key of keys) {
+              if (typeof key === "string" && !node.has(key)) issue(`property ${JSON.stringify(trigger)} requires ${JSON.stringify(key)}`);
+            }
+          }
+        }
+        const schemas = rule.get("dependentSchemas");
+        if (schemas instanceof Map) {
+          for (const [trigger, dependency] of schemas) {
+            if (node.has(trigger)) check(node, dependency, path, issues);
+          }
+        }
+        const propertyNames = rule.get("propertyNames");
+        if (propertyNames !== undefined) {
+          for (const key of node.keys()) check(key, propertyNames, childPath(path, key), issues);
         }
         const properties = rule.get("properties");
         const patterns = rule.get("patternProperties");
