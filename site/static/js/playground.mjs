@@ -40,6 +40,7 @@ const output = element("output");
 const status = element("status");
 const stale = element("stale");
 const copy = element("copy");
+const copyStatus = element("copy-status");
 const reuse = element("reuse");
 const load = element("load");
 const example = element("example");
@@ -195,6 +196,7 @@ function schedule() {
   copy.disabled = true;
   reuse.disabled = true;
   status.textContent = "";
+  copyStatus.textContent = "";
   validationStatus.textContent = "";
   uncheckedStatus.textContent = "";
   status.classList.remove("playground-error");
@@ -302,9 +304,9 @@ copy.addEventListener("click", async () => {
   if (result === undefined) return;
   try {
     await navigator.clipboard.writeText(result);
-    status.textContent = "Copied.";
+    copyStatus.textContent = "Copied.";
   } catch {
-    status.textContent = "Could not copy automatically. Select the result to copy it.";
+    copyStatus.textContent = "Could not copy automatically. Select the result to copy it.";
   }
 });
 reuse.addEventListener("click", () => {

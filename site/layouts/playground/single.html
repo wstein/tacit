@@ -24,48 +24,49 @@
       </div>
       <button id="playground-load" type="button">Load example</button>
     </div>
-    <div class="playground-options" aria-label="Formatting options" role="group">
-      <label><input id="playground-pack-fields" type="checkbox" checked> Pack fields</label>
+  </div>
+  <div class="playground-options">
+    <div class="playground-switches" role="group" aria-label="Field layout">
+      <label><input id="playground-pack-fields" type="checkbox" checked> Pack record fields</label>
       <label><input id="playground-pack-root" type="checkbox"> Pack top-level fields</label>
       <label><input id="playground-positional" type="checkbox" aria-describedby="playground-positional-help"> Positional fields</label>
       <label><input id="playground-tables" type="checkbox" checked> Tables</label>
-      <div class="playground-field">
-        <label><input id="playground-comments" type="checkbox" checked aria-describedby="playground-comments-help"> Comments from schema</label>
-        <small id="playground-comments-help">Turning this off keeps comments already in the input.</small>
-      </div>
+    </div>
+    <div class="playground-switches" role="group" aria-label="Schema options">
+      <label><input id="playground-comments" type="checkbox" checked aria-describedby="playground-comments-help"> Comments from schema</label>
       <label><input id="playground-validate" type="checkbox" checked aria-describedby="playground-validation-help"> Validate data</label>
     </div>
+    <small id="playground-comments-help">Turning off schema comments keeps comments already in the input.</small>
+    <small id="playground-positional-help" hidden>Positional fields follow the schema. For Person, <code>address</code> uses <code>zip city</code>.</small>
   </div>
-
-  <p id="playground-positional-help" hidden>Positional fields follow the schema. For Person, <code>address</code> uses <code>zip city</code>.</p>
 
   <div class="playground-panes">
     <div class="playground-pane">
-      <span id="playground-input-label">Tacit input</span>
-      <div>
-        <div id="playground-input">
-          <textarea id="playground-initial-input" aria-labelledby="playground-input-label" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.intro.tacit" }}</textarea>
-        </div>
-        <small id="playground-input-help" hidden>Press Tab to accept a suggestion. Use Ctrl+Space to open suggestions manually, then Tab or Enter to accept.</small>
+      <div class="playground-pane-heading">
+        <span id="playground-input-label">Tacit input</span>
       </div>
+      <div id="playground-input">
+        <textarea id="playground-initial-input" aria-labelledby="playground-input-label" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.intro.tacit" }}</textarea>
+      </div>
+      <div class="playground-diagnostics">
+        <p id="playground-status" role="status"></p>
+        <p id="playground-validation" role="status"></p>
+        <p id="playground-unchecked" role="status"></p>
+      </div>
+      <small id="playground-input-help" hidden>Press Tab to accept a suggestion. Use Ctrl+Space to open suggestions manually, then Tab or Enter to accept.</small>
     </div>
     <div class="playground-pane">
-      <div class="playground-output-heading">
+      <div class="playground-pane-heading">
         <span id="playground-output-label">Formatted Tacit</span>
         <span id="playground-stale" hidden>Previous result</span>
+        <button id="playground-copy" type="button" aria-label="Copy result" disabled>Copy</button>
       </div>
       <pre tabindex="0" aria-labelledby="playground-output-label"><code id="playground-output" class="language-tacit"></code></pre>
+      <div class="playground-actions">
+        <button id="playground-reuse" type="button" disabled>Use result as input</button>
+        <p id="playground-copy-status" role="status"></p>
+      </div>
     </div>
-  </div>
-
-  <div class="playground-actions">
-    <button id="playground-copy" type="button" disabled>Copy result</button>
-    <button id="playground-reuse" type="button" disabled>Use result as input</button>
-    <p id="playground-status" role="status"></p>
-  </div>
-  <div class="playground-diagnostics">
-    <p id="playground-validation" role="status"></p>
-    <p id="playground-unchecked" role="status"></p>
   </div>
 
   <details class="playground-schema">
