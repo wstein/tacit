@@ -25,15 +25,9 @@
       <button id="playground-load" type="button">Load example</button>
     </div>
     <div class="playground-options" aria-label="Formatting options" role="group">
-      <div class="playground-field">
-        <label for="playground-preset">Style</label>
-        <select id="playground-preset" aria-describedby="playground-positional-help">
-          <option value="default">Default</option>
-          <option value="readable" selected>Readable</option>
-          <option value="compact">Compact</option>
-          <option value="compact-positional">Compact with positional fields</option>
-        </select>
-      </div>
+      <label><input id="playground-pack-fields" type="checkbox" checked> Pack fields</label>
+      <label><input id="playground-pack-root" type="checkbox"> Pack top-level fields</label>
+      <label><input id="playground-positional" type="checkbox" aria-describedby="playground-positional-help"> Positional fields</label>
       <label><input id="playground-tables" type="checkbox" checked> Tables</label>
       <div class="playground-field">
         <label><input id="playground-comments" type="checkbox" checked aria-describedby="playground-comments-help"> Comments from schema</label>

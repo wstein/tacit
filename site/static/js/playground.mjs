@@ -10,7 +10,7 @@ const examples = {
   person: { tacit: "person.intro.tacit", json: "person.intro.json", schema: "person.schema", preset: "readable" },
   "person-compact": { tacit: "person.intro.compact.tacit", json: "person.intro.json", schema: "person.schema", preset: "compact" },
   "person-full": { tacit: "person.a.tacit", json: "person.json", schema: "person.schema" },
-  "person-positional": { tacit: "person.intro.positional.tacit", json: "person.intro.json", schema: "person.schema", preset: "compact-positional" },
+  "person-positional": { tacit: "person.intro.positional.tacit", json: "person.intro.json", schema: "person.schema", preset: "compact", positional: true },
   "person-table": { tacit: "person.b.tacit", json: "person.json", schema: "person.schema" },
   catalog: { tacit: "catalog/catalog.tacit", json: "catalog/catalog.json", schema: "catalog/catalog.schema" },
 };
@@ -26,7 +26,10 @@ let schemaDrafts = {
 let activeSchemaSyntax = schemaSyntax.value;
 schema.value = schemaDrafts[activeSchemaSyntax];
 const mode = element("mode");
-const preset = element("preset");
+const packFields = element("pack-fields");
+const packRoot = element("pack-root");
+const positional = element("positional");
+const formattingPreset = () => !packFields.checked ? "default" : packRoot.checked ? "compact" : "readable";
 const positionalHelp = element("positional-help");
 const tables = element("tables");
 const comments = element("comments");
@@ -120,7 +123,7 @@ function requestCompletions(context) {
     }, { onDocChange: true });
     completionWorker.postMessage({
       id, kind: "complete", cursor: context.pos, input: context.state.doc.toString(),
-      schema: schema.value, schemaSyntax: activeSchemaSyntax, preset: preset.value, tables: tables.checked,
+      schema: schema.value, schemaSyntax: activeSchemaSyntax, preset: formattingPreset(), positional: positional.checked, tables: tables.checked,
     });
   });
 }
@@ -199,8 +202,10 @@ function schedule() {
   setDiagnostics();
   element("input-label").textContent = modes[mode.value].input;
   if (result === undefined) element("output-label").textContent = modes[mode.value].output;
-  preset.disabled = mode.value === "decode";
-  positionalHelp.hidden = preset.value !== "compact-positional";
+  packFields.disabled = mode.value === "decode";
+  packRoot.disabled = packFields.disabled || !packFields.checked;
+  positional.disabled = mode.value === "decode";
+  positionalHelp.hidden = !positional.checked || positional.disabled;
   tables.disabled = mode.value === "decode";
   comments.disabled = mode.value === "decode";
   timer = setTimeout(() => {
@@ -210,7 +215,7 @@ function schedule() {
     deadline = setTimeout(() => failWorker("Processing took too long."), processingLimit);
     worker.postMessage({
       ...inFlight, input: input.value, schema: schema.value, schemaSyntax: activeSchemaSyntax,
-      preset: preset.value, tables: tables.checked, comments: comments.checked, validate: validate.checked,
+      preset: formattingPreset(), positional: positional.checked, tables: tables.checked, comments: comments.checked, validate: validate.checked,
     });
   }, 180);
 }
@@ -234,7 +239,7 @@ function showText(text, completedMode) {
   output.replaceChildren(fragment);
 }
 
-for (const field of [schema, mode, preset, tables, comments, validate]) field.addEventListener("input", updateContext);
+for (const field of [schema, mode, packFields, packRoot, positional, tables, comments, validate]) field.addEventListener("input", updateContext);
 
 function selectSchemaDraft() {
   schemaDrafts[activeSchemaSyntax] = schema.value;
@@ -277,7 +282,11 @@ load.addEventListener("click", async () => {
     ]);
     if (current !== requestId) return;
     input.value = data;
-    if (selectedExample.preset) preset.value = selectedExample.preset;
+    if (selectedExample.preset) {
+      packFields.checked = true;
+      packRoot.checked = selectedExample.preset === "compact";
+      positional.checked = selectedExample.positional ?? false;
+    }
     schemaDrafts = { tacit, json };
     schema.value = schemaDrafts[activeSchemaSyntax];
     updateContext();
