@@ -8,9 +8,7 @@ export interface PlaygroundRequest {
   tables: boolean;
 }
 
-const readable = new FormatConfig(parseJson('{"profile":"compact","defaults":{"packing":"records","lineWidth":100}}'));
-
-export function runPlayground(request: PlaygroundRequest): string {
+export function runPlayground(request: PlaygroundRequest, readable: FormatConfig): string {
   let schema;
   try {
     schema = parseJson(request.schema);
@@ -22,7 +20,7 @@ export function runPlayground(request: PlaygroundRequest): string {
   }
 
   const options = {
-    compact: request.preset !== "default",
+    compact: request.preset === "readable" ? undefined : request.preset === "compact",
     formatConfig: request.preset === "readable" ? readable : undefined,
     tables: request.tables,
   };
