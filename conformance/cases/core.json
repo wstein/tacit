@@ -7,6 +7,13 @@
     "input": "properties\n  nick\n    type string \"null\"\n"
   },
   {
+    "name": "lite meta-schema decodes bare null as the same type name",
+    "schema": "meta-light",
+    "value": {"properties":{"nick":{"type":["string","null"]}}},
+    "text": "properties\n  nick\n    type\n      string\n      null\n",
+    "input": "properties\n  nick\n    type string null\n"
+  },
+  {
     "name": "legacy tuple items can mix marked type, boolean, and reference schemas",
     "schema": "meta-light",
     "value": {"items":[{"type":"string"},false,{"$ref":"#/$defs/row"}]},
