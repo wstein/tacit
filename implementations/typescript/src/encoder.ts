@@ -311,8 +311,9 @@ export class Encoder {
     for (const [key, child] of value) {
       const property = this.resolver.property(schema, key);
       if (this.notes(property, 0, annotate).length) return;
-      const token = this.mapToken(child, property);
+      let token = this.mapToken(child, property);
       if (token === undefined) return;
+      if (!explicit && typeof child === "string" && token.includes("=") && !token.startsWith('"')) token = stringifyJson(child);
       const name = bareAssignmentKey(key) ? key : stringifyJson(key);
       words.push(explicit ? name + "=" + token : name + " " + token);
     }

@@ -756,5 +756,18 @@
     "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"},"country":{"type":"string"}},"x-tacit-positional":["zip","city"]}}},
     "input": "address 10115 Berlin Mitte\n",
     "errorLine": 1
+  },
+  {
+    "name": "bare map values containing equals signs are quoted",
+    "schema": {"type":"object","properties":{"meta":{"type":"object","additionalProperties":{"type":"string"}}}},
+    "options": {"inlineMaps":true},
+    "value": {"meta":{"source":"a=b","v":"x"}},
+    "text": "meta source \"a=b\" v x\n"
+  },
+  {
+    "name": "bare map pairs cannot mix with assignments",
+    "schema": {"type":"object","properties":{"meta":{"type":"object","additionalProperties":{"type":"string"}}}},
+    "input": "meta source a=b\n",
+    "errorLine": 1
   }
 ]
