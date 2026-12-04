@@ -55,4 +55,16 @@ class TestFormatConfig < Minitest::Test
     expected = "type object\nproperties\n  shop: string\n  names: object\n    additionalProperties string\n"
     assert_equal expected, Tacit.format(source, meta, compact: true, format_config: config)
   end
+
+  def test_record_only_packing_and_codepoint_width
+    fields = { "a" => { "type" => "string" }, "b" => { "type" => "integer" } }
+    row = { "type" => "object", "properties" => fields }
+    schema = { "type" => "object", "properties" => fields.merge("rows" => { "type" => "array", "items" => row }) }
+    data = { "a" => "Hello world", "b" => 1, "rows" => [{ "a" => "😀", "b" => 2 }, { "a" => "😀😀", "b" => 3 }] }
+    config = Tacit::FormatConfig.new("profile" => "compact", "defaults" => { "packing" => "records", "lineWidth" => 9 })
+    result = "a Hello world\nb 1\nrows\n  a=😀 b=2\n\n  a 😀😀\n  b 3\n"
+    assert_equal result, Tacit.dump(data, schema, format_config: config)
+    assert_equal data, Tacit.load(result, schema)
+    assert_equal result, Tacit.format(result, schema, format_config: config)
+  end
 end

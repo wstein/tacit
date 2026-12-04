@@ -568,5 +568,5 @@ use the ordinary layout in that case.
 
 When schema hints are enabled, a sidecar overrides the schema profile,
 individual default fields, and matching paths. A decoding schema and a
-formatting configuration are independent. See docs/format-config.md for
+formatting configuration are independent. The defaults may also set packing to all or records and lineWidth to a positive integer. The records mode restricts automatic key packing to object array records. lineWidth is a soft limit in Unicode code points, including indentation. Formatters may exceed it when a value cannot be split without changing its meaning. See docs/format-config.md for
 option details and executable fixtures.

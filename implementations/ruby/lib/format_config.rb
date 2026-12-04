@@ -2,7 +2,7 @@ module Tacit
   class FormatConfig
     LAYOUTS = %w[auto inline block groups table nested-table markers rows].freeze
 
-    attr_reader :profile, :assignment_separator, :key_colon, :empty_collections
+    attr_reader :profile, :assignment_separator, :key_colon, :empty_collections, :packing, :line_width
 
     def self.from_schema(schema, override)
       return override unless schema.is_a?(Hash) && schema.key?("x-tacit-format")
@@ -21,9 +21,16 @@ module Tacit
       config = object(value, "root", %w[profile defaults paths])
       @config = config
       @profile = choice(config, "profile", %w[default compact], "default")
-      defaults = object(config.fetch("defaults", {}), "defaults", %w[assignmentSeparator keyColon emptyCollections])
+      defaults = object(config.fetch("defaults", {}), "defaults", %w[assignmentSeparator keyColon emptyCollections packing lineWidth])
       @assignment_separator = choice(defaults, "assignmentSeparator", %w[auto equals], "auto")
       @key_colon = choice(defaults, "keyColon", %w[omit prefer maps], "omit")
+      @packing = choice(defaults, "packing", %w[all records], "all")
+      if defaults.key?("lineWidth")
+        @line_width = defaults["lineWidth"]
+        if !@line_width.is_a?(Integer) || !@line_width.between?(1, 9_007_199_254_740_991)
+          raise Error, "format config: lineWidth must be a positive integer"
+        end
+      end
       @empty_collections = choice(defaults, "emptyCollections", %w[explicit implicit-when-safe], "explicit")
       @paths = object(config.fetch("paths", {}), "paths").map do |pointer, layout|
         unless pointer.is_a?(String) && (pointer.empty? || pointer.start_with?("/")) && !pointer.match?(/~(?![01])/)
