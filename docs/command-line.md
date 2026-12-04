@@ -23,7 +23,10 @@ uses the encoder's default block layout.
 
 Both CLIs retain structural comments when formatting. A hash line inside
 a text block remains part of its string. With `--comments`, the formatter
-also emits schema titles and descriptions.
+also emits schema titles and descriptions. Structural comments follow their
+associated values when the layout changes, for example when records become a
+table. If comments cannot be placed safely, the CLI writes the original text
+to stdout and a warning to stderr.
 
 ## Formatting hints
 

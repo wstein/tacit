@@ -42,13 +42,14 @@ test("the compact schema preset reproduces the inline schema example", () => {
 });
 
 test("CLI formatting preserves document comments and literal hashes", () => {
-  const fixture = JSON.parse(readFileSync(new URL("../../../conformance/fixtures/format-comments.json", import.meta.url), "utf8"));
+  const fixture = JSON.parse(readFileSync(new URL("../../fixtures/format-comments.json", import.meta.url), "utf8"));
   const schemaFile = "../../examples/person.schema.json";
   const args = ["dist/cli.js", "format", schemaFile, "-"];
   for (const input of [fixture.input, fixture.text]) {
     const result = spawnSync(process.execPath, args, { encoding: "utf8", input });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, fixture.text);
+    assert.equal(result.stderr, "");
   }
 
   const argsWithComments = [...args, "--comments"];

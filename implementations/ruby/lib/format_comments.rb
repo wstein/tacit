@@ -22,7 +22,7 @@ module Tacit
       anchors[path]
     end
 
-    def restore(original, output, value, source, schema, registry:, draft:)
+    def restore(output, value, source, schema, registry:, draft:)
       options = { registry: registry, draft: draft, track_layout: true }
       target = Decoder.new(schema, **options)
       target.decode(output)
@@ -41,7 +41,7 @@ module Tacit
 
         anchor = anchor_for(path, target.layout_anchors)
         offset = anchor ? anchor.no - 1 : lines.length
-        return original if offset < previous_offset
+        return if offset < previous_offset
 
         previous_offset = offset
         insertions[offset] << (" " * (anchor&.indent || comment.indent) + comment.raw.lstrip + "\n")
@@ -58,11 +58,11 @@ module Tacit
       expected.concat(trailing.map { |comment| comment.lstrip.rstrip })
       candidate = (merged + trailing).join
       check = Decoder.new(schema, **options)
-      return original unless JSON.generate(check.decode(candidate)) == JSON.generate(value)
+      return unless JSON.generate(check.decode(candidate)) == JSON.generate(value)
 
-      check.comments.values.map { |line| line.raw.lstrip } == expected ? candidate : original
+      check.comments.values.map { |line| line.raw.lstrip } == expected ? candidate : nil
     rescue Tacit::Error, JSON::ParserError
-      original
+      nil
     end
   end
 end
