@@ -78,10 +78,22 @@ test("completion uses positional order and named continuations", () => {
   assert.deepEqual(suggest("address 10115 Berlin st").map(x => x.text), ["state="]);
   assert.deepEqual(suggest("address zip=10115 city=N").map(x => x.text), ['"New York"']);
   assert.deepEqual(suggest("address 10115 state=a").map(x => x.text), ["active"]);
-  assert.deepEqual(suggest("address 10115 Berlin\n  state active\n  ").map(x => x.label), ["state"]);
+  assert.deepEqual(suggest("address 10115 Berlin\n  state active\n  ").map(x => x.label), []);
   assert.deepEqual(suggest('address 10115 "New York" state=active\n  ').map(x => x.label), []);
   assert.deepEqual(suggest("address 10115\n  ").map(x => x.label), ["city", "state"]);
   assert.deepEqual(suggest("address zip=10115 city=Berlin\n  ").map(x => x.label), ["state"]);
+});
+
+test("completion skips fields already supplied in the same object", () => {
+  const schema = JSON.stringify({ type: "object", properties: {
+    age: { type: "integer" }, active: { type: "boolean" },
+    address: { type: "object", properties: { age: { type: "integer" } } },
+  } });
+  const suggest = input => playground.complete({ ...request, schema, input }, input.length).map(x => x.label);
+  assert.deepEqual(suggest("age 34\naddress\n  age 32\na"), ["active"]);
+  assert.deepEqual(suggest("age=34\na"), ["active", "address"]);
+  assert.deepEqual(suggest("age 34\naddress\n  a"), ["age"]);
+  assert.deepEqual(suggest("age 34\naddress\n  age 32\nactive t"), ["true"]);
 });
 
 test("completion maps table cells to schema properties and suggests column headings", () => {
