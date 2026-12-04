@@ -43,7 +43,7 @@ export function displayWidth(text: string): number {
 
 export function keyToken(key: string): string {
   return !key || /\s/.test(key) || control.test(key) || key.startsWith('"') || key.startsWith("#") ||
-    key === "-" || assignmentPairs(key, 1) || (key.length > 1 && key.endsWith(":")) ? JSON.stringify(key) : key;
+    key === "-" || key.includes("=") || (key.length > 1 && key.endsWith(":")) ? JSON.stringify(key) : key;
 }
 
 function schemaTypeWords(value: Json | undefined): string | undefined {

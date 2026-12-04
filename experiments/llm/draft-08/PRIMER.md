@@ -46,7 +46,9 @@ exceptions
 - Compact also packs adjacent fields as `name="A B" age=34` or
   `address zip=10115 city=Berlin`. In assignments, quote strings
   containing spaces or equals signs. An indented object can continue a
-  packed record. The continuation adds fields, without repeating keys.
+  grouped record, even after one assignment like `id=R1`. Quote keys
+  containing `=`. A single marked string such as `- repair=scheduled`
+  keeps its scalar meaning under a schema allowing strings.
 - Positional adds ordered fields where the schema declares
   `x-tacit-positional`. With `["zip", "city"]`, write
   `address 10115 Berlin`. Quote positional strings containing spaces

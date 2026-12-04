@@ -1,5 +1,64 @@
 [
   {
+    "name": "object lines accept a single assignment and preserve equals in values",
+    "schema": {"type":"object","properties":{"remarks":{"type":"string"},"note":{"type":"string"}}},
+    "value": {"remarks":"gate=west","note":"repair=scheduled"},
+    "text": "remarks gate=west\nnote repair=scheduled\n",
+    "input": "remarks=\"gate=west\"\nnote repair=scheduled\n"
+  },
+  {
+    "name": "a single assignment can head and separate grouped records",
+    "schema": {"type":"object","properties":{"depots":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string"},"city":{"type":"string"}}}}}},
+    "value": {"depots":[{"code":"D-01","city":"Berlin"},{"code":"D-02","city":"Bonn"}]},
+    "text": "depots\n  code D-01\n  city Berlin\n\n  code D-02\n  city Bonn\n",
+    "input": "depots\n  code=D-01\n    city Berlin\n  code=D-02\n    city Bonn\n"
+  },
+  {
+    "name": "a grouped single assignment rejects a duplicate continuation field",
+    "schema": {"type":"array","items":{"type":"object","properties":{"code":{"type":"string"}}}},
+    "input": "code=D-01\n  code D-02\n",
+    "errorLine": 2
+  },
+  {
+    "name": "quoted equals keys round trip even without an assignment value",
+    "schema": {"type":"object"},
+    "value": {"a=":"literal","a=b":"second"},
+    "text": "\"a=\" literal\n\"a=b\" second\n"
+  },
+  {
+    "name": "a bare equals key with a separate value is an error",
+    "schema": {"type":"object"},
+    "input": "a=b second\n",
+    "errorLine": 1
+  },
+  {
+    "name": "a typed object list marker can contain a single assignment",
+    "schema": {"type":"array","items":{"type":"object","properties":{"code":{"type":"string"}}}},
+    "value": [{"code":"D-01"}],
+    "text": "code D-01\n",
+    "input": "- code=D-01\n"
+  },
+  {
+    "name": "a marked single equals token stays a string in a mixed array",
+    "schema": {"type":"array","items":{"type":["string","integer","object"]}},
+    "value": ["repair=scheduled",3],
+    "text": "repair=scheduled\n3\n",
+    "input": "- repair=scheduled\n- 3\n"
+  },
+  {
+    "name": "an equals sign in a table key requires quotes",
+    "schema": {"type":"array","items":{"type":"object"}},
+    "input": "id  a=b\n1   second\n",
+    "errorLine": 1
+  },
+  {
+    "name": "a quoted equals key in a table header names the data key",
+    "schema": {"type":"array","items":{"type":"object"}},
+    "value": [{"id":1,"a=b":"second"}],
+    "text": "id 1\n\"a=b\" second\n",
+    "input": "id  \"a=b\"\n1   second\n"
+  },
+  {
     "name": "map colons do not enable schema keyword packing",
     "schema": "meta-light",
     "options": {"formatConfig":{"profile":"compact","defaults":{"keyColon":"maps"}}},

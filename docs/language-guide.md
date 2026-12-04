@@ -146,6 +146,11 @@ address zip=10115 city=Berlin
   geo lat=52.53 lon=13.38
 ```
 
+An object line can be a single assignment, such as `remarks="gate=west"`.
+In a grouped array, that line can introduce an indented continuation.
+Quote a key that contains `=`, as in `"a=b" value`. A marked scalar item
+such as `- repair=scheduled` stays a string when the item schema allows it.
+
 The assignments and the indented continuation form one object with distinct
 keys. Within array records, `--inline-maps` packs consecutive scalar fields
 and leaves nested fields on sibling lines. Use `--inline-lists --inline-maps`

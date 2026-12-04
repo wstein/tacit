@@ -1068,7 +1068,7 @@ module Tacit
     def key_token(k)
       k = k.to_s
       quote = k.empty? || k.match?(/[\s\x00-\x1f\x7f]/) || k.start_with?('"', "#") || k == "-" ||
-              assignment_pairs(k, 1) || (k.length > 1 && k.end_with?(":")) # "a:" would read as key "a" with the optional colon
+              k.include?("=") || (k.length > 1 && k.end_with?(":")) # "a:" would read as key "a" with the optional colon
       quote ? JSON.generate(k) : k
     end
   end
@@ -1174,6 +1174,7 @@ module Tacit
       else
         key, sep, rest = text.partition(" ")
         rest = sep.empty? ? "" : " " + rest
+        raise Error, "line #{l.no}: quote object keys containing =" if key.include?("=")
         key = key[0...-1] if key.length > 1 && key.end_with?(":") # optional colon: name: x
       end
       raise Error, "line #{l.no}: expected space after key" unless rest.empty? || rest.start_with?(" ")
@@ -1338,7 +1339,7 @@ module Tacit
     end
 
     def packed_pairs(line, schema)
-      explicit = assignment_pairs(line.text, 2)
+      explicit = assignment_pairs(line.text, 1)
       return explicit if explicit
       properties = schema["properties"]
       return unless properties.is_a?(Hash) && !line.text.start_with?('"') && !table_header?(line)
@@ -1442,7 +1443,7 @@ module Tacit
       elsif only?(is, "object")
         if table_header?(first)
           if (lo + 1...hi).any? { |i| @lines[i].text && @lines[i].indent > ind }
-            return decode_extended_table(lo + 1, hi, ind, is, cells(first))
+            return decode_extended_table(lo + 1, hi, ind, is, table_keys(first))
           end
           return decode_table(lo, hi, ind, is)
         end
@@ -1554,12 +1555,14 @@ module Tacit
 
     # ---- variant B
     def table_header?(l)
-      !l.text.start_with?('"') && l.text.match?(/\A\S+ {2,}\S/) && !assignment_pairs(l.text, 2)
+      !l.text.start_with?('"') && l.text.match?(/\A[^\s=]+ {2,}\S/)
     end
 
     def decode_table(lo, hi, ind, is)
       rows = lines_at(lo, hi, ind)
-      keys = cells(rows.shift)
+      header = rows.shift
+      keys = table_keys(header)
+      raise Error, "line #{header.no}: duplicate table key" unless keys.uniq.size == keys.size
       rows.map.with_index do |l, index|
         vals = cells(l)
         raise Error, "line #{l.no}: #{vals.size} cells, header has #{keys.size}" unless vals.size == keys.size
@@ -1593,6 +1596,20 @@ module Tacit
         i = finish
       end
       rows
+    end
+
+    def table_keys(line)
+      cells(line).map do |key|
+        if key.start_with?('"')
+          JSON.parse(key)
+        elsif key.include?("=")
+          raise Error, "line #{line.no}: quote object keys containing ="
+        else
+          key
+        end
+      end
+    rescue JSON::ParserError
+      raise Error, "line #{line.no}: invalid quoted table key"
     end
 
     def cells(l)
