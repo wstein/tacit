@@ -22,6 +22,7 @@
 require "json"
 require "uri"
 require_relative "format_config"
+require_relative "format_comments"
 
 module Tacit
   class Error < StandardError; end
@@ -55,9 +56,13 @@ module Tacit
   end
 
   # Normalize a Tacit document through its data model, retaining its schema header.
-  def self.format(text, schema, registry: [], draft: nil, schema_ref: nil, **options)
-    data = load(text, schema, registry: registry, draft: draft)
-    dump(data, schema, registry: registry, draft: draft, schema_ref: schema_ref || self.schema_ref(text), **options)
+  def self.format(text, schema, registry: [], draft: nil, schema_ref: nil, preserve_comments: false, **options)
+    decoder = Decoder.new(schema, registry: registry, draft: draft, track_layout: preserve_comments)
+    data = decoder.decode(text)
+    output = dump(data, schema, registry: registry, draft: draft, schema_ref: schema_ref || self.schema_ref(text), **options)
+    return output if decoder.comments.nil? || decoder.comments.empty?
+
+    FormatComments.restore(text, output, data, decoder, schema, registry: registry, draft: draft)
   end
 
   def self.meta_light
@@ -1071,10 +1076,11 @@ module Tacit
     # text = nil for blank and comment lines; comment = line starts with "#"
     Line = Struct.new(:no, :indent, :text, :raw, :comment)
 
-    attr_reader :schema_ref
+    attr_reader :schema_ref, :comments, :layout_anchors
 
-    def initialize(schema, registry: [], draft: nil)
+    def initialize(schema, registry: [], draft: nil, track_layout: false)
       init_schema(schema, registry, draft)
+      @track_layout = track_layout
     end
 
     def decode(src)
@@ -1085,9 +1091,15 @@ module Tacit
         comment = stripped.start_with?("#")
         Line.new(i + 1, raw.length - stripped.length, stripped.empty? || comment ? nil : stripped, raw, comment)
       end
+      if @track_layout
+        @comments = @lines.select(&:comment).to_h { |line| [line.no, line] }
+        @layout_anchors = {}
+        @path = []
+      end
       header = @lines.find(&:text)
       if header && header.indent.zero? && header.text.match?(/\A\$schema:? /)
         @schema_ref = Tacit.schema_ref(header.raw)
+        @layout_anchors&.[]=(:header, header)
         # header only: drop it from the data (it stays data where the schema declares it)
         @lines[header.no - 1] = Line.new(header.no, 0, nil, "", true) unless schema_key_is_data?
       end
@@ -1099,6 +1111,7 @@ module Tacit
       return empty_value(s, nil) if lo == hi
 
       first = @lines[lo]
+      @layout_anchors&.[]=([], first)
       if lo + 1 == hi && (!container?(s) || json?(first.text))
         return inline_value(first.text, s, first)
       end
@@ -1106,6 +1119,19 @@ module Tacit
     end
 
     private
+
+    def at(key, line)
+      return yield unless @layout_anchors
+
+      parent = @path
+      @path = parent + [key]
+      @layout_anchors[@path] = line
+      begin
+        yield
+      ensure
+        @path = parent
+      end
+    end
 
     def json?(text)
       JSON.parse(text)
@@ -1324,7 +1350,7 @@ module Tacit
       pairs.each do |key, token|
         raise Error, "line #{line.no}: duplicate key #{key.inspect}" if object.key?(key)
         property = prop_schema(schema, key)
-        object[key] = schema_shorthand(token, property) || inline_value(token, property, line)
+        object[key] = at(key, line) { schema_shorthand(token, property) || inline_value(token, property, line) }
       end
       object
     end
@@ -1383,7 +1409,7 @@ module Tacit
         else
           key, tok = split_key(l)
           raise Error, "line #{l.no}: duplicate key #{key.inspect}" if obj.key?(key)
-          obj[key] = member_value(tok, i + 1, cend, prop_schema(s, key), l, keyed: true)
+          obj[key] = at(key, l) { member_value(tok, i + 1, cend, prop_schema(s, key), l, keyed: true) }
         end
         i = [cend, i + 1].max
       end
@@ -1396,6 +1422,7 @@ module Tacit
       (lo...hi).filter_map do |i|
         l = @lines[i]
         next nil if l.comment && l.indent < ind
+        @comments&.delete(l.no) if l.comment
         next "" if l.raw.empty?
         raise Error, "line #{l.no}: text block dedented" if l.indent < ind
         l.raw[ind..]
@@ -1415,15 +1442,24 @@ module Tacit
           end
           return decode_table(lo, hi, ind, is)
         end
-        groups(lo, hi, ind, item_schema: is).map { |a, b| decode_object(a, b, ind, is, record: true) }
+        groups(lo, hi, ind, item_schema: is).map.with_index do |(a, b), index|
+          at(index, @lines[a]) { decode_object(a, b, ind, is, record: true) }
+        end
       elsif only?(is, "array")
         iis = item_schema(is)
-        lines_at(lo, hi, ind).map { |l| cells(l).map { |c| inline_value(c, iis, l) } }
+        lines_at(lo, hi, ind).map.with_index do |line, index|
+          at(index, line) { cells(line).map { |cell| inline_value(cell, iis, line) } }
+        end
       else
+        index = 0
         lines_at(lo, hi, ind).flat_map do |line|
           words = wrap_list?(is) ? line.text.split(/ +/, -1) : [line.text]
           words = [line.text] unless words.all? { |word| simple_list_word?(word) }
-          words.map { |word| inline_value(word, is, line) }
+          words.map do |word|
+            value = at(index, line) { inline_value(word, is, line) }
+            index += 1
+            value
+          end
         end
       end
     end
@@ -1452,15 +1488,17 @@ module Tacit
             raise Error, "line #{l.no}: #{rest.inspect} is not a JSON Schema type, keyword or reference"
           end
         end
-        if shorthand
-          child = first_content(i + 1, cend)
-          out << (child < cend ? decode_object(child, cend, @lines[child].indent, is, shorthand) : shorthand)
-        elsif rest && compact?(is) && !literal_for?(rest, is) && !rest.start_with?("[", "{")
-          # "- key value": the rest of the line is the first member of an object
-          @lines[i] = Line.new(l.no, ind + INDENT, rest, " " * (ind + INDENT) + rest)
-          out << decode_object(i, cend, ind + INDENT, is)
-        else
-          out << member_value(rest, i + 1, cend, is, l)
+        out << at(out.length, l) do
+          if shorthand
+            child = first_content(i + 1, cend)
+            child < cend ? decode_object(child, cend, @lines[child].indent, is, shorthand) : shorthand
+          elsif rest && compact?(is) && !literal_for?(rest, is) && !rest.start_with?("[", "{")
+            # "- key value": the rest of the line is the first member of an object
+            @lines[i] = Line.new(l.no, ind + INDENT, rest, " " * (ind + INDENT) + rest)
+            decode_object(i, cend, ind + INDENT, is)
+          else
+            member_value(rest, i + 1, cend, is, l)
+          end
         end
         i = [cend, i + 1].max
       end
@@ -1518,10 +1556,10 @@ module Tacit
     def decode_table(lo, hi, ind, is)
       rows = lines_at(lo, hi, ind)
       keys = cells(rows.shift)
-      rows.map do |l|
+      rows.map.with_index do |l, index|
         vals = cells(l)
         raise Error, "line #{l.no}: #{vals.size} cells, header has #{keys.size}" unless vals.size == keys.size
-        keys.zip(vals).to_h { |k, v| [k, inline_value(v, prop_schema(is, k), l)] }
+        at(index, l) { keys.zip(vals).to_h { |k, v| [k, inline_value(v, prop_schema(is, k), l)] } }
       end
     end
 
@@ -1537,15 +1575,17 @@ module Tacit
         tokens = simple_list_tokens(line.text, line)
         raise Error, "line #{line.no}: invalid table row" if marker?(line.text) || !tokens || tokens.size > keys.size
 
-        record = keys.take(tokens.size).zip(tokens).to_h do |key, token|
-          [key, inline_value(token, prop_schema(schema, key), line)]
-        end
         finish = block_end(i, ind)
-        if finish > i
-          child = first_content(i, finish)
-          decode_object(child, finish, @lines[child].indent, schema, record)
+        rows << at(rows.length, line) do
+          record = keys.take(tokens.size).zip(tokens).to_h do |key, token|
+            [key, inline_value(token, prop_schema(schema, key), line)]
+          end
+          if finish > i
+            child = first_content(i, finish)
+            decode_object(child, finish, @lines[child].indent, schema, record)
+          end
+          record
         end
-        rows << record
         i = finish
       end
       rows

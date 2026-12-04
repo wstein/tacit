@@ -88,7 +88,7 @@ begin
   when "decode"
     puts JSON.pretty_generate(Tacit.load(input, schema, **options))
   when "format"
-    print Tacit.format(input, schema, **rendering)
+    print Tacit.format(input, schema, preserve_comments: true, **rendering)
   end
 rescue Tacit::Error, JSON::ParserError, SystemCallError => e
   abort "error: #{e.message}"
