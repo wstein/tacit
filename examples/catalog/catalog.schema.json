@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Product catalog",
+  "description": "A catalog of products, variants, and translations.",
+  "type": "object",
+  "required": [
+    "shop",
+    "currency",
+    "products"
+  ],
+  "properties": {
+    "shop": {
+      "type": "string"
+    },
+    "currency": {
+      "enum": [
+        "EUR",
+        "CHF"
+      ]
+    },
+    "updated": {
+      "type": "string",
+      "format": "date"
+    },
+    "products": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/product"
+      }
+    }
+  },
+  "$defs": {
+    "product": {
+      "type": "object",
+      "required": [
+        "sku",
+        "name",
+        "price"
+      ],
+      "properties": {
+        "sku": {
+          "type": "string",
+          "title": "Item number",
+          "pattern": "^[A-Z]{2}-[0-9]{3}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "price": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Price including tax, in the catalog currency."
+        },
+        "discount": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "description": {
+          "type": "string"
+        },
+        "names": {
+          "type": "object",
+          "description": "Translated names keyed by language code.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/variant"
+          }
+        }
+      }
+    },
+    "variant": {
+      "type": "object",
+      "properties": {
+        "size": {
+          "enum": [
+            "S",
+            "M",
+            "L",
+            "XL"
+          ]
+        },
+        "color": {
+          "type": "string"
+        },
+        "stock": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

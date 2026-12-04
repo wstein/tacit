@@ -19,7 +19,8 @@ address city=Berlin zip=10115
 - [Shared conformance cases](conformance/README.md)
 - [TypeScript reference](implementations/typescript/README.md)
 - [Original Ruby reference](implementations/ruby/README.md)
-- [Examples](examples/) and [LLM experiments](experiments/llm/)
+- [Product catalog](examples/catalog/catalog.tacit) and its [schema](examples/catalog/catalog.schema.tacit). After building the TypeScript reference, decode it from the repository root with `node implementations/typescript/dist/cli.js decode examples/catalog/catalog.tacit`.
+- [More examples](examples/) and [LLM experiments](experiments/llm/)
 
 A property whose schema allows an array but rules out object and string
 values can use an inline list, as in `required id name`. Its item schema

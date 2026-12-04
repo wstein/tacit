@@ -1,0 +1,26 @@
+$schema catalog.schema.tacit
+# Product catalog
+# A catalog of products, variants, and translations.
+shop="Nordlicht Outdoor" currency=EUR updated=2026-12-01
+products
+  # sku: Item number
+  # price: Price including tax, in the catalog currency.
+  sku     name                   price  discount
+  JK-101  "Fjord Rain Jacket"    149.9  0.1
+    tags waterproof lightweight unisex
+    description
+      Breathable three-layer jacket.
+      Taped seams and an adjustable hood.
+
+      Care: Wash at 30 °C. Do not bleach.
+    # Translated names keyed by language code.
+    names de="Regenjacke Fjord" en="Fjord Rain Jacket" pt-br="Jaqueta Fjord"
+    variants
+      size  color             stock
+      S     petrol            12
+      M     petrol            0
+      L     "mustard yellow"  7
+
+  BT-220  "0.75 L Water Bottle"  24     null
+    tags []
+    variants []

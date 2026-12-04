@@ -1,0 +1,32 @@
+$schema https://json-schema.org/draft/2020-12/schema
+# Property and definition names use a colon. Schema keywords omit it
+# (formatting option keyColon: maps).
+title Product catalog
+description A catalog of products, variants, and translations.
+type object
+required shop currency products
+properties
+  shop: string
+  currency: enum EUR CHF
+  updated: type string format date
+  products: array items=#/$defs/product
+$defs
+  product: object
+    required sku name price
+    properties
+      sku: string title="Item number" pattern=^[A-Z]{2}-[0-9]{3}$
+      name: string
+      price: number minimum=0
+        description Price including tax, in the catalog currency.
+      discount: number "null"
+      tags: array items=string
+      description: string
+      names: object
+        description Translated names keyed by language code.
+        additionalProperties string
+      variants: array items=#/$defs/variant
+  variant: object
+    properties
+      size: enum S M L XL
+      color: string
+      stock: integer minimum=0
