@@ -52,7 +52,9 @@ export function createPlayground(readable: FormatConfig, lite: Json) {
 
   return Object.assign(run, {
     complete(request: PlaygroundRequest, cursor: number) {
-      return complete(request.input, cursor, readSchema(request.schema, request.schemaSyntax ?? "json"));
+      return complete(request.input, cursor, readSchema(request.schema, request.schemaSyntax ?? "json"), {
+        tables: request.tables, positional: request.preset === "compact-positional",
+      });
     },
   });
 }
