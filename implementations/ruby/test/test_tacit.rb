@@ -3,7 +3,7 @@ require "tmpdir"
 require "fileutils"
 require_relative "../lib/tacit"
 
-SCHEMA = JSON.parse(File.read(File.expand_path("../../../conformance/fixtures/person-edge.schema.json", __dir__)))
+SCHEMA = JSON.parse(File.read(File.expand_path("../../fixtures/person-edge.schema.json", __dir__)))
 EXAMPLE = JSON.parse(File.read(File.join(__dir__, "..", "examples", "person.json")))
 
 class TestTacit < Minitest::Test

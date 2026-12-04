@@ -1,7 +1,7 @@
 ---
 {
   "title": "Wrap a flat numeric list by display width",
-  "schema": "conformance/fixtures/person-edge.schema.json",
+  "schema": "implementations/fixtures/person-edge.schema.json",
   "options": {
     "tacitListWidth": 7
   }
