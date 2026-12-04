@@ -15,13 +15,21 @@
         <label for="playground-example">Example</label>
         <select id="playground-example">
           <option value="person">Person</option>
+          <option value="person-positional">Person (tabular, positional)</option>
           <option value="catalog">Product catalog</option>
         </select>
       </div>
       <button id="playground-load" type="button">Load example</button>
     </div>
     <div class="playground-options" aria-label="Formatting options" role="group">
-      <label><input id="playground-compact" type="checkbox"> Compact</label>
+      <div class="playground-field">
+        <label for="playground-preset">Style</label>
+        <select id="playground-preset">
+          <option value="default">Default</option>
+          <option value="readable" selected>Readable</option>
+          <option value="compact">Compact</option>
+        </select>
+      </div>
       <label><input id="playground-tables" type="checkbox"> Tables</label>
     </div>
   </div>
@@ -32,7 +40,10 @@
       <textarea id="playground-input" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.intro.tacit" }}</textarea>
     </div>
     <div class="playground-pane">
-      <span id="playground-output-label">Formatted Tacit</span>
+      <div class="playground-output-heading">
+        <span id="playground-output-label">Formatted Tacit</span>
+        <span id="playground-stale" hidden>Previous result</span>
+      </div>
       <pre tabindex="0" aria-labelledby="playground-output-label"><code id="playground-output" class="language-tacit"></code></pre>
     </div>
   </div>

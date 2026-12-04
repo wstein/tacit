@@ -111,7 +111,9 @@ pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace
   margin-block: 1.25rem 1rem;
 }
 .playground-pane { display: grid; grid-template-rows: auto 1fr; gap: .4rem; }
-.playground-pane > :is(label, span), .playground-schema > label { font-weight: 650; }
+.playground-pane > label, #playground-output-label, .playground-schema > label { font-weight: 650; }
+.playground-output-heading { display: flex; justify-content: space-between; gap: .5rem; }
+#playground-stale { color: var(--muted); font-size: .85rem; }
 .playground textarea, .playground-pane pre {
   width: 100%;
   height: clamp(18rem, 52vh, 34rem);

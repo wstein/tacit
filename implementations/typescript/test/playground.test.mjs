@@ -3,7 +3,7 @@ import test from "node:test";
 import { runPlayground } from "../dist/playground.js";
 
 const schema = '{"type":"object","properties":{"name":{"type":"string"},"score":{"type":"number"}}}';
-const defaults = { schema, compact: true, tables: false };
+const defaults = { schema, preset: "compact", tables: false };
 const json = '{"name":"Anna Schmidt","score":9007199254740993}';
 
 test("the playground converts both ways without losing numeric precision", () => {
@@ -15,7 +15,7 @@ test("the playground converts both ways without losing numeric precision", () =>
 
 test("formatting uses the supplied schema and preserves comments and headers", () => {
   assert.equal(runPlayground({
-    ...defaults, compact: false, mode: "format",
+    ...defaults, preset: "default", mode: "format",
     input: "$schema https://example.test/person\n# example\nname: Anna Schmidt\n",
   }), "$schema https://example.test/person\n# example\nname Anna Schmidt\n");
 });
@@ -23,4 +23,10 @@ test("formatting uses the supplied schema and preserves comments and headers", (
 test("the playground reports schema and document errors", () => {
   assert.throws(() => runPlayground({ ...defaults, mode: "encode", schema: "[]", input: "{}" }), /Schema:/);
   assert.throws(() => runPlayground({ ...defaults, mode: "format", input: "score nope\n" }), /line 1/);
+});
+
+
+test("the readable preset keeps root fields unpacked", () => {
+  const output = runPlayground({ ...defaults, preset: "readable", mode: "encode", input: json });
+  assert.equal(output, "name Anna Schmidt\nscore 9007199254740993\n");
 });

@@ -7,7 +7,8 @@ const modes = {
   encode: { input: "JSON input", output: "Tacit output", reuse: "decode" },
 };
 const examples = {
-  person: { tacit: "person.b.tacit", json: "person.json", schema: "person.schema.json" },
+  person: { tacit: "person.a.tacit", json: "person.json", schema: "person.schema.json" },
+  "person-positional": { tacit: "person.b.tacit", json: "person.json", schema: "person.schema.json" },
   catalog: { tacit: "catalog/catalog.tacit", json: "catalog/catalog.json", schema: "catalog/catalog.schema.json" },
 };
 const rules = compilePatterns(grammar);
@@ -15,48 +16,93 @@ const element = name => document.getElementById("playground-" + name);
 const input = element("input");
 const schema = element("schema");
 const mode = element("mode");
-const compact = element("compact");
+const preset = element("preset");
 const tables = element("tables");
 const output = element("output");
 const status = element("status");
+const stale = element("stale");
 const copy = element("copy");
 const reuse = element("reuse");
 const load = element("load");
 const example = element("example");
-const worker = new Worker(new URL("./playground-worker.mjs", import.meta.url), { type: "module" });
-
+const processingLimit = 5_000;
+let worker;
+let inFlight;
+let queued;
+let deadline;
 let requestId = 0;
 let timer;
 let result;
 
-function clearResult() {
-  result = undefined;
-  output.textContent = "";
-  copy.disabled = true;
-  reuse.disabled = true;
+function startNext() {
+  if (!queued || inFlight) return;
+  if (!worker) worker = createWorker();
+  inFlight = queued;
+  queued = undefined;
+  deadline = setTimeout(() => resetWorker("Processing took too long."), processingLimit);
+  worker.postMessage(inFlight);
+}
+
+function resetWorker(message) {
+  const failed = inFlight;
+  clearTimeout(deadline);
+  worker?.terminate();
+  worker = undefined;
+  inFlight = undefined;
+  if (failed?.id === requestId) status.textContent = message;
+  startNext();
+}
+
+function createWorker() {
+  const instance = new Worker(new URL("./playground-worker.mjs", import.meta.url), { type: "module" });
+  instance.addEventListener("message", ({ data }) => {
+    if (worker !== instance || data.id !== inFlight?.id) return;
+    clearTimeout(deadline);
+    const completed = inFlight;
+    inFlight = undefined;
+    if (data.id === requestId) {
+      if (data.error !== undefined) status.textContent = data.error;
+      else {
+        result = data.result;
+        element("output-label").textContent = modes[completed.mode].output;
+        output.classList.toggle("language-tacit", completed.mode !== "decode");
+        showText(result, completed.mode);
+        stale.hidden = true;
+        copy.disabled = false;
+        reuse.disabled = false;
+      }
+    }
+    startNext();
+  });
+  instance.addEventListener("error", () => {
+    if (worker === instance) resetWorker("The playground worker could not process the input. Try again.");
+  });
+  return instance;
 }
 
 function schedule() {
   const id = ++requestId;
   clearTimeout(timer);
-  clearResult();
+  queued = undefined;
+  stale.hidden = result === undefined;
+  copy.disabled = true;
+  reuse.disabled = true;
   status.textContent = "";
-  const selection = modes[mode.value];
-  element("input-label").textContent = selection.input;
-  element("output-label").textContent = selection.output;
-  compact.disabled = mode.value === "decode";
+  element("input-label").textContent = modes[mode.value].input;
+  if (result === undefined) element("output-label").textContent = modes[mode.value].output;
+  preset.disabled = mode.value === "decode";
   tables.disabled = mode.value === "decode";
-  output.classList.toggle("language-tacit", mode.value !== "decode");
   timer = setTimeout(() => {
-    worker.postMessage({
+    queued = {
       id, mode: mode.value, input: input.value, schema: schema.value,
-      compact: compact.checked, tables: tables.checked,
-    });
+      preset: preset.value, tables: tables.checked,
+    };
+    startNext();
   }, 180);
 }
 
-function showText(text) {
-  if (mode.value === "decode") {
+function showText(text, completedMode) {
+  if (completedMode === "decode") {
     output.textContent = text;
     return;
   }
@@ -74,24 +120,7 @@ function showText(text) {
   output.replaceChildren(fragment);
 }
 
-worker.addEventListener("message", ({ data }) => {
-  if (data.id !== requestId) return;
-  if (data.error !== undefined) {
-    status.textContent = data.error;
-    return;
-  }
-  result = data.result;
-  showText(result);
-  copy.disabled = false;
-  reuse.disabled = false;
-  status.textContent = "Result updated.";
-});
-worker.addEventListener("error", () => {
-  clearResult();
-  status.textContent = "The playground could not start. Reload the page to try again.";
-});
-
-for (const field of [input, schema, mode, compact, tables]) field.addEventListener("input", schedule);
+for (const field of [input, schema, mode, preset, tables]) field.addEventListener("input", schedule);
 load.addEventListener("click", async () => {
   const current = requestId;
   const preset = examples[example.value];
@@ -109,6 +138,7 @@ load.addEventListener("click", async () => {
     input.value = data;
     schema.value = definition;
     schedule();
+    status.textContent = "Example loaded.";
   } catch {
     if (current === requestId) status.textContent = "Could not load the example.";
   } finally {
