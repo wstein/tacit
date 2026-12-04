@@ -167,7 +167,10 @@ export class Encoder {
       let token = keyToken(key);
       if ((indent === 0 && key === "$schema" && !this.resolver.schemaKeyIsData()) ||
           (index === 0 && (literal(token, schema) || jsonContainer(token)))) token = JSON.stringify(key);
-      const colon = this.formatConfig?.keyColon === "prefer" && key !== "$schema" ? ":" : "";
+      const keyColon = this.formatConfig?.keyColon;
+      // "maps": a colon on keys the schema does not declare under "properties"
+      const colon = key === "$schema" ? "" : keyColon === "prefer" ? ":"
+        : keyColon === "maps" && !schema.properties?.has(key) ? ":" : "";
       const head = pad(indent) + token + colon;
       if (this.compactProfile && (child instanceof Map || Array.isArray(child)) && this.layout(child) !== "block") {
         if (property.schemaSyntax === "subschema" && child instanceof Map && child.keys().next().value === "type" &&

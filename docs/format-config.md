@@ -32,7 +32,7 @@ All three fields are optional. The profile defaults to `default`. The
 | Default | Values | Behavior |
 | --- | --- | --- |
 | `assignmentSeparator` | `auto`, `equals` | Use spaces for unambiguous inline maps with `auto`. Use `=` when the schema or the key spelling requires explicit assignments. `equals` prefers explicit assignments wherever an inline map can use them. Packed record summaries keep `=`. |
-| `keyColon` | `omit`, `prefer` | Prefer `key:` on ordinary key lines when requested. This option leaves the schema header, explicit assignments, and table column headers alone. |
+| `keyColon` | `omit`, `prefer`, `maps` | Prefer `key:` on ordinary key lines when requested. `maps` writes the colon only on keys the schema does not declare under `properties`: names from `additionalProperties` or `patternProperties`. In a Tacit schema this marks property and definition names and leaves keywords bare. This option leaves the schema header, explicit assignments, and table column headers alone. |
 | `emptyCollections` | `explicit`, `implicit-when-safe` | Prefer `[]` and `{}` explicitly, or omit the value when the bare key decodes to the same empty collection. |
 
 The default values are `auto`, `omit`, and `explicit` when a formatting

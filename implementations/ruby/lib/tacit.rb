@@ -619,7 +619,11 @@ module Tacit
         tok = JSON.generate(k.to_s) if ind.zero? && k.to_s == "$schema" && !schema_key_is_data?
         # a first key could end up after "- ": keep it from reading as a value
         tok = JSON.generate(k.to_s) if i == skip && (literal_for?(tok, s) || tok.start_with?("[", "{"))
-        colon = @format_config&.key_colon == "prefer" && k.to_s != "$schema" ? ":" : ""
+        colon = case @format_config&.key_colon
+                when "prefer" then k.to_s == "$schema" ? "" : ":"
+                when "maps" then map_key?(s, k.to_s) ? ":" : ""
+                else ""
+                end
         head = pad(ind) + tok + colon
         if @compact && @layouts&.[](v) != "block"
           case ps["x-tacit-schema-syntax"]
@@ -681,6 +685,12 @@ module Tacit
       end
       flush.call
       output
+    end
+
+    # A key that the schema does not declare under "properties": a name taken
+    # from patternProperties or additionalProperties, or from an untyped map.
+    def map_key?(schema, key)
+      !(schema["properties"].is_a?(Hash) && schema["properties"].key?(key)) && !(key == "$schema")
     end
 
     def positional_lines(value, schema, head, indent)

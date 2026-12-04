@@ -533,8 +533,14 @@ A formatter applies the annotation only when requested. The language
 decoder MUST ignore both sources.
 
 The optional profile is default or compact. The defaults object may set
-assignmentSeparator to auto or equals, keyColon to omit or prefer, and
-emptyCollections to explicit or implicit-when-safe. A bare empty value
+assignmentSeparator to auto or equals, keyColon to omit, prefer or maps,
+and emptyCollections to explicit or implicit-when-safe. With maps, a key
+line carries the optional colon when the object's effective schema does
+not declare the key under properties, that is, when the key is a name
+from patternProperties, additionalProperties or an untyped object. In a
+schema written in Tacit this marks property and definition names
+(shop:, product:) and leaves JSON Schema keywords bare. The colon never
+changes the decoded value. A bare empty value
 is permitted only when the effective schema selects the same collection
 type. Formatting preferences never change value types, presence, key
 order, or number kind.

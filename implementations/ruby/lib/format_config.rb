@@ -23,7 +23,7 @@ module Tacit
       @profile = choice(config, "profile", %w[default compact], "default")
       defaults = object(config.fetch("defaults", {}), "defaults", %w[assignmentSeparator keyColon emptyCollections])
       @assignment_separator = choice(defaults, "assignmentSeparator", %w[auto equals], "auto")
-      @key_colon = choice(defaults, "keyColon", %w[omit prefer], "omit")
+      @key_colon = choice(defaults, "keyColon", %w[omit prefer maps], "omit")
       @empty_collections = choice(defaults, "emptyCollections", %w[explicit implicit-when-safe], "explicit")
       @paths = object(config.fetch("paths", {}), "paths").map do |pointer, layout|
         unless pointer.is_a?(String) && (pointer.empty? || pointer.start_with?("/")) && !pointer.match?(/~(?![01])/)

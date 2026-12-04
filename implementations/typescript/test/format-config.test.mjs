@@ -56,3 +56,12 @@ test("schema hints are opt-in and sidecars override only specified settings", ()
   const sidecar = config({ defaults: { emptyCollections: "implicit-when-safe" }, paths: { "/a": "block" } });
   assert.equal(encode(value, schema, { schemaFormat: true, formatConfig: sidecar }), "a:\n  first: 1\n  second: 2\nitems:\n");
 });
+
+test("keyColon maps marks keys that the schema does not declare", () => {
+  const schema = parseJson('{"type":"object","properties":{"shop":{"type":"string"},"names":{"type":"object","additionalProperties":{"type":"string"}}}}');
+  const value = parseJson('{"shop":"Nordlicht","names":{"de":"Jacke","en":"Jacket"}}');
+  const formatConfig = config({ defaults: { keyColon: "maps" } });
+  const result = "shop Nordlicht\nnames\n  de: Jacke\n  en: Jacket\n";
+  assert.equal(encode(value, schema, { formatConfig }), result);
+  assert.equal(stringifyJson(decode(result, schema)), stringifyJson(value));
+});

@@ -27,7 +27,7 @@ function choice<T extends string>(record: JsonObject, key: string, choices: read
 export class FormatConfig {
   readonly profile: "default" | "compact";
   readonly assignmentSeparator: "auto" | "equals";
-  readonly keyColon: "omit" | "prefer";
+  readonly keyColon: "omit" | "prefer" | "maps";
   readonly emptyCollections: "explicit" | "implicit-when-safe";
   private readonly paths = new Map<string[], FormatLayout>();
 
@@ -54,7 +54,7 @@ export class FormatConfig {
       ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections"])
       : new Map<string, Json>();
     this.assignmentSeparator = choice(defaults, "assignmentSeparator", ["auto", "equals"], "auto");
-    this.keyColon = choice(defaults, "keyColon", ["omit", "prefer"], "omit");
+    this.keyColon = choice(defaults, "keyColon", ["omit", "prefer", "maps"], "omit");
     this.emptyCollections = choice(defaults, "emptyCollections", ["explicit", "implicit-when-safe"], "explicit");
     if (!config.has("paths")) return;
     for (const [pointer, layout] of object(config.get("paths"), "paths")) {
