@@ -41,7 +41,7 @@ export function displayWidth(text: string): number {
   return width;
 }
 
-function keyToken(key: string): string {
+export function keyToken(key: string): string {
   return !key || /\s/.test(key) || control.test(key) || key.startsWith('"') || key.startsWith("#") ||
     key === "-" || assignmentPairs(key, 1) || (key.length > 1 && key.endsWith(":")) ? JSON.stringify(key) : key;
 }
