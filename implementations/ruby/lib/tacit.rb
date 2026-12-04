@@ -740,6 +740,7 @@ module Tacit
         token = map_token(child, property)
         return unless token
         name = bare_assignment_key?(key) ? key : JSON.generate(key)
+        token = JSON.generate(child) if !explicit && child.is_a?(String) && token.include?("=") && !token.start_with?('"')
         words << (explicit ? "#{name}=#{token}" : "#{name} #{token}")
       end
       words.join(" ")
@@ -1156,6 +1157,9 @@ module Tacit
         key = bare_map_key(key)
         unless simple_map_key?(key) && (QUOTED_JSON_STRING.match?(token) || simple_list_word?(token))
           raise Error, "line #{line.no}: invalid inline map pair"
+        end
+        if !token.start_with?('"') && (token.include?("=") || key.include?("="))
+          raise Error, "line #{line.no}: mixed bare and named pairs; use key=value throughout or quote #{token.inspect}"
         end
         [key, token]
       end

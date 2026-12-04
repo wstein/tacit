@@ -218,6 +218,11 @@ schema, at least two assignments are required to distinguish the map from
 a single string such as source=import. Where string is disallowed, a single
 assignment is enough.
 
+The two forms do not mix on one line. In the space-separated form, a bare
+key or value that contains = is an error; quote such a value, as in
+meta source "a=b", or use assignments throughout. A line such as
+meta source a=b is therefore rejected rather than read as a value "a=b".
+
 meta source=import version=3
 
 An object block can also contain a line of two or more assignments:
