@@ -1,7 +1,7 @@
 ---
 {
   "title": "Keep a comment before its item when wrapping numbers",
-  "schema": "examples/person.schema.json",
+  "schema": "conformance/fixtures/person-edge.schema.json",
   "options": {"tacitInlineLists": true, "printWidth": 20}
 }
 ---

@@ -10,6 +10,8 @@ x-tacit-format:
     /orders: nested-table
     /points: table
     /matrix: rows
+title: Person
+description: A person with contact details, orders, and preferences.
 type: object
 properties:
   name:
@@ -80,55 +82,6 @@ properties:
     items:
       type: [string, integer]
   meta: {}
-  flag:
-    type: [object, boolean]
-    properties:
-      x:
-        type: integer
-  kind:
-    type: [string, array]
-    items:
-      type: string
-  grid:
-    type: array
-    items:
-      type: array
-      items:
-        $ref: '#/$defs/line'
-  deep:
-    type: array
-    items:
-      type: array
-      items:
-        type: array
-        items:
-          type: integer
-  anyList:
-    items: {}
-  nums:
-    type: array
-    items:
-      type: [integer, 'null']
-  text:
-    type: [string, 'null']
-  contact:
-    allOf:
-      - $ref: '#/$defs/line'
-      - $ref: '#/$defs/named'
-      - properties:
-          qty:
-            minimum: 0
-  either:
-    anyOf:
-      - type: string
-      - type: array
-        items:
-          type: integer
-  choice:
-    oneOf:
-      - $ref: '#/$defs/line'
-      - type: boolean
-      - enum: [x, y]
 $defs:
   line:
     type: object
@@ -137,8 +90,3 @@ $defs:
         type: string
       qty:
         type: integer
-  named:
-    type: object
-    properties:
-      label:
-        type: string
