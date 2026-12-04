@@ -1,9 +1,12 @@
 # Draft 0.8 LLM benchmark pilot
 
-The pilot crosses Person and Catalog with three styles, two directions
+The pilot crosses Person, Catalog, and Dispatch with three styles, two directions
 and comments on or off. It also compares pretty and compact JSON, block
-YAML, and XML using the W3C JSON-to-XML mapping. It produces 40 independent
-prompts. The original
+YAML, and XML using the W3C JSON-to-XML mapping. It produces 60 independent
+prompts. Dispatch is a larger synthetic logistics ledger with three depots,
+six routes, twelve shipments and 48 scans. It exercises deep continuations,
+positional addresses, mixed lists, nullable amounts, leading-zero identifiers,
+and a revision above JavaScript's safe integer range. The original
 experiment and its archived responses remain in the parent directory.
 
 From the repository root, build the TypeScript reference and prepare a
@@ -30,7 +33,7 @@ Report the exact model ID, repetition count, sampling settings and
 formatter revision. Start with Haiku, Sonnet and Opus and add at least
 one model from a different vendor. Compare each direction, style, and
 comment setting separately. Use fresh fixtures for scored conclusions
-because Person and Catalog are published examples. Catalog has no positional
+because the pilot fixtures are published with the harness. Catalog has no positional
 fields, so its positional arm serves as a control for the compact arm.
 Use the same formatter revision to prepare and score the run. Give every model the
 same schema in every condition and the same format primer within each
@@ -41,7 +44,9 @@ All read tasks output JSON. Reading JSON therefore serves as a copy or
 normalization control rather than a format conversion. XML results apply
 to the W3C mapping, since schema-specific XML vocabularies can have very
 different sizes. The YAML baseline uses block layout and JSON-compatible
-scalars. Full prompt token totals include the format-specific instructions.
+scalars. Full prompt token totals include the format-specific instructions. Readable
+runs with tables off, matching the Playground default. Catalog variants in
+this arm are grouped records.
 
 The scorer distinguishes missing answers, parse errors and incorrect
 data. It ignores JSON object order but retains array order, types, and
