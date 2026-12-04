@@ -1,9 +1,21 @@
 import { acceptCompletion, autocompletion, closeCompletion, completionKeymap, insertCompletionText, pickedCompletion, selectedCompletion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { Annotation, EditorState, Prec } from "@codemirror/state";
+import { Annotation, EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, keymap, ViewPlugin, WidgetType } from "@codemirror/view";
 
 const replacement = Annotation.define();
+const showDiagnostics = StateEffect.define();
+const diagnosticsField = StateField.define({
+  create: () => Decoration.none,
+  update(current, transaction) {
+    for (const effect of transaction.effects) {
+      if (effect.is(showDiagnostics)) return effect.value;
+    }
+    return transaction.docChanged ? Decoration.none : current;
+  },
+  provide: field => EditorView.decorations.from(field),
+});
+
 
 class InlineSuffix extends WidgetType {
   constructor(text) {
@@ -99,6 +111,7 @@ export function createPlaygroundEditor({ parent, value, selection, onChange, req
           }],
         }),
         ghostText,
+        diagnosticsField,
         Prec.high(keymap.of([
           ...completionKeymap.filter(binding => binding.key !== "Enter"),
           { key: "Tab", run: view => acceptCurrent(view) },
@@ -119,6 +132,21 @@ export function createPlaygroundEditor({ parent, value, selection, onChange, req
         selection: { anchor: 0 },
         annotations: replacement.of(true),
       });
+    },
+    setDiagnostics({ ranges, line }) {
+      const doc = view.state.doc;
+      const marks = new Map();
+      for (const { from, to, message } of ranges) {
+        if (from < 0 || from >= to || to > doc.length) continue;
+        marks.set(`${from}:${to}`, Decoration.mark({
+          class: "playground-error-mark", attributes: { title: message },
+        }).range(from, to));
+      }
+      if (line > 0 && line <= doc.lines) {
+        const { from } = doc.line(line);
+        marks.set(`line:${line}`, Decoration.line({ class: "playground-error-line" }).range(from));
+      }
+      view.dispatch({ effects: showDiagnostics.of(Decoration.set([...marks.values()], true)) });
     },
     closeCompletion() { closeCompletion(view); },
     focus() { view.focus(); },
