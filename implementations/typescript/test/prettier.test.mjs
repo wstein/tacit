@@ -84,9 +84,9 @@ test("CLI auto-detects document type with --stdin-filepath", () => {
 });
 
 test("wraps flat numeric lists and keeps comments attached to their next item", async () => {
-  const input = "$schema person.schema.json\nnums:\n    1\n    2\n    # next pair\n    3 4\n";
-  const expected = "$schema person.schema.json\nnums\n  1 2\n  # next pair\n  3 4\n";
-  const options = { filepath: "../../examples/sample.tacit", tacitListWidth: 5 };
+  const input = "$schema person-edge.schema.json\nnums:\n    1\n    2\n    # next pair\n    3 4\n";
+  const expected = "$schema person-edge.schema.json\nnums\n  1 2\n  # next pair\n  3 4\n";
+  const options = { filepath: "../../conformance/fixtures/sample.tacit", tacitListWidth: 5 };
   assert.equal(await prettify(input, options), expected);
   assert.equal(await prettify(expected, options), expected);
 });

@@ -1,7 +1,7 @@
 ---
 {
   "title": "Native printer should use standard Prettier width",
-  "schema": "examples/person.schema.json",
+  "schema": "conformance/fixtures/person-edge.schema.json",
   "options": {
     "tacitInlineLists": true,
     "printWidth": 12

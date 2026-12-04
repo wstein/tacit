@@ -53,3 +53,8 @@ ruby implementations/ruby/test/test_tacit.rb
 ruby implementations/ruby/test/test_formatter.rb
 ruby implementations/ruby/test/test_format_config.rb
 ```
+
+
+The codec and formatter tests also use the [person edge-case schema
+fixture](fixtures/person-edge.schema.tacit). It retains unused schema branches
+from the public example, including union types, nested arrays, and combinators.

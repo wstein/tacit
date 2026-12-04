@@ -62,6 +62,12 @@ test("CLI reproduces both compact person examples and resolves their schema head
   }
 });
 
+test("the person edge-case schema fixture preserves its JSON representation", () => {
+  const dir = "../../conformance/fixtures/";
+  const decoded = execFileSync(process.execPath, ["dist/cli.js", "decode", dir + "person-edge.schema.tacit"], { encoding: "utf8" });
+  assert.equal(normalize(decoded), normalize(readFileSync(dir + "person-edge.schema.json", "utf8")));
+});
+
 test("CLI uses inline lists and maps together under the bundled meta-schema", () => {
   const run = (...args) => execFileSync(process.execPath, ["dist/cli.js", ...args], { encoding: "utf8" });
   const path = "../../examples/inline.schema.tacit";

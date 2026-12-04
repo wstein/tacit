@@ -1,0 +1,85 @@
+$schema https://json-schema.org/draft/2020-12/schema
+x-tacit-format
+  profile compact
+  defaults assignmentSeparator=auto keyColon=omit emptyCollections=explicit
+  paths /bio=block /orders=nested-table /points=table /matrix=rows
+type object
+properties
+  name string
+  age integer
+  score number
+  active boolean
+  nick: string "null"
+  bio string
+  zip string
+  tags array
+    items string
+  address object
+    x-tacit-positional zip city
+    properties
+      city string
+      zip string
+      geo object
+        x-tacit-positional lat lon
+        properties
+          lat number
+          lon number
+  orders array
+    items object
+      properties
+        id integer
+        total number
+        note: string "null"
+        items array
+          items $ref=#/$defs/line
+  points array
+    items $ref=#/$defs/line
+  matrix array
+    items array
+      items integer
+  labels object
+    additionalProperties string
+  mixed array
+    items: string integer
+  meta {}
+  flag: object boolean
+    properties
+      x integer
+  kind: string array
+    items string
+  grid array
+    items array
+      items $ref=#/$defs/line
+  deep array
+    items array
+      items array
+        items integer
+  anyList
+    items {}
+  nums array
+    items: integer "null"
+  text: string "null"
+  contact
+    allOf
+      - $ref #/$defs/line
+      - $ref #/$defs/named
+      - properties
+          qty minimum=0
+  either
+    anyOf
+      - type string
+      - type array
+        items integer
+  choice
+    oneOf
+      - $ref #/$defs/line
+      - type boolean
+      - enum x y
+$defs
+  line object
+    properties
+      sku string
+      qty integer
+  named object
+    properties
+      label string
