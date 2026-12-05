@@ -1819,5 +1819,12 @@
     "options": {"positional":true,"formatConfig":{"defaults":{"positionalSeparator":"comma"}}},
     "value": {"name":{"last":"van der Meer"}},
     "text": "name\n  last van der Meer\n"
+  },
+  {
+    "name": "comma positional separation works with Boolean aliases",
+    "schema": {"type":"object","properties":{"settings":{"type":"object","properties":{"enabled":{"type":"boolean"},"place":{"type":"string"},"label":{"type":["boolean","string"]}},"x-tacit-positional":["enabled","place","label"]}}},
+    "options": {"positional":true,"formatConfig":{"defaults":{"positionalSeparator":"comma","booleanStyle":"on-off"}}},
+    "value": {"settings":{"enabled":true,"place":"Berlin Mitte","label":"off"}},
+    "text": "settings on, Berlin Mitte, off\n"
   }
 ]

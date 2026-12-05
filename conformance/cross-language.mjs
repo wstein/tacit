@@ -157,8 +157,21 @@ function booleanCases(seed) {
   );
 }
 
+function positionalCases(seed) {
+  const cities = ["Dresden Altstadt", "van der Meer", "Paris,", "Berlin, Mitte", "Tokyo"];
+  const zip = "0" + (1000 + generator(seed)(9000));
+  return ["space", "auto", "comma"].flatMap(positionalSeparator =>
+    cities.map(city => ({
+      schema,
+      positional: true,
+      format_config: { defaults: { positionalSeparator } },
+      value: { address: { zip, city } },
+    })),
+  );
+}
+
 for (const seed of seeds) {
-  const testCases = [...cases(seed), ...dispatchCases(seed), ...booleanCases(seed)];
+  const testCases = [...cases(seed), ...dispatchCases(seed), ...booleanCases(seed), ...positionalCases(seed)];
   for (const [index, testCase] of testCases.entries()) {
     const { schema, value, tables, positional, format_config } = testCase;
     try {
