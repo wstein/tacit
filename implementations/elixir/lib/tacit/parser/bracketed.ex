@@ -1,4 +1,4 @@
-defmodule Tacit.Bracketed do
+defmodule Tacit.Parser.Bracketed do
   @moduledoc false
   alias Tacit.{Error, JSON, Lexer}
 

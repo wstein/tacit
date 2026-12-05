@@ -2,7 +2,9 @@ defmodule Tacit.Lexer do
   @moduledoc false
   alias Tacit.Chars
 
-  def line({raw, number}) do
+  def lines(source), do: source |> String.split("\n") |> Enum.with_index(1) |> Enum.map(&line/1)
+
+  defp line({raw, number}) do
     stripped = trim_line(raw)
     text = String.trim_leading(stripped, " ")
     {number, byte_size(stripped) - byte_size(text), text}
