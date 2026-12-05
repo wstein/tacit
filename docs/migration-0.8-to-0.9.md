@@ -45,7 +45,8 @@ The decoder checks each JSON or bracketed value's type against its effective
 schema, recursively through properties and items. A valid JSON container
 with a nested type mismatch is an error; it is not reinterpreted using
 Tacit's bare-token rules. This check is not full JSON Schema validation: it
-does not enforce `required`, bounds, patterns, or other assertions. A
+does not enforce `required`, bounds, patterns, or other assertions. An
+embedded container’s diagnostic pointer starts at the container value. A
 string-only position keeps bracket-looking text as a string.
 
 For multiline embedded JSON, start the container on the value line. Every
@@ -78,6 +79,16 @@ that union, is an error under `integer` alone, and is numeric under
 `integer|number`. JSON values inside a container do not use this fallback:
 `[1.5]` fails an `integer|string` item schema because the JSON value is a
 number. Write `["1.5"]` to provide a JSON string.
+
+## Boolean aliases
+
+Unquoted `yes` and `on` read as `true`, and `no` and `off` read as
+`false`, in scalar positions whose effective schema allows Boolean and
+excludes string. A quoted alias stays a string. Bare aliases also stay
+strings where strings are allowed. JSON and bracketed Tacit continue to use
+`true` and `false` for Booleans. Formatters keep that default, with
+optional `booleanStyle: yes-no` or `booleanStyle: on-off` for eligible
+scalar positions.
 
 ## Formatter terms
 
