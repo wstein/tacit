@@ -1608,5 +1608,55 @@
     "value": [{"$schema":"x","name":"n"}],
     "text": "\"$schema\" x\nname n\n",
     "options": {"tables":true}
+  },
+  {
+    "name": "boolean aliases decode only in eligible scalar positions and keep ordinary keys",
+    "schema": {"type":"object","properties":{"yes":{"type":"boolean"},"no":{"type":"boolean"},"on":{"type":"boolean"},"off":{"type":"boolean"},"label":{"type":"string"},"mixed":{"type":["boolean","string"]}}},
+    "value": {"yes":true,"no":false,"on":false,"off":true,"label":"on","mixed":"yes","untyped":"off"},
+    "text": "yes true\nno false\non false\noff true\nlabel on\nmixed yes\nuntyped off\n",
+    "input": "yes yes\nno=no\non off\noff on\nlabel on\nmixed yes\nuntyped off\n"
+  },
+  {
+    "name": "quoted aliases and bracketed aliases stay strings",
+    "schema": {"type":"array"},
+    "value": ["yes","no","on","off",true,false],
+    "text": "yes\nno\non\noff\ntrue\nfalse\n",
+    "input": "[\"yes\" no on off true false]\n"
+  },
+  {
+    "name": "schema hint writes yes no in typed scalar positions",
+    "schema": {"type":"object","properties":{"active":{"type":"boolean"},"paused":{"type":"boolean"},"label":{"type":["boolean","string"]},"checks":{"type":"array","items":{"type":"boolean"}}},"x-tacit-format":{"defaults":{"booleanStyle":"yes-no"}}},
+    "options": {"schemaFormat":true,"inlineLists":true},
+    "value": {"active":true,"paused":false,"label":true,"checks":[true,false]},
+    "text": "active yes\npaused no\nlabel true\nchecks yes no\n"
+  },
+  {
+    "name": "sidecar writes on off in typed table cells",
+    "schema": {"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"active":{"type":"boolean"}}}},
+    "options": {"tables":true,"formatConfig":{"defaults":{"booleanStyle":"on-off"}}},
+    "value": [{"id":"one","active":true},{"id":"two","active":false}],
+    "text": "id   active\none  on\ntwo  off\n"
+  },
+  {
+    "name": "positional boolean spelling avoids a declared field name",
+    "schema": {"type":"object","properties":{"settings":{"type":"object","properties":{"active":{"type":"boolean"},"name":{"type":"string"},"on":{"type":"string"}},"x-tacit-positional":["active","name"]}}},
+    "options": {"positional":true,"formatConfig":{"defaults":{"booleanStyle":"on-off"}}},
+    "value": {"settings":{"active":true,"name":"x"}},
+    "text": "settings\n  active on\n  name x\n",
+    "input": "settings true x\n"
+  },
+  {
+    "name": "positional boolean aliases work in noncolliding slots",
+    "schema": {"type":"object","properties":{"settings":{"type":"object","properties":{"active":{"type":"boolean"},"name":{"type":"string"}},"x-tacit-positional":["active","name"]}}},
+    "options": {"positional":true,"formatConfig":{"defaults":{"booleanStyle":"on-off"}}},
+    "value": {"settings":{"active":false,"name":"x"}},
+    "text": "settings off x\n"
+  },
+  {
+    "name": "boolean spelling stays canonical inside brackets",
+    "schema": {"type":"array","items":{"type":"boolean"}},
+    "options": {"formatConfig":{"defaults":{"inlineContainers":"bracketed","booleanStyle":"on-off"}}},
+    "value": [true,false],
+    "text": "[true false]\n"
   }
 ]

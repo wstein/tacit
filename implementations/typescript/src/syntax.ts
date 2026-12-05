@@ -11,9 +11,18 @@ export const marker = (text: string) => text === "-" || text.startsWith("- ");
 export const compact = (s: Effective) => allows(s, "object") && !allows(s, "string");
 export const bracketedContainer = (text: string) => text.startsWith("[") || text.startsWith("{");
 export const tableHeader = (text: string) => !text.startsWith('"') && /^[^\s=]+ {2,}\S/.test(text);
+function booleanValue(text: string, schema: Effective): boolean | undefined {
+  if (!allows(schema, "boolean")) return;
+  if (text === "true") return true;
+  if (text === "false") return false;
+  if (allows(schema, "string")) return;
+  if (text === "yes" || text === "on") return true;
+  if (text === "no" || text === "off") return false;
+}
+
 export const literal = (text: string, s: Effective) =>
   (text === "null" && allows(s, "null")) ||
-  ((text === "true" || text === "false") && allows(s, "boolean")) ||
+  (booleanValue(text, s) !== undefined) ||
   (numberPattern.test(text) && allows(s, "integer"));
 
 export const canWrapList = (item: Effective) => !allows(item, "string") && !container(item);
@@ -184,7 +193,8 @@ export function inline(text: string, s: Effective, line: number): Json {
     catch (error) { throw new TacitError(`invalid quoted string: ${(error as Error).message}`, line); }
   }
   if (text === "null" && allows(s, "null")) return null;
-  if ((text === "true" || text === "false") && allows(s, "boolean")) return text === "true";
+  const boolean = booleanValue(text, s);
+  if (boolean !== undefined) return boolean;
   if (numberPattern.test(text) && allows(s, "integer")) {
     const number = new JsonNumber(text);
     if (allows(s, "number") || number.integral) return number;
