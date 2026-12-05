@@ -2,7 +2,7 @@ module Tacit
   class FormatConfig
     LAYOUTS = %w[auto inline block groups table nested-table markers rows positional named].freeze
 
-    attr_reader :profile, :assignment_separator, :key_colon, :empty_collections, :packing, :line_width, :schema_keyword_packing, :inline_containers, :inline_map_separator, :list_separator, :boolean_style, :positional, :positional_separator, :tables, :comments, :inline_lists, :inline_maps
+    attr_reader :profile, :assignment_separator, :key_colon, :empty_collections, :packing, :line_width, :schema_keyword_packing, :inline_containers, :inline_map_separator, :list_separator, :boolean_style, :positional, :positional_separator, :tables, :comments, :inline_lists, :inline_maps, :markers
 
     def self.from_schema(schema, override)
       return override unless schema.is_a?(Hash) && schema.key?("x-tacit-format")
@@ -21,7 +21,7 @@ module Tacit
       config = object(value, "root", %w[profile defaults paths])
       @config = config
       @profile = choice(config, "profile", %w[default compact], "default")
-      defaults = object(config.fetch("defaults", {}), "defaults", %w[assignmentSeparator keyColon emptyCollections packing lineWidth schemaKeywordPacking inlineContainers inlineMapSeparator listSeparator booleanStyle positional positionalSeparator tables comments inlineLists inlineMaps])
+      defaults = object(config.fetch("defaults", {}), "defaults", %w[assignmentSeparator keyColon emptyCollections packing lineWidth schemaKeywordPacking inlineContainers inlineMapSeparator listSeparator booleanStyle positional positionalSeparator tables comments inlineLists inlineMaps markers])
       @assignment_separator = choice(defaults, "assignmentSeparator", %w[auto equals], "auto")
       @key_colon = choice(defaults, "keyColon", %w[omit prefer maps], "omit")
       @inline_containers = choice(defaults, "inlineContainers", %w[block bracketed], "block")
@@ -31,6 +31,7 @@ module Tacit
       @comments = boolean_option(defaults, "comments") || false
       @inline_lists = boolean_option(defaults, "inlineLists")
       @inline_maps = boolean_option(defaults, "inlineMaps")
+      @markers = boolean_option(defaults, "markers") || false
       @positional_separator = choice(defaults, "positionalSeparator", %w[auto space comma], "space")
       @list_separator = choice(defaults, "listSeparator", %w[auto space comma], "auto")
       @inline_map_separator = choice(defaults, "inlineMapSeparator", %w[space equals], "equals")

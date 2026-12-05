@@ -39,6 +39,7 @@ export class FormatConfig {
   readonly positional: boolean;
   readonly inlineLists?: boolean;
   readonly inlineMaps?: boolean;
+  readonly markers: boolean;
   readonly tables: boolean;
   readonly comments: boolean;
   readonly positionalSeparator: "auto" | "space" | "comma";
@@ -70,7 +71,7 @@ export class FormatConfig {
     this.config = config;
     this.profile = choice(config, "profile", ["default", "compact"], "default");
     const defaults = config.has("defaults")
-      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections", "packing", "lineWidth", "schemaKeywordPacking", "inlineContainers", "inlineMapSeparator", "listSeparator", "booleanStyle", "positional", "positionalSeparator", "tables", "comments", "inlineLists", "inlineMaps"])
+      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections", "packing", "lineWidth", "schemaKeywordPacking", "inlineContainers", "inlineMapSeparator", "listSeparator", "booleanStyle", "positional", "positionalSeparator", "tables", "comments", "inlineLists", "inlineMaps", "markers"])
       : new Map<string, Json>();
     this.assignmentSeparator = choice(defaults, "assignmentSeparator", ["auto", "equals"], "auto");
     this.keyColon = choice(defaults, "keyColon", ["omit", "prefer", "maps"], "omit");
@@ -81,6 +82,7 @@ export class FormatConfig {
     this.comments = booleanOption(defaults, "comments") ?? false;
     this.inlineLists = booleanOption(defaults, "inlineLists");
     this.inlineMaps = booleanOption(defaults, "inlineMaps");
+    this.markers = booleanOption(defaults, "markers") ?? false;
     this.positionalSeparator = choice(defaults, "positionalSeparator", ["auto", "space", "comma"], "space");
     this.listSeparator = choice(defaults, "listSeparator", ["auto", "space", "comma"], "auto");
     this.inlineMapSeparator = choice(defaults, "inlineMapSeparator", ["space", "equals"], "equals");

@@ -233,6 +233,25 @@ class TestFormatter < Minitest::Test
     end
   end
 
+  def test_the_last_marker_cli_flag_overrides_the_sidecar_default
+    input = '{"points":[{"sku":"A","qty":2},{"sku":"B","qty":4}]}'
+    cli = File.expand_path("../bin/tacit", __dir__)
+    schema = File.expand_path("../../../examples/person.schema.json", __dir__)
+    sidecar = File.expand_path("../../fixtures/marker-defaults.format.json", __dir__)
+    args = [RbConfig.ruby, cli, "encode", schema, "-", "--format-config", sidecar]
+    marked = "points\n  - sku A\n    qty 2\n  - sku B\n    qty 4\n"
+    grouped = "points\n  sku A\n  qty 2\n\n  sku B\n  qty 4\n"
+    [
+      [[], marked],
+      [%w[--markers --no-markers], grouped],
+      [%w[--no-markers --markers], marked]
+    ].each do |flags, expected|
+      output, error, status = Open3.capture3(*args, *flags, stdin_data: input)
+      assert status.success?, error
+      assert_equal expected, output
+    end
+  end
+
   def test_cli_preserves_comments_and_literal_hashes
     fixture = JSON.parse(File.read(File.join(__dir__, "../../fixtures/format-comments.json")))
     cli = File.expand_path("../bin/tacit", __dir__)

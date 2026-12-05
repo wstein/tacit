@@ -2300,5 +2300,40 @@
     "options": {"compact":true,"inlineMaps":false},
     "value": {"meta":{"a":"x","b":"y","child":{"c":"z"}}},
     "text": "meta\n  a=x b=y\n  child\n    c z\n"
+  },
+  {
+    "name": "marker schema defaults are opt-in",
+    "schema": {"type":"object","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string"},"qty":{"type":"integer"}}}}},"x-tacit-format":{"defaults":{"markers":true}}},
+    "options": {},
+    "value": {"rows":[{"sku":"A","qty":2},{"sku":"B","qty":4}]},
+    "text": "rows\n  sku A\n  qty 2\n\n  sku B\n  qty 4\n"
+  },
+  {
+    "name": "schema formatting can prefer object array markers",
+    "schema": {"type":"object","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string"},"qty":{"type":"integer"}}}}},"x-tacit-format":{"defaults":{"markers":true}}},
+    "options": {"schemaFormat":true},
+    "value": {"rows":[{"sku":"A","qty":2},{"sku":"B","qty":4}]},
+    "text": "rows\n  - sku A\n    qty 2\n  - sku B\n    qty 4\n"
+  },
+  {
+    "name": "an explicit marker option can disable the configured preference",
+    "schema": {"type":"object","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string"},"qty":{"type":"integer"}}}}},"x-tacit-format":{"defaults":{"markers":true}}},
+    "options": {"schemaFormat":true,"markers":false},
+    "value": {"rows":[{"sku":"A","qty":2},{"sku":"B","qty":4}]},
+    "text": "rows\n  sku A\n  qty 2\n\n  sku B\n  qty 4\n"
+  },
+  {
+    "name": "an explicit marker layout at a path overrides the global preference",
+    "schema": {"type":"object","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string"},"qty":{"type":"integer"}}}}},"x-tacit-format":{"defaults":{"markers":true}}},
+    "options": {"markers":false,"formatConfig":{"paths":{"/rows":"markers"}}},
+    "value": {"rows":[{"sku":"A","qty":2},{"sku":"B","qty":4}]},
+    "text": "rows\n  - sku A\n    qty 2\n  - sku B\n    qty 4\n"
+  },
+  {
+    "name": "disabling the marker preference keeps required markers in mixed arrays",
+    "schema": {"type":"object","properties":{"mixed":{"type":"array"}}},
+    "options": {"markers":false},
+    "value": {"mixed":[1,{"label":"A"}]},
+    "text": "mixed\n  - 1\n  -\n    label A\n"
   }
 ]
