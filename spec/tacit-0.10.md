@@ -1044,7 +1044,7 @@ a syntax error once the applicable form has been selected. Literal tabs
 are permitted in comment content and in text blocks as specified by D4.
 
 The header is recognized only at the document start after any leading
-blank or comment lines, under [Section 3](#section-3).
+blank or comment lines, under [Section 7](#section-7).
 For bracketed containers, test for an unquoted separator comma at the
 current level first. Use the comma production if one is present and
 the space production otherwise. The PEG encodes that choice with
@@ -1096,13 +1096,13 @@ MapValue = (Quoted / List / Map / MultiwordMap) Space* &(CommaBoundary / "}")
 Pair = ExplicitKey ("=" !Space / Space* Colon) (Quoted / List / Map / Bare)
 ImplicitPair = ImplicitKey Space+ (Quoted / List / Map / Bare)
 ExplicitKey = Quoted / (!(Space / Equals / ColonBoundary / CommaBoundary / TrailingPunctuation) BareChar)+
-ImplicitKey = Quoted / (!(Space / ":" / Equals / ",") BareChar)+
+ImplicitKey = ExplicitKey
 
 MultiwordList = ListBare (Space+ ListBare)*
 MultiwordMap = Bare (Space+ Bare)*
 ListBare = Bare !(Space* ":" &"]")
 Bare = (!(Space / Equals / ColonBoundary / CommaBoundary / TrailingPunctuation) BareChar)+
-BareChar = !(Bracket / '"' / "\t") LineChar
+BareChar = !(Bracket / '"' / [\u0000-\u001f\u007f]) LineChar
 TrailingPunctuation = [,:] &("]" / "}")
 // Scan only this level. Quoted and nested spans consume their own commas.
 OwnComma = (Quoted / List / Map / !(Bracket / '"' / CommaBoundary) LineChar)* CommaBoundary

@@ -32,13 +32,13 @@ MapValue = (Quoted / List / Map / MultiwordMap) Space* &(CommaBoundary / "}")
 Pair = ExplicitKey ("=" !Space / Space* Colon) (Quoted / List / Map / Bare)
 ImplicitPair = ImplicitKey Space+ (Quoted / List / Map / Bare)
 ExplicitKey = Quoted / (!(Space / Equals / ColonBoundary / CommaBoundary / TrailingPunctuation) BareChar)+
-ImplicitKey = Quoted / (!(Space / ":" / Equals / ",") BareChar)+
+ImplicitKey = ExplicitKey
 
 MultiwordList = ListBare (Space+ ListBare)*
 MultiwordMap = Bare (Space+ Bare)*
 ListBare = Bare !(Space* ":" &"]")
 Bare = (!(Space / Equals / ColonBoundary / CommaBoundary / TrailingPunctuation) BareChar)+
-BareChar = !(Bracket / '"' / "\t") LineChar
+BareChar = !(Bracket / '"' / [\u0000-\u001f\u007f]) LineChar
 TrailingPunctuation = [,:] &("]" / "}")
 // Scan only this level. Quoted and nested spans consume their own commas.
 OwnComma = (Quoted / List / Map / !(Bracket / '"' / CommaBoundary) LineChar)* CommaBoundary
