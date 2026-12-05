@@ -1436,5 +1436,31 @@
     },
     "input": "tags [a, b]\n",
     "errorLine": 1
+  },
+  {
+    "name": "comma list quotes both edges with nonbreaking space",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
+    "options": {"inlineLists":true,"formatConfig":{"defaults":{"listSeparator":"comma"}}},
+    "value": {"tags":["a\u00a0","\u00a0b","on call"]},
+    "text": "tags \"a\u00a0\", \"\u00a0b\", on call\n"
+  },
+  {
+    "name": "space list formatter also quotes nonbreaking edge space",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
+    "options": {"inlineLists":true},
+    "value": {"tags":["a\u00a0","b"]},
+    "text": "tags \"a\u00a0\" b\n"
+  },
+  {
+    "name": "comma list rejects bare nonbreaking edge space",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
+    "input": "tags a\u00a0, b\n",
+    "errorLine": 1
+  },
+  {
+    "name": "comma list rejects two spaces after the separator",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
+    "input": "tags a,  b\n",
+    "errorLine": 1
   }
 ]

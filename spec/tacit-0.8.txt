@@ -22,7 +22,9 @@ Status: Draft 0.8. This specification defines the format. The language-neutral c
 Goal: For every schema S and every JSON value v that the encoder accepts under S, decode(encode(v, S), S) = v. Equality means identical types, values and key order.
 
 Changes in Draft 0.8
-• Breaking: Comma followed by a space outside quotes now selects comma mode in keyed inline scalar lists.
+• Breaking: Comma followed by a space outside quotes now selects comma
+  mode in keyed inline scalar lists. Quote literal leading or trailing
+  commas. For example, tags Berlin, is now an error.
 • Breaking: Bracketed Tacit replaces inline JSON objects and arrays. There is no legacy decoding mode.
 • Positional objects accept a prefix of declared fields followed by named assignments.
 • Subschema shorthand supports references and named schema keywords.
@@ -232,8 +234,9 @@ tags admin, dev, on call has three items. The item schema still controls
 types. Commas without following spaces inside an item are literal, as in
 1,5 or a,b. Quote an item containing comma-space, as in tags "a, b", c.
 
-In comma mode a bare item cannot start or end with whitespace or a comma,
-contain double quotes or control characters, or begin with [ or {. Empty
+In comma mode a bare item cannot start or end with a comma, a Unicode
+White_Space code point, or U+FEFF. Exactly one ASCII space follows a
+separator comma. A bare item cannot contain double quotes or control characters, or begin with [ or {. Empty
 items, leading or trailing commas, and text after a closing quote without
 an intervening separator are errors. Quote literal leading or trailing
 commas in either mode. A single multiword item still needs an indented
