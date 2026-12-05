@@ -113,6 +113,23 @@ test("the last table and comment CLI flags override sidecar defaults", () => {
   }
 });
 
+test("the last inline CLI flags override sidecar defaults and compact rendering", () => {
+  const input = "tags admin dev\nlabels en=Hello de=Hallo\n";
+  const args = ["dist/cli.js", "format", "../../examples/person.schema.json", "-", "--compact",
+    "--format-config", "../fixtures/inline-defaults.format.json"];
+  const inline = "tags admin dev\nlabels en Hello de Hallo\n";
+  const block = "tags\n  admin\n  dev\nlabels\n  en Hello\n  de Hallo\n";
+  for (const [flags, expected] of [
+    [[], inline],
+    [["--inline-lists", "--no-inline-lists", "--inline-maps", "--no-inline-maps"], block],
+    [["--no-inline-lists", "--inline-lists", "--no-inline-maps", "--inline-maps"], inline],
+  ]) {
+    const result = spawnSync(process.execPath, [...args, ...flags], { encoding: "utf8", input });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, expected);
+  }
+});
+
 test("CLI formatting preserves document comments and literal hashes", () => {
   const fixture = JSON.parse(readFileSync(new URL("../../fixtures/format-comments.json", import.meta.url), "utf8"));
   const schemaFile = "../../examples/person.schema.json";

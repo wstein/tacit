@@ -1,10 +1,10 @@
 #!/usr/bin/env ruby
 # Usage:
-#   tacit encode SCHEMA [FILE.json] [--compact] [--tables|--no-tables] [--markers] [--inline-lists] [--inline-maps] [--header REF]   JSON  -> Tacit
+#   tacit encode SCHEMA [FILE.json] [--compact] [--tables|--no-tables] [--markers] [--inline-lists|--no-inline-lists] [--inline-maps|--no-inline-maps] [--header REF]   JSON  -> Tacit
 #   tacit decode SCHEMA [FILE.tacit]                            Tacit -> JSON
 #   tacit decode FILE.tacit             schema taken from the file's "$schema" line
 #   tacit decode FILE.json              read a standalone JSON document
-#   tacit format SCHEMA [FILE.tacit] [--compact] [--tables|--no-tables] [--markers] [--inline-lists] [--inline-maps] [--comments|--no-comments]
+#   tacit format SCHEMA [FILE.tacit] [--compact] [--tables|--no-tables] [--markers] [--inline-lists|--no-inline-lists] [--inline-maps|--no-inline-maps] [--comments|--no-comments]
 #   tacit format FILE.tacit             schema taken from the file's "$schema" line
 #   SCHEMA is a .json or .tacit file
 #   --format-config FILE  optional JSON formatting sidecar for encode and format
@@ -32,8 +32,8 @@ end
 tables = toggle.call("tables")
 compact = ARGV.delete("--compact")
 markers = ARGV.delete("--markers")
-inline_lists = ARGV.delete("--inline-lists")
-inline_maps = ARGV.delete("--inline-maps")
+inline_lists = toggle.call("inline-lists")
+inline_maps = toggle.call("inline-maps")
 comments = toggle.call("comments")
 list_width = nil
 if (i = ARGV.index("--list-width"))
@@ -81,7 +81,7 @@ begin
   end
   config = Tacit::FormatConfig.new(JSON.parse(File.read(format_config_path))) if format_config_path
   rendering = options.merge(compact: compact && true, format_config: config, schema_format: !!schema_format, positional: positional, tables: tables, markers: !!markers, comments: comments, schema_ref: header,
-                            inline_lists: !!inline_lists, inline_maps: !!inline_maps, list_width: list_width)
+                            inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width)
   if cmd != "encode" && file.nil? && schema_path.end_with?(".tacit")
     document = File.read(schema_path)
     ref = Tacit.schema_ref(document)

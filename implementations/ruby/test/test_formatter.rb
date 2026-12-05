@@ -214,6 +214,25 @@ class TestFormatter < Minitest::Test
     end
   end
 
+  def test_the_last_inline_cli_flags_override_sidecar_defaults_and_compact_rendering
+    input = "tags admin dev\nlabels en=Hello de=Hallo\n"
+    cli = File.expand_path("../bin/tacit", __dir__)
+    schema = File.expand_path("../../../examples/person.schema.json", __dir__)
+    sidecar = File.expand_path("../../fixtures/inline-defaults.format.json", __dir__)
+    args = [RbConfig.ruby, cli, "format", schema, "-", "--compact", "--format-config", sidecar]
+    inline = "tags admin dev\nlabels en Hello de Hallo\n"
+    block = "tags\n  admin\n  dev\nlabels\n  en Hello\n  de Hallo\n"
+    [
+      [[], inline],
+      [%w[--inline-lists --no-inline-lists --inline-maps --no-inline-maps], block],
+      [%w[--no-inline-lists --inline-lists --no-inline-maps --inline-maps], inline]
+    ].each do |flags, expected|
+      output, error, status = Open3.capture3(*args, *flags, stdin_data: input)
+      assert status.success?, error
+      assert_equal expected, output
+    end
+  end
+
   def test_cli_preserves_comments_and_literal_hashes
     fixture = JSON.parse(File.read(File.join(__dir__, "../../fixtures/format-comments.json")))
     cli = File.expand_path("../bin/tacit", __dir__)
