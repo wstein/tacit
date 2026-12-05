@@ -1,0 +1,45 @@
+# Tacit for Elixir
+
+This native Draft 0.10 implementation runs on Elixir 1.18 or newer and
+Erlang/OTP 27 or newer. It uses OTP's JSON parser and has no Hex dependencies.
+
+```sh
+cd implementations/elixir
+mix test
+iex -S mix
+```
+
+```elixir
+schema = Tacit.JSON.decode!(~s({"type":"object","properties":{"age":{"type":"integer"}}}))
+value = Tacit.decode!("name Anna Schmidt\nage 34\n", schema)
+Tacit.JSON.encode!(value)
+# => "{\"name\":\"Anna Schmidt\",\"age\":34}"
+
+Tacit.encode!(value, schema, key_colon: :prefer)
+# => "name: Anna Schmidt\nage: 34\n"
+```
+
+`Tacit.Object` retains key order. `Tacit.Number` retains the source lexeme,
+including signed zero, trailing fraction zeroes, and exponents beyond the
+range of a float. Pass the schema to the decoder and encoder as an ordered
+object from `Tacit.JSON.decode!/1` or as a map.
+
+The reader and base writer run every shared fixture from both corpus
+directories. Successful fixtures assert the decoded value and a
+decode–encode–decode round trip. Error fixtures assert the class and line
+where supplied. The Ruby and TypeScript reference runners own exact
+diagnostic text and historical formatter output assertions.
+
+The writer accepts `key_colon: :prefer`, `markers: true`,
+`boolean_style: :yes_no` or `:on_off`, `inline_lists: true`,
+`list_separator: :comma`, `inline_maps: true`, `flat_brackets: true`,
+and `tables: true`. Tables use exactly two spaces between cells. Eligible
+tables take precedence over optional markers and flat brackets take
+precedence over inline forms. A layout that cannot preserve a value
+falls back to the base form.
+
+The library currently resolves document-local schema references. External
+schema registries, draft-specific reference resolution, and the optional
+formatter features from [issue #71](https://github.com/wstein/tacit/issues/71)
+remain follow-up work. Exact writer coverage currently consists of
+the Core layout precedence examples in the Elixir suite.
