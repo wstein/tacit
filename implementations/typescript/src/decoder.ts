@@ -1,7 +1,7 @@
 import { type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
-  assignmentPairs, bareMapKey, positionalSplit, canWrapList, compact, empty, headerLine, inline, jsonContainer, literal, mapValueToken, marker, readHeader,
+  assignmentPairs, bareMapKey, positionalSplit, canWrapList, compact, empty, headerLine, inline, bracketedContainer, literal, mapValueToken, marker, readHeader,
   scan, schemaRefWord, simpleListSchema, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
 } from "./syntax.js";
 
@@ -53,7 +53,7 @@ export class Decoder {
     const end = this.lines.findLastIndex(line => line.text) + 1;
     const line = this.lines[first];
     this.layout?.anchors.set("", line);
-    if (end === first + 1 && (!container(s) || validJson(line.text))) return inline(line.text, s, line.number);
+    if (end === first + 1 && (!container(s) || bracketedContainer(line.text) || validJson(line.text))) return inline(line.text, s, line.number);
     return this.block(first, end, s, line);
   }
 
@@ -69,7 +69,7 @@ export class Decoder {
   }
 
   private schemaTypeList(token: string, line: Line): string[] | undefined {
-    if (!token.includes(" ") || jsonContainer(token) || validJson(token)) return;
+    if (!token.includes(" ") || bracketedContainer(token) || validJson(token)) return;
     const words = simpleListTokens(token, line.number);
     if (!words || words.length < 2) return;
     const values = words.map(word => inline(word, { types: new Set(["string"]) }, line.number));
@@ -97,7 +97,7 @@ export class Decoder {
 
   private member(token: string | undefined, start: number, end: number, s: Effective, line: Line, keyed = false): Json {
     if (token !== undefined) {
-      if (keyed && s.schemaSyntax === "enum" && !jsonContainer(token)) {
+      if (keyed && s.schemaSyntax === "enum" && !bracketedContainer(token)) {
         const words = simpleListTokens(token, line.number);
         if (!words?.length) throw new TacitError("expected scalar enum values", line.number);
         if (start < end) throw new TacitError("value and indented block", line.number);
@@ -125,7 +125,7 @@ export class Decoder {
             map = this.subschemaHead(prefix === "type" ? token.slice(5).trimStart() : token, s, line);
           }
         }
-        if (!map && !pairs && !jsonContainer(token) && !(token.startsWith('"') && validJson(token))) {
+        if (!map && !pairs && !bracketedContainer(token) && !(token.startsWith('"') && validJson(token))) {
           const fields = this.resolver.positional(s);
           if (fields && !s.properties?.has(bareMapKey(prefix))) {
             const split = positionalSplit(token, line.number);
@@ -148,7 +148,7 @@ export class Decoder {
         }
       }
       if (start < end) throw new TacitError("value and indented block", line.number);
-      if (keyed && simpleListSchema(s) && !literal(token, s) && !jsonContainer(token)) {
+      if (keyed && simpleListSchema(s) && !literal(token, s) && !bracketedContainer(token)) {
         const item = this.resolver.item(s);
         if (!container(item)) {
           const words = simpleListTokens(token, line.number);
@@ -361,7 +361,7 @@ export class Decoder {
             throw new TacitError(`${JSON.stringify(token)} is not a JSON Schema type, keyword or reference`, line.number);
           }
         }
-        if (token !== undefined && compact(item) && !literal(token, item) && !jsonContainer(token) &&
+        if (token !== undefined && compact(item) && !literal(token, item) && !bracketedContainer(token) &&
             !(token.startsWith('"') && next === index + 1 && validJson(token))) {
           this.lines[index] = { ...line, indent: indent + 2, text: token, raw: " ".repeat(indent + 2) + token };
           return this.object(index, next, indent + 2, item);

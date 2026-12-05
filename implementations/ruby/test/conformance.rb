@@ -12,6 +12,7 @@ class Conformance < Minitest::Test
       opts[:inline_lists] = opts.delete(:inlineLists) if opts.key?(:inlineLists)
       opts[:inline_maps] = opts.delete(:inlineMaps) if opts.key?(:inlineMaps)
       opts[:list_width] = opts.delete(:listWidth) if opts.key?(:listWidth)
+      opts[:schema_format] = opts.delete(:schemaFormat) if opts.key?(:schemaFormat)
       opts[:schema_ref] = opts.delete(:schemaRef) if opts.key?(:schemaRef)
       opts[:format_config] = Tacit::FormatConfig.new(opts.delete(:formatConfig)) if opts.key?(:formatConfig)
       decode_opts = opts.slice(:registry, :draft)

@@ -153,7 +153,7 @@
     "schema": "meta-light",
     "value": {"dependencies":{"a":{"type":"string"},"b":["a","c"]},"items":[{"type":"string"},{"type":"integer"}],"const":42,"default":{}},
     "text": "dependencies\n  a\n    type string\n  b\n    - a\n    - c\nitems\n  - type string\n  - type integer\nconst 42\ndefault\n",
-    "input": "dependencies\n  a: string\n  b [\"a\", \"c\"]\nitems\n  - type string\n  - type integer\nconst 42\ndefault {}\n"
+    "input": "dependencies\n  a: string\n  b [a c]\nitems\n  - type string\n  - type integer\nconst 42\ndefault {}\n"
   },
   {
     "name": "bare dependency lists cannot become unknown subschema pairs",
@@ -386,7 +386,7 @@
       ]
     },
     "text": "required \"on call\" \"[label\" \"- x\"\n",
-    "input": "required [\"on call\",\"[label\",\"- x\"]\n"
+    "input": "required [\"on call\" \"[label\" \"- x\"]\n"
   },
   {
     "name": "inline list rejects a nonnumeric item",
@@ -485,7 +485,7 @@
     "options": {"inlineMaps": true},
     "value": {"field": false, "label": {"a": 1}},
     "text": "field false\nlabel\n  a 1\n",
-    "input": "field false\nlabel {\"a\":1}\n"
+    "input": "field false\nlabel {a=1}\n"
   },
   {
     "name": "inline map rejects incomplete pair",
@@ -791,9 +791,9 @@
     "errorLine": 3
   },
   {
-    "name": "JSON inline containers still reject child blocks",
+    "name": "bracketed containers reject child blocks",
     "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}}}}, "bio": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}},
-    "input": "address {\"city\":\"Berlin\"}\n  zip 10115\n",
+    "input": "address {city=Berlin}\n  zip 10115\n",
     "errorLine": 1
   },
   {
@@ -985,5 +985,110 @@
     "options": {"positional":true},
     "value": {"address":{"zip":"a=","city":"Berlin"}},
     "text": "address \"a=\" Berlin\n"
+  },
+  {
+    "name": "bracketed formatter defaults to equals with schema hints enabled",
+    "schema": {"type":"object","x-tacit-format":{"defaults":{"inlineContainers":"bracketed"}}},
+    "options": {"schemaFormat":true},
+    "value": {"a":"b","c":4},
+    "text": "{a=b c=4}\n"
+  },
+  {
+    "name": "bracketed width includes the object key",
+    "schema": {"type":"object","properties":{"longKey":{"type":"array","items":{"type":"string"}}}},
+    "options": {"formatConfig":{"defaults":{"inlineContainers":"bracketed","lineWidth":18}}},
+    "value": {"longKey":["alpha","bravo"]},
+    "text": "longKey\n  alpha\n  bravo\n"
+  },
+  {
+    "name": "bracketed output preserves a nested block hint",
+    "schema": {"type":"object","properties":{"a":{"type":"array","items":{"type":"string"}}}},
+    "options": {"formatConfig":{"defaults":{"inlineContainers":"bracketed"},"paths":{"/a":"block"}}},
+    "value": {"a":["b","c"]},
+    "text": "a\n  b\n  c\n"
+  },
+  {
+    "name": "bracketed list infers scalar types and nests values",
+    "schema": true,
+    "options": {
+      "formatConfig": {
+        "defaults": {
+          "inlineContainers": "bracketed"
+        }
+      }
+    },
+    "value": [
+      "a",
+      "b",
+      "c",
+      1,
+      2,
+      3,
+      true,
+      {
+        "code": "00123"
+      }
+    ],
+    "text": "[a b c 1 2 3 true {code=\"00123\"}]\n"
+  },
+  {
+    "name": "bracketed maps decode both separator styles",
+    "schema": true,
+    "options": {
+      "formatConfig": {
+        "defaults": {
+          "inlineContainers": "bracketed",
+          "inlineMapSeparator": "space"
+        }
+      }
+    },
+    "value": {
+      "a": "b",
+      "c": 4
+    },
+    "text": "{a b c 4}\n",
+    "input": "{a=b c=4}\n"
+  },
+  {
+    "name": "bracketed parser rejects JSON comma list",
+    "schema": true,
+    "input": "[1, 2]\n",
+    "errorLine": 1
+  },
+  {
+    "name": "bracketed parser rejects JSON object",
+    "schema": true,
+    "input": "{\"a\": 1}\n",
+    "errorLine": 1
+  },
+  {
+    "name": "bracketed parser rejects colon map",
+    "schema": true,
+    "input": "{a: b c: 4}\n",
+    "errorLine": 1
+  },
+  {
+    "name": "bracketed parser rejects mixed separators",
+    "schema": true,
+    "input": "{a=b c 4}\n",
+    "errorLine": 1
+  },
+  {
+    "name": "bracketed parser rejects duplicate keys",
+    "schema": true,
+    "input": "{a=b a=c}\n",
+    "errorLine": 1
+  },
+  {
+    "name": "bracketed parser rejects missing value",
+    "schema": true,
+    "input": "{a=}\n",
+    "errorLine": 1
+  },
+  {
+    "name": "bracketed parser rejects incomplete list",
+    "schema": true,
+    "input": "[a b\n",
+    "errorLine": 1
   }
 ]

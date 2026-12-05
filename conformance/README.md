@@ -12,7 +12,7 @@ including its final LF.
 The decoder consumes `input` when present, otherwise `text`. Error cases supply
 `input` and the expected 1-based `errorLine`. A decoder-only port can run all
 decoder assertions and defer exact encoding assertions. The options
-`formatConfig`, `schemaRef`, and `comments` affect the encoder output only.
+`formatConfig`, `schemaFormat`, `schemaRef`, and `comments` affect the encoder output only.
 
 The fixture loader and decoder comparison must preserve object key order,
 integer versus float, and integer precision. The Ruby and TypeScript runners

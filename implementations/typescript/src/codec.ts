@@ -35,7 +35,9 @@ export function format(text: string, schema?: Json, options: FormatOptions = {})
   const resolver = new Resolver(schema, options.registry, options.draft);
   const decoder = new Decoder(text, resolver, options.preserveComments);
   const value = decoder.decode();
-  const output = new Encoder(resolver, { ...options, schemaRef: options.schemaRef ?? schemaReference(text) }).encode(value);
+  const output = new Encoder(resolver, { ...options, schemaRef: options.schemaRef ?? schemaReference(text) }, {
+    hasSourceComments: Boolean(decoder.layout?.comments.size),
+  }).encode(value);
   if (!decoder.layout?.comments.size) return output;
   const restored = restoreComments(output, value, decoder.layout, resolver);
   if (restored !== undefined) return restored;

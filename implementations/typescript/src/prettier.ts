@@ -96,6 +96,7 @@ const plugin: Plugin<Document> = {
         const { source, value, layout, resolver, schemaRef } = path.node;
         const settings = encodeOptions(options as typeof options & TacitPrettierOptions, options.printWidth, resolver, schemaRef);
         const encoded = new Encoder(resolver, settings, {
+          hasSourceComments: layout.comments.size > 0,
           commentBoundaries: commentBoundaries(value, layout),
           printWidth: options.printWidth,
         }).encode(value);

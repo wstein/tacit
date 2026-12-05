@@ -1,6 +1,6 @@
 import { encode, stringifyJson, type Json } from "./codec.js";
 import { keyToken } from "./encoder.js";
-import { assignmentPairs, bareAssignmentKey, bareMapKey, headerLine, jsonContainer, positionalSplit, scan, splitKey, tableHeader, validJson, type Line } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, headerLine, bracketedContainer, positionalSplit, scan, splitKey, tableHeader, validJson, type Line } from "./syntax.js";
 import { localSchema } from "./validate.js";
 
 export interface Completion {
@@ -121,7 +121,7 @@ export function complete(
     const used = new Set(named?.map(([key]) => key));
     if (value && !named && Array.isArray(positional) &&
         positional.every(key => typeof key === "string") &&
-        !jsonContainer(value) && !(value.startsWith('"') && validJson(value)) &&
+        !bracketedContainer(value) && !(value.startsWith('"') && validJson(value)) &&
         !fields(field)?.has(bareMapKey(value.split(" ", 1)[0]))) {
       try {
         const split = positionalSplit(value, line.number);
