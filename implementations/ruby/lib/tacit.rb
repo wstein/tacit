@@ -857,21 +857,35 @@ module Tacit
       return unless @positional && @layouts&.[](value) != "block"
       fields = positional_fields(schema)
       return unless fields && value.keys.take(fields.length) == fields
-      tokens = fields.each_with_index.map do |key, index|
+      values = fields.map { |key| value[key] }
+      tokens = []
+      comma_tokens = []
+      fields.each_with_index do |key, index|
         property = prop_schema(schema, key)
-        child = value[key]
+        child = values[index]
         return unless scalar?(child) && notes(property, 0).empty?
-        token = map_token(child, property)
-        looks_named = index.zero? && schema["properties"].key?(bare_map_key(token))
-        if child.is_a?(String) && (token.include?("=") || token.end_with?(",") || looks_named)
-          token = JSON.generate(child)
-        elsif looks_named
-          return
-        end
-        token
+        token = scalar(child, property)
+        quote_space = !simple_list_word?(token) || token.include?("=") || token.end_with?(",") ||
+          (index.zero? && schema["properties"].key?(bare_map_key(token)))
+        quote_comma = !comma_list_word?(token) || token.include?("=") ||
+          (index.zero? && schema["properties"].key?(bare_map_key((token + ",").partition(" ").first)))
+        tokens << (child.is_a?(String) && quote_space ? JSON.generate(child) : token)
+        comma_tokens << (child.is_a?(String) && quote_comma ? JSON.generate(child) : token)
       end
-      header = head + " " + tokens.join(" ")
-      [header, *object_lines(value, schema, indent + INDENT, skip: fields.length)] if fits?(header)
+      separator = @format_config&.positional_separator || "space"
+      auto_comma = separator == "auto" && values.each_with_index.any? do |child, index|
+        child.is_a?(String) && child.include?(" ") && comma_tokens[index] == child && tokens[index] != child
+      end
+      auto_comma &&= values.none? { |child| child.is_a?(String) && child.include?(", ") }
+      comma_prefix = comma_tokens.join(", ")
+      comma_header = head + " " + comma_prefix
+      use_comma = fields.length > 1 && (separator == "comma" || auto_comma) &&
+        !schema["properties"].key?(bare_map_key(comma_prefix.partition(" ").first)) && fits?(comma_header)
+      prefix = use_comma ? comma_prefix : tokens.join(" ")
+      header = head + " " + prefix
+      return if schema["properties"].key?(bare_map_key(prefix.partition(" ").first)) ||
+                QUOTED_JSON_STRING.match?(prefix) || !fits?(header)
+      [header, *object_lines(value, schema, indent + INDENT, skip: fields.length)]
     end
 
     def object_member_lines(head, block, indent)
@@ -1311,7 +1325,10 @@ module Tacit
             fields = positional_fields(s)
             prefix = bare_map_key(tok.partition(" ").first)
             if fields && !s["properties"].key?(prefix)
-              words, named = positional_split(tok, l, allow_commas: true)
+              words, named, comma = positional_split(tok, l, allow_commas: true)
+              if comma && words.length > fields.length
+                raise Error, "line #{l.no}: expected 1 to #{fields.length} positional values, found #{words.length}; quote a value containing comma-space"
+              end
               unless words && !words.empty? && words.length <= fields.length
                 raise Error, "line #{l.no}: expected 1 to #{fields.length} positional values before named values"
               end
@@ -1355,7 +1372,7 @@ module Tacit
     def positional_split(text, line, allow_commas: false)
       if allow_commas
         comma = comma_separated_tokens(text, line, positional: true)
-        return [comma, []] if comma
+        return [comma, [], true] if comma
       end
       words = []
       until text.empty?

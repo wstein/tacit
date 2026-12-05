@@ -2,7 +2,7 @@ module Tacit
   class FormatConfig
     LAYOUTS = %w[auto inline block groups table nested-table markers rows].freeze
 
-    attr_reader :profile, :assignment_separator, :key_colon, :empty_collections, :packing, :line_width, :schema_keyword_packing, :inline_containers, :inline_map_separator, :list_separator, :boolean_style
+    attr_reader :profile, :assignment_separator, :key_colon, :empty_collections, :packing, :line_width, :schema_keyword_packing, :inline_containers, :inline_map_separator, :list_separator, :boolean_style, :positional_separator
 
     def self.from_schema(schema, override)
       return override unless schema.is_a?(Hash) && schema.key?("x-tacit-format")
@@ -21,11 +21,12 @@ module Tacit
       config = object(value, "root", %w[profile defaults paths])
       @config = config
       @profile = choice(config, "profile", %w[default compact], "default")
-      defaults = object(config.fetch("defaults", {}), "defaults", %w[assignmentSeparator keyColon emptyCollections packing lineWidth schemaKeywordPacking inlineContainers inlineMapSeparator listSeparator booleanStyle])
+      defaults = object(config.fetch("defaults", {}), "defaults", %w[assignmentSeparator keyColon emptyCollections packing lineWidth schemaKeywordPacking inlineContainers inlineMapSeparator listSeparator booleanStyle positionalSeparator])
       @assignment_separator = choice(defaults, "assignmentSeparator", %w[auto equals], "auto")
       @key_colon = choice(defaults, "keyColon", %w[omit prefer maps], "omit")
       @inline_containers = choice(defaults, "inlineContainers", %w[block bracketed], "block")
       @boolean_style = choice(defaults, "booleanStyle", %w[true-false yes-no on-off], "true-false")
+      @positional_separator = choice(defaults, "positionalSeparator", %w[auto space comma], "space")
       @list_separator = choice(defaults, "listSeparator", %w[auto space comma], "auto")
       @inline_map_separator = choice(defaults, "inlineMapSeparator", %w[space equals], "equals")
       @schema_keyword_packing = choice(defaults, "schemaKeywordPacking", %w[block inline], "block")

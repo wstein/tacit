@@ -293,19 +293,36 @@ export class Encoder {
     if (!fields) return;
     const keys = [...data.keys()];
     if (!fields.every((key, index) => keys[index] === key)) return;
+    const values: Json[] = [];
     const tokens: string[] = [];
+    const commaTokens: string[] = [];
     for (const [index, key] of fields.entries()) {
       const property = this.resolver.property(schema, key);
       const value = data.get(key)!;
       if (this.notes(property, 0, annotate).length || !scalar(value)) return;
-      let token = this.mapToken(value, property)!;
-      const looksNamed = index === 0 && schema.properties?.has(bareMapKey(token));
-      if (typeof value === "string" && (token.includes("=") || token.endsWith(",") || looksNamed)) token = stringifyJson(value);
-      else if (looksNamed) return;
-      tokens.push(token);
+      const token = this.token(value, property);
+      const quoteSpace = !simpleListWord(token) || token.includes("=") || token.endsWith(",") ||
+        (index === 0 && schema.properties?.has(bareMapKey(token)));
+      const quoteComma = !commaListWord(token) || token.includes("=") ||
+        (index === 0 && schema.properties?.has(bareMapKey((token + ",").split(" ", 1)[0])));
+      values.push(value);
+      tokens.push(typeof value === "string" && quoteSpace ? stringifyJson(value) : token);
+      commaTokens.push(typeof value === "string" && quoteComma ? stringifyJson(value) : token);
     }
-    const header = head + " " + tokens.join(" ");
-    if (this.fits(header)) return [header, ...this.object(data, schema, indent + 2, annotate, false, fields.length)];
+    const separator = this.formatConfig?.positionalSeparator ?? "space";
+    const autoComma = separator === "auto" &&
+      values.some((value, index) => typeof value === "string" && value.includes(" ") &&
+        commaTokens[index] === value && tokens[index] !== value) &&
+      !values.some(value => typeof value === "string" && value.includes(", "));
+    const commaPrefix = commaTokens.join(", ");
+    const commaHeader = head + " " + commaPrefix;
+    const useComma = fields.length > 1 && (separator === "comma" || autoComma) &&
+      !schema.properties?.has(bareMapKey(commaPrefix.split(" ", 1)[0])) && this.fits(commaHeader);
+    const prefix = useComma ? commaPrefix : tokens.join(" ");
+    const header = head + " " + prefix;
+    if (schema.properties?.has(bareMapKey(prefix.split(" ", 1)[0])) ||
+        (prefix.startsWith('"') && validJson(prefix)) || !this.fits(header)) return;
+    return [header, ...this.object(data, schema, indent + 2, annotate, false, fields.length)];
   }
 
   private objectMemberLines(head: string, block: string[], indent: number): string[] {
