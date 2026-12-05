@@ -120,7 +120,9 @@ node implementations/typescript/dist/cli.js format examples/person.b.tacit --sch
 ```
 
 With both sources enabled, the sidecar overrides the schema's profile,
-individual defaults, and matching pointer entries. Use `auto` at a
+individual defaults, and matching pointer entries. An enabled
+[nested positional hint](#format-positions-per-object) can override the
+merged defaults for its own object. Use `auto` at a
 sidecar path to restore normal layout selection there. Explicit global
 layout flags select the fallback for paths without a more specific
 applicable layout. In Prettier, `tacitTables`, `tacitComments`,
@@ -144,7 +146,9 @@ The formatting annotation never changes how a positional token is decoded.
 
 Put `positional` or `positionalSeparator` directly in a nested object's
 `x-tacit-format` annotation. With schema formatting enabled, these settings
-override the document defaults for that object. For example, the
+override the document defaults for that object, including sidecar defaults.
+Use a `named` or `block` sidecar path to avoid positional output for that
+object. For example, the
 [structured person schema](../examples/person-positional/person.schema.tacit)
 formats `name` with commas and `address` with spaces:
 
@@ -157,6 +161,17 @@ properties
     x-tacit-positional zip city
     x-tacit-format positional=true positionalSeparator=space
 ```
+
+The nested annotation accepts only these two settings. They may also be
+wrapped in `defaults`:
+
+```tacit
+x-tacit-format
+  defaults positional=true positionalSeparator=comma
+```
+
+Use one shape per annotation. When schema formatting is enabled, the formatter
+reports unknown settings and invalid values in nested annotations it uses.
 
 A `positional` path or explicit positive formatter option can enable
 positions over a local `positional: false`. A `named` or `block` path still
