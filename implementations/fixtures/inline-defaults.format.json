@@ -1,0 +1,7 @@
+{
+  "defaults": {
+    "packing": "records",
+    "inlineLists": true,
+    "inlineMaps": true
+  }
+}

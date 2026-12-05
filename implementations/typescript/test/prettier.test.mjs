@@ -54,6 +54,19 @@ test("schema hints enable positional output unless the Prettier option overrides
   assert.match(await prettify(source, { ...options, tacitPositional: false }), /^address:\n  zip: 10115\n  city: Berlin$/m);
 });
 
+test("sidecar inline settings honor print width and explicit Prettier overrides", async () => {
+  const source = "tags admin dev\nlabels en=Hello de=Hallo\n";
+  const options = {
+    filepath: "stdin.tacit",
+    tacitSchema: "../../examples/person.schema.json",
+    tacitFormatConfig: "../fixtures/inline-defaults.format.json",
+  };
+  const block = "tags\n  admin\n  dev\nlabels\n  en Hello\n  de Hallo\n";
+  assert.equal(await prettify(source, options), "tags admin dev\nlabels en Hello de Hallo\n");
+  assert.equal(await prettify(source, { ...options, printWidth: 10 }), block);
+  assert.equal(await prettify(source, { ...options, tacitCompact: true, tacitInlineLists: false, tacitInlineMaps: false }), block);
+});
+
 test("retains row comments when changing groups into a table", async () => {
   const input = "points:\n  # first\n  sku A\n  qty 1\n\n  # second\n  sku B\n  qty 2\n";
   const expected = "points\n  sku  qty\n  # first\n  A    1\n  # second\n  B    2\n";

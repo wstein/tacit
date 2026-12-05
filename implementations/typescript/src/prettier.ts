@@ -28,7 +28,7 @@ function encodeOptions(flags: TacitPrettierOptions, width: number, resolver: Res
     markers: flags.tacitMarkers,
     inlineLists: flags.tacitInlineLists,
     inlineMaps: flags.tacitInlineMaps,
-    listWidth: flags.tacitListWidth ?? (flags.tacitInlineLists || compact ? width : undefined),
+    listWidth: flags.tacitListWidth ?? ((flags.tacitInlineLists ?? formatConfig?.inlineLists) || compact ? width : undefined),
     schemaRef: ref,
   };
 }
@@ -64,9 +64,9 @@ const plugin: Plugin<Document> = {
     tacitCompact: { type: "boolean", category, description: "Use compact layouts with explicit empty collections and quoted multiword cells.", default: false },
     tacitTables: { type: "boolean", category, description: "Render eligible object arrays as tables." },
     tacitComments: { type: "boolean", category, description: "Emit comments from schema titles and descriptions." },
-    tacitInlineLists: { type: "boolean", category, description: "Render eligible lists inline.", default: false },
+    tacitInlineLists: { type: "boolean", category, description: "Render eligible lists inline." },
     tacitListWidth: { type: "int", category, description: "Maximum display width for wrapped scalar lists." },
-    tacitInlineMaps: { type: "boolean", category, description: "Render eligible maps inline.", default: false },
+    tacitInlineMaps: { type: "boolean", category, description: "Render eligible maps inline." },
   },
   parsers: {
     tacit: {
