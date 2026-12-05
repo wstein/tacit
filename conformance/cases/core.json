@@ -2495,5 +2495,54 @@
     "input": "[1, 1.5]\n",
     "errorLine": 1,
     "errorMessage": "1.5 at /1 is not a valid integer|string"
+  },
+  {
+    "name": "local positional preferences override global defaults independently",
+    "schema": {"type":"object","properties":{"one":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":true,"positionalSeparator":"space"}},"two":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":false}},"three":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"]}},"x-tacit-format":{"defaults":{"positional":true,"positionalSeparator":"comma"}}},
+    "options": {"schemaFormat":true},
+    "value": {"one":{"a":"x","b":"y"},"two":{"a":"x","b":"y"},"three":{"a":"x","b":"y"}},
+    "text": "one x y\ntwo\n  a x\n  b y\nthree x, y\n"
+  },
+  {
+    "name": "field annotations need opt in and never change decoding",
+    "schema": {"type":"object","properties":{"one":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":true,"positionalSeparator":"comma"}},"two":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":true,"positionalSeparator":"space"}}}},
+    "input": "one x, y\ntwo x y\n",
+    "value": {"one":{"a":"x","b":"y"},"two":{"a":"x","b":"y"}},
+    "text": "one\n  a x\n  b y\ntwo\n  a x\n  b y\n"
+  },
+  {
+    "name": "field positional formatting does not leak to siblings or descendants",
+    "schema": {"type":"object","properties":{"one":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"},"child":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"]}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":true,"positionalSeparator":"comma"}},"two":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"]}}},
+    "options": {"schemaFormat":true},
+    "value": {"one":{"a":"x","b":"y","child":{"a":"x","b":"y"}},"two":{"a":"x","b":"y"}},
+    "text": "one x, y\n  child\n    a x\n    b y\ntwo\n  a x\n  b y\n"
+  },
+  {
+    "name": "explicit positional false disables local positional choices",
+    "schema": {"type":"object","properties":{"one":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":true,"positionalSeparator":"comma"}}}},
+    "options": {"schemaFormat":true,"positional":false},
+    "value": {"one":{"a":"x","b":"y"}},
+    "text": "one\n  a x\n  b y\n"
+  },
+  {
+    "name": "explicit positional paths override local choices",
+    "schema": {"type":"object","properties":{"one":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":true,"positionalSeparator":"comma"}},"two":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":false,"positionalSeparator":"comma"}},"three":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":true,"positionalSeparator":"comma"}}},"x-tacit-format":{"paths":{"/one":"named","/two":"positional","/three":"block"}}},
+    "options": {"schemaFormat":true},
+    "value": {"one":{"a":"x","b":"y"},"two":{"a":"x","b":"y"},"three":{"a":"x","b":"y"}},
+    "text": "one\n  a x\n  b y\ntwo x, y\nthree\n  a x\n  b y\n"
+  },
+  {
+    "name": "nested positional separators can follow references and override across allOf",
+    "schema": {"type":"object","properties":{"one":{"$ref":"#/$defs/position","x-tacit-format":{"positionalSeparator":"space"}},"two":{"allOf":[{"$ref":"#/$defs/position"},{"x-tacit-format":{"positionalSeparator":"space"}}]}},"$defs":{"position":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":true,"positionalSeparator":"comma"}}}},
+    "options": {"schemaFormat":true},
+    "value": {"one":{"a":"x","b":"y"},"two":{"a":"x","b":"y"}},
+    "text": "one x y\ntwo x, y\n"
+  },
+  {
+    "name": "local positional hints prevent automatic bracketing of an enclosing object",
+    "schema": {"type":"object","properties":{"one":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":true,"positionalSeparator":"comma"}},"two":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"]}},"x-tacit-format":{"defaults":{"inlineContainers":"bracketed"}}},
+    "options": {"schemaFormat":true},
+    "value": {"one":{"a":"x","b":"y"},"two":{"a":"x","b":"y"}},
+    "text": "one x, y\ntwo {a=x b=y}\n"
   }
 ]

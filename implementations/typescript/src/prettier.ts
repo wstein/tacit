@@ -22,7 +22,7 @@ function encodeOptions(flags: TacitPrettierOptions, width: number, resolver: Res
   const formatConfig = flags.tacitSchemaFormat ? FormatConfig.fromSchema(resolver.root, sidecar) : sidecar;
   const compact = flags.tacitCompact || (formatConfig?.profile === "compact");
   return {
-    formatConfig, positional: flags.tacitPositional,
+    formatConfig: sidecar, schemaFormat: flags.tacitSchemaFormat, positional: flags.tacitPositional,
     tables: flags.tacitTables, comments: flags.tacitComments,
     compact,
     markers: flags.tacitMarkers,
@@ -55,7 +55,7 @@ const plugin: Plugin<Document> = {
   languages: [{ name: "Tacit", parsers: ["tacit"], extensions: [".tacit"] }],
   options: {
     tacitPositional: { type: "boolean", category, description: "Use schema-declared positional fields when their order matches the data." },
-    tacitSchemaFormat: { type: "boolean", category, description: "Use x-tacit-format defaults from the root schema.", default: false },
+    tacitSchemaFormat: { type: "boolean", category, description: "Use x-tacit-format hints from the schema.", default: false },
     tacitFormatConfig: { type: "path", category, description: "Formatting sidecar path, relative to the working directory." },
     tacitSchema: { type: "path", category, description: "Schema path for Tacit documents, relative to the working directory." },
     tacitRegistry: { type: "path", category, description: "Directory of registry schemas, relative to the working directory." },

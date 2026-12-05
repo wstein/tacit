@@ -359,6 +359,13 @@ module Tacit
       if positions.is_a?(Array) && positions.length > 1 && positions.all?(String) && positions.uniq.length == positions.length
         part["x-tacit-positional"] = positions
       end
+      format = s["x-tacit-format"] unless s.equal?(@root)
+      if format.is_a?(Hash)
+        positional = format["positional"]
+        part["positionalOutput"] = positional if positional == true || positional == false
+        separator = format["positionalSeparator"]
+        part["positionalSeparator"] = separator if %w[space auto comma].include?(separator)
+      end
       t = declared_types(s)
       part["type"] = t if t
       %w[anyOf oneOf].each do |kw|
@@ -413,7 +420,9 @@ module Tacit
           out[kw] = out[kw] ? { "allOf" => [out[kw], p[kw]] } : p[kw]
         end
         out["prefixItems"] = true if p.key?("prefixItems")
-        %w[title description x-tacit-positional x-tacit-schema-syntax].each { |k| out[k] ||= p[k] if p[k] } # own first, then $ref, then allOf
+        %w[title description x-tacit-positional x-tacit-schema-syntax positionalOutput positionalSeparator].each do |key|
+          out[key] = p[key] if !out.key?(key) && p.key?(key) # own first, then references, then allOf
+        end
       end
       out.delete("type") if out["type"].nil?
       out
@@ -615,6 +624,7 @@ module Tacit
 
     def initialize(schema, tables: nil, markers: nil, compact: nil, format_config: nil, schema_format: false, positional: nil, registry: [], draft: nil, comments: nil, schema_ref: nil, inline_lists: nil, inline_maps: nil, list_width: nil, has_source_comments: false)
       init_schema(schema, registry, draft)
+      @schema_format = schema_format
       @format_config = schema_format ? FormatConfig.from_schema(schema, format_config) : format_config
       @markers = markers.nil? ? @format_config&.markers : markers
       @tables = tables.nil? ? @format_config&.tables : tables
@@ -722,7 +732,7 @@ module Tacit
     def bracketed_value(value, schema, indent)
       return unless @format_config&.inline_containers == "bracketed" && !@comments && !@has_source_comments
       text = Bracketed.dump(value, @format_config.inline_map_separator)
-      text if text.length + indent <= (@format_config.line_width || 100) && can_bracket?(value) && !type_mismatch(value, schema)
+      text if text.length + indent <= (@format_config.line_width || 100) && can_bracket?(value, schema) && !type_mismatch(value, schema)
     end
 
     def layout_for(value)
@@ -730,11 +740,21 @@ module Tacit
       %w[positional named].include?(layout) ? "block" : layout
     end
 
-    def can_bracket?(value)
+    def can_bracket?(value, schema, keyed: false)
       return true unless value.is_a?(Hash) || value.is_a?(Array)
       layout = layout_for(value)
-      children = value.is_a?(Hash) ? value.values : value
-      (!layout || %w[auto inline].include?(layout)) && children.all? { |child| can_bracket?(child) }
+      return false if layout && !%w[auto inline].include?(layout)
+
+      if value.is_a?(Hash)
+        if keyed && @schema_format && (schema.key?("positionalOutput") || schema.key?("positionalSeparator")) &&
+           positional_enabled?(value, schema) && positional_fields(schema)
+          return false
+        end
+        value.all? { |key, child| can_bracket?(child, prop_schema(schema, key.to_s), keyed: true) }
+      else
+        item = item_schema(schema)
+        value.all? { |child| can_bracket?(child, item) }
+      end
     end
 
     def empty(v, s)
@@ -898,10 +918,17 @@ module Tacit
       end.join(" ")
     end
 
-    def positional_lines(value, schema, head, indent)
+    def positional_enabled?(value, schema)
       layout = @layouts&.[](value)
-      positional = @positional.nil? ? (layout == "positional" || @format_config&.positional) : @positional
-      return unless positional && !%w[named block].include?(layout)
+      return false if %w[named block].include?(layout)
+      return @positional unless @positional.nil?
+      return true if layout == "positional"
+      return schema["positionalOutput"] if @schema_format && schema.key?("positionalOutput")
+      @format_config&.positional
+    end
+
+    def positional_lines(value, schema, head, indent)
+      return unless positional_enabled?(value, schema)
       fields = positional_fields(schema)
       return unless fields && value.keys.take(fields.length) == fields
       values = fields.map { |key| value[key] }
@@ -919,7 +946,8 @@ module Tacit
         tokens << (child.is_a?(String) && quote_space ? JSON.generate(child) : token)
         comma_tokens << (child.is_a?(String) && quote_comma ? JSON.generate(child) : token)
       end
-      separator = @format_config&.positional_separator || "space"
+      local_separator = schema["positionalSeparator"] if @schema_format
+      separator = local_separator || @format_config&.positional_separator || "space"
       auto_comma = separator == "auto" && values.each_with_index.any? do |child, index|
         child.is_a?(String) && child.include?(" ") && comma_tokens[index] == child && tokens[index] != child
       end
