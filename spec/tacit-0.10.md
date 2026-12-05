@@ -31,7 +31,9 @@ positions are strings. Double-quoted tokens always denote strings.
 
 Both ordinary Tacit lines and bracketed maps accept `: ` and `=` as key
 and value separators. D3 defines when a colon separates.
-Equals may have spaces on either side. Colons inside tokens such as
+An assignment `=` must be adjacent to both the key and the value. Spaces
+on either side of the assignment are a syntax error with the hint
+“remove the spaces around `=` or use `: `”. Colons inside tokens such as
 `xml:lang`, `12:30`, and `http://x` remain part of the token. A key that
 contains `: ` or `=` must be quoted.
 
@@ -39,6 +41,9 @@ contains `: ` or `=` must be quoted.
 | --- | --- |
 | `a: 1` or `a=1` | `{"a":1}` |
 | `{a: 1}` or `{a=1}` | `{"a":1}` |
+| `{a = 1}`, `{a= 1}`, or `{a =1}` | Syntax error |
+| `note = draft` | Syntax error |
+| `note "= draft"` | `{"note":"= draft"}` |
 | `{a:1}` | Syntax error with the hint “use `a: 1` or `a=1`” |
 | `{"a": 1}` | `{"a":1}` |
 | `{"a":1}` | Syntax error with the hint “use `a: 1` or `a=1`” |
@@ -46,10 +51,8 @@ contains `: ` or `=` must be quoted.
 | `t: 12:30` | `{"t":"12:30"}` |
 | `{url: http://x, t: 12:30}` | `{"url":"http://x","t":"12:30"}` |
 
-**Breaking change from Draft 0.9.** Spaced `=` also separates a key from
-its value on an ordinary object line. `note = draft` now reads as
-`{"note":"draft"}`; it read as `{"note":"= draft"}` in Draft 0.9. To
-keep the old value, write `note "= draft"`.
+**Breaking change from v0.8.0.** The line `note = draft` previously read
+as `{"note":"= draft"}`. Write `note "= draft"` to keep that value.
 
 These are Tacit rules. JSON-looking input uses these rules when read as
 Tacit. Converting strict JSON remains an explicit operation, such as
