@@ -57,6 +57,7 @@ Goal: For every schema S and every JSON value v that the encoder accepts under S
 - Add schema-free decoding for a complete strict JSON document. When no
   schema argument or Tacit `$schema` header is present, complete JSON is
   interpreted as JSON before trying Tacit syntax.
+- Accept relaxed JSON brackets with optional commas and colon or equals map separators. Strict JSON is a special case.
 - Permit strict JSON object and array values at Tacit value boundaries,
   including multiline containers. Their leaves are checked against the
   effective property and item schemas.
@@ -158,10 +159,10 @@ A value appears inline as a token after the key or marker, or as a block beneath
 Inline token t under E, using the first matching rule:
 
 1. If t begins with ", read it as a quoted string.
-2. If t begins with [ or { and a container is allowed, first try a complete
-   JSON array or object. If it is not JSON, read it as a bracketed Tacit
-   container. Check the resulting value and its descendants against
-   their effective types.
+2. If t is a complete bracketed container, read its intrinsic value and
+   check it and its descendants against their effective types. If t starts
+   with a bracket or brace and a container is allowed, malformed container
+   syntax is an error.
 3. If t is null and null is allowed, read it as null.
 4. If t is `true` or `false` and boolean is allowed, read it as a Boolean.
    If boolean is allowed and string is disallowed, also read lowercase
@@ -193,51 +194,41 @@ Numbers retain their kind. An integer remains an integer, and a floating-point n
 ### Bracketed containers
 
 
-A native bracketed Tacit container occupies one logical line. [ and ] enclose a list of values.
-{ and } enclose a map of string keys and values. Values can themselves be
-bracketed lists or maps. Examples:
+Brackets enclose a self-describing value. `[` and `]` enclose a list.
+`{` and `}` enclose a map with string keys. Inside either, JSON numbers
+and the exact bare words `true`, `false`, and `null` keep their JSON types.
+Other bare tokens are strings, including `01234` and `v1.2`. Quote a
+numeric-looking string that would otherwise be valid JSON, such as `"42"`.
+
+Use `:` or `=` between a map key and value. The delimiters may be surrounded
+by JSON whitespace. Separate entries with whitespace or a comma, optionally
+surrounded by whitespace. Commas are allowed only between entries. The
+existing space-separated map form `{a 1 b 2}` remains valid. Within one
+map, pairs with a space alone cannot mix with pairs using `:` or `=`.
+Duplicate keys and missing values are errors. Quote strings or keys
+containing whitespace, quotes, control characters, brackets, braces, commas,
+colons, or equals signs with JSON string escaping.
 
 ```tacit
-  [a b c 1 2 3 true]
-  {a b c 4}
-  {a=b c=4}
-  {address={zip="00123" city=Berlin} tags=[admin "on call"]}
+  {a: 12, b: testcase, l: [1 2 a d]}
+  {zip=01234 active=true tags=[admin "on call"]}
+  {"zip": "01234", "active": true}
 ```
 
-Entries are separated by one or more ASCII spaces. Spaces are also allowed
-just inside any pair of delimiters, including nested containers. A map chooses either one or more spaces
-between each key and value or an adjacent = with no spaces around it.
-All pairs in that map MUST use the same style. Nested maps choose their own
-style. Duplicate keys and missing values are errors. Native delimiters
-use spaces or equals signs. Commas and colons belong inside quoted
-strings or a complete JSON container.
+Strict JSON containers are a special case, interpreted with their JSON
+types. In Tacit, bracketed containers can appear after keys, assignments,
+and markers, and in row or table cells. The decoder checks their type and
+each descendant against the effective schema, using the existing item and
+property rules. A type mismatch is an error. This check covers types;
+other JSON Schema assertions are left to validation. A valid bracketed
+expression at a string-only scalar position must be quoted to be read as
+text. Bare Tacit scalar tokens outside brackets continue to follow the schema.
 
-Inside a bracketed container, bare true, false, null, and JSON numbers
-have their corresponding types, and other bare values are strings.
-The decoder checks the type of the container and each descendant against
-its effective schema. Array items and object members use the existing item
-and property rules. A type mismatch is an error. This check does not apply
-other JSON Schema assertions. Map keys are always strings. Use double-quoted strings
-with JSON escapes for empty strings or words containing whitespace, control
-characters, quotes, brackets, braces, commas, colons, or equals signs.
-Quote strings such as "42" or "true" to retain their type. The empty
-containers [] and {} remain valid. An individual nested value may also
-be a strict JSON array or object.
-
-In Draft 0.9, complete JSON containers are accepted as values after keys,
-assignments and markers, and in row or table cells. JSON strings and
-numbers inside such a container keep their JSON types, regardless of
-the schema's scalar coercion rules. A field that only permits string
-still reads JSON-looking text as text. Bare Tacit scalar tokens in
-embedded positions continue to follow the schema.
-
-Multiline embedded JSON begins on the value's first line. Every nonblank
+Multiline embedded containers begin on the value line. Every nonblank
 continuation line, including the closing delimiter, must indent deeper
-than the Tacit line that opened the JSON value. The closing delimiter ends
-the JSON value; the next Tacit value can begin at the surrounding
-indentation. Internal spaces, tabs, and line breaks are JSON whitespace.
-Native Tacit syntax and the formatter's selected profile still apply
-around these values.
+than the line that opened the container. Internal spaces, tabs, and line
+breaks are JSON whitespace. After the closing delimiter, ordinary Tacit can
+resume at the surrounding indentation.
 
 | Input at a value boundary | Effective schema | Result |
 | --- | --- | --- |
@@ -245,7 +236,7 @@ around these values.
 | `{"zip":1219}` | object, `zip` is string | Type error at `/zip`; no fallback |
 | `["1.5"]` | array, item is integer | Type error for string item |
 | `[1.5]` | array, item is `integer` or `string` | Type error for numeric item; embedded JSON values are checked without Tacit scalar fallback |
-| `{a: 1, b: [x], c: string}` | object | Invalid; it is neither strict JSON nor native bracketed Tacit |
+| `{a: 1, b: [x], c: string}` | object | Object with number, string list, and string members |
 | `{a=1 b=[x] c=string}` | object with matching property schemas | Valid native bracketed Tacit map |
 | `{"a": 1, "b": ["x"], "c": "string"}` | object with matching property schemas | Valid strict JSON object |
 | Bare `1.5` | `integer` or `string` | Tacit string `"1.5"` |

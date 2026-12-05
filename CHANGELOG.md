@@ -9,12 +9,15 @@
   the first position as `Schmidt`. To keep the comma, quote the value as in
   `name "Schmidt," Anna`.
 
-- A complete standalone JSON document keeps its JSON types even when a
-  Tacit schema is supplied. Quote a root string that also looks like JSON,
-  such as `"42"`.
+- A complete bracketed expression at a Tacit value boundary retains its
+  intrinsic container type even in a string field. Quote it to store its
+  literal spelling. Descendant types must match the effective schema.
 
 ### Added
 
+- Bracketed values accept relaxed JSON, including colon separators,
+  optional commas, and bare string tokens. Strict JSON containers retain
+  their types.
 - Draft 0.9: decode a complete strict JSON document when no schema argument
   or Tacit header is supplied, so tools and models can paste ordinary JSON
   without wrapping it first. Tacit values remain schema-directed, and JSON

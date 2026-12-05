@@ -204,38 +204,29 @@ document, and a JSON Schema validator enforces the selected draft's rules.
 
 ## Bracketed lists and maps
 
-Use `[a b c 1 2 3 true]` for a mixed native Tacit list. Maps accept either
-`{a b c 4}` or `{a=b c=4}`, and each map uses one separator style.
-Nested values are allowed, for example `{tags=[admin "on call"]}`.
-Bare numbers, booleans, and `null` keep their types inside native Tacit
-brackets. Quote strings such as `"true"` or `"42"` to preserve their type.
-
-Draft 0.9 also accepts strict JSON arrays and objects at a value boundary
-when the effective schema allows that container:
+Inside brackets, the token determines the type. A bare JSON number,
+`true`, `false`, or `null` keeps its JSON type. Other bare tokens are
+strings, including `01234` and `v1.2`. Quote a string containing
+whitespace, commas, a colon, or brackets.
 
 ```tacit
-tags ["admin", "on call"]
-meta {"source": "import", "flags": [true, false]}
+test: {a: 12, b: testcase, l: [1 2 a d]}
 ```
 
-The JSON values inside a container are checked recursively against the
-effective property and item schemas. For example, `{"zip": 10115}` is an
-error when `zip` is a string property. This is type interpretation, not
-full JSON Schema validation.
+This decodes to `{"test":{"a":12,"b":"testcase","l":[1,2,"a","d"]}}`.
+Use `:` or `=` for keys and separate entries with spaces or commas.
+Strict JSON also works, for example `tags ["admin", "on call"]`.
+The original space-separated map spelling `{a 1 b 2}` is still accepted.
 
-Native bracket syntax and strict JSON syntax stay separate. With a schema
-that allows the shown fields, `meta {a=1 b=[x] c=string}` is native Tacit,
-and `meta {"a": 1, "b": ["x"], "c": "string"}` is JSON. The mixed form
-`meta {a: 1, b: [x], c: string}` is invalid: it is neither grammar. JSON can
-appear next to native Tacit, as in `meta source=import flags=[true, false]`.
-See the [container comparison in the migration guide](migration-0.8-to-0.9.md#json-containers-inside-tacit)
-for YAML flow syntax, bracketed Tacit, and strict JSON side by side.
+The decoder checks the type of the container and its children against the
+effective schema. For example, `{zip: 10115}` is an error when `zip` is a
+string property. Write `{zip: "10115"}` or `{zip: 01219}` for a string.
+Quote a complete bracketed value to store its spelling as text. Outside
+brackets, bare Tacit tokens still follow the schema.
 
-For multiline embedded JSON, put the opening delimiter on the value line.
-Indent every nonblank continuation and the closing delimiter deeper than
-that Tacit line. After the close, ordinary Tacit can resume at the
-surrounding indentation. JSON whitespace inside the container includes
-tabs and line breaks. The formatter continues to write Tacit layouts.
+For a multiline embedded container, start on the value line and indent
+every nonblank continuation and the closing delimiter more deeply than
+that line. See the [migration guide](migration-0.8-to-0.9.md#json-containers-inside-tacit).
 
 ## Standalone JSON
 

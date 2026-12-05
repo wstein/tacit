@@ -27,33 +27,30 @@ and its nested values must match their effective property and item types.
 
 ## JSON containers inside Tacit
 
-Draft 0.8 used native bracketed Tacit for lists and maps. Draft 0.9 also
-accepts strict JSON arrays and objects at a Tacit value boundary. The two
-container grammars stay distinct:
+Draft 0.8 used space-separated lists and maps with space or equals
+separators. Draft 0.9 also accepts commas between entries and colons
+between map keys and values. Strict JSON containers are a special case.
 
 | Container text | Interpretation |
 | --- | --- |
-| `{a: 1, b: [x], c: string}` | Invalid: not strict JSON and not native bracketed Tacit |
-| `{a=1 b=[x] c=string}` | Native bracketed Tacit map |
-| `{"a": 1, "b": ["x"], "c": "string"}` | Strict JSON object |
+| `{a: 1, b: [x], c: string}` | Relaxed JSON with bare keys and string values |
+| `{a=1 b=[x] c=string}` | Native Tacit spelling for the same object |
+| `{"a": 1, "b": ["x"], "c": "string"}` | Strict JSON spelling for the same object |
 
-Use the grammar matching the text you have. JSON uses quoted keys, colons,
-commas, and JSON string literals. Native bracketed Tacit uses space-separated
-entries or `key=value` assignments, without comma or colon separators.
+Inside brackets, only valid JSON literals become numbers, Booleans or
+null. All other bare tokens are strings. For example, `01219` is a
+string, and `1219` is a number. The decoder checks the resulting value and
+its descendants against their effective types. Quote a numeric string for
+a string property, as in `{zip: "1219"}`. Quote a complete container if
+the schema expects its literal spelling as a string, as in
+`note "[1, 2]"`. Other JSON Schema assertions, including `required`,
+bounds, and patterns, remain validation rules. Error pointers for an
+embedded value start at the container.
 
-The decoder checks each JSON or bracketed value's type against its effective
-schema, recursively through properties and items. A valid JSON container
-with a nested type mismatch is an error; it is not reinterpreted using
-Tacit's bare-token rules. This check is not full JSON Schema validation: it
-does not enforce `required`, bounds, patterns, or other assertions. An
-embedded container’s diagnostic pointer starts at the container value. A
-string-only position keeps bracket-looking text as a string.
-
-For multiline embedded JSON, start the container on the value line. Every
-nonblank continuation and the closing delimiter must be indented deeper than
-the Tacit line that opened it. After the close, ordinary Tacit can resume at
-the surrounding indentation. Tabs and line breaks inside the container are
-JSON whitespace; outside it, Tacit indentation rules apply.
+For multiline embedded containers, put the opening delimiter on the value
+line and indent every nonblank continuation and the closing delimiter
+more deeply. Inside the container, spaces, tabs and line breaks are
+JSON whitespace.
 
 ## Positional comma-space
 
