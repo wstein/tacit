@@ -24,7 +24,7 @@
     {{ block "main" . }}{{ end }}
   </main>
   <footer class="frame site-footer">
-    <span>Tacit · Experimental format</span>
+    <span>Tacit · Experimental format · <a href="{{ .Site.Params.repository }}/blob/main/README.md#licensing">Documentation CC BY 4.0</a></span>
     <a href="{{ .Site.Params.repository }}">View source on GitHub</a>
   </footer>
   <script type="module" src="{{ "js/highlight-examples.mjs" | relURL }}"></script>

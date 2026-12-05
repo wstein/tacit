@@ -10,4 +10,6 @@ For format changes, update the specification and shared conformance cases
 together. Run the relevant tests before opening a pull request.
 
 Follow the [Code of Conduct](CODE_OF_CONDUCT.md). The [licensing
-section](README.md#licensing) explains which terms apply to contributions.
+section](README.md#licensing) explains the license split. By submitting a
+contribution, you agree to license it under the same terms as the files
+it changes.
