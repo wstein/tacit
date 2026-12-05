@@ -15,7 +15,7 @@ export function parseBracketed(text: string): Json {
     token = pattern.exec(text)?.[0];
     if (!token && offset < text.length) {
       if (text[offset] === ",") fail("separate entries with spaces");
-      if (text[offset] === ":") fail("separate map keys and values with = or a space");
+      if (text[offset] === ":") fail("separate map keys and values with = or a space. Quote keys and values containing a colon");
       fail();
     }
     offset = pattern.lastIndex || offset;
