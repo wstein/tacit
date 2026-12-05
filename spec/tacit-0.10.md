@@ -300,6 +300,22 @@ space stays literal, except immediately before a closing delimiter
 | `["a: 1", b]` | `["a: 1","b"]` |
 | `[a:1]` | `["a:1"]` |
 
+#### Common bracketed syntax errors
+
+These hints apply after a syntax error. A comma without a following
+ASCII space still belongs to the token when the input parses, as in
+`{a: 1,b}`.
+
+| Input | Diagnostic hint |
+| --- | --- |
+| `{a: x y}` | Quote values containing spaces or use comma-space between map entries. |
+| `{a: 1,b: 2}` | Use `, ` between entries. |
+| `[a, b, ]` | Remove the trailing comma or add an entry after it. |
+| `[ , a]` | Expected an entry before the comma. |
+| `{a: }` | Expected a value after the map key. |
+| `{: 1}` | Expected a map key before the separator. |
+| `{a: 1 b: x, c: 3}` | Quote values containing colon-space or use comma-space between map entries. |
+
 The [shared Draft 0.10 fixtures](../conformance/draft-0.10/d1-d3.json)
 cover D1–D6 and R2.
 
