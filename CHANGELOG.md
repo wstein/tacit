@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-Changes planned for the first Tacit format release, `v0.8.0`. The TypeScript
-package and VS Code extension have independent versions, currently
-`0.1.0`.
+## v0.8.0
+
+First Tacit format release. The TypeScript package and VS Code extension
+have independent versions, currently `0.1.0`.
 
 ### Breaking changes
 
