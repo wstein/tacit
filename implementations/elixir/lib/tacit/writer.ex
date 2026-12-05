@@ -383,12 +383,12 @@ defmodule Tacit.Writer do
         String.starts_with?(value, ["\"", "="]) or
         (Schema.container?(schema) and String.starts_with?(value, ["[", "{"])) or
         (context == :value and String.starts_with?(value, ["[", "{"]) and
-           is_nil(Tacit.Bracketed.boundary(value))) or
+           is_nil(Tacit.Lexer.bracket_boundary(value))) or
         Chars.any?(value, &Chars.control?/1) or not Schema.allows?(schema, "string") or
         literal?(value, schema) or
         (context in [:line, :first_cell] and String.starts_with?(value, ["#", "- "])) or
         (context == :line and String.starts_with?(value, ["$schema ", "$schema: "])) or
-        (Schema.allows?(schema, "object") and Tacit.packed_assignment?(value)) or
+        (Schema.allows?(schema, "object") and Tacit.Parser.packed_assignment?(value)) or
         (context in [:cell, :first_cell] and
            (String.contains?(value, "  ") or bracket_start_at_boundary?(value))) or
         (context == :comma_item and
