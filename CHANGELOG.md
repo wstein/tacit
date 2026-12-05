@@ -2,11 +2,20 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- In a schema-declared positional prefix, an unquoted comma followed by a
+  space now separates values. For example, `name Schmidt, Anna` now reads
+  the first position as `Schmidt`. To keep the comma, quote the value as in
+  `name "Schmidt," Anna`.
+
+### Added
+
 - Boolean values accept lowercase `yes`/`no` and `on`/`off` where the
   effective schema allows Boolean and disallows string. Output defaults to
   `true`/`false`, with alternate spellings available through `booleanStyle`.
-- Schema-declared positional fields accept comma-space separators. Quote
-  a positional value ending in a comma before another positional value.
+- The formatter's `defaults.positionalSeparator` can prefer comma-space
+  for positional fields. Space separation remains the output default.
 
 ## v0.8.0
 
