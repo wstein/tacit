@@ -14,7 +14,11 @@ STDIN.each_line do |line|
       format_config: config && Tacit::FormatConfig.new(config)
     )
     decoded = Tacit.load(request.fetch("text"), schema, exact_numbers: true)
-    puts JSON.generate({ "text" => encoded, "value" => decoded })
+    reply = { "text" => encoded, "value" => decoded }
+    if request.key?("recordSource")
+      reply["record"] = Tacit.load(request.fetch("recordSource"), schema, exact_numbers: true)
+    end
+    puts JSON.generate(reply)
   rescue StandardError => error
     puts JSON.generate({ "error" => error.message })
   end
