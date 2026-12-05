@@ -4,7 +4,7 @@ import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
-import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, commaListWord, compact, bracketedContainer, literal, marker, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, commaListWord, compact, bracketedContainer, inlineListEdgeWhitespace, literal, marker, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -338,7 +338,7 @@ export class Encoder {
     }
     const words = tokens.map((token, index) => {
       const child = value[index];
-      return typeof child === "string" && (!simpleListWord(token) || token.startsWith(",") || token.endsWith(","))
+      return typeof child === "string" && (!simpleListWord(token) || inlineListEdgeWhitespace(token) || token.startsWith(",") || token.endsWith(","))
         ? stringifyJson(child) : token;
     });
     const text = words.join(" ");

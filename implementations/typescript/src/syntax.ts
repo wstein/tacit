@@ -55,8 +55,11 @@ export const simpleMapKey = (text: string) =>
 
 const commaListSeparator = /"(?:[^"\\]|\\.)*"|, /g;
 
+export const inlineListEdgeWhitespace = (text: string) =>
+  /^[\p{White_Space}\uFEFF]|[\p{White_Space}\uFEFF]$/u.test(text);
+
 export function commaListWord(text: string): boolean {
-  return text === text.trim() && !text.startsWith(",") && !text.endsWith(",") &&
+  return !inlineListEdgeWhitespace(text) && !text.startsWith(",") && !text.endsWith(",") &&
     !text.includes(", ") && !text.includes('"') && simpleListWord(text.replaceAll(" ", ""));
 }
 
@@ -68,11 +71,12 @@ export function inlineListTokens(text: string, line: number): string[] | undefin
     if (match[0] !== ", ") continue;
     tokens.push(text.slice(start, match.index));
     start = match.index + 2;
+    if (text[start] === " ") throw new TacitError("use one space after a list comma", line);
   }
   if (tokens.length) {
     tokens.push(text.slice(start));
     for (const token of tokens) {
-      if (!(token.startsWith('"') ? validJson(token) && token === token.trim() : commaListWord(token))) {
+      if (!(token.startsWith('"') ? validJson(token) && !inlineListEdgeWhitespace(token) : commaListWord(token))) {
         throw new TacitError("invalid comma-separated list item", line);
       }
     }

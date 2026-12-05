@@ -486,8 +486,12 @@ module Tacit
       !text.empty? && !text.start_with?('"', "[", "{") && !text.match?(/[ \x00-\x1f\x7f]/)
     end
 
+    def inline_list_edge_whitespace?(text)
+      text.match?(/\A[\p{Space}\uFEFF]|[\p{Space}\uFEFF]\z/)
+    end
+
     def comma_list_word?(text)
-      text == text.strip && !text.start_with?(",") && !text.end_with?(",") &&
+      !inline_list_edge_whitespace?(text) && !text.start_with?(",") && !text.end_with?(",") &&
         !text.include?(", ") && !text.include?('"') && simple_list_word?(text.delete(" "))
     end
 
@@ -877,7 +881,7 @@ module Tacit
       end
       words = tokens.each_with_index.map do |token, index|
         child = value[index]
-        child.is_a?(String) && (!simple_list_word?(token) || token.start_with?(",") || token.end_with?(",")) ? JSON.generate(child) : token
+        child.is_a?(String) && (!simple_list_word?(token) || inline_list_edge_whitespace?(token) || token.start_with?(",") || token.end_with?(",")) ? JSON.generate(child) : token
       end
       text = words.join(" ")
       return unless fits.call(text)
@@ -1343,6 +1347,7 @@ module Tacit
         next unless match[0] == ", "
         words << text[start...match.begin(0)]
         start = match.end(0)
+        raise Error, "line #{line.no}: use one space after a list comma" if text[start] == " "
       end
       unless words.empty?
         words << text[start..]

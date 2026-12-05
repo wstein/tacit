@@ -16,7 +16,7 @@ function generator(seed) {
   };
 }
 
-const words = ["", "plain", "two words", "a  b", "07123", "true", "42", "a=b", "a:b", "a,b", "[x", '"quoted"', "東京", "😀", "line\nbreak"];
+const words = ["", "plain", "two words", "a  b", "07123", "true", "42", "a=b", "a:b", "a,b", "[x", '"quoted"', "東京", "😀", "line\nbreak", "a\u00a0", "\u00a0b"];
 const keys = ["first", "second", "has space", "a=b", "a:b", "a,b", "😀", "", "2"];
 const record = {
   type: "object",
