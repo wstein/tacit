@@ -5,7 +5,7 @@ available at tag `v0.8.0`. The updated rules are in the
 [Draft 0.9 specification](../spec/tacit-0.9.md).
 
 The experimental support for reading JSON documents and embedded JSON
-containers was removed before the 0.9 release. To convert JSON data,
+containers was removed from the unreleased draft. To convert JSON data,
 run `tacit encode SCHEMA data.json`.
 
 ## Bracketed container type checks

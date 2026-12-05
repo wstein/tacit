@@ -11,8 +11,8 @@
 
 ### Changed
 
-- Experimental JSON document and container decoding was removed before
-  Draft 0.9 shipped. Import JSON with `tacit encode SCHEMA data.json`.
+- Remove experimental JSON document and container decoding from the
+  unreleased draft. Import JSON with `tacit encode SCHEMA data.json`.
 
 ### Added
 
