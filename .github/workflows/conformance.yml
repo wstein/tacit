@@ -82,3 +82,15 @@ jobs:
       - run: mix format --check-formatted
       - run: mix compile --warnings-as-errors
       - run: mix test
+
+  grammar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: spec/grammar/package-lock.json
+      - run: npm ci --prefix spec/grammar
+      - run: node scripts/check-grammar.mjs
