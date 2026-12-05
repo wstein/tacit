@@ -46,6 +46,14 @@ test("resolves the header relative to the document and preserves comments", asyn
   assert.equal(await prettify(expected, options), expected);
 });
 
+test("schema hints enable positional output unless the Prettier option overrides them", async () => {
+  const filepath = "../../examples/person-positional/person.tacit";
+  const source = readFileSync(filepath, "utf8");
+  const options = { filepath, tacitSchemaFormat: true };
+  assert.equal(await prettify(source, options), source);
+  assert.match(await prettify(source, { ...options, tacitPositional: false }), /^address:\n  zip: 10115\n  city: Berlin$/m);
+});
+
 test("retains row comments when changing groups into a table", async () => {
   const input = "points:\n  # first\n  sku A\n  qty 1\n\n  # second\n  sku B\n  qty 2\n";
   const expected = "points\n  sku  qty\n  # first\n  A    1\n  # second\n  B    2\n";

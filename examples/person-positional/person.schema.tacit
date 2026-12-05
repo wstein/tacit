@@ -1,6 +1,6 @@
 $schema https://json-schema.org/draft/2020-12/schema
 x-tacit-format
-  defaults keyColon=prefer positionalSeparator=comma listSeparator=comma
+  defaults keyColon=prefer positional=true positionalSeparator=comma listSeparator=comma
   paths
     /tags inline
 title Person with a structured name

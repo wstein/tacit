@@ -245,11 +245,11 @@ in `tags`. The postcode is a string, and the schema reference is a document head
 From the repository root, reproduce this layout with either CLI:
 
 ```sh
-tacit format examples/person-positional/person.tacit --schema-format --positional
+tacit format examples/person-positional/person.tacit --schema-format
 ```
 
-`--schema-format` reads the example schema's formatting hints, and
-`--positional` enables positional output.
+`--schema-format` reads the example schema's formatting hints, including
+`defaults.positional: true`.
 
 Quote a value containing a literal comma-space, as in
 `name Schmidt, "Anna, Marie"`. Use an indented continuation for any named
