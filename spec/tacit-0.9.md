@@ -895,6 +895,7 @@ When schema hints are enabled, a nested object schema may supply a Boolean
 Put the settings directly inside `x-tacit-format` or inside its `defaults`
 object. The formatter MUST report an error if an annotation it uses mixes
 the two forms, contains another setting, or supplies an invalid value.
+The diagnostic gives the JSON Pointer to the affected data value.
 Each setting applies only to the keyed object selected by that schema and
 overrides the corresponding document default, including a sidecar default.
 An explicit formatter option or a positional, named, or block path takes

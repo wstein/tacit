@@ -172,6 +172,8 @@ x-tacit-format
 
 Use one shape per annotation. When schema formatting is enabled, the formatter
 reports unknown settings and invalid values in nested annotations it uses.
+The diagnostic gives a JSON Pointer to the affected data value, including
+when its schema is reused through a reference.
 
 A `positional` path or explicit positive formatter option can enable
 positions over a local `positional: false`. A `named` or `block` path still

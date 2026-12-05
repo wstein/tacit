@@ -98,3 +98,22 @@ test("nested positional settings are validated only when schema formatting is en
     assert.throws(() => format(input, schema, { schemaFormat: true }), error);
   }
 });
+
+test("invalid reused positional hints identify the data path and skip unused schemas", () => {
+  const schema = parseJson(JSON.stringify({
+    type: "object",
+    properties: {
+      unused: { $ref: "#/$defs/position" },
+      "a/~": { type: "array", items: { allOf: [{ $ref: "#/$defs/position" }] } },
+    },
+    $defs: { position: { type: "object", "x-tacit-format": { positionalSeparator: "invalid" } } },
+  }));
+  const options = { schemaFormat: true };
+  const error = /positionalSeparator must be one of auto, space, comma at data JSON Pointer "\/a~1~0\/0"/;
+  const data = parseJson('{"a/~":[{}]}');
+  const empty = parseJson('{"a/~":[]}');
+  assert.equal(encode(empty, schema, options), encode(empty, schema));
+  assert.doesNotThrow(() => encode(data, schema));
+  assert.throws(() => encode(data, schema, options), error);
+  assert.throws(() => format('{"a/~":[{}]}', schema, options), error);
+});

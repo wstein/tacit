@@ -89,4 +89,22 @@ class TestFormatConfig < Minitest::Test
       assert_match message, assert_raises(Tacit::Error) { Tacit.format(input, schema, schema_format: true) }.message
     end
   end
+
+  def test_invalid_reused_positional_hints_identify_the_data_path_and_skip_unused_schemas
+    schema = {
+      "type" => "object",
+      "properties" => {
+        "unused" => {"$ref" => "#/$defs/position"},
+        "a/~" => {"type" => "array", "items" => {"allOf" => [{"$ref" => "#/$defs/position"}]}}
+      },
+      "$defs" => {"position" => {"type" => "object", "x-tacit-format" => {"positionalSeparator" => "invalid"}}}
+    }
+    value = {"a/~" => [{}]}
+    message = 'positionalSeparator must be one of auto, space, comma at data JSON Pointer "/a~1~0/0"'
+    empty = {"a/~" => []}
+    assert_equal Tacit.dump(empty, schema), Tacit.dump(empty, schema, schema_format: true)
+    assert Tacit.dump(value, schema)
+    assert_includes assert_raises(Tacit::Error) { Tacit.dump(value, schema, schema_format: true) }.message, message
+    assert_includes assert_raises(Tacit::Error) { Tacit.format('{"a/~":[{}]}', schema, schema_format: true) }.message, message
+  end
 end

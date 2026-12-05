@@ -2,7 +2,7 @@ import { JsonNumber, type Json, type JsonObject } from "./json.js";
 
 type Kind = "null" | "boolean" | "integer" | "number" | "string" | "object" | "array";
 type Schema = Json | undefined;
-type LocalFormat = (value: Json) => Pick<Effective, "positionalOutput" | "positionalSeparator">;
+type LocalFormat = (value: Json) => Pick<Effective, "positionalOutput" | "positionalSeparator" | "localFormatError">;
 export interface Effective {
   types?: Set<Kind>;
   properties?: Map<string, Json>;
@@ -14,6 +14,7 @@ export interface Effective {
   description?: string;
   positional?: string[];
   positionalOutput?: boolean;
+  localFormatError?: string;
   positionalSeparator?: "space" | "auto" | "comma";
   schemaSyntax?: "subschema" | "type" | "enum";
 }
@@ -75,6 +76,7 @@ function merge(parts: Effective[]): Effective {
     result.description ??= part.description;
     result.positional ??= part.positional;
     result.positionalOutput ??= part.positionalOutput;
+    result.localFormatError ??= part.localFormatError;
     result.positionalSeparator ??= part.positionalSeparator;
     result.schemaSyntax ??= part.schemaSyntax;
   }
