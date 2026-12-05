@@ -1133,7 +1133,7 @@ module Tacit
 
     def decode(src)
       @lines = src.split("\n", -1).each_with_index.map do |raw, i|
-        raw = raw.rstrip
+        raw = raw.sub(/[ \t\r]+\z/, "")
         raise Error, "line #{i + 1}: tab in indentation" if raw.match?(/\A *\t/)
         stripped = raw.lstrip
         comment = stripped.start_with?("#")
@@ -1342,7 +1342,7 @@ module Tacit
     def inline_list_tokens(text, line)
       words = []
       start = 0
-      text.scan(/#{JSON_STRING_TOKEN}|, /) do
+      text.scan(/(?<![^ ])#{JSON_STRING_TOKEN}|, /) do
         match = Regexp.last_match
         next unless match[0] == ", "
         words << text[start...match.begin(0)]

@@ -1462,5 +1462,30 @@
     "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
     "input": "tags a,  b\n",
     "errorLine": 1
+  },
+  {
+    "name": "a quote in a bare word leaves comma-space inside the next quoted word",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
+    "options": {"inlineLists":true},
+    "value": {"tags":["a\"b","x, y"]},
+    "text": "tags a\"b \"x, y\"\n"
+  },
+  {
+    "name": "comma list rejects trailing vertical tab",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
+    "input": "tags a, b\u000b\n",
+    "errorLine": 1
+  },
+  {
+    "name": "comma list rejects trailing form feed",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
+    "input": "tags a, b\u000c\n",
+    "errorLine": 1
+  },
+  {
+    "name": "comma list rejects trailing NUL",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
+    "input": "tags a, b\u0000\n",
+    "errorLine": 1
   }
 ]
