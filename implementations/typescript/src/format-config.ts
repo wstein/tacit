@@ -29,6 +29,7 @@ export class FormatConfig {
   readonly keyColon: "omit" | "prefer" | "maps";
   readonly inlineContainers: "block" | "bracketed";
   readonly booleanStyle: "true-false" | "yes-no" | "on-off";
+  readonly positional: boolean;
   readonly positionalSeparator: "auto" | "space" | "comma";
   readonly listSeparator: "auto" | "space" | "comma";
   readonly inlineMapSeparator: "space" | "equals";
@@ -58,12 +59,15 @@ export class FormatConfig {
     this.config = config;
     this.profile = choice(config, "profile", ["default", "compact"], "default");
     const defaults = config.has("defaults")
-      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections", "packing", "lineWidth", "schemaKeywordPacking", "inlineContainers", "inlineMapSeparator", "listSeparator", "booleanStyle", "positionalSeparator"])
+      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections", "packing", "lineWidth", "schemaKeywordPacking", "inlineContainers", "inlineMapSeparator", "listSeparator", "booleanStyle", "positional", "positionalSeparator"])
       : new Map<string, Json>();
     this.assignmentSeparator = choice(defaults, "assignmentSeparator", ["auto", "equals"], "auto");
     this.keyColon = choice(defaults, "keyColon", ["omit", "prefer", "maps"], "omit");
     this.inlineContainers = choice(defaults, "inlineContainers", ["block", "bracketed"], "block");
     this.booleanStyle = choice(defaults, "booleanStyle", ["true-false", "yes-no", "on-off"], "true-false");
+    const positional = defaults.has("positional") ? defaults.get("positional") : false;
+    if (typeof positional !== "boolean") throw new TacitError("format config: positional must be a boolean");
+    this.positional = positional;
     this.positionalSeparator = choice(defaults, "positionalSeparator", ["auto", "space", "comma"], "space");
     this.listSeparator = choice(defaults, "listSeparator", ["auto", "space", "comma"], "auto");
     this.inlineMapSeparator = choice(defaults, "inlineMapSeparator", ["space", "equals"], "equals");

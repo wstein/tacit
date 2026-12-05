@@ -53,7 +53,7 @@ const category = "Tacit";
 const plugin: Plugin<Document> = {
   languages: [{ name: "Tacit", parsers: ["tacit"], extensions: [".tacit"] }],
   options: {
-    tacitPositional: { type: "boolean", category, description: "Use schema-declared positional fields when their order matches the data.", default: false },
+    tacitPositional: { type: "boolean", category, description: "Use schema-declared positional fields when their order matches the data." },
     tacitSchemaFormat: { type: "boolean", category, description: "Use x-tacit-format defaults from the root schema.", default: false },
     tacitFormatConfig: { type: "path", category, description: "Formatting sidecar path, relative to the working directory." },
     tacitSchema: { type: "path", category, description: "Schema path for Tacit documents, relative to the working directory." },

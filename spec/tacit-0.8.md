@@ -525,9 +525,11 @@ its resolved reference, or its allOf parts, in that order. Check that
 the resulting effective object and its properties support the list afterward. Declarations inside
 anyOf and oneOf branches do not propagate through the union.
 
-The reference formatters emit positional objects only when requested. A
-formatter MUST NOT use positional output if the declared order differs
-from the actual leading keys, the values cannot safely be written inline,
+The reference formatters emit positional objects only when requested through
+an explicit option or a formatting configuration with `defaults.positional`
+set to true. An explicit formatter option takes precedence over this
+setting. A formatter MUST NOT use positional output if the declared order
+differs from the actual leading keys, the values cannot safely be written inline,
 or the layout would lose comments attached to those fields. This is a
 syntax declaration, independent of x-tacit-format presentation hints.
 
