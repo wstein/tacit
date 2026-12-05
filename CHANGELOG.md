@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-Changes planned for the first tagged release, `v0.8.0`.
+Changes planned for the first Tacit format release, `v0.8.0`. The TypeScript
+package and VS Code extension have independent versions, currently
+`0.1.0`.
 
 ### Breaking changes
 
@@ -22,8 +24,20 @@ Changes planned for the first tagged release, `v0.8.0`.
 - On an object line, a single `key=value` is an assignment, including at the
   head of a grouped record. Quote keys containing `=`, as in `"a=b" second`.
 
+### Migration
+
+If a compact formatting sidecar relied on `defaults.keyColon: maps` to pack
+schema keywords after a type shorthand, add
+`defaults.schemaKeywordPacking: inline` to keep that layout.
+
 ### Added
 
+- Positional object prefixes can be followed by named assignments.
+- Subschema shorthand supports references such as `items=#/$defs/x` and
+  named keywords such as `name string minLength=1`.
+- The `keyColon: maps` formatter setting marks names supplied by a map
+  schema with colons.
+- Encoders write the `$schema` header before generated annotations.
 - Schema formatting options for bracketed containers, map separators and
   inline-list separators.
 - Ruby CLI support for preserving original number tokens through conversion
