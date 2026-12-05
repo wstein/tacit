@@ -67,3 +67,17 @@ jobs:
       - run: npm ci --prefix implementations/typescript
       - run: npm run build --prefix implementations/typescript
       - run: node conformance/cross-language.mjs
+
+  elixir:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: implementations/elixir
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '27'
+          elixir-version: '1.18.3'
+      - run: mix format --check-formatted
+      - run: mix test
