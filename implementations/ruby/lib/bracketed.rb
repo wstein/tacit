@@ -42,8 +42,60 @@ module Tacit
 
     private
 
+    # Recognize only simple flow mappings, without interpreting general YAML.
+    def flow_rewrite
+      return unless @text.start_with?("{")
+
+      tokens = @text.scan(/: +| +|[\[\]{},]|[A-Za-z][A-Za-z0-9_-]*|(?:0|[1-9][0-9]*)/)
+      return unless tokens.join == @text && tokens.any? { |token| token.start_with?(":") }
+
+      parts = tokens.reject { |token| token.start_with?(" ") }.reverse
+      result = flow_value(parts, 0)
+      result if parts.empty?
+    end
+
+    FLOW_AMBIGUOUS = /\A(?:true|false|null|yes|no|on|off|y|n)\z/i
+
+    def flow_value(parts, depth)
+      token = parts.pop
+      return unless token && depth <= 32
+
+      unless ["{", "["].include?(token)
+        return token if token.match?(/\A(?:true|false|null|0|[1-9][0-9]*)\z/)
+        return token if token.match?(/\A[A-Za-z]/) && !token.match?(FLOW_AMBIGUOUS)
+
+        return
+      end
+      map = token == "{"
+      closing = map ? "}" : "]"
+      return token + parts.pop if parts.last == closing
+
+      entries = []
+      keys = {}
+      loop do
+        key = ""
+        if map
+          name = parts.pop
+          return unless name&.match?(/\A[A-Za-z]/) && !name.match?(FLOW_AMBIGUOUS) &&
+                        parts.pop&.start_with?(":") && !keys.key?(name)
+
+          key = name + "="
+          keys[name] = true
+        end
+        child = flow_value(parts, depth + 1)
+        return unless child
+
+        entries << key + child
+        separator = parts.pop
+        return token + entries.join(" ") + closing if separator == closing
+        return unless separator == ","
+      end
+    end
+
     def invalid(hint = nil)
-      raise Error, "line #{@line}: invalid bracketed Tacit at offset #{@offset} of the bracketed value#{": #{hint}" if hint}"
+      rewrite = flow_rewrite if hint
+      suggestion = "; use #{rewrite}" if rewrite
+      raise Error, "line #{@line}: invalid bracketed Tacit at offset #{@offset} of the bracketed value#{": #{hint}" if hint}#{suggestion}"
     end
 
     def advance(container = nil)
