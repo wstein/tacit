@@ -55,9 +55,9 @@ export class Decoder {
     const line = this.lines[first];
     this.layout?.anchors.set("", line);
     if (end > first + 1 && container(s) && bracketedContainer(line.text)) {
-      const body = this.source.slice(line.start + line.indent);
+      const body = this.source.slice(line.start + line.indent, this.lines[end - 1].end);
       const json = jsonContainerAt(body);
-      if (json && body.slice(json.end).trim() === "") {
+      if (json && /^[ \t\r\n]*$/.test(body.slice(json.end))) {
         throw new TacitError("Convert JSON with tacit encode SCHEMA data.json.", line.number);
       }
     }

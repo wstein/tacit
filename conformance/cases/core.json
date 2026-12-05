@@ -2024,6 +2024,12 @@
     "errorMessage": "Convert JSON with tacit encode SCHEMA data.json."
   },
   {
+    "name": "trailing Tacit comments do not hide a multiline JSON document",
+    "input": "{\n  \"a\": 1\n}\n\n# trailing note\n",
+    "errorLine": 1,
+    "errorMessage": "Convert JSON with tacit encode SCHEMA data.json."
+  },
+  {
     "name": "a multiline JSON array cannot be interpreted as a Tacit block",
     "input": "[\n  1,\n  2\n]\n",
     "errorLine": 1,
