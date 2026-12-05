@@ -1,9 +1,10 @@
 # Tacit conformance cases
 
-The [specification](../spec/tacit-0.8.txt) defines the format. This
-language-neutral corpus is the executable reference for its rules. If a
-fixture disagrees with the specification, follow the specification until the
-discrepancy is resolved.
+The [Draft 0.9 specification](../spec/tacit-0.9.md) defines the current
+format. This language-neutral corpus is the executable reference for its
+rules. If a fixture disagrees with the specification, follow the
+specification until the discrepancy is resolved. For the Draft 0.8 release,
+use the [conformance corpus at `v0.8.0`](https://github.com/wstein/tacit/tree/v0.8.0/conformance).
 
 Cases in `cases/core.json` can supply a schema and optional codec options.
 Omitting the schema exercises decoding without one. The string

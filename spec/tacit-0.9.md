@@ -26,7 +26,7 @@ There are also two words: null, where the schema allows it, and the $schema head
 
 Section links use `section-` followed by all components of the section number joined with hyphens, such as `section-5-8` or `section-5-8-1` for a deeper subsection. Unnumbered headings use a fixed name after their parent section number, such as `section-4-bracketed-containers`.
 
-Status: Draft 0.9. This proposal keeps the stable section anchors used by Draft 0.8. The released Draft 0.8 text remains archived at [spec/tacit-0.8.md](tacit-0.8.md); its URL and rules match the `v0.8.0` tag. The language-neutral conformance corpus records released behavior; the tables here define the proposed 0.9 decision boundaries.
+Status: Draft 0.9. This proposal keeps the stable section anchors used by Draft 0.8. The released Draft 0.8 text remains archived at [spec/tacit-0.8.md](tacit-0.8.md); its URL and rules match the `v0.8.0` tag. The [shared conformance corpus](../conformance/README.md) exercises the current draft, including the post-release changes described here. The decision tables summarize how those rules apply to representative inputs.
 
 Goal: For every schema S and every JSON value v that the encoder accepts under S, decode(encode(v, S), S) = v. Equality means identical types, values and key order.
 
@@ -176,9 +176,9 @@ Numbers retain their kind. An integer remains an integer, and a floating-point n
 | Effective type set | Bare token | Result |
 | --- | --- | --- |
 | `integer` | `1.5` | Error; no allowed string fallback |
-| `integer|string` | `1.5` | String `"1.5"` |
-| `integer|number` | `1.5` | Number `1.5` |
-| `integer|string` | `1.0` | Number `1.0`; its value is mathematically integral |
+| `integer` or `string` | `1.5` | String `"1.5"` |
+| `integer` or `number` | `1.5` | Number `1.5` |
+| `integer` or `string` | `1.0` | Number `1.0`; its value is mathematically integral |
 
 <a id="section-4-bracketed-containers"></a>
 
@@ -236,11 +236,11 @@ around these values.
 | `{"zip":"01219"}` | object, `zip` is string | Object with string postal code |
 | `{"zip":1219}` | object, `zip` is string | Type error at `/zip`; no fallback |
 | `["1.5"]` | array, item is integer | Type error for string item |
-| `[1.5]` | array, item is integer|string | Type error for numeric item; embedded JSON values are checked without Tacit scalar fallback |
+| `[1.5]` | array, item is `integer` or `string` | Type error for numeric item; embedded JSON values are checked without Tacit scalar fallback |
 | `{a: 1, b: [x], c: string}` | object | Invalid; it is neither strict JSON nor native bracketed Tacit |
 | `{a=1 b=[x] c=string}` | object with matching property schemas | Valid native bracketed Tacit map |
 | `{"a": 1, "b": ["x"], "c": "string"}` | object with matching property schemas | Valid strict JSON object |
-| Bare `1.5` | integer|string | Tacit string `"1.5"` |
+| Bare `1.5` | `integer` or `string` | Tacit string `"1.5"` |
 
 Block under E, based on the first non-blank line L:
 
