@@ -78,9 +78,11 @@ module Tacit
 
   # Loads a schema file written as JSON (.json) or in this format (.tacit).
   # .tacit files are read with `meta` (default: meta-schema light).
-  def self.load_schema(path, meta: meta_light, registry: [], draft: nil)
+  def self.load_schema(path, meta: meta_light, registry: [], draft: nil, exact_numbers: false)
     text = File.read(path, encoding: "UTF-8")
-    path.end_with?(".tacit") ? load(text, meta, registry: registry, draft: draft) : JSON.parse(text)
+    return load(text, meta, registry: registry, draft: draft, exact_numbers: exact_numbers) if path.end_with?(".tacit")
+
+    exact_numbers ? parse_json(text) : JSON.parse(text)
   end
 
   # ------------------------------------------------------- $schema header
@@ -109,12 +111,12 @@ module Tacit
     text = File.read(path, encoding: "UTF-8")
     unless schema
       ref = schema_ref(text) or raise Error, "#{path}: no $schema line, pass a schema"
-      schema = find_schema(ref, File.dirname(path), registry, draft, depth)
+      schema = find_schema(ref, File.dirname(path), registry, draft, depth, exact_numbers: exact_numbers)
     end
     load(text, schema, registry: registry, draft: draft, exact_numbers: exact_numbers)
   end
 
-  def self.find_schema(ref, dir, registry, draft, depth)
+  def self.find_schema(ref, dir, registry, draft, depth, exact_numbers: false)
     if ref.match?(/\A[a-z][a-z0-9+.-]*:/i) && !ref.start_with?("file:")
       doc = registry.find { |d| registry_id(d) == ref.sub(/#\z/, "") }
       return doc if doc
@@ -123,9 +125,14 @@ module Tacit
     end
     file = ref.start_with?("file:") ? URI.decode_www_form_component(URI(ref).path) : File.expand_path(ref, dir)
     raise Error, "schema file not found: #{file}" unless File.exist?(file)
-    return JSON.parse(File.read(file, encoding: "UTF-8")) unless file.end_with?(".tacit")
+    return load_schema(file, exact_numbers: exact_numbers) unless file.end_with?(".tacit")
+
     text = File.read(file, encoding: "UTF-8")
-    schema_ref(text) ? load_file(file, registry: registry, draft: draft, depth: depth + 1) : load(text, meta_light)
+    if schema_ref(text)
+      load_file(file, registry: registry, draft: draft, depth: depth + 1, exact_numbers: exact_numbers)
+    else
+      load(text, meta_light, exact_numbers: exact_numbers)
+    end
   end
 
   def self.registry_id(schema)
@@ -134,8 +141,8 @@ module Tacit
   end
   private_class_method :registry_id
 
-  def self.bootstrap_self(text, ref)
-    candidate = load(text, meta_light)
+  def self.bootstrap_self(text, ref, exact_numbers:)
+    candidate = load(text, meta_light, exact_numbers: exact_numbers)
     candidate if registry_id(candidate) == ref.sub(/#\z/, "")
   rescue Error
     # The source may require its own meta-schema to decode.
@@ -145,7 +152,7 @@ module Tacit
 
   # Load standard meta-schemas through the lite schema so an official resource
   # can register itself. Other headers can resolve entries from earlier passes.
-  def self.load_registry(dir)
+  def self.load_registry(dir, exact_numbers: false)
     files = Dir.glob(File.join(dir, "**", "*.{json,tacit}")).select { |file| File.file?(file) }.sort
     registry = []
     ids = {}
@@ -164,7 +171,7 @@ module Tacit
     end
 
     json, tacit = files.partition { |file| file.end_with?(".json") }
-    json.each { |file| add.call(file, JSON.parse(File.read(file, encoding: "UTF-8"))) }
+    json.each { |file| add.call(file, load_schema(file, exact_numbers: exact_numbers)) }
     pending = tacit.map do |file|
       text = File.read(file, encoding: "UTF-8")
       [file, text, schema_ref(text)]
@@ -173,11 +180,11 @@ module Tacit
       missing = []
       deferred = pending.filter_map do |file, text, ref|
         begin
-          meta = ref.nil? || ref.match?(META_URL) ? meta_light : find_schema(ref, File.dirname(file), registry, nil, 0)
-          add.call(file, load(text, meta, registry: registry))
+          meta = ref.nil? || ref.match?(META_URL) ? meta_light : find_schema(ref, File.dirname(file), registry, nil, 0, exact_numbers: exact_numbers)
+          add.call(file, load(text, meta, registry: registry, exact_numbers: exact_numbers))
           nil
         rescue MissingRegistrySchema => e
-          if (candidate = bootstrap_self(text, ref))
+          if (candidate = bootstrap_self(text, ref, exact_numbers: exact_numbers))
             add.call(file, candidate)
             next
           end
