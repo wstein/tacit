@@ -1053,16 +1053,16 @@ the same line can be a key and value, a row, or string content.
 a syntax error once the applicable form has been selected. Literal tabs
 are permitted in comment content and in text blocks as specified by D4.
 
-The schema-free checker rejects unambiguous indentation tabs and tests
-structural dedents. It treats a nonempty marker as a candidate for the
-compact continuation. A deeper block beneath a key without an inline
-value is a possible text block. The checker allows relative indentation
-within that block, but a dedent below its base must reach an enclosing
-structural indent. A caller that has selected a text block can supply its
-base indent to preserve relative content. A deeper line starting with a tab or a line
-accepted through `RawText` needs form selection before its syntax can be
-validated. The checker exercises bracketed productions directly as
-well as checking document candidates.
+The checker tests structural dedents and rejects tabs outside comments
+and selected text blocks. It treats a nonempty marker as a candidate for
+the compact continuation. The fixture runner projects a source span as
+text block content when removing its literal base indent produces an
+expected multiline string or a tab-bearing string in an indented block.
+This preserves relative indentation while exercising the same lexer on
+root strings, marked strings, and keyed text. The projection uses fixture
+expectations to exercise the lexer; it does not infer a production
+document's schema or replace form selection. The checker exercises
+bracketed productions directly as well as checking document candidates.
 
 The header is recognized only at the document start after any leading
 blank or comment lines, under [Section 7](#section-7).
