@@ -1541,11 +1541,25 @@
     "text": "{test={a=1 b=[x] c=string}}\n"
   },
   {
-    "name": "flow map with a quoted comma alone keeps the colon diagnostic",
+    "name": "flow map with a single quoted value gives a YAML flow hint",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: \"say \\\"x,y\\\"\"}\n",
     "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon"
+    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
+  },
+  {
+    "name": "single-entry flow map gives a YAML flow hint",
+    "schema": {"type":"object","properties":{"test":{"type":"object"}}},
+    "input": "test: {a: 1}\n",
+    "errorLine": 1,
+    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
+  },
+  {
+    "name": "flow maps detect non-ASCII bare keys",
+    "schema": {"type":"object","properties":{"test":{"type":"object"}}},
+    "input": "test: {städt: Köln, x: 1}\n",
+    "errorLine": 1,
+    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
   },
   {
     "name": "flow-looking map with trailing text keeps the colon diagnostic",

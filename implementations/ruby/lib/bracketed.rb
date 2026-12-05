@@ -42,22 +42,11 @@ module Tacit
 
     private
 
-    FLOW_MAP_START = /\A\{ *[A-Za-z_][A-Za-z0-9_-]*: /
-    FLOW_MAP_PUNCTUATION = /"(?:[^"\\]|\\.)*"|[",]/
+    FLOW_MAP_START = /\A\{ *[\p{L}_][\p{L}\p{M}\p{N}_-]*: /
     FLOW_MAP_HINT = "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
 
-    def looks_like_flow_map?
-      return false unless @text.end_with?("}") && @text.match?(FLOW_MAP_START)
-
-      @text.scan(FLOW_MAP_PUNCTUATION) do |token|
-        return true if token == ","
-        return false if token == '"'
-      end
-      false
-    end
-
     def invalid(hint = nil)
-      suggestion = ". #{FLOW_MAP_HINT}" if hint && looks_like_flow_map?
+      suggestion = ". #{FLOW_MAP_HINT}" if hint && @text.end_with?("}") && @text.match?(FLOW_MAP_START)
       raise Error, "line #{@line}: invalid bracketed Tacit at offset #{@offset} of the bracketed value#{": #{hint}" if hint}#{suggestion}"
     end
 
