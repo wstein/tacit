@@ -8,6 +8,11 @@ updates:
       - /experiments/llm/draft-08
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # Benchmark token counts depend on the pinned tokenizer version.
+      - dependency-name: js-tiktoken
     groups:
       npm-minor-and-patch:
         update-types:
