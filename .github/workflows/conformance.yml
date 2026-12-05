@@ -91,6 +91,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: spec/grammar/package-lock.json
+          cache-dependency-path: |
+            spec/grammar/package-lock.json
+            implementations/typescript/package-lock.json
       - run: npm ci --prefix spec/grammar
+      - run: npm ci --prefix implementations/typescript
+      - run: npm run build --prefix implementations/typescript
       - run: node scripts/check-grammar.mjs

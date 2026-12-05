@@ -21,7 +21,12 @@ export class Decoder {
   private examinedThrough = 0;
   readonly layout?: DocumentLayout;
 
-  constructor(private readonly source: string, private readonly resolver: Resolver, trackLayout = false) {
+  constructor(
+    private readonly source: string,
+    private readonly resolver: Resolver,
+    trackLayout = false,
+    private readonly observeBracketed?: (text: string, line: number) => void,
+  ) {
     this.lines = scan(source, true);
     if (trackLayout) {
       this.layout = {
@@ -107,6 +112,7 @@ export class Decoder {
       let value: BracketedValue;
       try { value = parseBracketed(text); }
       catch (error) { throw new TacitError((error as Error).message, line); }
+      this.observeBracketed?.(text, line);
       return this.checkContainer(this.typeBracketed(value, schema, line, "", root), schema, line, root);
     }
     return inlineScalar(text, schema, line);

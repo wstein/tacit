@@ -1054,15 +1054,20 @@ a syntax error once the applicable form has been selected. Literal tabs
 are permitted in comment content and in text blocks as specified by D4.
 
 The checker tests structural dedents and rejects tabs outside comments
-and selected text blocks. It treats a nonempty marker as a candidate for
+and selected text blocks. After normalizing CRLF and splitting physical
+lines, it rejects any other raw C0 controls and DEL. Escape control
+characters in quoted strings when they are data. It treats a nonempty marker as a candidate for
 the compact continuation. The fixture runner projects a source span as
 text block content when removing its literal base indent produces an
 expected multiline string or a tab-bearing string in an indented block.
 This preserves relative indentation while exercising the same lexer on
 root strings, marked strings, and keyed text. The projection uses fixture
 expectations to exercise the lexer; it does not infer a production
-document's schema or replace form selection. The checker exercises
-bracketed productions directly as well as checking document candidates.
+document's schema or replace form selection. For every successful
+fixture, the checker uses the reference decoder to locate the spans
+read as bracketed values. It checks each span directly with the
+corresponding PEG production, including nested containers. This avoids
+classifying bracket-looking strings as containers.
 
 The header is recognized only at the document start after any leading
 blank or comment lines, under [Section 7](#section-7).
@@ -1079,7 +1084,7 @@ The grammar describes syntax. Effective schema evaluation, scalar types
 aliases, and type errors are specified in
 [Sections 3](#section-3) and [4](#section-4). Schema-dependent eligibility
 for tables and positional forms is specified in [Section 5](#section-5).
-The checker exercises the candidate syntax without applying a schema.
+The PEG itself checks candidate syntax without applying a schema.
 
 <!-- BEGIN TACIT PEG -->
 ```peg
