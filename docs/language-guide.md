@@ -91,7 +91,7 @@ mixed text 42 "42"
 In this list, `42` is an integer and `"42"` is a string. Bare `null` is the
 JSON null value where the schema allows it. `"null"` is the string. A missing
 key leaves the property absent, and `[]` and `{}` explicitly represent empty
-collections. See Section 6 of the [specification](../spec/tacit-0.8.md#section-6)
+collections. See Section 6 of the [specification](../spec/tacit-0.9.md#section-6)
 for the full quoting rules, including leading spaces, a leading
 `"`, `- `, or `#`, and consecutive spaces inside a table cell.
 
@@ -204,24 +204,61 @@ document, and a JSON Schema validator enforces the selected draft's rules.
 
 ## Bracketed lists and maps
 
-Use `[a b c 1 2 3 true]` for a mixed list. Maps accept either
+Use `[a b c 1 2 3 true]` for a mixed native Tacit list. Maps accept either
 `{a b c 4}` or `{a=b c=4}`, and each map uses one separator style.
 Nested values are allowed, for example `{tags=[admin "on call"]}`.
-Bare numbers, booleans, and `null` keep their types inside the delimiters.
-Quote strings such as `"true"` or `"42"` to preserve their type.
-A complete JSON array or object also works in a container position:
-`tags ["admin", "on call"]` or `meta {"source": "import"}`. JSON can
+Bare numbers, booleans, and `null` keep their types inside native Tacit
+brackets. Quote strings such as `"true"` or `"42"` to preserve their type.
+
+Draft 0.9 also accepts strict JSON arrays and objects at a value boundary
+when the effective schema allows that container:
+
+```tacit
+tags ["admin", "on call"]
+meta {"source": "import", "flags": [true, false]}
+```
+
+The JSON values inside a container are checked recursively against the
+effective property and item schemas. For example, `{"zip": 10115}` is an
+error when `zip` is a string property. This is type interpretation, not
+full JSON Schema validation.
+
+Native bracket syntax and strict JSON syntax stay separate. With a schema
+that allows the shown fields, `meta {a=1 b=[x] c=string}` is native Tacit,
+and `meta {"a": 1, "b": ["x"], "c": "string"}` is JSON. The mixed form
+`meta {a: 1, b: [x], c: string}` is invalid: it is neither grammar. JSON can
 appear next to native Tacit, as in `meta source=import flags=[true, false]`.
-For embedded multiline JSON, indent the interior lines and closing
-delimiter beyond the line that opens the JSON value.
-The formatter continues to write Tacit layouts.
+
+For multiline embedded JSON, put the opening delimiter on the value line.
+Indent every nonblank continuation and the closing delimiter deeper than
+that Tacit line. After the close, ordinary Tacit can resume at the
+surrounding indentation. JSON whitespace inside the container includes
+tabs and line breaks. The formatter continues to write Tacit layouts.
 
 ## Standalone JSON
 
-Tacit decoders also accept a complete JSON document, including a scalar,
-without a schema header. A standalone `42` is a number. In a Tacit
-document, a field such as `zip 10115` still takes its type from the schema.
-Quote `"42"` for a standalone string.
+When no schema argument or Tacit `$schema` header is supplied, a complete
+strict JSON document is read as JSON first. A standalone `42` is an integer,
+and a complete object or array needs no wrapper. JSON whitespace may appear
+around the value, but trailing non-JSON text makes the whole input invalid
+as standalone JSON.
+
+With a schema argument or a Tacit `$schema` header, root values keep Tacit
+semantics. Under a string root schema, bare `42` means the string `"42"`.
+A strict JSON object or array is accepted only when the effective root
+schema allows that container; nested values must match their effective
+property and item types. A `$schema` data property inside JSON does not act
+as a Tacit header.
+
+| Context | Input | Interpretation |
+| --- | --- | --- |
+| No schema argument or header | `42` | JSON number `42` |
+| Root schema is string | `42` | Tacit string `"42"` |
+| Root schema allows an object; `zip` is string | `{"zip": 10115}` | Type error at `/zip` |
+| Tacit header selects a string root | `42` in the body | Tacit string `"42"` |
+
+See the [Draft 0.8 to 0.9 migration guide](migration-0.8-to-0.9.md) for
+the complete precedence table and positional changes.
 
 ## Positional objects
 
@@ -239,6 +276,13 @@ Both CLIs read the form when the schema declares it. Use `--positional`
 or Prettier's `tacitPositional` to emit it when the data has the same
 key order. Use named fields when their meaning should be visible in the
 document itself.
+
+In Draft 0.8, comma-space was part of the first positional string:
+`name Schmidt, Anna` meant `last="Schmidt,"` and `first="Anna"`. In Draft
+0.9, the unquoted comma-space selects two positions, so it means
+`last="Schmidt"` and `first="Anna"`. Quote a literal comma as
+`name "Schmidt," Anna`. Comma mode is only for positions on that line; put
+named fields in an indented continuation.
 
 The [structured person schema](../examples/person-positional/person.schema.tacit)
 declares `last first` as the positions for `name` and `zip city` for

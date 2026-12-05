@@ -3,7 +3,7 @@
 [![Documentation](https://img.shields.io/badge/docs-Tacit-205943)](https://wstein.github.io/tacit/)
 [![Documentation build](https://github.com/wstein/tacit/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/wstein/tacit/actions/workflows/pages.yml)
 [![Reference tests](https://github.com/wstein/tacit/actions/workflows/conformance.yml/badge.svg?branch=main)](https://github.com/wstein/tacit/actions/workflows/conformance.yml)
-[![Format draft 0.8](https://img.shields.io/badge/format-draft%200.8-205943)](spec/tacit-0.8.md)
+[![Format draft 0.9](https://img.shields.io/badge/format-draft%200.9-205943)](spec/tacit-0.9.md)
 
 Tacit is an experimental low-punctuation, schema-driven text representation
 for JSON. A JSON Schema supplies the types and indentation supplies the structure.
@@ -59,9 +59,9 @@ The goals that follow from this:
   [LLM benchmark](experiments/llm/draft-08/README.md) measures how reliably
   models read and write Tacit compared with JSON, YAML, and XML.
 
-The trade-off is deliberate: a Tacit document cannot be read correctly
-without its schema. The `$schema` header names it, and the schema itself
-can also be written in Tacit.
+Tacit documents still need an effective schema: a `$schema` header names it,
+and the schema itself can also be written in Tacit. A complete strict JSON
+document can be read directly without a schema.
 
 ## Try it
 
@@ -80,11 +80,12 @@ node implementations/typescript/dist/cli.js decode examples/person.intro.tacit
 ## Learn more
 
 - [Language guide](docs/language-guide.md) for lists, maps, tables, and JSON Schema shorthand
+- [Draft 0.8 to 0.9 migration](docs/migration-0.8-to-0.9.md) for precedence, embedded JSON, and positional separators
 - [Product catalog](examples/catalog/catalog.tacit) for a complete example with tables and comments
 - [Draft 2020-12 meta-schema registry](examples/json-schema-2020-12/README.md) for schemas in Tacit
 - [CLI and Prettier guide](docs/command-line.md) for formatting and editor setup
 - [TypeScript](implementations/typescript/README.md) and [Ruby](implementations/ruby/README.md) implementations
-- [Format specification](spec/tacit-0.8.md), [conformance cases](conformance/README.md), and [contributing to Tacit](CONTRIBUTING.md)
+- [Draft 0.9 specification](spec/tacit-0.9.md), [archived Draft 0.8 specification](spec/tacit-0.8.md), [conformance cases](conformance/README.md), and [contributing to Tacit](CONTRIBUTING.md)
 
 ## Licensing
 

@@ -1,6 +1,6 @@
 # Tacit formatting specification
 
-The [language specification](../spec/tacit-0.8.md) defines which documents
+The [Draft 0.9 language specification](../spec/tacit-0.9.md) defines which documents
 are valid and how they decode. This document defines formatting behavior and
 records the design for a native Prettier printer. Linked
 [Markdown fixtures](fixtures.md) are the executable examples. A passing fixture
@@ -8,6 +8,11 @@ describes supported behavior. A fixture marked `todo` describes a proposed
 output and records the current gap.
 
 ## Required invariants
+
+Input interpretation follows the decoding schema and the root rules in the
+language specification. Formatter profiles and path hints select output
+layouts only; they do not enable strict JSON decoding, coerce values, or
+validate JSON Schema assertions.
 
 1. **Preserve data.** Decode the input and result against the same effective
    schema. Values, types, key order and number kind must match. In the TypeScript

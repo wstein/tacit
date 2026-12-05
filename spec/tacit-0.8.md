@@ -37,7 +37,7 @@ Goal: For every schema S and every JSON value v that the encoder accepts under S
 - Breaking: Comma followed by a space outside quotes now selects comma
   mode in keyed inline scalar lists. Quote literal leading or trailing
   commas. For example, tags Berlin, is now an error.
-- Breaking in v0.8.0: Bracketed Tacit replaced inline JSON objects and arrays. The post-release JSON input rules are in Sections 4 and 7.
+- Breaking: Bracketed Tacit replaces inline JSON objects and arrays. There is no legacy decoding mode.
 - Positional objects accept a prefix of declared fields followed by named assignments.
 - Subschema shorthand supports references and named schema keywords.
 - Breaking: Bare inline map values containing = now require quotes, as in meta source "a=b".
@@ -127,20 +127,10 @@ A value appears inline as a token after the key or marker, or as a block beneath
 Inline token t under E, using the first matching rule:
 
 1. If t begins with ", read it as a quoted string.
-2. If t begins with [ or { and a container is allowed, first try a complete
-   JSON array or object. If it is not JSON, read it as a bracketed Tacit
-   container. Check the resulting value and its descendants against
-   their effective types.
+2. If t begins with [ or { and a container is allowed, read it as a bracketed Tacit container.
 3. If t is null and null is allowed, read it as null.
-4. If t is `true` or `false` and boolean is allowed, read it as a Boolean.
-   If boolean is allowed and string is disallowed, also read lowercase
-   `yes` and `on` as true and `no` and `off` as false. These aliases apply
-   only to values, including typed list items, assignments, positional fields,
-   and table cells. Quoted aliases are strings. Inside bracketed containers,
-   the aliases remain strings.
-5. If t is a number and E allows number, or E allows integer and t is
-   mathematically integral, read t as a number. Otherwise continue to
-   the next rule. 1.0 remains the floating-point value 1.0.
+4. If t is true or false and boolean is allowed, read it as a Boolean.
+5. If t is a number and either integer or number is allowed, read it as a number. If E allows only integer, the value must be mathematically integral. 1.0 remains the floating-point value 1.0.
 6. If string is allowed, read t as a string, character for character.
 7. Otherwise, report an error.
 
@@ -151,7 +141,7 @@ Numbers retain their kind. An integer remains an integer, and a floating-point n
 ### Bracketed containers
 
 
-A native bracketed Tacit container occupies one logical line. [ and ] enclose a list of values.
+A bracketed container occupies one line. [ and ] enclose a list of values.
 { and } enclose a map of string keys and values. Values can themselves be
 bracketed lists or maps. Examples:
 
@@ -166,36 +156,17 @@ Entries are separated by one or more ASCII spaces. Spaces are also allowed
 just inside any pair of delimiters, including nested containers. A map chooses either one or more spaces
 between each key and value or an adjacent = with no spaces around it.
 All pairs in that map MUST use the same style. Nested maps choose their own
-style. Duplicate keys and missing values are errors. Native delimiters
-use spaces or equals signs. Commas and colons belong inside quoted
-strings or a complete JSON container.
+style. Duplicate keys, missing values, commas, and colon separators are
+errors. Commas and colons can occur inside quoted strings.
 
 Inside a bracketed container, bare true, false, null, and JSON numbers
-have their corresponding types, and other bare values are strings.
-The decoder checks the type of the container and each descendant against
-its effective schema. Array items and object members use the existing item
-and property rules. A type mismatch is an error. This check does not apply
-other JSON Schema assertions. Map keys are always strings. Use double-quoted strings
+decode to their corresponding types regardless of the schema. This makes
+bracketed values self-describing, including under untyped schema keywords. Other bare
+values are strings. Map keys are always strings. Use double-quoted strings
 with JSON escapes for empty strings or words containing whitespace, control
 characters, quotes, brackets, braces, commas, colons, or equals signs.
 Quote strings such as "42" or "true" to retain their type. The empty
-containers [] and {} remain valid. An individual nested value may also
-be a strict JSON array or object.
-
-Post-v0.8.0, complete JSON containers are accepted as values after keys,
-assignments and markers, and in row or table cells. JSON strings and
-numbers inside such a container keep their JSON types, regardless of
-the schema's scalar coercion rules. A field that only permits string
-still reads JSON-looking text as text. Bare Tacit scalar tokens in
-embedded positions continue to follow the schema.
-
-Multiline embedded JSON begins on the value's first line. Nonblank
-interior lines and the final delimiter must indent farther than that
-line. A delimiter at the original indentation can start a separate
-Tacit line. Internal spaces, tabs, and line breaks are JSON whitespace. A value ends at its matching delimiter, followed
-by the spacing required by its surrounding Tacit construct. Native
-Tacit syntax and the encoder's default presentation still apply
-around these values.
+containers [] and {} remain valid. There is no inline JSON fallback.
 
 Block under E, based on the first non-blank line L:
 
@@ -521,21 +492,6 @@ address 10115 Berlin
   geo 52.53 13.38
 ```
 
-Post-v0.8.0 breaking change: outside quotes, comma followed by a single
-ASCII space selects comma mode for positional values. Before this change,
-`name Schmidt, Anna` retained the comma in the first position. To retain it
-now, write `name "Schmidt," Anna`. Split the whole prefix at comma-space using
-the comma-mode item rules from [Section 5.5](#section-5-5). Items may contain
-internal spaces. A bare comma without a following space is literal inside a
-token. Comma mode permits only positional values on that line. Use indented
-members for named fields, or use space-separated positions for inline named
-assignments. A string field without positional syntax retains literal commas.
-
-With positions `last` and `first` for `name`, `name: Schmidt, Anna`
-represents `{"name":{"last":"Schmidt","first":"Anna"}}`. The reference
-encoders emit space-separated positions by default and quote a token ending
-in a comma.
-
 Explicit assignments and standalone bracketed Tacit or quoted strings retain
 their ordinary meanings. If the first bare token is a declared property
 name, including a key with its optional colon, interpret the line as
@@ -549,11 +505,9 @@ its resolved reference, or its allOf parts, in that order. Check that
 the resulting effective object and its properties support the list afterward. Declarations inside
 anyOf and oneOf branches do not propagate through the union.
 
-The reference formatters emit positional objects only when requested through
-an explicit option or a formatting configuration with `defaults.positional`
-set to true. An explicit formatter option takes precedence over this
-setting. A formatter MUST NOT use positional output if the declared order
-differs from the actual leading keys, the values cannot safely be written inline,
+The reference formatters emit positional objects only when requested. A
+formatter MUST NOT use positional output if the declared order differs
+from the actual leading keys, the values cannot safely be written inline,
 or the layout would lose comments attached to those fields. This is a
 syntax declaration, independent of x-tacit-format presentation hints.
 
@@ -580,15 +534,13 @@ Begins with [ or { and E allows a container         "[x"                        
 Contains two consecutive spaces                     "a  b"                       Cells
 ```
 
-The control character rule includes LF and tab. In a field that allows only string, null, 42 and [x remain raw. Quote a potential multiline JSON opener in a keyed string value so it
-cannot absorb following lines. In cells, quote text with a bracket or brace
-at a token boundary so it cannot merge adjacent rows as multiline JSON.
+The control character rule includes LF and tab. In a field that allows only string, null, 42 and [x remain raw.
 
 A string that would start a line with # MUST be quoted. This applies to list items, cells and root values. It also applies to keys beginning with #. A value after a key or marker can start with a raw #: note # important or - #tag. A multiline string whose last line begins with # is quoted instead of written as a text block.
 
 Multiline strings SHOULD be written as text blocks if E allows string and no container, the string contains LF but no CR, it has no leading or trailing space, no line ends with a space or tab, and the only control characters present are tabs and LF.
 
-Quote keys that are empty, contain =, spaces or control characters, begin with ", [ or {, or are exactly "-". Also quote the first key of an object if the object's schema would interpret it as a literal. This keeps its meaning clear after a marker: - "true" 1 means {"true": 1}, while - true means true.
+Quote keys that are empty, contain =, spaces or control characters, begin with ", or are exactly "-". Also quote the first key of an object if the object's schema would interpret it as a literal or if it begins with [ or {. This keeps its meaning clear after a marker: - "true" 1 means {"true": 1}, while - true means true.
 
 A key longer than one character that itself ends in : MUST be quoted ("k:" v) to prevent the decoder from treating that colon as an optional separator.
 
@@ -596,24 +548,9 @@ A key longer than one character that itself ends in : MUST be quoted ("k:" v) to
 
 ## 7 Root, encoder requirements and errors
 
-Root: a document represents a value without a key. With no supplied schema
-or Tacit schema header, a complete JSON document decodes as JSON before
-applying the Tacit rules. Only JSON whitespace may surround a standalone
-JSON value. With a schema, a bare scalar follows the normal Tacit rules.
-For example, 42 reads as a string under a string schema. A complete JSON
-array or object is also accepted where the effective schema allows
-containers. Its contents must pass the effective type check from
-[Section 4](#section-4). JSON Schema validation is a separate step.
+Root: a document represents a value without a key. If it is empty, apply the empty-value rule from [Section 4](#section-4). If it has just one line and either E disallows containers or the line starts with a bracketed container, or the line is a quoted string or JSON scalar, read it as an inline value. Otherwise, read the whole document as a block.
 
-For Tacit, apply the empty-value rule from [Section 4](#section-4)
-to an empty document. A single line representing a quoted string,
-JSON scalar, eligible Boolean alias or bracketed value is read
-inline. If a row schema applies and the first JSON container is
-followed by a two-space cell separator, read the line as a row.
-If E disallows containers, a single line is also read inline.
-Otherwise read the document as a block.
-
-$schema header: the first content line of a document MAY be $schema `<ref>`, starting in column 0 with an unquoted key. Comments may precede it. It identifies the document's schema. The reference is raw or a quoted string. Encoders that emit a schema header and generated annotations write the header before those annotations. With `keyColon: prefer`, encoders write the header key as `$schema:`.
+$schema header: the first content line of a document MAY be $schema `<ref>`, starting in column 0 with an unquoted key. Comments may precede it. It identifies the document's schema. The reference is raw or a quoted string. Encoders that emit a schema header and generated annotations write the header before those annotations.
 
 - URL, for example $schema https://example.com/person.schema.json. Implementations need not fetch URLs. The spike looks for a registry document with a matching $id and performs no fetch. For json-schema.org meta-schema URLs, the lite meta-schema MAY substitute for the referenced meta-schema.
 - Local path, relative to the document, for example $schema schemas/person.schema.tacit. Relative paths keep working when a folder is copied. Absolute paths and file: URLs are allowed but SHOULD be avoided because they can break on another machine.
@@ -627,18 +564,10 @@ name Anna Schmidt
 
 The encoder MUST:
 
-- Quote a raw string at the root if E allows a container or if the
-  string would otherwise be read as a complete JSON document.
-- Quote root strings, first list items and first row cells when their bare
-  form would make the first content line look like a `$schema` header.
-- Write a root container as bracketed Tacit if its normal representation would be a single line that looks like a bracketed container, JSON scalar or eligible Boolean alias.
-  Also use a lossless bracketed form when the root body would decode
-  as a different JSON value. Preserve any schema header and generated
-  annotations before the bracketed body.
+- Quote a raw string at the root if E allows a container.
+- Write a root object entirely as bracketed Tacit if its normal representation would be a single line that looks like a bracketed container or JSON scalar.
 - Write an empty object or array as a bare key only if the empty-value rule yields exactly that type. Otherwise write {} or [].
-- Reject a container whose kind E disallows. Use bracketed output only
-  when the container and its descendants pass the same effective type
-  check as the decoder.
+- Write a container that E disallows as bracketed Tacit if E allows another kind of container. Otherwise report an error.
 - Reject scalars whose types E disallows, subject to the exception for strings in [Section 6](#section-6). The encoder MUST never emit a value that the decoder would read differently.
 
 The decoder MUST report an error and include the line number for a tab in indentation, incorrect block indentation, a child block following an inline value other than an inline map, a duplicate key, a marker line in an object or in a mixed marked and unmarked array, an incorrect number of cells, an invalid or incomplete quoted string or bracketed Tacit value, a token that is not a value under [Section 4](#section-4), or a block where E allows only scalars. Error messages SHOULD be specific enough for an LLM to correct its output, for example line 2: "abc" is not a valid integer.
@@ -796,18 +725,10 @@ type. Formatting preferences never change value types, presence, key
 order, or number kind.
 
 The paths object maps RFC 6901 JSON Pointers into the input data to one
-of auto, inline, block, groups, table, nested-table, markers, rows,
-positional, or named. A path hint
+of auto, inline, block, groups, table, nested-table, markers, or rows. A path hint
 applies to the selected value only. A formatter MUST preserve the value
 if the requested form is unavailable under the effective schema. It may
 use the ordinary layout in that case.
-
-A positional path opts a keyed object into position-based encoding and
-falls back to named fields if that form is unavailable. A named path
-keeps separate named fields. These paths override the document's
-positional default. An explicit false positional option disables all
-positional output. An explicit true enables positional output for
-eligible objects while respecting named and block paths.
 
 When schema hints are enabled, a sidecar overrides the schema profile,
 individual default fields, and matching paths. A decoding schema and a
@@ -824,42 +745,9 @@ Bracketed layout can be emitted where it fits within the configured width
 The defaults.inlineMapSeparator setting selects equals (default) or space.
 These settings control encoding only.
 
-The optional Boolean defaults.inlineLists and defaults.inlineMaps select
-automatic inline layout for eligible keyed lists and maps. If omitted,
-the profile and packing rules select it. Explicit encoder options
-override the defaults. Explicit inline and block path hints still apply.
-Disabling inline maps prevents moving packed fields up to the map key line.
-Bracketed containers and packing within blocks use their own settings.
-The optional Boolean defaults.markers prefers explicit markers for object
-arrays that are not formatted as tables. Explicit options and path layouts
-can override the preference. Markers required by the syntax remain.
-
 The defaults.listSeparator setting controls eligible inline scalar lists.
 auto (default) selects comma-space where it removes quotes around a
 multiword item and no item contains comma-space. space prefers space
 separation. comma prefers comma-space for lists with at least two items.
 If the preferred layout does not fit, the encoder may try a space-separated
 list or use the ordinary block layout. The decoder accepts both forms.
-
-Use `yes` and `no` for answers and `on` and `off` for toggles. The
-decoder recognizes these words only where the schema allows Boolean and
-excludes strings, so ordinary text and Boolean-or-string values keep their
-meaning.
-
-The `defaults.booleanStyle` setting selects `true-false` (default), `yes-no`,
-or `on-off`. Alternate spellings are emitted only in scalar positions that
-accept the aliases. Bracketed containers and positions that also allow string
-keep the canonical Boolean spelling.
-
-The defaults.positionalSeparator setting applies when positional formatting
-is enabled. space (default) writes space-separated values. auto selects
-comma-space when it saves quotes on a multiword value and no positional
-value contains comma-space. comma prefers comma-space for at least two
-positions, quoting literal commas as required. If comma mode is ineligible
-or does not fit, the encoder falls back to spaces or named fields.
-
-The `defaults.tables` and `defaults.comments` settings take Boolean values
-and default to false. Tables prefer tabular layouts for eligible object
-arrays unless a path selects another layout. Comments enable generation
-of annotations from schema titles and descriptions. Explicit formatter
-options take precedence over these defaults.
