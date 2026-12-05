@@ -9,7 +9,7 @@ const grammar = read("../spec/grammar/tacit.peggy").trimEnd();
 const spec = read("../spec/tacit-0.10.md");
 const block = spec.match(/<!-- BEGIN TACIT PEG -->\n```peg\n([\s\S]*?)\n```\n<!-- END TACIT PEG -->/);
 assert.equal(block?.[1], grammar, "The normative PEG and tacit.peggy must match");
-const parser = generate(grammar, { cache: true, allowedStartRules: ["Document", "List", "Map", "Key"] });
+const parser = generate(grammar, { cache: true, allowedStartRules: ["Document", "List", "Map"] });
 
 // Exercise bracket syntax directly, where a raw text interpretation is
 // impossible. A document-level acceptance check alone cannot test that.
@@ -26,24 +26,52 @@ for (const value of ['{a:1}', '{"a":1}', '{a = 1}', '{a= 1}', '{a =1}', '{a:}', 
   assert.throws(() => parser.parse(value, { startRule: "Map" }), parser.SyntaxError, value);
 }
 
-function canOpenTextBlock(body) {
-  if (body === "-") return false;
-  const key = body.length > 1 && body.endsWith(":") ? body.slice(0, -1) : body;
-  try {
-    parser.parse(key, { startRule: "Key" });
-    return true;
-  } catch (error) {
-    if (!(error instanceof parser.SyntaxError)) throw error;
-    return false;
+function fixtureTextIndents(source, value) {
+  const values = new Map();
+  function collect(node) {
+    if (typeof node === "string" && /[\n\t]/.test(node)) {
+      const lines = node.split("\n");
+      if (!lines[0]) return;
+      const candidates = values.get(lines[0]) ?? [];
+      candidates.push(lines);
+      values.set(lines[0], candidates);
+    } else if (node && typeof node === "object") {
+      Object.values(node).forEach(collect);
+    }
   }
+  collect(value);
+  for (const candidates of values.values()) candidates.sort((a, b) => b.length - a.length);
+
+  const lines = source.replaceAll("\r\n", "\n").split("\n").map(line => line.replace(/ +$/, ""));
+  const indents = new Map();
+  for (let index = 0; index < lines.length; index++) {
+    if (indents.has(index + 1)) continue;
+    const line = lines[index];
+    const indent = line.match(/^ */)[0];
+    const candidates = values.get(line.slice(indent.length)) ?? [];
+    const match = candidates.find(parts => {
+      if (parts.length === 1 && !indent.length) return false;
+      return parts.every((part, offset) => {
+        const physicalLine = lines[index + offset];
+        return (part === "" && physicalLine === "") ||
+          (physicalLine?.startsWith(indent) && physicalLine.slice(indent.length) === part);
+      });
+    });
+    if (match) match.forEach((_, offset) => indents.set(index + offset + 1, indent.length));
+  }
+  return indents;
+}
+
+function tokenizeFixture(fixture) {
+  const source = fixture.input ?? fixture.text;
+  assert.equal(typeof source, "string", fixture.name);
+  return tokenizeLines(source, fixtureTextIndents(source, fixture.value));
 }
 
 function tokenizeLines(source, textBlockIndents = new Map()) {
   const indentation = [0];
   const markerIndents = new Set();
-  const textCandidates = new Set();
   const output = [];
-  let previous;
 
   for (const [index, physicalLine] of source.replaceAll("\r\n", "\n").split("\n").entries()) {
     // Escape the two in-band marker characters wherever they appear in input data.
@@ -63,18 +91,12 @@ function tokenizeLines(source, textBlockIndents = new Map()) {
       output.push(body, "\n");
       continue;
     }
-    // A deeper line can start with a content tab in a text block. Without
-    // the selected form this lexer only rejects unambiguous indentation tabs.
-    if (textIndent === undefined && body.startsWith("\t") && (depth === 0 || !previous)) {
-      throw new SyntaxError(`tab in indentation at ${located}`);
+    if (textIndent === undefined && body.includes("\t")) {
+      throw new SyntaxError(`tab outside comment or text block content at ${located}`);
     }
 
     for (const markerIndent of markerIndents) {
       if (depth <= markerIndent) markerIndents.delete(markerIndent);
-    }
-
-    for (const base of textCandidates) {
-      if (depth < base) textCandidates.delete(base);
     }
 
     const dedented = depth < indentation.at(-1);
@@ -84,28 +106,23 @@ function tokenizeLines(source, textBlockIndents = new Map()) {
     }
     const parentDepth = indentation.at(-1);
     const markerContinuation = depth === parentDepth + 2 && markerIndents.has(parentDepth);
-    if (dedented && depth > parentDepth && !markerContinuation && !textCandidates.size) {
+    if (dedented && depth > parentDepth && !markerContinuation) {
       throw new SyntaxError(`dedent to ${depth} does not reach an enclosing indent at ${located}`);
     }
 
     if (textIndent === undefined && body.startsWith("- ")) markerIndents.add(depth);
     if (depth > parentDepth) {
-      if (!dedented && previous?.depth === parentDepth && previous.textIndent === undefined &&
-          canOpenTextBlock(previous.body)) {
-        textCandidates.add(depth);
-      }
       indentation.push(depth);
       output.push("\uE000");
     }
     output.push(body, "\n");
-    previous = { depth, body, textIndent };
   }
   output.push("\uE001".repeat(indentation.length - 1));
   return output.join("");
 }
 
-for (const value of ["\tinner x", "  \tinner x", "outer\n\tinner x"]) {
-  assert.throws(() => tokenizeLines(value), /tab in indentation/, value);
+for (const value of ["\tinner x", "  \tinner x", "outer\n\tinner x", "outer\n    a\tb"]) {
+  assert.throws(() => tokenizeLines(value), /tab outside comment or text block content/, value);
 }
 for (const value of [
   "x\n    y 1\n  z 2",
@@ -118,13 +135,21 @@ for (const value of [
 
 const marker = "- tags\n    a=[\n# comment between fields\n  ] x";
 assert.doesNotThrow(() => parser.parse(tokenizeLines(marker)), marker);
-for (const key of ["text", '"text block":']) {
-  const relativeText = `${key}\n  a\n      b\n    c\n`;
-  assert.doesNotThrow(() => parser.parse(tokenizeLines(relativeText)), relativeText);
+const relativeTextFixtures = [
+  { input: "text\n  a\n      b\n    c\n", value: { text: "a\n    b\n  c" } },
+  { input: '"text block":\n  a\n      b\n    c\n', value: { "text block": "a\n    b\n  c" } },
+  { input: "hello world\n    b\n  c\n", value: "hello world\n    b\n  c" },
+  { input: "-\n  hello world\n      b\n    c\n", value: ["hello world\n    b\n  c"] },
+  { input: "a\n  \tb\n", value: { a: "\tb" } },
+  { input: "\ta\nb\n", value: "\ta\nb" },
+];
+for (const fixture of relativeTextFixtures) {
+  assert.doesNotThrow(() => parser.parse(tokenizeFixture(fixture)), fixture.input);
 }
+
 assert.throws(
-  () => tokenizeLines("root id=1\n  text\n    a\n      b\n   c\n"),
-  /does not reach an enclosing indent/,
+  () => tokenizeFixture({ input: "\ta\n", value: "\ta" }),
+  /tab outside comment or text block content/,
 );
 
 const text = "text\n  \ta\n      b\n    c\n  # data";
@@ -143,9 +168,7 @@ for (const path of ["../conformance/cases/", "../conformance/draft-0.10/"]) {
   for (const file of readdirSync(directory).filter(name => name.endsWith(".json")).sort()) {
     for (const fixture of JSON.parse(read(new URL(file, directory)))) {
       if (!Object.hasOwn(fixture, "value")) continue;
-      const source = fixture.input ?? fixture.text;
-      assert.equal(typeof source, "string", fixture.name);
-      assert.doesNotThrow(() => parser.parse(tokenizeLines(source)), fixture.name);
+      assert.doesNotThrow(() => parser.parse(tokenizeFixture(fixture)), fixture.name);
       count++;
     }
   }
