@@ -569,10 +569,10 @@ module Tacit
           token = match[0]
           text = rest[token.length..].sub(/\A +/, "")
         elsif rest.start_with?("[", "{")
-          json = Tacit.json_container_at(rest)
-          return unless json && (json[1] == rest.length || rest[json[1]] == " ")
-          token = rest[0...json[1]]
-          text = rest[json[1]..].sub(/\A +/, "")
+          finish = Bracketed.end_at(rest)
+          return unless finish && (finish == rest.length || rest[finish] == " ")
+          token = rest[0...finish]
+          text = rest[finish..].sub(/\A +/, "")
         else
           token, _, text = rest.partition(" ")
           return unless simple_list_word?(token)
@@ -708,7 +708,7 @@ module Tacit
         lines = (!allows?(s, "object") && plain_array_lines(v, s, ind)) || marker_lines(v, s, ind)
         [:block, lines]
       when String
-        if allows?(s, "string") && !container?(s) && block_string?(v)
+        if allows?(s, "string") && !container?(s) && !Bracketed.complete?(v) && block_string?(v)
           [:block, v.split("\n", -1).map { |l| l.empty? ? "" : pad(ind) + l }]
         else
           [:inline, scalar(v, s)]
@@ -1231,7 +1231,7 @@ module Tacit
 
     def open_json_token?(text)
       text.scan(/(?:\A|[ =])([\[{])/) do
-        return true unless Tacit.json_container_at(text, Regexp.last_match.begin(1))
+        return true unless Bracketed.end_at(text, Regexp.last_match.begin(1))
       end
       false
     end
@@ -1245,7 +1245,7 @@ module Tacit
       return true if str == "null" && allows?(s, "null")
       return true unless boolean_value(str, s).nil?
       return true if str.match?(NUM) && allows?(s, "integer")
-      return true if str.start_with?("[", "{") && container?(s)
+      return true if str.start_with?("[", "{") && (container?(s) || Bracketed.complete?(str))
       return true if allows?(s, "object") && assignment_pairs(str, 2)
       false
     end
@@ -1319,8 +1319,8 @@ module Tacit
       first = @lines[lo]
       @layout_anchors&.[]=([], first)
       if lo + 1 == hi && only?(s, "array") && only?(item_schema(s), "array")
-        first_cell = Tacit.json_container_at(first.text)
-        return block_value(lo, hi, s, first) if first_cell && first.text[first_cell[1], 2] == "  "
+        first_cell = Bracketed.end_at(first.text)
+        return block_value(lo, hi, s, first) if first_cell && first.text[first_cell, 2] == "  "
       end
       if lo + 1 == hi &&
          ((!container?(s) && !first.text.include?("\n")) || first.text.start_with?("[", "{") ||
@@ -1361,15 +1361,16 @@ module Tacit
           next if match[0].start_with?('"')
           opening = cursor + match.begin(0)
           next if opening != start && source[opening - 1] != " " && source[opening - 1] != "="
-          json = Tacit.json_container_at(source, opening)
-          next unless json && json[1] > finish && (source[json[1]].nil? || source[json[1]].match?(/[ \t\r\n\]}]/))
+          container_end = Bracketed.end_at(source, opening)
+          next unless container_end && container_end > finish &&
+                      (source[container_end].nil? || source[container_end].match?(/[ \t\r\n\]}]/))
 
-          continuation = source[(finish + 1)...json[1]].split("\n", -1)
+          continuation = source[(finish + 1)...container_end].split("\n", -1)
           closing = continuation.pop
           next if closing[/\A[ \t]*/].length <= indent ||
                   continuation.any? { |raw| !raw.strip.empty? && raw[/\A[ \t]*/].length <= indent }
 
-          next_cursor = json[1]
+          next_cursor = container_end
           break
         end
         return finish unless next_cursor
@@ -1600,9 +1601,8 @@ module Tacit
             raise Error, "line #{line.no}: expected space after quoted list item"
           end
         elsif allow_json_containers && text.start_with?("[", "{")
-          json = Tacit.json_container_at(text)
-          return unless json && (json[1] == text.length || text[json[1]] == " ")
-          length = json[1]
+          length = Bracketed.end_at(text)
+          return unless length && (length == text.length || text[length] == " ")
         else
           length = text.index(" ") || text.length
           return unless simple_list_word?(text[0, length])
@@ -1628,7 +1628,7 @@ module Tacit
     def map_pairs(words, line)
       words.each_slice(2).map do |key, token|
         key = bare_map_key(key)
-        container = token.start_with?("[", "{") && json?(token)
+        container = Bracketed.complete?(token)
         unless simple_map_key?(key) && (QUOTED_JSON_STRING.match?(token) || simple_list_word?(token) || container)
           raise Error, "line #{line.no}: invalid inline map pair"
         end
@@ -1934,9 +1934,9 @@ module Tacit
           text = text[len..]
           raise Error, "line #{l.no}: need 2 spaces between cells" unless text.empty? || text.start_with?("  ")
         else
-          json = Tacit.json_container_at(text)
-          idx = if json && (json[1] == text.length || text[json[1], 2] == "  ")
-                  json[1]
+          finish = Bracketed.end_at(text)
+          idx = if finish && (finish == text.length || text[finish, 2] == "  ")
+                  finish
                 else
                   text.index(/ {2,}/) || text.length
                 end
@@ -1951,7 +1951,7 @@ module Tacit
     # ---- scalars
     def inline_value(tok, s, l, root: false)
       return JSON.parse(tok) if tok.start_with?('"')
-      if tok.start_with?("[", "{") && container?(s)
+      if tok.start_with?("[", "{") && (container?(s) || Bracketed.complete?(tok))
         value = Bracketed.new(tok, l&.no, exact_numbers: true).parse
         return check_container(value, s, l&.no, root: root)
       end

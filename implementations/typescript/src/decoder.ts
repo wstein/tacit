@@ -1,5 +1,5 @@
-import { parseBracketed } from "./bracketed.js";
-import { jsonContainerAt, parseJson, stringifyJson, type Json, type JsonObject, quotedLength } from "./json.js";
+import { bracketedContainerAt, isBracketedValue, parseBracketed } from "./bracketed.js";
+import { parseJson, stringifyJson, type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
   assignmentPairs, bareMapKey, booleanValue, positionalSplit, canWrapList, compact, empty, headerLine, inline as inlineScalar, bracketedContainer, literal, mapValueToken, marker, readHeader,
@@ -78,7 +78,7 @@ export class Decoder {
     const line = this.lines[first];
     this.layout?.anchors.set("", line);
     if (end === first + 1 && only(s, "array") && only(this.resolver.item(s), "array")) {
-      const firstCell = jsonContainerAt(line.text);
+      const firstCell = bracketedContainerAt(line.text);
       if (firstCell && line.text.startsWith("  ", firstCell.end)) {
         return this.block(first, end, s, line);
       }
@@ -92,7 +92,7 @@ export class Decoder {
   }
 
   private inline(text: string, schema: Effective, line: number, root = false): Json {
-    if (bracketedContainer(text) && container(schema)) {
+    if (bracketedContainer(text) && (container(schema) || isBracketedValue(text))) {
       let value: Json;
       try { value = parseBracketed(text); }
       catch (error) { throw new TacitError((error as Error).message, line); }
@@ -495,7 +495,7 @@ export class Decoder {
           throw new TacitError("expected two spaces between cells", line.number);
         }
       } else {
-        const json = jsonContainerAt(text);
+        const json = bracketedContainerAt(text);
         if (json && (json.end === text.length || text.startsWith("  ", json.end))) {
           size = json.end;
         } else {

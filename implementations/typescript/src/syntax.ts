@@ -1,4 +1,5 @@
-import { JsonNumber, jsonContainerAt, numberPattern, parseJson, quotedLength, type Json } from "./json.js";
+import { bracketedContainerAt, isBracketedValue } from "./bracketed.js";
+import { JsonNumber, numberPattern, parseJson, quotedLength, type Json } from "./json.js";
 import { allows, container, emptyType, type Effective } from "./schema.js";
 
 export class TacitError extends Error {
@@ -44,7 +45,7 @@ export function simpleListTokens(text: string, line: number, allowJsonContainers
         throw new TacitError("expected space after quoted list item", line);
       }
     } else if (allowJsonContainers && bracketedContainer(text.slice(start))) {
-      const json = jsonContainerAt(text, start);
+      const json = bracketedContainerAt(text, start);
       if (!json || (json.end < text.length && text[json.end] !== " ")) return;
       end = json.end;
     } else {
@@ -115,7 +116,7 @@ export function inlineListTokens(text: string, line: number): string[] | undefin
 export const bareAssignmentKey = (text: string) => simpleMapKey(text) && !text.includes("=");
 
 export const bareMapKey = (text: string) => text.length > 1 ? text.replace(/:$/, "") : text;
-export const mapValueToken = (text: string) => text.startsWith('"') || simpleListWord(text) || (bracketedContainer(text) && validJson(text));
+export const mapValueToken = (text: string) => text.startsWith('"') || simpleListWord(text) || isBracketedValue(text);
 
 /** Recognize a complete sequence of key=value tokens, including JSON strings. */
 export function assignmentPairs(text: string, minimum: number): [string, string][] | undefined {
@@ -146,7 +147,7 @@ export function assignmentPairs(text: string, minimum: number): [string, string]
       catch { return; }
       if (end < text.length && text[end] !== " ") return;
     } else if (text[valueStart] === "[" || text[valueStart] === "{") {
-      const json = jsonContainerAt(text, valueStart);
+      const json = bracketedContainerAt(text, valueStart);
       if (!json || (json.end < text.length && text[json.end] !== " ")) return;
       end = json.end;
     } else {
@@ -244,7 +245,7 @@ const jsonTokenOpenings = /"(?:[^"\\\x00-\x1f]|\\.)*"|[\[{]/g;
 export function openJsonToken(text: string): boolean {
   for (const match of text.matchAll(/(?:^|[ =])[\[{]/g)) {
     const start = match.index + match[0].length - 1;
-    if (!jsonContainerAt(text, start)) return true;
+    if (!bracketedContainerAt(text, start)) return true;
   }
   return false;
 }
@@ -257,7 +258,7 @@ function jsonContinuationEnd(source: string, start: number, end: number, indent:
       if (match[0].startsWith('"')) continue;
       const opening = cursor + match.index;
       if (opening !== start && source[opening - 1] !== " " && source[opening - 1] !== "=") continue;
-      const parsed = jsonContainerAt(source, opening);
+      const parsed = bracketedContainerAt(source, opening);
       if (!parsed || parsed.end <= end || !/^[ \t\r\n\]}]|^$/.test(source[parsed.end] ?? "")) continue;
       const continuation = source.slice(end + 1, parsed.end).split("\n");
       const closing = continuation.pop()!;

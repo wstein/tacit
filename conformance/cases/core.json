@@ -1064,11 +1064,11 @@
     "text": "a 1\n"
   },
   {
-    "name": "bracketed parser rejects colon map",
+    "name": "bracketed parser accepts colon map with space separators",
     "schema": true,
     "input": "{a: b c: 4}\n",
-    "errorLine": 1,
-    "errorMessage": "separate map keys and values with = or a space"
+    "value": {"a":"b","c":4},
+    "text": "a b\nc 4\n"
   },
   {
     "name": "bracketed parser rejects mixed separators",
@@ -1422,23 +1422,11 @@
     "errorLine": 1
   },
   {
-    "name": "bracketed lists still reject comma space",
-    "schema": {
-      "type": "object",
-      "properties": {
-        "tags": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "note": {
-          "type": "string"
-        }
-      }
-    },
+    "name": "relaxed bracketed lists accept comma space",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}},"note":{"type":"string"}}},
     "input": "tags [a, b]\n",
-    "errorLine": 1
+    "value": {"tags":["a","b"]},
+    "text": "tags\n  a\n  b\n"
   },
   {
     "name": "comma list quotes both edges with nonbreaking space",
@@ -1518,11 +1506,11 @@
     "text": "name  score\n\"a\u00a0\"  1\n"
   },
   {
-    "name": "mixed flow map gives a YAML flow hint",
+    "name": "relaxed map can combine JSON punctuation and native Tacit tokens",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: 1, b: [x], c: string}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
+    "value": {"test":{"a":1,"b":["x"],"c":"string"}},
+    "text": "test\n  a 1\n  b\n    - x\n  c string\n"
   },
   {
     "name": "native bracketed Tacit remains accepted",
@@ -1541,39 +1529,37 @@
     "text": "{test={a=1 b=[x] c=string}}\n"
   },
   {
-    "name": "flow map with a single quoted value gives a YAML flow hint",
+    "name": "relaxed map preserves escapes and comma in a quoted value",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: \"say \\\"x,y\\\"\"}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
+    "value": {"test":{"a":"say \"x,y\""}},
+    "text": "test\n  a say \"x,y\"\n"
   },
   {
-    "name": "single-entry flow map gives a YAML flow hint",
+    "name": "relaxed single-entry map needs no comma",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: 1}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
+    "value": {"test":{"a":1}},
+    "text": "test\n  a 1\n"
   },
   {
-    "name": "flow maps detect non-ASCII bare keys",
+    "name": "relaxed maps accept non-ASCII bare keys",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {städt: Köln, x: 1}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
+    "value": {"test":{"städt":"Köln","x":1}},
+    "text": "test\n  städt Köln\n  x 1\n"
   },
   {
-    "name": "flow-looking map with trailing text keeps the colon diagnostic",
+    "name": "relaxed map still rejects trailing text",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: x} extra, text\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon"
+    "errorLine": 1
   },
   {
-    "name": "colon in a bare URL keeps its existing map diagnostic",
+    "name": "malformed map with a bare URL gets a map diagnostic",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {https://example.org/a,b}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon"
+    "errorLine": 1
   },
   {
     "name": "bracketed list suggests quoting a bare URL at a value-relative offset",
@@ -1597,11 +1583,11 @@
     "errorMessage": "Quote values containing a colon, such as URLs"
   },
   {
-    "name": "nested bracketed maps use the map-specific colon hint",
+    "name": "nested relaxed maps accept colon without a space",
     "schema": {"type":"array"},
     "input": "[{a:1}]\n",
-    "errorLine": 1,
-    "errorMessage": "separate map keys and values with = or a space"
+    "value": [{"a":1}],
+    "text": "-\n  a 1\n"
   },
   {
     "name": "bracketed list diagnostics count Unicode code points",
@@ -2044,11 +2030,11 @@
     "text": "\"[\\n1\\n]\"\n"
   },
   {
-    "name": "embedded JSON maps preserve escapes and leave string fields schema-aware",
+    "name": "embedded JSON maps preserve escapes and quoted bracket-like text remains a string",
     "schema": {"type":"object","properties":{"zip":{"type":"string"},"note":{"type":"string"},"meta":{"type":"object"}}},
-    "input": "zip 10115\nnote [1, 2]\nmeta {\"a\": [1, 2], \"n\": \"a=b\", \"tab\": \"\\t\"}\n",
+    "input": "zip 10115\nnote \"[1, 2]\"\nmeta {\"a\": [1, 2], \"n\": \"a=b\", \"tab\": \"\\t\"}\n",
     "value": {"zip":"10115","note":"[1, 2]","meta":{"a":[1,2],"n":"a=b","tab":"\t"}},
-    "text": "zip 10115\nnote [1, 2]\nmeta\n  a\n    - 1\n    - 2\n  n a=b\n  tab \"\\t\"\n"
+    "text": "zip 10115\nnote \"[1, 2]\"\nmeta\n  a\n    - 1\n    - 2\n  n a=b\n  tab \"\\t\"\n"
   },
   {
     "name": "JSON containers can occupy named assignments",
@@ -2544,5 +2530,72 @@
     "options": {"schemaFormat":true},
     "value": {"one":{"a":"x","b":"y"},"two":{"a":"x","b":"y"}},
     "text": "one x, y\ntwo {a=x b=y}\n"
+  },
+  {
+    "name": "relaxed values use exact JSON types and retain leading-zero strings",
+    "schema": true,
+    "input": "{zip: 01234, version: v1.2 flags=[true false null -2.5]}\n",
+    "value": {"zip":"01234","version":"v1.2","flags":[true,false,null,-2.5]},
+    "text": "zip 01234\nversion v1.2\nflags\n  - true\n  - false\n  - null\n  - -2.5\n"
+  },
+  {
+    "name": "relaxed containers may mix comma and whitespace entry separators",
+    "schema": {"type":"object","properties":{"test":{"type":"object"}}},
+    "input": "test: {a: 1 b = [x, 2 y], c : null}\n",
+    "value": {"test":{"a":1,"b":["x",2,"y"],"c":null}},
+    "text": "test\n  a 1\n  b\n    - x\n    - 2\n    - y\n  c null\n"
+  },
+  {
+    "name": "relaxed containers still require quoting to keep numeric strings",
+    "schema": {"type":"object","properties":{"zip":{"type":"string"}}},
+    "input": "{zip: 12345}\n",
+    "errorLine": 1,
+    "errorMessage": "12345 at /zip is not a valid string"
+  },
+  {
+    "name": "a complete bracketed expression fails at a string-only position",
+    "schema": {"type":"object","properties":{"note":{"type":"string"}}},
+    "input": "note {a: x}\n",
+    "errorLine": 1,
+    "errorMessage": "is not a valid string"
+  },
+  {
+    "name": "formatter quotes a string when it is a complete relaxed container",
+    "schema": {"type":"object","properties":{"note":{"type":"string"}}},
+    "value": {"note":"{a: x}"},
+    "text": "note \"{a: x}\"\n"
+  },
+  {
+    "name": "relaxed multiline values can appear within an assignment line",
+    "schema": {"type":"object","properties":{"a":{"type":"object"},"b":{"type":"integer"}}},
+    "input": "a={x: [1,\n  name]\n  } b=4\n",
+    "value": {"a":{"x":[1,"name"]},"b":4},
+    "text": "a\n  x\n    - 1\n    - name\nb 4\n"
+  },
+  {
+    "name": "relaxed containers are supported in bare inline maps",
+    "schema": {"type":"object","properties":{"test":{"type":"object"}}},
+    "input": "test a {key: value} b [one,two]\n",
+    "value": {"test":{"a":{"key":"value"},"b":["one","two"]}},
+    "text": "test\n  a\n    key value\n  b\n    - one\n    - two\n"
+  },
+  {
+    "name": "relaxed containers are supported in row cells",
+    "schema": {"type":"array","items":{"type":"array","items":{"type":"array"}}},
+    "input": "[1  2]  [3,  4]\n",
+    "value": [[[1,2],[3,4]]],
+    "text": "-\n  -\n    1\n    2\n  -\n    3\n    4\n"
+  },
+  {
+    "name": "relaxed maps reject duplicate keys across separator spellings",
+    "schema": true,
+    "input": "{a: 1 a=2}\n",
+    "errorLine": 1
+  },
+  {
+    "name": "relaxed lists reject duplicate commas",
+    "schema": true,
+    "input": "[x,, y]\n",
+    "errorLine": 1
   }
 ]

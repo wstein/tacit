@@ -1,4 +1,4 @@
-import { printBracketed } from "./bracketed.js";
+import { isBracketedValue, printBracketed } from "./bracketed.js";
 import { FormatConfig, type FormatLayout } from "./format-config.js";
 import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, jsonContainerAt, stringifyJson, type Json, type JsonObject } from "./json.js";
@@ -189,7 +189,7 @@ export class Encoder {
       }
       return { block: v instanceof Map ? this.object(v, s, indent, annotate, pack) : this.array(v, s, indent, annotate) };
     }
-    const lines = typeof v === "string" && allows(s, "string") && !container(s) ? blockString(v) : undefined;
+    const lines = typeof v === "string" && allows(s, "string") && !container(s) && !isBracketedValue(v) ? blockString(v) : undefined;
     if (lines) return { block: lines.map(line => line ? pad(indent) + line : "") };
     return { inline: this.token(v, s) };
   }
@@ -206,7 +206,7 @@ export class Encoder {
       const quote = !allows(s, "string") || !value || edgeWhitespace(value) || value.startsWith('"') ||
         marker(value) || control.test(value) ||
         (cell && (value.includes(this.compactProfile ? " " : "  ") || /(?:^|[ =])[\[{]/.test(value))) ||
-        (first && value.startsWith("#")) || literal(value, s) || (bracketedContainer(value) && container(s)) ||
+        (first && value.startsWith("#")) || literal(value, s) || (bracketedContainer(value) && (container(s) || isBracketedValue(value))) ||
         (allows(s, "object") && assignmentPairs(value, 2));
       return quote ? JSON.stringify(value) : value;
     }
