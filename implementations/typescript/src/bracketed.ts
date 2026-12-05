@@ -5,18 +5,8 @@ const bareWord = /^[^\s"\[\]{},:=\x00-\x1f\x7f]+$/;
 
 type Container = "list" | "map";
 
-const flowMapStart = /^\{ *[A-Za-z_][A-Za-z0-9_-]*: /;
-const flowMapPunctuation = /"(?:[^"\\]|\\.)*"|[,"]/g;
+const flowMapStart = /^\{ *[\p{L}_][\p{L}\p{M}\p{N}_-]*: /u;
 const flowMapHint = "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON.";
-
-function looksLikeFlowMap(text: string): boolean {
-  if (!text.endsWith("}") || !flowMapStart.test(text)) return false;
-  for (const [token] of text.matchAll(flowMapPunctuation)) {
-    if (token === ",") return true;
-    if (token === '"') return false;
-  }
-  return false;
-}
 
 export function parseBracketed(text: string): Json {
   const pattern = new RegExp(tokenPattern);
@@ -25,7 +15,7 @@ export function parseBracketed(text: string): Json {
   let tokenStart = 0;
   const fail = (hint?: string): never => {
     const codePointOffset = [...text.slice(0, offset)].length;
-    const suggestion = hint && looksLikeFlowMap(text) ? `. ${flowMapHint}` : "";
+    const suggestion = hint && text.endsWith("}") && flowMapStart.test(text) ? `. ${flowMapHint}` : "";
     throw new Error(`invalid bracketed Tacit at offset ${codePointOffset} of the bracketed value${hint ? `: ${hint}` : ""}${suggestion}`);
   };
   const advance = (container?: Container) => {
