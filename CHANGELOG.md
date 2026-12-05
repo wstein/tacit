@@ -5,6 +5,8 @@
 - Boolean values accept lowercase `yes`/`no` and `on`/`off` where the
   effective schema allows Boolean and disallows string. Output defaults to
   `true`/`false`, with alternate spellings available through `booleanStyle`.
+- Schema-declared positional fields accept comma-space separators. Quote
+  a positional value ending in a comma before another positional value.
 
 ## v0.8.0
 

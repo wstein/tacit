@@ -228,6 +228,23 @@ or Prettier's `tacitPositional` to emit it when the data has the same
 key order. Use named fields when their meaning should be visible in the
 document itself.
 
+A name schema can declare the positions with
+`"x-tacit-positional": ["last", "first"]` and give both properties type
+`string`. With that declaration, comma followed by one space separates the
+values, so each value can contain spaces:
+
+```tacit
+name: Schmidt, Anna
+```
+
+```json
+{"name": {"last": "Schmidt", "first": "Anna"}}
+```
+
+Quote a value containing a literal comma-space, as in
+`name Schmidt, "Anna, Marie"`. Use an indented continuation for any named
+fields that follow comma-separated positions.
+
 ## Example formats
 
 The same person data and JSON Schema are available side by side.

@@ -497,6 +497,18 @@ address 10115 Berlin
   geo 52.53 13.38
 ```
 
+Outside quotes, comma followed by a single ASCII space selects comma
+mode for positional values. Split the whole prefix at comma-space using
+the comma-mode item rules from [Section 5.5](#section-5-5). Items may contain
+internal spaces. A bare comma without a following space is literal inside a
+token. Comma mode permits only positional values on that line. Use indented
+members for named fields, or use space-separated positions for inline named
+assignments. A string field without positional syntax retains literal commas.
+
+With positions `last` and `first` for `name`, `name: Schmidt, Anna`
+represents `{"name":{"last":"Schmidt","first":"Anna"}}`. The reference
+encoders emit space-separated positions and quote a token ending in a comma.
+
 Explicit assignments and standalone bracketed Tacit or quoted strings retain
 their ordinary meanings. If the first bare token is a declared property
 name, including a key with its optional colon, interpret the line as
