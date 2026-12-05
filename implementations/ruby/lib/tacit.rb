@@ -1305,9 +1305,10 @@ module Tacit
       first = @lines[lo]
       @layout_anchors&.[]=([], first)
       if hi > lo + 1 && container?(s) && first.text.start_with?("[", "{")
-        body = src.lines.drop(first.no - 1).join.lstrip
+        last = @lines[hi - 1]
+        body = src.lines[(first.no - 1)...(last.no + last.raw.count("\n"))].join[first.indent..]
         json = Tacit.json_container_at(body)
-        if json && body[json[1]..].strip.empty?
+        if json && body[json[1]..].match?(/\A[ \t\r\n]*\z/)
           raise Error, "line #{first.no}: Convert JSON with tacit encode SCHEMA data.json."
         end
       end
