@@ -20,7 +20,7 @@ class TestFormatter < Minitest::Test
     output, error, status = Open3.capture3(RbConfig.ruby, cli, "decode", fixture, stdin_data: "")
     assert_equal 1, status.exitstatus
     assert_empty output
-    assert_match(/Convert JSON with tacit encode SCHEMA data.json/, error)
+    assert_match(/JSON input is not supported; convert with `tacit encode SCHEMA data\.json`/, error)
   end
 
   def test_cli_applies_an_explicit_schema_to_scalar_roots_and_rejects_json_containers
@@ -35,7 +35,7 @@ class TestFormatter < Minitest::Test
       output, error, status = Open3.capture3(RbConfig.ruby, cli, "decode", schema.path, "-", stdin_data: '{"zip":10115}')
       assert_equal 1, status.exitstatus
       assert_empty output
-      assert_match(/Convert JSON with tacit encode SCHEMA data.json/, error)
+      assert_match(/JSON input is not supported; convert with `tacit encode SCHEMA data\.json`/, error)
     end
   end
 

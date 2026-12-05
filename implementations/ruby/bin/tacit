@@ -88,7 +88,7 @@ begin
   if cmd == "decode" && file.nil? && !ref
     stdin = $stdin.tty? ? "" : $stdin.read
     if stdin.empty?
-      abort "error: Provide a schema and Tacit input, or a Tacit document with a schema header. Convert JSON with tacit encode SCHEMA data.json."
+      abort "error: Provide a schema and Tacit input, or a Tacit document with a schema header. JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
     end
   end
   if ref

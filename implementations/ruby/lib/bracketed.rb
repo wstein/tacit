@@ -47,7 +47,7 @@ module Tacit
 
     def invalid(hint = nil)
       suggestion = ". #{FLOW_MAP_HINT}" if hint && @text.end_with?("}") && @text.match?(FLOW_MAP_START)
-      raise Error, "line #{@line}: invalid bracketed Tacit at offset #{@offset} of the bracketed value#{": #{hint}" if hint}#{suggestion} Convert JSON with tacit encode SCHEMA data.json."
+      raise Error, "line #{@line}: invalid bracketed Tacit at offset #{@offset} of the bracketed value#{": #{hint}" if hint}#{suggestion} JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
     end
 
     def advance(container = nil)

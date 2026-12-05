@@ -1054,14 +1054,14 @@
     "schema": true,
     "input": "[1, 2]\n",
     "errorLine": 1,
-    "errorMessage": "Convert JSON with tacit encode SCHEMA data.json."
+    "errorMessage": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
   },
   {
     "name": "colon-delimited JSON objects require conversion",
     "schema": true,
     "input": "{\"a\": 1}\n",
     "errorLine": 1,
-    "errorMessage": "Convert JSON with tacit encode SCHEMA data.json."
+    "errorMessage": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
   },
   {
     "name": "bracketed parser rejects colon map",
@@ -1522,7 +1522,7 @@
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: 1, b: [x], c: string}\n",
     "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. Convert JSON with tacit encode SCHEMA data.json."
+    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
   },
   {
     "name": "native bracketed Tacit remains accepted",
@@ -1537,42 +1537,42 @@
     "schema": {"type": "object", "properties": {"test": {"type": "object"}}},
     "input": "test: {\"a\":1,\"b\":[\"x\"],\"c\":\"string\"}\n",
     "errorLine": 1,
-    "errorMessage": "Convert JSON with tacit encode SCHEMA data.json."
+    "errorMessage": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
   },
   {
     "name": "flow map with a single quoted value gives a YAML flow hint",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: \"say \\\"x,y\\\"\"}\n",
     "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. Convert JSON with tacit encode SCHEMA data.json."
+    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
   },
   {
     "name": "single-entry flow map gives a YAML flow hint",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: 1}\n",
     "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. Convert JSON with tacit encode SCHEMA data.json."
+    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
   },
   {
     "name": "flow maps detect non-ASCII bare keys",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {städt: Köln, x: 1}\n",
     "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. Convert JSON with tacit encode SCHEMA data.json."
+    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
   },
   {
     "name": "flow-looking map with trailing text keeps the colon diagnostic",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: x} extra, text\n",
     "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon Convert JSON with tacit encode SCHEMA data.json."
+    "errorMessageSuffix": "Quote keys and values containing a colon JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
   },
   {
     "name": "colon in a bare URL keeps its existing map diagnostic",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {https://example.org/a,b}\n",
     "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon Convert JSON with tacit encode SCHEMA data.json."
+    "errorMessageSuffix": "Quote keys and values containing a colon JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
   },
   {
     "name": "bracketed list suggests quoting a bare URL at a value-relative offset",
@@ -2021,19 +2021,19 @@
     "name": "a multiline JSON object cannot be interpreted as a Tacit block",
     "input": "{\n  \"a\": 1\n}\n",
     "errorLine": 1,
-    "errorMessage": "Convert JSON with tacit encode SCHEMA data.json."
+    "errorMessage": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
   },
   {
     "name": "trailing Tacit comments do not hide a multiline JSON document",
     "input": "{\n  \"a\": 1\n}\n\n# trailing note\n",
     "errorLine": 1,
-    "errorMessage": "Convert JSON with tacit encode SCHEMA data.json."
+    "errorMessage": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
   },
   {
     "name": "a multiline JSON array cannot be interpreted as a Tacit block",
     "input": "[\n  1,\n  2\n]\n",
     "errorLine": 1,
-    "errorMessage": "Convert JSON with tacit encode SCHEMA data.json."
+    "errorMessage": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
   },
   {
     "name": "standalone JSON does not bypass tab indentation rules",

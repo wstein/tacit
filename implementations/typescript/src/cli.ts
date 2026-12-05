@@ -79,7 +79,7 @@ function main(): void {
     // When stdin supplies data, the positional argument remains the schema.
     stdin = process.stdin.isTTY ? "" : read();
     if (!stdin) {
-      throw new Error("Provide a schema and Tacit input, or a Tacit document with a schema header. Convert JSON with tacit encode SCHEMA data.json.");
+      throw new Error("Provide a schema and Tacit input, or a Tacit document with a schema header. JSON input is not supported; convert with `tacit encode SCHEMA data.json`");
     }
   }
   const text = ref === undefined ? stdin ?? read(data) : possibleDocument!;
