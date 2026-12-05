@@ -12,6 +12,8 @@ export interface Effective {
   title?: string;
   description?: string;
   positional?: string[];
+  positionalOutput?: boolean;
+  positionalSeparator?: "space" | "auto" | "comma";
   schemaSyntax?: "subschema" | "type" | "enum";
 }
 const kinds: Kind[] = ["null", "boolean", "integer", "number", "string", "object", "array"];
@@ -71,6 +73,8 @@ function merge(parts: Effective[]): Effective {
     result.title ??= part.title;
     result.description ??= part.description;
     result.positional ??= part.positional;
+    result.positionalOutput ??= part.positionalOutput;
+    result.positionalSeparator ??= part.positionalSeparator;
     result.schemaSyntax ??= part.schemaSyntax;
   }
   return result;
@@ -226,6 +230,13 @@ export class Resolver {
     const positions = node.get("x-tacit-positional");
     if (Array.isArray(positions) && positions.length > 1 && positions.every(value => typeof value === "string") &&
         new Set(positions).size === positions.length) own.positional = positions;
+    const format = node !== this.root ? node.get("x-tacit-format") : undefined;
+    if (format instanceof Map) {
+      const positional = format.get("positional");
+      if (typeof positional === "boolean") own.positionalOutput = positional;
+      const separator = format.get("positionalSeparator");
+      if (separator === "space" || separator === "auto" || separator === "comma") own.positionalSeparator = separator;
+    }
     const parts = [own];
     for (const key of ["anyOf", "oneOf"] as const) {
       const branches = node.get(key);

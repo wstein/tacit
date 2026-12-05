@@ -75,10 +75,18 @@ export class Encoder {
     return layout === "positional" || layout === "named" ? "block" : layout ?? "auto";
   }
 
-  private canBracket(value: Json): boolean {
+  private canBracket(value: Json, schema: Effective, keyed = false): boolean {
     if (!(value instanceof Map || Array.isArray(value))) return true;
     const layout = this.layout(value);
-    return (layout === "auto" || layout === "inline") && [...value.values()].every(child => this.canBracket(child));
+    if (layout !== "auto" && layout !== "inline") return false;
+    if (value instanceof Map) {
+      if (keyed && this.options.schemaFormat &&
+          (schema.positionalOutput !== undefined || schema.positionalSeparator !== undefined) &&
+          this.positionalEnabled(value, schema) && this.resolver.positional(schema)) return false;
+      return [...value].every(([key, child]) => this.canBracket(child, this.resolver.property(schema, key), true));
+    }
+    const item = this.resolver.item(schema);
+    return value.every(child => this.canBracket(child, item));
   }
 
   constructor(
@@ -161,7 +169,7 @@ export class Encoder {
           !this.comments && !this.constraints.hasSourceComments) {
         const inline = printBracketed(v, this.formatConfig.inlineMapSeparator);
         const width = Math.min(this.constraints.printWidth ?? Infinity, this.formatConfig.lineWidth ?? 100);
-        if ([...inline].length + prefixWidth <= width && this.canBracket(v) && !this.resolver.typeMismatch(v, s)) return { inline };
+        if ([...inline].length + prefixWidth <= width && this.canBracket(v, s) && !this.resolver.typeMismatch(v, s)) return { inline };
       }
       return { block: v instanceof Map ? this.object(v, s, indent, annotate, pack) : this.array(v, s, indent, annotate) };
     }
@@ -316,12 +324,17 @@ export class Encoder {
     return assignments.join(" ");
   }
 
+  private positionalEnabled(data: JsonObject, schema: Effective): boolean {
+    const layout = this.layouts?.get(data);
+    if (layout === "named" || layout === "block") return false;
+    const local = this.options.schemaFormat ? schema.positionalOutput : undefined;
+    return this.options.positional ?? (layout === "positional" || (local ?? this.formatConfig?.positional ?? false));
+  }
+
   private positionalLines(
     data: JsonObject, schema: Effective, head: string, indent: number, annotate: boolean,
   ): string[] | undefined {
-    const layout = this.layouts?.get(data);
-    const positional = this.options.positional ?? (layout === "positional" || this.formatConfig?.positional);
-    if (!positional || layout === "named" || layout === "block" || this.constraints.commentBoundaries?.has(data)) return;
+    if (!this.positionalEnabled(data, schema) || this.constraints.commentBoundaries?.has(data)) return;
     const fields = this.resolver.positional(schema);
     if (!fields) return;
     const keys = [...data.keys()];
@@ -342,7 +355,8 @@ export class Encoder {
       tokens.push(typeof value === "string" && quoteSpace ? stringifyJson(value) : token);
       commaTokens.push(typeof value === "string" && quoteComma ? stringifyJson(value) : token);
     }
-    const separator = this.formatConfig?.positionalSeparator ?? "space";
+    const localSeparator = this.options.schemaFormat ? schema.positionalSeparator : undefined;
+    const separator = localSeparator ?? this.formatConfig?.positionalSeparator ?? "space";
     const autoComma = separator === "auto" &&
       values.some((value, index) => typeof value === "string" && value.includes(" ") &&
         commaTokens[index] === value && tokens[index] !== value) &&
