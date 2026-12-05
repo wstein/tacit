@@ -16,6 +16,11 @@
   `true`/`false`, with alternate spellings available through `booleanStyle`.
 - The formatter's `defaults.positionalSeparator` can prefer comma-space
   for positional fields. Space separation remains the output default.
+- Formatting hints can enable positional output with `defaults.positional`
+  and choose `positional` or `named` per object path. Use
+  `--no-positional` to keep named fields throughout a document.
+- The opt-in `keyColon: prefer` setting also writes an emitted document
+  header as `$schema:`.
 
 ## v0.8.0
 

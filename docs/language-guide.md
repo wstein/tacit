@@ -233,6 +233,14 @@ declares `last first` as the positions for `name` and `zip city` for
 `address`. Comma-space separates positions in both objects and list items
 in `tags`. The postcode is a string, and the schema reference is a document header.
 
+```tacit
+properties
+  name object
+    x-tacit-positional last first
+  address object
+    x-tacit-positional zip city
+```
+
 | [Tacit](../examples/person-positional/person.tacit) | [JSON](../examples/person-positional/person.json) |
 | --- | --- |
 | `$schema: person.schema.tacit` | `{` |

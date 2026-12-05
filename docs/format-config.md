@@ -66,6 +66,14 @@ hints for scalar values have no effect.
 | `nested-table` | Use a shared header for leading scalar fields and an indented block for remaining fields. Rows can omit trailing columns. Fall back to groups if the layout would change field order or cannot fit. |
 | `markers` | Use explicit markers for an array of objects. |
 | `rows` | Keep array-of-array rows where the item schema supports them. |
+| `positional` | Prefer positional output for the selected keyed object, even when the document default is off. Fall back to named fields when the positional form is unavailable. |
+| `named` | Keep the selected object as separate named fields, even when positional output is enabled. |
+
+For example, set `"/name": "positional"` and `"/address": "named"` in
+`paths` to use different forms in one document. An explicit
+`--no-positional` disables positional output everywhere.
+`--positional` overrides the document default and respects `named`
+and `block` paths. If both flags appear, the last one wins.
 
 An inapplicable hint falls back to an available layout. For example, a
 map containing a nested collection cannot use a scalar inline map.

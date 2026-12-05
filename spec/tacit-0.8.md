@@ -749,10 +749,18 @@ type. Formatting preferences never change value types, presence, key
 order, or number kind.
 
 The paths object maps RFC 6901 JSON Pointers into the input data to one
-of auto, inline, block, groups, table, nested-table, markers, or rows. A path hint
+of auto, inline, block, groups, table, nested-table, markers, rows,
+positional, or named. A path hint
 applies to the selected value only. A formatter MUST preserve the value
 if the requested form is unavailable under the effective schema. It may
 use the ordinary layout in that case.
+
+A positional path opts a keyed object into position-based encoding and
+falls back to named fields if that form is unavailable. A named path
+keeps separate named fields. These paths override the document's
+positional default. An explicit false positional option disables all
+positional output. An explicit true enables positional output for
+eligible objects while respecting named and block paths.
 
 When schema hints are enabled, a sidecar overrides the schema profile,
 individual default fields, and matching paths. A decoding schema and a
