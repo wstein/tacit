@@ -63,6 +63,8 @@ function blockString(text: string): string[] | undefined {
 export class Encoder {
   private layouts?: WeakMap<JsonObject | Json[], FormatLayout>;
   private readonly compactProfile: boolean;
+  private readonly inlineLists?: boolean;
+  private readonly inlineMaps?: boolean;
   private readonly tables: boolean;
   private readonly comments: boolean;
   private readonly formatConfig?: FormatConfig;
@@ -85,6 +87,8 @@ export class Encoder {
   ) {
     this.formatConfig = options.schemaFormat ? FormatConfig.fromSchema(resolver.root, options.formatConfig) : options.formatConfig;
     this.compactProfile = options.compact ?? (this.formatConfig?.profile === "compact");
+    this.inlineLists = options.inlineLists ?? this.formatConfig?.inlineLists;
+    this.inlineMaps = options.inlineMaps ?? this.formatConfig?.inlineMaps;
     this.tables = options.tables ?? this.formatConfig?.tables ?? false;
     this.comments = options.comments ?? this.formatConfig?.comments ?? false;
     const width = options.listWidth;
@@ -274,7 +278,7 @@ export class Encoder {
         : child instanceof Map && this.layout(child) !== "block" ? this.objectMemberLines(head, form.block, indent) : [head, ...form.block];
       const notes = this.notes(property, indent, annotate);
       const canPack = this.layout(data) !== "block" && (this.formatConfig?.packing !== "records" || pack) &&
-        (this.compactProfile || (pack && this.options.inlineMaps)) && "inline" in form &&
+        (this.compactProfile || (pack && this.inlineMaps)) && "inline" in form &&
         !notes.length && bareAssignmentKey(key) && !(indent === 0 && key === "$schema");
       const assignment = canPack ? this.mapToken(child, property)
         : undefined;
@@ -348,7 +352,7 @@ export class Encoder {
   }
 
   private objectMemberLines(head: string, block: string[], indent: number): string[] {
-    if (this.compactProfile && block.length > 1) {
+    if (this.compactProfile && this.inlineMaps !== false && block.length > 1) {
       const first = block[0].slice(indent + 2);
       if (assignmentPairs(first, 2) && this.fits(head + " " + first)) return [head + " " + first, ...block.slice(1)];
     }
@@ -365,7 +369,7 @@ export class Encoder {
   private simpleList(value: Json, schema: Effective, head: string): string | undefined {
     if (!Array.isArray(value) || !simpleListSchema(schema) || !value.length || !value.every(scalar)) return;
     const layout = this.layout(value);
-    if (layout === "block" || !(layout === "inline" || this.options.inlineLists || this.compactProfile)) return;
+    if (layout === "block" || !(layout === "inline" || (this.inlineLists ?? this.compactProfile))) return;
     const item = this.resolver.item(schema);
     if (container(item) || this.constraints.commentBoundaries?.has(value)) return;
     const tokens = value.map(child => this.token(child, item));
@@ -397,9 +401,9 @@ export class Encoder {
   private simpleMap(value: Json, schema: Effective, annotate: boolean, head: string): string | undefined {
     if (!(value instanceof Map) || !allows(schema, "object") || !value.size) return;
     const layout = this.layout(value);
-    if (layout === "block" || !(layout === "inline" || this.options.inlineMaps || this.compactProfile)) return;
+    if (layout === "block" || !(layout === "inline" || (this.inlineMaps ?? this.compactProfile))) return;
     if (this.constraints.commentBoundaries?.has(value)) return;
-    if (this.formatConfig?.packing === "records" && layout !== "inline" && !this.options.inlineMaps) return;
+    if (this.formatConfig?.packing === "records" && layout !== "inline" && !this.inlineMaps) return;
     const separator = this.formatConfig?.assignmentSeparator;
     const positionalOverlap = this.resolver.positional(schema) && !schema.properties?.has(value.keys().next().value!);
     const explicit = separator === "equals" || (separator === undefined && this.compactProfile) ||
