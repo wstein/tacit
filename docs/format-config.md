@@ -111,7 +111,7 @@ exercise the same layout through both configuration sources.
 
 Positional object syntax is declared separately with `x-tacit-positional`
 on an object schema. See Section 5.8 of the
-[language specification](../spec/tacit-0.8.txt) and the
+[language specification](../spec/tacit-0.8.md) and the
 [positional address example](../examples/address.positional.tacit).
 The formatting annotation never changes how a positional token is decoded.
 
