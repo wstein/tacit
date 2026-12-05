@@ -69,9 +69,10 @@ Goal: For every schema S and every JSON value v that the encoder accepts under S
 - When the effective types are `integer|string`, a non-integral bare number
   such as `1.5` falls through to string. It is an error under `integer`
   alone and numeric under `integer|number`.
-- Boolean-only scalar positions accept `yes`, `no`, `on`, and `off` as
-  alternatives to `true` and `false`. Positions that allow strings and
-  bracketed containers keep their existing interpretation.
+- Scalar positions whose effective schema allows Boolean and excludes
+  string accept `yes`, `no`, `on`, and `off` as alternatives to `true` and
+  `false`. String positions and bracketed containers keep their existing
+  interpretation.
 - Formatting: Schema and sidecar `defaults` can set `tables`, `comments`,
   `inlineLists`, `inlineMaps`, `markers`, `positional`, and
   `positionalSeparator`. Use `booleanStyle` to choose an alternate Boolean
