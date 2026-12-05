@@ -214,7 +214,7 @@ export function inline(text: string, s: Effective, line: number): Json {
   if (numberPattern.test(text) && allows(s, "integer")) {
     const number = new JsonNumber(text);
     if (allows(s, "number") || number.integral) return number;
-    throw new TacitError(`${text} is not a valid integer`, line);
+    if (!allows(s, "string")) throw new TacitError(`${text} is not a valid integer`, line);
   }
   if (allows(s, "string")) return text;
   throw new TacitError(`${JSON.stringify(text)} is not a valid ${[...s.types ?? []].join("|")}`, line);

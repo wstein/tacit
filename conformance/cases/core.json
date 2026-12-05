@@ -2467,5 +2467,33 @@
     "input": "{\"n\":1,\"other\":\"x\"}\n",
     "value": {"n":1,"other":"x"},
     "text": "n 1\nother x\n"
+  },
+  {
+    "name": "a bare fractional token falls back to string in an integer or string root",
+    "schema": {"type":["integer","string"]},
+    "input": "1.5\n",
+    "value": "1.5",
+    "text": "\"1.5\"\n"
+  },
+  {
+    "name": "a bare fractional token falls back to string under anyOf",
+    "schema": {"type":"object","properties":{"answer":{"anyOf":[{"type":"integer"},{"type":"string"}]}}},
+    "input": "answer 1.5\n",
+    "value": {"answer":"1.5"},
+    "text": "answer \"1.5\"\n"
+  },
+  {
+    "name": "quoted fractional tokens fit integer or string items inside brackets",
+    "schema": {"type":"array","items":{"type":["integer","string"]}},
+    "input": "[1 \"1.5\"]\n",
+    "value": [1,"1.5"],
+    "text": "1\n\"1.5\"\n"
+  },
+  {
+    "name": "fractional JSON values do not fall back to string under anyOf items",
+    "schema": {"type":"array","items":{"anyOf":[{"type":"integer"},{"type":"string"}]}},
+    "input": "[1, 1.5]\n",
+    "errorLine": 1,
+    "errorMessage": "1.5 at /1 is not a valid integer|string"
   }
 ]
