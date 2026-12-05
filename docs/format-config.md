@@ -123,9 +123,11 @@ With both sources enabled, the sidecar overrides the schema's profile,
 individual defaults, and matching pointer entries. Use `auto` at a
 sidecar path to restore normal layout selection there. Explicit global
 layout flags select the fallback for paths without a more specific
-applicable layout. In Prettier, `tacitTables` and `tacitComments` can override
-those two defaults. Without opt-in, the encoder ignores schema formatting
-hints. The decoder always ignores both configuration sources.
+applicable layout. In Prettier, `tacitTables`, `tacitComments`,
+`tacitInlineLists`, `tacitInlineMaps`, `tacitMarkers`, and `tacitPositional`
+can override their corresponding defaults. Without opt-in, the encoder
+ignores schema formatting hints. The decoder always ignores both
+configuration sources.
 
 The [sidecar fixture](../implementations/typescript/test/fixtures/options/format-sidecar.md)
 and [schema fixture](../implementations/typescript/test/fixtures/options/schema-format.md)
