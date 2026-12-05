@@ -128,8 +128,9 @@ Inline token t under E, using the first matching rule:
 
 1. If t begins with ", read it as a quoted string.
 2. If t begins with [ or { and a container is allowed, first try a complete
-   JSON array or object. Keep its JSON types and numeric tokens. If it is
-   not JSON, read it as a bracketed Tacit container.
+   JSON array or object. If it is not JSON, read it as a bracketed Tacit
+   container. Check the resulting value and its descendants against
+   their effective types.
 3. If t is null and null is allowed, read it as null.
 4. If t is `true` or `false` and boolean is allowed, read it as a Boolean.
    If boolean is allowed and string is disallowed, also read lowercase
@@ -137,7 +138,9 @@ Inline token t under E, using the first matching rule:
    only to values, including typed list items, assignments, positional fields,
    and table cells. Quoted aliases are strings. Inside bracketed containers,
    the aliases remain strings.
-5. If t is a number and either integer or number is allowed, read it as a number. If E allows only integer, the value must be mathematically integral. 1.0 remains the floating-point value 1.0.
+5. If t is a number and E allows number, or E allows integer and t is
+   mathematically integral, read t as a number. Otherwise continue to
+   the next rule. 1.0 remains the floating-point value 1.0.
 6. If string is allowed, read t as a string, character for character.
 7. Otherwise, report an error.
 
@@ -168,9 +171,11 @@ use spaces or equals signs. Commas and colons belong inside quoted
 strings or a complete JSON container.
 
 Inside a bracketed container, bare true, false, null, and JSON numbers
-decode to their corresponding types regardless of the schema. This makes
-bracketed values self-describing, including under untyped schema keywords. Other bare
-values are strings. Map keys are always strings. Use double-quoted strings
+have their corresponding types, and other bare values are strings.
+The decoder checks the type of the container and each descendant against
+its effective schema. Array items and object members use the existing item
+and property rules. A type mismatch is an error. This check does not apply
+other JSON Schema assertions. Map keys are always strings. Use double-quoted strings
 with JSON escapes for empty strings or words containing whitespace, control
 characters, quotes, brackets, braces, commas, colons, or equals signs.
 Quote strings such as "42" or "true" to retain their type. The empty
@@ -591,13 +596,14 @@ A key longer than one character that itself ends in : MUST be quoted ("k:" v) to
 
 ## 7 Root, encoder requirements and errors
 
-Root: a document represents a value without a key. Post-v0.8.0, a complete
-JSON document decodes as JSON before applying the Tacit rules. This
-includes scalar roots, and the decoder preserves their JSON types
-even when a schema is supplied. JSON Schema validation is a separate
-step. Only JSON whitespace may surround a standalone JSON value.
-A Tacit schema header, comment, or other Tacit content prevents
-standalone JSON recognition.
+Root: a document represents a value without a key. With no supplied schema
+or Tacit schema header, a complete JSON document decodes as JSON before
+applying the Tacit rules. Only JSON whitespace may surround a standalone
+JSON value. With a schema, a bare scalar follows the normal Tacit rules.
+For example, 42 reads as a string under a string schema. A complete JSON
+array or object is also accepted where the effective schema allows
+containers. Its contents must pass the effective type check from
+[Section 4](#section-4). JSON Schema validation is a separate step.
 
 For Tacit, apply the empty-value rule from [Section 4](#section-4)
 to an empty document. A single line representing a quoted string,
@@ -630,7 +636,9 @@ The encoder MUST:
   as a different JSON value. Preserve any schema header and generated
   annotations before the bracketed body.
 - Write an empty object or array as a bare key only if the empty-value rule yields exactly that type. Otherwise write {} or [].
-- Write a container that E disallows as bracketed Tacit if E allows another kind of container. Otherwise report an error.
+- Reject a container whose kind E disallows. Use bracketed output only
+  when the container and its descendants pass the same effective type
+  check as the decoder.
 - Reject scalars whose types E disallows, subject to the exception for strings in [Section 6](#section-6). The encoder MUST never emit a value that the decoder would read differently.
 
 The decoder MUST report an error and include the line number for a tab in indentation, incorrect block indentation, a child block following an inline value other than an inline map, a duplicate key, a marker line in an object or in a mixed marked and unmarked array, an incorrect number of cells, an invalid or incomplete quoted string or bracketed Tacit value, a token that is not a value under [Section 4](#section-4), or a block where E allows only scalars. Error messages SHOULD be specific enough for an LLM to correct its output, for example line 2: "abc" is not a valid integer.
