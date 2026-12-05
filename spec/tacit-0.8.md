@@ -575,13 +575,15 @@ Begins with [ or { and E allows a container         "[x"                        
 Contains two consecutive spaces                     "a  b"                       Cells
 ```
 
-The control character rule includes LF and tab. In a field that allows only string, null, 42 and [x remain raw.
+The control character rule includes LF and tab. In a field that allows only string, null, 42 and [x remain raw. Quote a potential multiline JSON opener in a keyed string value so it
+cannot absorb following lines. In cells, quote text with a bracket or brace
+at a token boundary so it cannot merge adjacent rows as multiline JSON.
 
 A string that would start a line with # MUST be quoted. This applies to list items, cells and root values. It also applies to keys beginning with #. A value after a key or marker can start with a raw #: note # important or - #tag. A multiline string whose last line begins with # is quoted instead of written as a text block.
 
 Multiline strings SHOULD be written as text blocks if E allows string and no container, the string contains LF but no CR, it has no leading or trailing space, no line ends with a space or tab, and the only control characters present are tabs and LF.
 
-Quote keys that are empty, contain =, spaces or control characters, begin with ", or are exactly "-". Also quote the first key of an object if the object's schema would interpret it as a literal or if it begins with [ or {. This keeps its meaning clear after a marker: - "true" 1 means {"true": 1}, while - true means true.
+Quote keys that are empty, contain =, spaces or control characters, begin with ", [ or {, or are exactly "-". Also quote the first key of an object if the object's schema would interpret it as a literal. This keeps its meaning clear after a marker: - "true" 1 means {"true": 1}, while - true means true.
 
 A key longer than one character that itself ends in : MUST be quoted ("k:" v) to prevent the decoder from treating that colon as an optional separator.
 
@@ -624,8 +626,8 @@ The encoder MUST:
 - Quote root strings, first list items and first row cells when their bare
   form would make the first content line look like a `$schema` header.
 - Write a root container as bracketed Tacit if its normal representation would be a single line that looks like a bracketed container, JSON scalar or eligible Boolean alias.
-  Also use a lossless bracketed form when the complete headerless
-  output would decode as a different JSON value.
+  Also use a lossless bracketed form when the root body would decode
+  as a different JSON value with or without a schema header.
 - Write an empty object or array as a bare key only if the empty-value rule yields exactly that type. Otherwise write {} or [].
 - Write a container that E disallows as bracketed Tacit if E allows another kind of container. Otherwise report an error.
 - Reject scalars whose types E disallows, subject to the exception for strings in [Section 6](#section-6). The encoder MUST never emit a value that the decoder would read differently.

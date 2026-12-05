@@ -2102,10 +2102,63 @@
     "text": "[\"{\" \"}\"]\n"
   },
   {
-    "name": "a Tacit schema header disambiguates a JSON-shaped root list",
+    "name": "a root JSON-shaped string list preserves its value with a schema header",
     "schema": {"type":"array","items":{"type":"string"}},
     "options": {"schemaRef":"list.schema.tacit"},
     "value": ["[","1","]"],
-    "text": "$schema list.schema.tacit\n[\n1\n]\n"
+    "text": "$schema list.schema.tacit\n[\"[\" \"1\" \"]\"]\n"
+  },
+  {
+    "name": "an empty-JSON-shaped root string list stays a list with a schema header",
+    "schema": {"type":"array","items":{"type":"string"}},
+    "options": {"schemaRef":"list.schema.tacit"},
+    "value": ["[","]"],
+    "text": "$schema list.schema.tacit\n[\"[\" \"]\"]\n"
+  },
+  {
+    "name": "an empty-JSON-object-shaped root string list stays a list with a schema header",
+    "schema": {"type":"array","items":{"type":"string"}},
+    "options": {"schemaRef":"list.schema.tacit"},
+    "value": ["{","}"],
+    "text": "$schema list.schema.tacit\n[\"{\" \"}\"]\n"
+  },
+  {
+    "name": "nested scalar-only lists keep bracket characters on separate physical lines",
+    "schema": {"type":"object","properties":{"lines":{"type":"array","items":{"type":"string"}}}},
+    "value": {"lines":["hello","{","}","last"]},
+    "text": "lines\n  hello\n  {\n  }\n  last\n"
+  },
+  {
+    "name": "scalar-only row cells do not merge on a JSON-shaped string prefix",
+    "schema": {"type":"object","properties":{"grid":{"type":"array","items":{"type":"array","items":{"type":"string"}}}}},
+    "value": {"grid":[["[","1"],["]","2"]]},
+    "input": "grid\n  [  1\n  ]  2\n",
+    "text": "grid\n  \"[\"  1\n  ]    2\n"
+  },
+  {
+    "name": "table encoders quote JSON-like openings in string cells",
+    "schema": {"type":"array","items":{"type":"object","properties":{"label":{"type":"string"},"value":{"type":"string"}}}},
+    "options": {"tables":true},
+    "value": [{"label":"[","value":"1"},{"label":"]","value":"2"}],
+    "text": "label  value\n\"[\"    1\n]      2\n"
+  },
+  {
+    "name": "table encoders avoid JSON-like openings in column names",
+    "schema": {"type":"array","items":{"type":"object","properties":{"[":{"type":"string"},"id":{"type":"string"}}}},
+    "options": {"tables":true},
+    "value": [{"id":"a","[":"]"},{"id":"b","[":"ok"}],
+    "text": "id a\n\"[\" ]\n\nid b\n\"[\" ok\n"
+  },
+  {
+    "name": "encoders quote bracket-like keys after the first key",
+    "schema": {"type":"object","properties":{"label":{"type":"string"},"[":{"type":"string"},"]":{"type":"string"}}},
+    "value": {"label":"A","[":"1","]":"2"},
+    "text": "label A\n\"[\" 1\n] 2\n"
+  },
+  {
+    "name": "a string field containing a JSON opener cannot swallow the next key",
+    "schema": {"type":"object","properties":{"note":{"type":"string"},"]":{"type":"string"}}},
+    "value": {"note":"[","]":"2"},
+    "text": "note \"[\"\n] 2\n"
   }
 ]
