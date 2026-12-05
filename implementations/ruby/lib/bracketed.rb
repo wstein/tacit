@@ -43,15 +43,14 @@ module Tacit
     private
 
     FLOW_MAP_START = /\A\{ *[\p{L}_][\p{L}\p{M}\p{N}_-]*: /
-    FLOW_MAP_HINT = "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
+    FLOW_MAP_HINT = "This looks like a YAML flow map. Use space-separated key=value pairs."
 
     def invalid(hint = nil)
       suggestion = ". #{FLOW_MAP_HINT}" if hint && @text.end_with?("}") && @text.match?(FLOW_MAP_START)
-      raise Error, "line #{@line}: invalid bracketed Tacit at offset #{@offset} of the bracketed value#{": #{hint}" if hint}#{suggestion}"
+      raise Error, "line #{@line}: invalid bracketed Tacit at offset #{@offset} of the bracketed value#{": #{hint}" if hint}#{suggestion} Convert JSON with tacit encode SCHEMA data.json."
     end
 
     def advance(container = nil)
-      @token_start = @offset
       match = TOKEN.match(@text, @offset)
       if !match && @offset < @text.length
         case @text[@offset]
@@ -84,12 +83,6 @@ module Tacit
     end
 
     def value(parent = nil)
-      if (@token == "[" || @token == "{") &&
-         (json = Tacit.json_container_at(@text, @token_start, exact_numbers: @exact_numbers))
-        result, @offset = json
-        advance(parent)
-        return result
-      end
       case @token
       when "[" then list(parent)
       when "{" then map(parent)

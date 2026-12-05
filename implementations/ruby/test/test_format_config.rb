@@ -105,6 +105,6 @@ class TestFormatConfig < Minitest::Test
     assert_equal Tacit.dump(empty, schema), Tacit.dump(empty, schema, schema_format: true)
     assert Tacit.dump(value, schema)
     assert_includes assert_raises(Tacit::Error) { Tacit.dump(value, schema, schema_format: true) }.message, message
-    assert_includes assert_raises(Tacit::Error) { Tacit.format('{"a/~":[{}]}', schema, schema_format: true) }.message, message
+    assert_includes assert_raises(Tacit::Error) { Tacit.format('{"a/~"=[{}]}', schema, schema_format: true) }.message, message
   end
 end

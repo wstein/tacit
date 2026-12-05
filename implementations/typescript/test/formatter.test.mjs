@@ -23,15 +23,16 @@ test("an explicit Tacit scalar schema controls bare root values", () => {
   assert.equal(decode("$schema string.schema.tacit\n42", shape), "42");
 });
 
-test("CLI decodes a standalone JSON file without a schema", () => {
+test("CLI rejects a standalone JSON file and suggests conversion", () => {
   const result = spawnSync(process.execPath, ["dist/cli.js", "decode", "../fixtures/standalone-data.json"], {
     encoding: "utf8", input: "",
   });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, '{\n  "reading": 1e400,\n  "enabled": false\n}\n');
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr, /Convert JSON with tacit encode SCHEMA data.json/);
 });
 
-test("CLI applies an explicit schema to scalar roots and JSON containers", t => {
+test("CLI applies an explicit schema to scalar roots and rejects JSON containers", t => {
   const directory = mkdtempSync(join(tmpdir(), "tacit-json-schema-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const schema = join(directory, "schema.json");
@@ -45,10 +46,10 @@ test("CLI applies an explicit schema to scalar roots and JSON containers", t => 
   const invalid = spawnSync(process.execPath, args, { encoding: "utf8", input: '{"zip":10115}' });
   assert.equal(invalid.status, 1);
   assert.equal(invalid.stdout, "");
-  assert.match(invalid.stderr, /10115 at \/zip is not a valid string/);
+  assert.match(invalid.stderr, /Convert JSON with tacit encode SCHEMA data.json/);
 });
 
-test("CLI keeps leading comments above a value formatted as standalone JSON", t => {
+test("CLI keeps leading comments above a native root value", t => {
   const directory = mkdtempSync(join(tmpdir(), "tacit-root-comments-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const schema = join(directory, "schema.json");

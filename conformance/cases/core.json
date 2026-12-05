@@ -1050,18 +1050,18 @@
     "input": "{a=b c=4}\n"
   },
   {
-    "name": "strict JSON lists decode to the same value as Tacit lists",
+    "name": "comma-delimited JSON lists require conversion",
     "schema": true,
     "input": "[1, 2]\n",
-    "value": [1,2],
-    "text": "- 1\n- 2\n"
+    "errorLine": 1,
+    "errorMessage": "Convert JSON with tacit encode SCHEMA data.json."
   },
   {
-    "name": "strict JSON objects decode to the same value as Tacit objects",
+    "name": "colon-delimited JSON objects require conversion",
     "schema": true,
     "input": "{\"a\": 1}\n",
-    "value": {"a":1},
-    "text": "a 1\n"
+    "errorLine": 1,
+    "errorMessage": "Convert JSON with tacit encode SCHEMA data.json."
   },
   {
     "name": "bracketed parser rejects colon map",
@@ -1522,7 +1522,7 @@
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: 1, b: [x], c: string}\n",
     "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
+    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. Convert JSON with tacit encode SCHEMA data.json."
   },
   {
     "name": "native bracketed Tacit remains accepted",
@@ -1533,47 +1533,46 @@
     "text": "{test={a=1 b=[x] c=string}}\n"
   },
   {
-    "name": "strict JSON object remains accepted",
-    "schema": {"type":"object","properties":{"test":{"type":"object"}}},
-    "options": {"formatConfig":{"defaults":{"inlineContainers":"bracketed"}}},
-    "value": {"test":{"a":1,"b":["x"],"c":"string"}},
+    "name": "a keyed strict JSON object requires conversion",
+    "schema": {"type": "object", "properties": {"test": {"type": "object"}}},
     "input": "test: {\"a\":1,\"b\":[\"x\"],\"c\":\"string\"}\n",
-    "text": "{test={a=1 b=[x] c=string}}\n"
+    "errorLine": 1,
+    "errorMessage": "Convert JSON with tacit encode SCHEMA data.json."
   },
   {
     "name": "flow map with a single quoted value gives a YAML flow hint",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: \"say \\\"x,y\\\"\"}\n",
     "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
+    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. Convert JSON with tacit encode SCHEMA data.json."
   },
   {
     "name": "single-entry flow map gives a YAML flow hint",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: 1}\n",
     "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
+    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. Convert JSON with tacit encode SCHEMA data.json."
   },
   {
     "name": "flow maps detect non-ASCII bare keys",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {städt: Köln, x: 1}\n",
     "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
+    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. Convert JSON with tacit encode SCHEMA data.json."
   },
   {
     "name": "flow-looking map with trailing text keeps the colon diagnostic",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: x} extra, text\n",
     "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon"
+    "errorMessageSuffix": "Quote keys and values containing a colon Convert JSON with tacit encode SCHEMA data.json."
   },
   {
     "name": "colon in a bare URL keeps its existing map diagnostic",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {https://example.org/a,b}\n",
     "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon"
+    "errorMessageSuffix": "Quote keys and values containing a colon Convert JSON with tacit encode SCHEMA data.json."
   },
   {
     "name": "bracketed list suggests quoting a bare URL at a value-relative offset",
@@ -2019,19 +2018,29 @@
     "text": "# Inventory\nrows\n  # sku: Item code\n  sku  qty\n  A    2\n  B    4\n"
   },
   {
-    "name": "standalone JSON accepts tab indentation and preserves number tokens and escapes",
+    "name": "a multiline JSON object cannot be interpreted as a Tacit block",
+    "input": "{\n  \"a\": 1\n}\n",
+    "errorLine": 1,
+    "errorMessage": "Convert JSON with tacit encode SCHEMA data.json."
+  },
+  {
+    "name": "a multiline JSON array cannot be interpreted as a Tacit block",
+    "input": "[\n  1,\n  2\n]\n",
+    "errorLine": 1,
+    "errorMessage": "Convert JSON with tacit encode SCHEMA data.json."
+  },
+  {
+    "name": "standalone JSON does not bypass tab indentation rules",
     "input": "{\n\t\"b\":[-0,1e400,{\"emoji\":\"\\uD83D\\uDE00\",\"path\":\"a\\\\b\"}],\n\t\"a\":true\n}\n",
-    "value": {"b":[-0,1e400,{"emoji":"😀","path":"a\\b"}],"a":true},
-    "text": "b\n  - -0\n  - 1e400\n  -\n    emoji 😀\n    path a\\b\na true\n"
+    "errorLine": 2
   },
   {
-    "name": "standalone JSON accepts a scalar root with whitespace",
+    "name": "scalar roots enforce Tacit indentation",
     "input": " \tfalse\r\n",
-    "value": false,
-    "text": "false\n"
+    "errorLine": 1
   },
   {
-    "name": "standalone JSON accepts an exact number scalar",
+    "name": "an untyped Tacit root accepts an exact number scalar",
     "input": "1e-400\n",
     "value": 1e-400,
     "text": "1e-400\n"
@@ -2044,74 +2053,66 @@
     "text": "\"[\\n1\\n]\"\n"
   },
   {
-    "name": "embedded JSON maps preserve escapes and leave string fields schema-aware",
+    "name": "native bracketed maps preserve escapes and leave string fields schema-aware",
     "schema": {"type":"object","properties":{"zip":{"type":"string"},"note":{"type":"string"},"meta":{"type":"object"}}},
-    "input": "zip 10115\nnote [1, 2]\nmeta {\"a\": [1, 2], \"n\": \"a=b\", \"tab\": \"\\t\"}\n",
+    "input": "zip 10115\nnote [1, 2]\nmeta {a=[1 2] n=\"a=b\" tab=\"\\t\"}\n",
     "value": {"zip":"10115","note":"[1, 2]","meta":{"a":[1,2],"n":"a=b","tab":"\t"}},
     "text": "zip 10115\nnote [1, 2]\nmeta\n  a\n    - 1\n    - 2\n  n a=b\n  tab \"\\t\"\n"
   },
   {
-    "name": "JSON containers can occupy named assignments",
-    "schema": {"type":"object"},
+    "name": "JSON values in named assignments require conversion",
+    "schema": {"type": "object"},
     "input": "a=[1,  2] b={\"q\": \"a=b\"}\n",
-    "value": {"a":[1,2],"b":{"q":"a=b"}},
-    "text": "a\n  - 1\n  - 2\nb\n  q a=b\n"
+    "errorLine": 1
   },
   {
-    "name": "two JSON containers can span lines in the same assignment sequence",
-    "schema": {"type":"object"},
+    "name": "multiline JSON cannot appear in named assignments",
+    "schema": {"type": "object"},
     "input": "a=[\n  1,\n  2\n  ] b={\n  \"q\": \"a=b\"\n  }\n",
-    "value": {"a":[1,2],"b":{"q":"a=b"}},
-    "text": "a\n  - 1\n  - 2\nb\n  q a=b\n"
+    "errorLine": 1
   },
   {
-    "name": "literal strings in embedded JSON are rejected by numeric item types",
+    "name": "literal strings in bracketed maps are rejected by numeric property types",
     "schema": {"type":"object","properties":{"meta":{"type":"object","properties":{"n":{"type":"number"},"b":{"type":"boolean"}}}}},
-    "input": "meta {\"n\":\"12\",\"b\":\"false\"}\n",
+    "input": "meta {n=\"12\" b=\"false\"}\n",
     "errorLine": 1,
     "errorMessage": "\"12\" at /n is not a valid number"
   },
   {
-    "name": "multiline JSON data may follow a named key and end before its sibling",
-    "schema": {"type":"object"},
+    "name": "multiline JSON cannot follow a named key",
+    "schema": {"type": "object"},
     "input": "meta {\n\t\"value\": [1, 2]\n  }\nnext yes\n",
-    "value": {"meta":{"value":[1,2]},"next":"yes"},
-    "text": "meta\n  value\n    - 1\n    - 2\nnext yes\n"
+    "errorLine": 1
   },
   {
-    "name": "bare inline map values can be JSON containers",
-    "schema": {"type":"object","properties":{"meta":{"type":"object","properties":{"a":{"type":"array"},"b":{"type":"object"}}}}},
+    "name": "JSON cannot supply bare inline map values",
+    "schema": {"type": "object", "properties": {"meta": {"type": "object", "properties": {"a": {"type": "array"}, "b": {"type": "object"}}}}},
     "input": "meta a [1, 2] b {\"q\":\"a=b\"}\n",
-    "value": {"meta":{"a":[1,2],"b":{"q":"a=b"}}},
-    "text": "meta\n  a\n    1\n    2\n  b\n    q a=b\n"
+    "errorLine": 1
   },
   {
-    "name": "JSON containers may follow markers",
-    "schema": {"type":"array","items":{"type":"object"}},
+    "name": "JSON cannot supply marked entries",
+    "schema": {"type": "array", "items": {"type": "object"}},
     "input": "- {\n  \"key\": \"value\"\n  }\n- {\"b\":2}\n",
-    "value": [{"key":"value"},{"b":2}],
-    "text": "key value\n\nb 2\n"
+    "errorLine": 1
   },
   {
-    "name": "JSON containers may occupy table cells containing repeated spaces",
-    "schema": {"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"tags":{"type":"array"}}}},
+    "name": "JSON cannot supply table cells",
+    "schema": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "tags": {"type": "array"}}}},
     "input": "id  tags\na   [\"x\",  \"y\"]\n",
-    "value": [{"id":"a","tags":["x","y"]}],
-    "text": "id a\ntags\n  x\n  y\n"
+    "errorLine": 2
   },
   {
-    "name": "a one-row array accepts two JSON cells",
-    "schema": {"type":"array","items":{"type":"array","items":{"type":"array"}}},
+    "name": "JSON cannot supply row cells",
+    "schema": {"type": "array", "items": {"type": "array", "items": {"type": "array"}}},
     "input": "[1,  2]  [3,  4]\n",
-    "value": [[[1,2],[3,4]]],
-    "text": "-\n  -\n    1\n    2\n  -\n    3\n    4\n"
+    "errorLine": 1
   },
   {
-    "name": "native bracketed Tacit can nest strict JSON containers",
-    "schema": {"type":"array"},
+    "name": "JSON cannot appear inside native bracketed Tacit",
+    "schema": {"type": "array"},
     "input": "[x {\"q\": [1, 2]} [3, 4]]\n",
-    "value": ["x",{"q":[1,2]},[3,4]],
-    "text": "- x\n-\n  q\n    - 1\n    - 2\n-\n  - 3\n  - 4\n"
+    "errorLine": 1
   },
   {
     "name": "JSON-shaped content in a Tacit text block preserves indentation",
@@ -2139,10 +2140,10 @@
     "errorLine": 1
   },
   {
-    "name": "errors retain physical line numbers after embedded JSON",
-    "schema": {"type":"object","properties":{"age":{"type":"integer"}}},
+    "name": "errors point to the line that opens embedded JSON",
+    "schema": {"type": "object", "properties": {"age": {"type": "integer"}}},
     "input": "meta {\n  \"a\": 1\n  }\nage nope\n",
-    "errorLine": 4
+    "errorLine": 1
   },
   {
     "name": "a multi-line root string list cannot turn into a JSON number list",
@@ -2413,58 +2414,57 @@
     "errorMessage": "\"x\" at /1 is not a valid integer"
   },
   {
-    "name": "embedded JSON arrays do not coerce strings to numbers",
+    "name": "bracketed arrays do not coerce strings to numbers",
     "schema": {"type":"object","properties":{"n":{"type":"array","items":{"type":"integer"}}}},
     "input": "n [\"x\"]\n",
     "errorLine": 1,
     "errorMessage": "\"x\" at /0 is not a valid integer (JSON pointer relative to this container)"
   },
   {
-    "name": "embedded JSON string lists reject numeric items",
+    "name": "bracketed string lists reject numeric items",
     "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
-    "input": "tags [\"a\", 1]\n",
+    "input": "tags [\"a\" 1]\n",
     "errorLine": 1,
     "errorMessage": "1 at /1 is not a valid string"
   },
   {
-    "name": "typed JSON roots check property types without scalar coercion",
+    "name": "typed bracketed roots check property types without scalar coercion",
     "schema": {"type":"object","properties":{"zip":{"type":"string"}}},
-    "input": "{\"zip\": 10115}\n",
+    "input": "{zip=10115}\n",
     "errorLine": 1,
     "errorMessage": "10115 at /zip is not a valid string"
   },
   {
-    "name": "typed multiline JSON roots permit JSON indentation and check nested property types",
-    "schema": {"type":"object","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"x":{"type":"integer"}}}}}},
+    "name": "typed roots enforce Tacit indentation rules",
+    "schema": {"type": "object", "properties": {"rows": {"type": "array", "items": {"type": "object", "properties": {"x": {"type": "integer"}}}}}},
     "input": "\n{\n\t\"rows\":[{\"x\":1e-400}]\n}\n",
-    "errorLine": 2,
-    "errorMessage": "1e-400 at /rows/0/x is not a valid integer"
+    "errorLine": 3
   },
   {
-    "name": "typed embedded JSON checks the actual container kind",
+    "name": "typed bracketed values check the actual container kind",
     "schema": {"type":"object","properties":{"entry":{"type":"array","items":{"type":"integer"}}}},
-    "input": "entry {\"a\": 1}\n",
+    "input": "entry {a=1}\n",
     "errorLine": 1,
     "errorMessage": "is not a valid array"
   },
   {
-    "name": "typed nested JSON uses resolved property schemas and escaped pointer segments",
+    "name": "typed bracketed values use resolved property schemas and escaped pointer segments",
     "schema": {"type":"object","properties":{"data":{"$ref":"#/$defs/row"}},"$defs":{"row":{"type":"object","properties":{"a/b~":{"type":"array","items":{"type":"integer"}}}}}},
-    "input": "data {\"a/b~\": [\"x\"]}\n",
+    "input": "data {\"a/b~\"=[\"x\"]}\n",
     "errorLine": 1,
     "errorMessage": "\"x\" at /a~1b~0/0 is not a valid integer (JSON pointer relative to this container)"
   },
   {
-    "name": "typed embedded JSON accepts exact integral exponents",
+    "name": "typed bracketed lists accept exact integral exponents",
     "schema": {"type":"object","properties":{"n":{"type":"array","items":{"type":"integer"}}}},
-    "input": "n [1e400, -0]\n",
+    "input": "n [1e400 -0]\n",
     "value": {"n":[1e400,-0]},
     "text": "n\n  1e400\n  -0\n"
   },
   {
-    "name": "typed JSON validates effective types only",
+    "name": "typed bracketed maps check effective types only",
     "schema": {"type":"object","properties":{"n":{"type":"integer","minimum":3}},"required":["missing"],"additionalProperties":false},
-    "input": "{\"n\":1,\"other\":\"x\"}\n",
+    "input": "{n=1 other=x}\n",
     "value": {"n":1,"other":"x"},
     "text": "n 1\nother x\n"
   },
@@ -2490,9 +2490,9 @@
     "text": "1\n\"1.5\"\n"
   },
   {
-    "name": "fractional JSON values do not fall back to string under anyOf items",
+    "name": "fractional bracketed values do not fall back to string under anyOf items",
     "schema": {"type":"array","items":{"anyOf":[{"type":"integer"},{"type":"string"}]}},
-    "input": "[1, 1.5]\n",
+    "input": "[1 1.5]\n",
     "errorLine": 1,
     "errorMessage": "1.5 at /1 is not a valid integer|string"
   },

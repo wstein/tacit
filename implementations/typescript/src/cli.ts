@@ -10,7 +10,6 @@ const usage = `Usage:
   tacit encode SCHEMA [DATA.json] [--compact] [--tables|--no-tables] [--markers|--no-markers] [--inline-lists|--no-inline-lists] [--inline-maps|--no-inline-maps] [--list-width N] [--comments|--no-comments] [--header REF]
   tacit decode SCHEMA [DATA.tacit]
   tacit decode DATA.tacit   # resolve the schema from the document header
-  tacit decode DATA.json    # read a standalone JSON document
   tacit format SCHEMA [DATA.tacit] [--compact] [--tables|--no-tables] [--markers|--no-markers] [--inline-lists|--no-inline-lists] [--inline-maps|--no-inline-maps] [--list-width N] [--comments|--no-comments] [--header REF]
   tacit format DATA.tacit   # resolve the schema from the document header
   tacit encode|format ... [--format-config FILE] [--schema-format] [--positional|--no-positional]
@@ -80,14 +79,7 @@ function main(): void {
     // When stdin supplies data, the positional argument remains the schema.
     stdin = process.stdin.isTTY ? "" : read();
     if (!stdin) {
-      const document = possibleDocument ?? read(schema);
-      try {
-        const value = parseJson(document);
-        process.stdout.write(stringifyJson(value, 2) + "\n");
-        return;
-      } catch (error) {
-        if (!(error instanceof SyntaxError)) throw error;
-      }
+      throw new Error("Provide a schema and Tacit input, or a Tacit document with a schema header. Convert JSON with tacit encode SCHEMA data.json.");
     }
   }
   const text = ref === undefined ? stdin ?? read(data) : possibleDocument!;
