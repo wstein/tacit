@@ -11,6 +11,9 @@
 
 ### Added
 
+- Formatting defaults can enable tables and comments generated from schema
+  titles and descriptions.
+
 - Boolean values accept lowercase `yes`/`no` and `on`/`off` where the
   effective schema allows Boolean and disallows string. Output defaults to
   `true`/`false`, with alternate spellings available through `booleanStyle`.

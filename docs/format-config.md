@@ -36,6 +36,8 @@ All three fields are optional. The profile defaults to `default`. The
 | `lineWidth` | Positive integer | A soft limit in Unicode code points, including indentation. Use `100` for readable examples. Packed forms fall back to narrower layouts where possible. A single long value, comment, or reference can exceed the limit. |
 | `booleanStyle` | `true-false` (default), `yes-no`, `on-off` | Select the Boolean spelling when the effective schema allows Boolean and disallows string. Bracketed containers always use `true` and `false`. |
 | `listSeparator` | `auto` (default), `space`, `comma` | Select separators in eligible keyed inline scalar lists. Auto uses comma-space to save quotes on multiword items when no item contains comma-space. A singleton uses the usual space or block form. |
+| `tables` | `false` (default), `true` | Prefer tables for eligible arrays of objects. A more specific path layout can select a different form. |
+| `comments` | `false` (default), `true` | Emit comments from schema titles and descriptions. Existing source comments follow the formatter's ordinary comment-preservation rules. |
 | `positional` | `false` (default), `true` | Allow positional output for fields declared in `x-tacit-positional` when their order matches the data. An explicit formatter option takes precedence over this default. |
 | `positionalSeparator` | `space` (default), `auto`, `comma` | Choose separators when positional formatting is enabled. Auto uses comma-space to save quotes on a multiword value if none contains comma-space. Comma prefers it for two or more positions. The formatter falls back to spaces or named fields when needed. |
 | `inlineContainers` | `block` (default), `bracketed` | Allow one-line bracketed lists and maps that fit the line width, or 100 code points when no width is set. |
@@ -112,7 +114,8 @@ With both sources enabled, the sidecar overrides the schema's profile,
 individual defaults, and matching pointer entries. Use `auto` at a
 sidecar path to restore normal layout selection there. Explicit global
 layout flags select the fallback for paths without a more specific
-applicable layout. Without opt-in, the encoder ignores schema formatting
+applicable layout. In Prettier, `tacitTables` and `tacitComments` can override
+those two defaults. Without opt-in, the encoder ignores schema formatting
 hints. The decoder always ignores both configuration sources.
 
 The [sidecar fixture](../implementations/typescript/test/fixtures/options/format-sidecar.md)

@@ -800,3 +800,9 @@ comma-space when it saves quotes on a multiword value and no positional
 value contains comma-space. comma prefers comma-space for at least two
 positions, quoting literal commas as required. If comma mode is ineligible
 or does not fit, the encoder falls back to spaces or named fields.
+
+The `defaults.tables` and `defaults.comments` settings take Boolean values
+and default to false. Tables prefer tabular layouts for eligible object
+arrays unless a path selects another layout. Comments enable generation
+of annotations from schema titles and descriptions. Explicit formatter
+options take precedence over these defaults.
