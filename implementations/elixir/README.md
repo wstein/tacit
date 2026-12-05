@@ -38,8 +38,12 @@ tables take precedence over optional markers and flat brackets take
 precedence over inline forms. A layout that cannot preserve a value
 falls back to the base form.
 
-The library currently resolves document-local schema references. External
-schema registries, draft-specific reference resolution, and the optional
-formatter features from [issue #71](https://github.com/wstein/tacit/issues/71)
-remain follow-up work. Exact writer coverage currently consists of
-the Core layout precedence examples in the Elixir suite.
+Schema references resolve using the supplied schema and optional
+preloaded `registry: [schema, ...]` documents. Pass `draft:` to set the
+fallback draft when a schema omits its own declaration. The library uses
+the registry for URI references without fetching URLs.
+
+The optional formatter features from
+[issue #71](https://github.com/wstein/tacit/issues/71) remain follow-up
+work. Exact writer coverage currently consists of the Core layout
+precedence examples in the Elixir suite.

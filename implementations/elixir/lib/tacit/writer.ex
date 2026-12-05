@@ -3,7 +3,7 @@ defmodule Tacit.Writer do
   alias Tacit.{Error, JSON, Number, Object, Schema}
 
   def encode!(value, schema, options) do
-    schema = Schema.root(schema)
+    schema = Schema.root(schema, options)
     validate!(value, schema)
 
     write(value, schema, 0, options)

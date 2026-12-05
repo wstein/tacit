@@ -15,16 +15,24 @@ defmodule Tacit.ConformanceTest do
     test Object.get(fixture, "name", "") do
       input = Object.get(@fixture, "input", Object.get(@fixture, "text", nil))
       schema = Object.get(@fixture, "schema", nil)
+      options = Object.get(@fixture, "options", nil)
+
+      schema_options = [
+        registry: Object.get(options, "registry", []),
+        draft: Object.get(options, "draft", nil)
+      ]
 
       case Object.get(@fixture, "diagnostic", nil) do
         nil ->
-          decoded = Tacit.decode!(input, schema)
+          decoded = Tacit.decode!(input, schema, schema_options)
           assert JSON.encode!(decoded) == JSON.encode!(Object.get(@fixture, "value", nil))
-          encoded = Tacit.encode!(decoded, schema)
-          assert JSON.encode!(Tacit.decode!(encoded, schema)) == JSON.encode!(decoded)
+          encoded = Tacit.encode!(decoded, schema, schema_options)
+
+          assert JSON.encode!(Tacit.decode!(encoded, schema, schema_options)) ==
+                   JSON.encode!(decoded)
 
         diagnosis ->
-          error = assert_raise Error, fn -> Tacit.decode!(input, schema) end
+          error = assert_raise Error, fn -> Tacit.decode!(input, schema, schema_options) end
           if kind = Object.get(diagnosis, "kind", nil), do: assert(error.kind == kind)
 
           case Object.get(diagnosis, "line", nil) do

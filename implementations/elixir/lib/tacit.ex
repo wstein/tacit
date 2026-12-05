@@ -8,8 +8,8 @@ defmodule Tacit do
   @quoted ~S/"(?:[^"\\\x00-\x1f]|\\.)*"/
 
   @doc "Decode Tacit text using the supplied schema."
-  def decode!(source, schema \\ nil) when is_binary(source) do
-    schema = Schema.root(schema)
+  def decode!(source, schema \\ nil, options \\ []) when is_binary(source) do
+    schema = Schema.root(schema, options)
     lines = source |> String.split("\n") |> Enum.with_index(1) |> Enum.map(&line/1)
 
     lines =

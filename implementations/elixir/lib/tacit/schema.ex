@@ -2,31 +2,152 @@ defmodule Tacit.Schema do
   @moduledoc false
   alias Tacit.{Number, Object}
 
-  defstruct [:node, :root]
+  defmodule Location do
+    @moduledoc false
+    defstruct [:node, :base, :draft]
+  end
+
+  defstruct [:locations, :documents, :anchors, :root_base]
 
   @meta_source Path.expand("../../../ruby/lib/meta_light.schema.json", __DIR__)
   @external_resource @meta_source
   @meta_json File.read!(@meta_source)
 
   @types ~w(array boolean integer null number object string)
-  def root("meta-light"), do: root(Tacit.JSON.decode!(@meta_json))
-  def root(node), do: %__MODULE__{node: node, root: node}
+  @dictionaries ~w(properties patternProperties $defs definitions dependentSchemas dependencies)
+  @children ~w(additionalProperties items prefixItems allOf anyOf oneOf not if then else contains
+               propertyNames unevaluatedItems unevaluatedProperties additionalItems contentSchema)
+
+  def root(node, options \\ [])
+  def root("meta-light", options), do: root(Tacit.JSON.decode!(@meta_json), options)
+
+  def root(node, options) do
+    draft = draft_version(options[:draft])
+    initial = %Location{base: "tacit-internal://schema/root", draft: draft}
+    root = child(initial, node)
+    {documents, anchors} = index(root, {%{root.base => root}, %{}})
+
+    {documents, anchors} =
+      options
+      |> Keyword.get(:registry, [])
+      |> Enum.with_index()
+      |> Enum.reduce({documents, anchors}, fn {entry, position}, acc ->
+        registry_root =
+          child(%{initial | base: "tacit-internal://schema/registry/#{position}"}, entry)
+
+        index(registry_root, acc)
+      end)
+
+    %__MODULE__{locations: [root], documents: documents, anchors: anchors, root_base: root.base}
+  end
+
+  defp index(location, {documents, anchors}) do
+    {documents, anchors} =
+      case identifier(location) do
+        nil ->
+          {documents, anchors}
+
+        id ->
+          case URI.parse(id).fragment do
+            name when is_binary(name) and name != "" ->
+              {documents, Map.put(anchors, location.base <> "#" <> name, location)}
+
+            _ ->
+              {Map.put_new(documents, location.base, location), anchors}
+          end
+      end
+
+    anchors =
+      Enum.reduce(["$anchor", "$dynamicAnchor"], anchors, fn keyword, result ->
+        case Object.get(location.node, keyword, nil) do
+          name when is_binary(name) -> Map.put(result, location.base <> "#" <> name, location)
+          _ -> result
+        end
+      end)
+
+    Enum.reduce(children(location.node), {documents, anchors}, fn node, registry ->
+      index(child(location, node), registry)
+    end)
+  end
+
+  defp children(node) do
+    dictionaries =
+      Enum.flat_map(@dictionaries, fn keyword ->
+        case Object.get(node, keyword, nil) do
+          %Object{entries: entries} -> pair_values(entries)
+          map when is_map(map) -> Map.values(map)
+          _ -> []
+        end
+      end)
+
+    dictionaries ++
+      Enum.flat_map(@children, fn keyword -> List.wrap(Object.get(node, keyword, nil)) end)
+  end
+
+  defp pair_values(entries), do: Enum.map(entries, &elem(&1, 1))
+
+  defp child(parent, node) do
+    location = %Location{
+      node: node,
+      base: parent.base,
+      draft: draft_version(Object.get(node, "$schema", nil)) || parent.draft
+    }
+
+    case identifier(location) do
+      nil ->
+        location
+
+      id ->
+        case URI.parse(id).fragment do
+          name when is_binary(name) and name != "" -> location
+          _ -> %{location | base: document(uri(location.base, id))}
+        end
+    end
+  end
+
+  defp identifier(%Location{node: node, draft: draft}) do
+    key = if draft == 4 or draft == 3, do: "id", else: "$id"
+
+    case Object.get(node, key, nil) do
+      id when is_binary(id) -> id
+      _ -> nil
+    end
+  end
+
+  defp draft_version(value) when is_binary(value) do
+    case Regex.run(~r/draft-0?([3467])\b/, value) do
+      [_, version] ->
+        String.to_integer(version)
+
+      _ ->
+        cond do
+          String.contains?(value, "2019-09") -> 2019
+          String.contains?(value, "2020-12") -> 2020
+          true -> nil
+        end
+    end
+  end
+
+  defp draft_version(value) when is_integer(value), do: value
+  defp draft_version(_), do: nil
+
+  defp uri(base, reference) do
+    base |> URI.merge(reference) |> URI.to_string()
+  rescue
+    ArgumentError -> reference
+  end
+
+  defp document(reference), do: reference |> String.split("#", parts: 2) |> hd()
 
   def get(value, key, default \\ nil)
 
   def get(%__MODULE__{} = schema, key, default) do
-    schema
-    |> sources()
-    |> Enum.find_value(default, fn source ->
-      case Object.get(source, key, :absent) do
-        :absent -> nil
-        value -> {:value, value}
+    Enum.reduce_while(sources(schema), default, fn location, _ ->
+      case Object.get(location.node, key, :absent) do
+        :absent -> {:cont, default}
+        value -> {:halt, value}
       end
     end)
-    |> case do
-      {:value, value} -> value
-      _ -> default
-    end
   end
 
   def get(value, key, default), do: Object.get(value, key, default)
@@ -34,41 +155,37 @@ defmodule Tacit.Schema do
   def types(%__MODULE__{} = schema), do: types(schema, MapSet.new())
 
   defp types(schema, seen) do
-    if MapSet.member?(seen, schema.node) do
+    if MapSet.member?(seen, schema.locations) do
       @types
     else
-      narrow(schema, MapSet.put(seen, schema.node))
+      seen = MapSet.put(seen, schema.locations)
+
+      sources(schema)
+      |> Enum.map(&source_types(&1, schema, seen))
+      |> Enum.reject(&is_nil/1)
+      |> intersect()
     end
   end
 
-  defp narrow(schema, seen) do
-    sources(schema)
-    |> Enum.map(&source_types(&1, schema.root, seen))
-    |> Enum.reject(&is_nil/1)
-    |> case do
-      [] ->
-        @types
+  defp intersect([]), do: @types
+  defp intersect([single]), do: single
 
-      [one] ->
-        one
+  defp intersect(variants) do
+    common =
+      Enum.filter(@types, fn type ->
+        Enum.all?(variants, &(type in &1 or (type == "integer" and "number" in &1)))
+      end)
 
-      variants ->
-        result =
-          Enum.filter(@types, fn kind ->
-            Enum.all?(variants, &(kind in &1 or (kind == "integer" and "number" in &1)))
-          end)
+    common =
+      if "number" in common and Enum.any?(variants, &("integer" not in &1)),
+        do: common -- ["integer"],
+        else: common
 
-        result =
-          if "number" in result and Enum.any?(variants, &("integer" not in &1)),
-            do: result -- ["integer"],
-            else: result
-
-        if result == [], do: @types, else: result
-    end
+    if common == [], do: @types, else: common
   end
 
-  defp source_types(node, root, seen) do
-    case Object.get(node, "type", nil) do
+  defp source_types(location, schema, seen) do
+    case Object.get(location.node, "type", nil) do
       names when is_list(names) and names != [] ->
         names
 
@@ -76,69 +193,125 @@ defmodule Tacit.Schema do
         [name]
 
       _ ->
-        case Object.get(node, "const", :absent) do
-          :absent ->
-            values = Object.get(node, "enum", nil)
-            variants = Object.get(node, "anyOf", Object.get(node, "oneOf", nil))
-
-            cond do
-              is_list(values) and values != [] ->
-                values |> Enum.map(&kind/1) |> Enum.uniq()
-
-              is_list(variants) and variants != [] ->
-                Enum.flat_map(variants, &types(%__MODULE__{node: &1, root: root}, seen))
-                |> Enum.uniq()
-
-              true ->
-                nil
-            end
-
-          value ->
-            [kind(value)]
-        end
-    end
-  end
-
-  defp sources(%__MODULE__{node: node, root: root}), do: resolve(node, root, MapSet.new())
-
-  defp resolve(node, root, seen) do
-    if MapSet.member?(seen, node) do
-      []
-    else
-      seen = MapSet.put(seen, node)
-
-      inherited =
-        case Object.get(node, "$ref", nil) do
-          "#" <> pointer -> resolve(pointer(root, pointer), root, seen)
-          _ -> []
-        end
-
-      [node | inherited ++ Enum.flat_map(Object.get(node, "allOf", []), &resolve(&1, root, seen))]
-    end
-  end
-
-  defp pointer(root, ""), do: root
-
-  defp pointer(root, "/" <> path) do
-    path
-    |> String.split("/")
-    |> Enum.reduce(root, fn segment, current ->
-      key = segment |> URI.decode() |> String.replace("~1", "/") |> String.replace("~0", "~")
-
-      case current do
-        values when is_list(values) ->
-          case Integer.parse(key) do
-            {index, ""} when index >= 0 -> Enum.at(values, index)
-            _ -> nil
+        values =
+          case Object.get(location.node, "const", :absent) do
+            :absent -> Object.get(location.node, "enum", nil)
+            literal -> [literal]
           end
 
-        _ ->
-          Object.get(current, key, nil)
+        branches = variants(location)
+
+        cond do
+          is_list(values) and values != [] ->
+            values |> Enum.map(&kind/1) |> Enum.uniq()
+
+          branches != [] ->
+            Enum.flat_map(branches, &types(%{schema | locations: [child(location, &1)]}, seen))
+            |> Enum.uniq()
+
+          true ->
+            nil
+        end
+    end
+  end
+
+  defp variants(location) do
+    case Object.get(location.node, "anyOf", Object.get(location.node, "oneOf", [])) do
+      values when is_list(values) -> values
+      _ -> []
+    end
+  end
+
+  defp sources(schema), do: Enum.flat_map(schema.locations, &resolve(&1, schema, MapSet.new()))
+
+  defp resolve(location, environment, seen) do
+    if MapSet.member?(seen, location) do
+      []
+    else
+      seen = MapSet.put(seen, location)
+      reference = Object.get(location.node, "$ref", nil)
+      dynamic = Object.get(location.node, "$dynamicRef", nil)
+
+      inherited =
+        cond do
+          is_binary(reference) -> resolve_target(environment, location, reference, false, seen)
+          is_binary(dynamic) -> resolve_target(environment, location, dynamic, true, seen)
+          true -> []
+        end
+
+      cond do
+        is_binary(reference) and is_integer(location.draft) and location.draft <= 7 ->
+          inherited
+
+        is_binary(reference) and is_nil(location.draft) and is_binary(identifier(location)) ->
+          []
+
+        true ->
+          intersections = Object.get(location.node, "allOf", [])
+
+          [
+            location
+            | inherited ++
+                Enum.flat_map(
+                  List.wrap(intersections),
+                  &resolve(child(location, &1), environment, seen)
+                )
+          ]
       end
+    end
+  end
+
+  defp resolve_target(environment, source, reference, dynamic, seen) do
+    address = uri(source.base, reference)
+    base = document(address)
+    fragment = URI.parse(address).fragment || ""
+    fragment = URI.decode(fragment)
+
+    target =
+      case fragment do
+        "" -> environment.documents[base]
+        "/" <> path -> pointer(environment.documents[base], path)
+        name -> anchor(environment, base, name, dynamic)
+      end
+
+    if target, do: resolve(target, environment, seen), else: []
+  end
+
+  defp anchor(environment, base, name, dynamic) do
+    target = environment.anchors[base <> "#" <> name]
+    root_target = environment.anchors[environment.root_base <> "#" <> name]
+
+    if ((dynamic and target) && root_target &&
+          Object.get(target.node, "$dynamicAnchor", nil) == name) and
+         Object.get(root_target.node, "$dynamicAnchor", nil) == name,
+       do: root_target,
+       else: target
+  end
+
+  defp pointer(nil, _), do: nil
+
+  defp pointer(root, path) do
+    path
+    |> String.split("/")
+    |> Enum.reduce(root, fn
+      _, nil ->
+        nil
+
+      segment, current ->
+        key = segment |> String.replace("~1", "/") |> String.replace("~0", "~")
+        node = dereference(current.node, key)
+        child(current, node)
     end)
   end
 
-  defp pointer(_, _), do: nil
+  defp dereference(list, key) when is_list(list) do
+    case Integer.parse(key) do
+      {index, ""} when index >= 0 -> Enum.at(list, index)
+      _ -> nil
+    end
+  end
+
+  defp dereference(node, key), do: Object.get(node, key, nil)
 
   def allows?(schema, "integer"), do: Enum.any?(types(schema), &(&1 in ["integer", "number"]))
   def allows?(schema, kind), do: kind in types(schema)
@@ -146,75 +319,66 @@ defmodule Tacit.Schema do
   def container?(schema), do: allows?(schema, "object") || allows?(schema, "array")
 
   def property(%__MODULE__{} = schema, key) do
-    sources = sources(schema)
+    sources = structural_sources(schema, "object")
 
     declared =
       for source <- sources,
-          child = Object.get(Object.get(source, "properties", nil), key, nil),
-          do: child
+          node = Object.get(Object.get(source.node, "properties", nil), key, nil),
+          do: child(source, node)
 
-    patterns =
-      if declared == [] do
-        Enum.find_value(sources, [], fn source ->
-          case Object.get(source, "patternProperties", nil) do
-            %Object{entries: entries} ->
-              Enum.find_value(entries, fn {pattern, child} ->
-                case Regex.compile(pattern, "u") do
-                  {:ok, expression} -> if Regex.match?(expression, key), do: [child]
-                  _ -> nil
-                end
-              end)
-
-            _ ->
-              nil
-          end
-        end)
-      else
-        []
-      end
+    matching = if declared == [], do: pattern_property(sources, key), else: []
 
     children =
-      case declared ++ patterns do
-        [] ->
-          Enum.flat_map(sources, fn source ->
-            List.wrap(Object.get(source, "additionalProperties", nil))
-          end)
-
-        list ->
-          list
+      case declared ++ matching do
+        [] -> members(sources, "additionalProperties")
+        candidates -> candidates
       end
 
-    descend(schema, children)
+    %{schema | locations: children}
+  end
+
+  defp pattern_property(sources, key) do
+    Enum.find_value(sources, [], fn source ->
+      case Object.get(source.node, "patternProperties", nil) do
+        %Object{entries: entries} ->
+          Enum.find_value(entries, fn {pattern, value} ->
+            case Regex.compile(pattern, "u") do
+              {:ok, expression} -> if Regex.match?(expression, key), do: [child(source, value)]
+              _ -> nil
+            end
+          end)
+
+        _ ->
+          nil
+      end
+    end)
   end
 
   def item(%__MODULE__{} = schema) do
     sources = structural_sources(schema, "array")
 
-    if Enum.any?(sources, &Object.get(&1, "prefixItems", nil)) do
-      descend(schema, [])
-    else
-      descend(
-        schema,
-        Enum.flat_map(sources, fn source -> List.wrap(Object.get(source, "items", nil)) end)
-      )
-    end
+    children =
+      if Enum.any?(sources, &Object.get(&1.node, "prefixItems", nil)),
+        do: [],
+        else: members(sources, "items")
+
+    %{schema | locations: children}
   end
 
-  defp structural_sources(%__MODULE__{root: root} = schema, kind) do
-    Enum.flat_map(sources(schema), fn source ->
-      branches = Object.get(source, "anyOf", Object.get(source, "oneOf", []))
-      matching = Enum.filter(branches, &allows?(%__MODULE__{root: root, node: &1}, kind))
+  defp members(sources, keyword) do
+    for source <- sources, value = Object.get(source.node, keyword, nil), do: child(source, value)
+  end
 
-      case matching do
-        [one] -> [source | resolve(one, root, MapSet.new())]
+  defp structural_sources(schema, kind) do
+    Enum.flat_map(sources(schema), fn source ->
+      branches = Enum.map(variants(source), &child(source, &1))
+
+      case Enum.filter(branches, &allows?(%{schema | locations: [&1]}, kind)) do
+        [one] -> [source | resolve(one, schema, MapSet.new())]
         _ -> [source]
       end
     end)
   end
-
-  defp descend(schema, []), do: %{schema | node: nil}
-  defp descend(schema, [node]), do: %{schema | node: node}
-  defp descend(schema, nodes), do: %{schema | node: %{"allOf" => nodes}}
 
   def kind(%Object{}), do: "object"
   def kind(%Number{} = value), do: if(Number.integral?(value), do: "integer", else: "number")
