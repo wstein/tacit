@@ -1,0 +1,7 @@
+{
+  "name": "tacit-spec-grammar",
+  "private": true,
+  "devDependencies": {
+    "peggy": "5.1.0"
+  }
+}
