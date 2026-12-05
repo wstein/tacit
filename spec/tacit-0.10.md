@@ -1013,3 +1013,114 @@ and default to false. Tables prefer tabular layouts for eligible object
 arrays unless a path selects another layout. Comments enable generation
 of annotations from schema titles and descriptions. Explicit formatter
 options take precedence over these defaults.
+
+
+<a id="section-11"></a>
+
+## 11 Syntax grammar
+
+The grammar uses Parsing Expression Grammar (PEG) notation. A slash
+selects the first matching alternative. `&` and `!` test the next input
+without consuming it. The physical-line lexer supplies `LF`, `INDENT`
+and `DEDENT` before the grammar runs. The private-use characters in the
+executable copy represent those tokens only.
+
+The physical-line lexer splits at LF and removes trailing spaces as
+described in [Section 2](#section-2). A CRLF line ending can be normalized
+to LF before lexing. The indentation stack starts at zero. A larger
+indent opens a block. A smaller indent closes blocks until it reaches
+an enclosing indent. Structural lines in a block share its indentation.
+Blank lines and comments do not change the stack. For text blocks, strip
+only the block indent and retain the remaining content and relative
+indentation under the rules in [Section 4](#section-4). In particular,
+a line beginning with `#` in text block content is data.
+
+At the line level, the productions describe candidate forms. The
+decoder selects the applicable form as specified in
+[Sections 4](#section-4), [5](#section-5) and [7](#section-7). For example,
+the same line can be a key and value, a row, or string content.
+`RawText` preserves that possibility. It cannot be used to recover from
+a syntax error once the applicable form has been selected. Literal tabs
+are permitted in comment content and in text blocks as specified by D4.
+
+The header is recognized only at the document start after any leading
+blank or comment lines, under [Section 3](#section-3).
+For bracketed containers, test for an unquoted separator comma at the
+current level first. Use the comma production if one is present and
+the space production otherwise. The PEG encodes that choice with
+ordered alternatives and entry-boundary lookahead. Spaces at entry
+edges are padding in comma mode. A nested container runs its own
+choice. D1–D6 in [Section 4](#section-4) define the separator details and
+restrictions.
+
+The grammar describes syntax. Effective schema evaluation, scalar types
+(R2), union selection including the `integer|string` fallback, Boolean
+aliases, and type errors are specified in
+[Sections 3](#section-3) and [4](#section-4). Schema-dependent eligibility
+for tables and positional forms is specified in [Section 5](#section-5).
+The checker exercises the candidate syntax without applying a schema.
+
+<!-- BEGIN TACIT PEG -->
+```peg
+// The physical-line lexer inserts these two markers. See the specification.
+Document = Trivia* Header? Node* !.
+Trivia = Comment? LF
+Node = INDENT (Line Node*)? DEDENT / Line
+Line = (Comment / Marker / Packed / Table / KeyLine / Value &LF / RawText)? LF
+Header = "$schema" ":"? Space+ (!"\t" LineChar)+ LF
+Comment = "#" RawText?
+Marker = "-" (Space+ (Packed / KeyLine / Value / RawText))? &LF
+Packed = Assignment (Space+ Assignment)* &LF
+KeyLine = Key (":" &LF / Colon LineValue / Space+ LineValue)? &LF
+LineValue = (Packed / Table / PositionalPrefix / Value) &LF / RawText
+Table = Cell (Space Space+ Cell)+ &LF
+Cell = Quoted / (!(Space Space / LF / "\t") LineChar)+
+PositionalPrefix = Value (Space+ Value)+ &LF
+Assignment = Key "=" Value
+Key = Quoted / (!(Space / LF / Equals / ColonBoundary / Bracket / '"' / "\t") LineChar)+
+
+Value = Quoted / List / Map / Bare
+List = "[" Space* (&OwnComma CommaList / !OwnComma SpaceList?) Space* "]"
+CommaList = ListEntry (Separator ListEntry)+
+SpaceList = ListValue (Space+ ListValue)*
+ListEntry = (Quoted / List / Map / MultiwordList) Space* &(CommaBoundary / "]")
+ListValue = (Quoted / List / Map / ListBare) !(Space* ":" &"]")
+Map = "{" Space* (&OwnComma (CommaMap / CommaImplicitMap) / !OwnComma (SpaceMap / ImplicitMap)?) Space* "}"
+CommaMap = MapEntry (Separator MapEntry)+
+CommaImplicitMap = ImplicitEntry (Separator ImplicitEntry)+
+SpaceMap = Pair (Space+ Pair)*
+ImplicitMap = ImplicitPair (Space+ ImplicitPair)*
+MapEntry = ExplicitKey ("=" !Space / Space* Colon) MapValue
+ImplicitEntry = ImplicitKey Space+ MapValue
+MapValue = (Quoted / List / Map / MultiwordMap) Space* &(CommaBoundary / "}")
+Pair = ExplicitKey ("=" !Space / Space* Colon) (Quoted / List / Map / Bare)
+ImplicitPair = ImplicitKey Space+ (Quoted / List / Map / Bare)
+ExplicitKey = Quoted / (!(Space / Equals / ColonBoundary / CommaBoundary / TrailingPunctuation) BareChar)+
+ImplicitKey = Quoted / (!(Space / ":" / Equals / ",") BareChar)+
+
+MultiwordList = ListBare (Space+ ListBare)*
+MultiwordMap = Bare (Space+ Bare)*
+ListBare = Bare !(Space* ":" &"]")
+Bare = (!(Space / Equals / ColonBoundary / CommaBoundary / TrailingPunctuation) BareChar)+
+BareChar = !(Bracket / '"' / "\t") LineChar
+TrailingPunctuation = [,:] &("]" / "}")
+// Scan only this level. Quoted and nested spans consume their own commas.
+OwnComma = (Quoted / List / Map / !(Bracket / '"' / CommaBoundary) LineChar)* CommaBoundary
+Separator = Space* "," &Space Space+
+CommaBoundary = "," &(Space / LF)
+ColonBoundary = ":" &(Space / LF)
+Colon = ":" Space+
+Equals = "="
+Bracket = "[" / "]" / "{" / "}"
+
+Quoted = '"' (Escape / [^"\\\u0000-\u001f])* '"'
+Escape = "\\" (["\\/bfnrt] / "u" Hex Hex Hex Hex)
+Hex = [0-9a-fA-F]
+RawText = LineChar+
+LineChar = ![\n\uE000\uE001] .
+Space = " "
+LF = "\n"
+INDENT = "\uE000"
+DEDENT = "\uE001"
+```
+<!-- END TACIT PEG -->
