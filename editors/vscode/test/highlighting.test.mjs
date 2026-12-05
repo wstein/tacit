@@ -132,3 +132,13 @@ test("line boundaries do not change spans in either engine", () => {
   });
   assert.deepEqual(editor, expected);
 });
+
+test("indentation defaults apply only to Tacit", () => {
+  assert.deepEqual(manifest.contributes.configurationDefaults, {
+    "[tacit]": {
+      "editor.tabSize": 2,
+      "editor.insertSpaces": true,
+      "editor.detectIndentation": false,
+    },
+  });
+});
