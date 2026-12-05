@@ -5,7 +5,7 @@ const bareWord = /^[^\s"\[\]{},:=\x00-\x1f\x7f]+$/;
 
 type Container = "list" | "map";
 
-const convertHint = "Convert JSON with tacit encode SCHEMA data.json.";
+const convertHint = "JSON input is not supported; convert with `tacit encode SCHEMA data.json`";
 const flowMapStart = /^\{ *[\p{L}_][\p{L}\p{M}\p{N}_-]*: /u;
 const flowMapHint = "This looks like a YAML flow map. Use space-separated key=value pairs.";
 

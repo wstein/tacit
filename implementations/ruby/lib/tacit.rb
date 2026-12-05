@@ -1309,7 +1309,7 @@ module Tacit
         body = src.lines[(first.no - 1)...(last.no + last.raw.count("\n"))].join[first.indent..]
         json = Tacit.json_container_at(body)
         if json && body[json[1]..].match?(/\A[ \t\r\n]*\z/)
-          raise Error, "line #{first.no}: Convert JSON with tacit encode SCHEMA data.json."
+          raise Error, "line #{first.no}: JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
         end
       end
       if lo + 1 == hi && only?(s, "array") && only?(item_schema(s), "array")

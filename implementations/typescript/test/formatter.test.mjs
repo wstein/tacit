@@ -29,7 +29,7 @@ test("CLI rejects a standalone JSON file and suggests conversion", () => {
   });
   assert.equal(result.status, 1);
   assert.equal(result.stdout, "");
-  assert.match(result.stderr, /Convert JSON with tacit encode SCHEMA data.json/);
+  assert.match(result.stderr, /JSON input is not supported; convert with `tacit encode SCHEMA data\.json`/);
 });
 
 test("CLI applies an explicit schema to scalar roots and rejects JSON containers", t => {
@@ -46,7 +46,7 @@ test("CLI applies an explicit schema to scalar roots and rejects JSON containers
   const invalid = spawnSync(process.execPath, args, { encoding: "utf8", input: '{"zip":10115}' });
   assert.equal(invalid.status, 1);
   assert.equal(invalid.stdout, "");
-  assert.match(invalid.stderr, /Convert JSON with tacit encode SCHEMA data.json/);
+  assert.match(invalid.stderr, /JSON input is not supported; convert with `tacit encode SCHEMA data\.json`/);
 });
 
 test("CLI keeps leading comments above a native root value", t => {
