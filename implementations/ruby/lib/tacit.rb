@@ -90,14 +90,15 @@ module Tacit
   # document's schema: a URL or a path relative to the document. It is data
   # only where the root schema itself declares a "$schema" property (as JSON
   # Schema meta-schemas do); there it names the schema all the same.
+  SCHEMA_HEADER_PREFIX = /\A\$schema:? /
   META_URL = %r{\Ahttps?://json-schema\.org/(draft-0[3467]|draft/2019-09|draft/2020-12)/schema#?\z}
 
   def self.schema_ref(text)
     text.each_line do |raw|
       line = raw.strip
       next if line.empty? || line.start_with?("#")
-      return nil unless raw.match?(/\A\$schema:? /)
-      v = raw.chomp.sub(/\A\$schema:? /, "").strip
+      return nil unless raw.match?(SCHEMA_HEADER_PREFIX)
+      v = raw.chomp.sub(SCHEMA_HEADER_PREFIX, "").strip
       return v.start_with?('"') ? JSON.parse(v) : v
     end
     nil
@@ -603,7 +604,7 @@ module Tacit
       s = resolve(@root)
       kind, x = value(data, s, 0)
       lines =
-        if data.is_a?(String) && data.match?(/\A\$schema:? /)
+        if data.is_a?(String) && data.match?(SCHEMA_HEADER_PREFIX)
           [JSON.generate(data)] # a literal schema header at the start of a root string must stay data
         elsif kind == :inline
           # A raw string at the root could be mistaken for a key line.
@@ -990,10 +991,15 @@ module Tacit
         iis = item_schema(is)
         return nil if container?(iis)
         return nil unless arr.all? { |a| a.is_a?(Array) && !a.empty? && a.all? { |v| scalar?(v) } }
-        rows = row_lines(arr.map { |a| a.map { |v| scalar(v, iis, cell: true) } }, ind)
+        cells = arr.map { |a| a.map { |v| scalar(v, iis, cell: true) } }
+        if ind.zero? && cells.first.join("  ").match?(SCHEMA_HEADER_PREFIX)
+          cells.first[0] = JSON.generate(arr.first.first)
+        end
+        rows = row_lines(cells, ind)
         rows if rows.all? { |line| fits?(line) }
       elsif arr.all? { |v| scalar?(v) }
         words = arr.map { |v| scalar(v, is, line_start: true) }
+        words[0] = JSON.generate(arr.first) if ind.zero? && words.first.match?(SCHEMA_HEADER_PREFIX)
         return wrapped_list(words, ind) if @list_width && wrap_list?(is) && words.all? { |word| simple_list_word?(word) }
         words.map { |word| pad(ind) + word }
       end
@@ -1158,7 +1164,7 @@ module Tacit
         @path = []
       end
       header = @lines.find(&:text)
-      if header && header.indent.zero? && header.text.match?(/\A\$schema:? /)
+      if header && header.indent.zero? && header.text.match?(SCHEMA_HEADER_PREFIX)
         @schema_ref = Tacit.schema_ref(header.raw)
         @layout_anchors&.[]=(:header, header)
         # header only: drop it from the data (it stays data where the schema declares it)
