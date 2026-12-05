@@ -1,16 +1,15 @@
 defmodule Tacit do
   @moduledoc "Native Tacit Draft 0.10 codec. See the Elixir README for the implemented conformance surface."
 
-  alias Tacit.{Bracketed, Error, JSON, Number, Object, Schema}
+  alias Tacit.{Bracketed, Chars, Error, JSON, Lexer, Number, Object, Schema}
 
   @equals_hint "remove the spaces around `=` or use `: `"
   @tab_hint "Tab is not allowed here. Use a space."
-  @quoted ~S/"(?:[^"\\\x00-\x1f]|\\.)*"/
 
   @doc "Decode Tacit text using the supplied schema."
   def decode!(source, schema \\ nil, options \\ []) when is_binary(source) do
     schema = Schema.root(schema, options)
-    lines = source |> String.split("\n") |> Enum.with_index(1) |> Enum.map(&line/1)
+    lines = source |> String.split("\n") |> Enum.with_index(1) |> Enum.map(&Lexer.line/1)
 
     lines =
       lines |> Enum.drop_while(&trivia?/1) |> drop_header(schema) |> Enum.drop_while(&trivia?/1)
@@ -20,7 +19,7 @@ defmodule Tacit do
         empty(schema, 1)
 
       [{n, indent, text}] = single ->
-        check_tab!(text, n)
+        check_tab!(text, n, indent)
 
         cond do
           Schema.only?(schema, "array") and Schema.only?(Schema.item(schema), "array") and
@@ -28,7 +27,7 @@ defmodule Tacit do
             unmarked_array(single, indent, Schema.item(schema))
 
           bracket?(text) or not Schema.container?(schema) or scalar_root?(text, schema) ->
-            inline(text, schema, n)
+            inline(text, schema, n, indent + 1)
 
           true ->
             block(single, schema)
@@ -49,20 +48,14 @@ defmodule Tacit do
   @doc "Encode an ordered JSON value using the lossless base layout."
   defdelegate encode!(value, schema \\ nil, options \\ []), to: Tacit.Writer
 
-  defp line({raw, number}) do
-    stripped = Regex.replace(~r/[ \r]+$/, raw, "")
-    text = String.trim_leading(stripped, " ")
-    {number, byte_size(stripped) - byte_size(text), text}
-  end
-
   defp trivia?({_, _, ""}), do: true
   defp trivia?({_, _, "#" <> _}), do: true
   defp trivia?(_), do: false
 
   defp drop_header([{n, 0, text} | rest] = lines, schema) do
-    if Regex.match?(~r/^\$schema:? /, text) and
+    if Lexer.header?(text) and
          Schema.get(Schema.get(schema, "properties"), "$schema", :absent) == :absent do
-      check_tab!(text, n)
+      check_tab!(text, n, 0)
       rest
     else
       lines
@@ -71,8 +64,15 @@ defmodule Tacit do
 
   defp drop_header(lines, _), do: lines
 
-  defp check_tab!(text, line) do
-    if String.contains?(text, "\t"), do: Error.syntax!(line, @tab_hint)
+  defp check_tab!(text, line, indent) do
+    case :binary.match(text, "\t") do
+      {offset, 1} ->
+        column = indent + length(String.codepoints(binary_part(text, 0, offset))) + 1
+        Error.syntax!(line, @tab_hint, column)
+
+      :nomatch ->
+        :ok
+    end
   end
 
   defp scalar_root?(text, schema) do
@@ -86,7 +86,7 @@ defmodule Tacit do
       Enum.map_join(lines, "\n", fn {_, spaces, text} -> String.duplicate(" ", spaces) <> text end)
 
     if json_document?(source) do
-      Enum.each(lines, fn {line, _, text} -> check_tab!(text, line) end)
+      Enum.each(lines, fn {line, indent, text} -> check_tab!(text, line, indent) end)
       true
     else
       false
@@ -104,9 +104,9 @@ defmodule Tacit do
   defp bracket?(<<"{", _::binary>>), do: true
   defp bracket?(_), do: false
 
-  defp inline(text, schema, line) do
+  defp inline(text, schema, line, column \\ nil) do
     if bracket?(text) and Schema.container?(schema) do
-      type_tree(Bracketed.parse!(text, line), schema, line)
+      type_tree(Bracketed.parse!(text, line, column), schema, line)
     else
       scalar(text, schema, line)
     end
@@ -216,7 +216,7 @@ defmodule Tacit do
   end
 
   defp block([{n, indent, text} | _] = rows, schema) do
-    unless Schema.only?(schema, "string"), do: check_tab!(text, n)
+    unless Schema.only?(schema, "string"), do: check_tab!(text, n, indent)
 
     cond do
       Schema.only?(schema, "string") ->
@@ -264,7 +264,7 @@ defmodule Tacit do
         Enum.reverse(result)
 
       [{n, spaces, text} | tail] ->
-        check_tab!(text, n)
+        check_tab!(text, n, spaces)
         if spaces != indent, do: Error.syntax!(n, "unexpected indentation")
         if marker?(text), do: Error.syntax!(n, "list item in object")
         {nested, rest} = children(tail, indent)
@@ -296,7 +296,7 @@ defmodule Tacit do
 
               if token && bracket?(token) && is_nil(Bracketed.boundary(token)) do
                 case tail do
-                  [{number, _, "\t" <> _ = next} | _] -> check_tab!(next, number)
+                  [{number, spaces, "\t" <> _ = next} | _] -> check_tab!(next, number, spaces)
                   _ -> :ok
                 end
               end
@@ -344,8 +344,8 @@ defmodule Tacit do
   end
 
   defp key_line(text, n) do
-    case Regex.run(~r/^(#{@quoted})(.*)$/u, text) do
-      [_, key, rest] ->
+    case Lexer.quoted_prefix(text) do
+      {:ok, key, rest} ->
         {JSON.decode!(key), after_key(rest, n)}
 
       _ ->
@@ -479,12 +479,11 @@ defmodule Tacit do
   defp schema_head(text, schema, n) do
     text = String.replace_prefix(text, "type ", "")
 
-    named =
-      Regex.run(~r/(?:\A| )\K(?:#{@quoted}|[^ ="[\]{}]+)=/u, text, return: :index)
+    named = Lexer.assignment_offset(text)
 
     {prefix, pairs} =
       case named do
-        [{index, _}] ->
+        index when is_integer(index) ->
           rest = binary_part(text, index, byte_size(text) - index)
 
           case assignments(rest) do
@@ -505,7 +504,7 @@ defmodule Tacit do
           {"type", type}
 
         match?([_], words) and not String.starts_with?(prefix, ["\"", "[", "{"]) and
-            Regex.match?(~r/[\#\/:]/, prefix) ->
+            String.contains?(prefix, ["#", "/", ":"]) ->
           {"$ref", prefix}
 
         pairs != [] and match?([_], words) ->
@@ -623,12 +622,7 @@ defmodule Tacit do
 
   defp comma_mode?(text), do: comma_offsets(text) != []
 
-  defp comma_offsets(text) do
-    Regex.scan(~r/(?<![^ =])#{@quoted}|, /u, text, return: :index)
-    |> Enum.flat_map(fn [{start, count}] ->
-      if count == 2 and binary_part(text, start, count) == ", ", do: [start], else: []
-    end)
-  end
+  defp comma_offsets(text), do: Lexer.comma_offsets(text)
 
   @doc false
   def packed_assignment?(text), do: match?({:ok, [_, _ | _]}, assignments(text))
@@ -638,11 +632,11 @@ defmodule Tacit do
   defp assignments("", pairs), do: {:ok, Enum.reverse(pairs)}
 
   defp assignments(text, pairs) do
-    case Regex.run(~r/\A(#{@quoted}|[^ ="[\]{}]+)( *)=( *)(.*)\z/u, text) do
-      [_, _, left, right, _] when left != "" or right != "" ->
+    case Lexer.assignment_head(text) do
+      :spaced ->
         :spaced
 
-      [_, key, "", "", rest] ->
+      {:ok, key, rest} ->
         boundary = cell_boundary(rest, 1)
 
         if boundary == 0 do
@@ -691,12 +685,12 @@ defmodule Tacit do
 
         :bare ->
           if token == "" or String.starts_with?(token, [",", "[", "{"]) or
-               String.ends_with?(token, ",") or Regex.match?(~r/[\x00-\x1f\x7f]/u, token),
+               String.ends_with?(token, ",") or Chars.any?(token, &Chars.control?/1),
              do: Error.syntax!(line, "invalid bare inline list item")
 
           if offsets != [] and
                (String.contains?(token, "\"") or
-                  Regex.match?(~r/(*UCP)(?:\A[\s\x{FEFF}]|[\s\x{FEFF}]\z)/u, token)),
+                  Chars.space_at_edge?(token)),
              do: Error.syntax!(line, "invalid comma-separated list item")
       end
     end)
@@ -706,7 +700,7 @@ defmodule Tacit do
 
   defp unmarked_array([{_, _, first} | _] = rows, indent, item) do
     cond do
-      Schema.only?(item, "object") and Regex.match?(~r/\A[^\s"=]+ {2,}\S/u, first) ->
+      Schema.only?(item, "object") and Lexer.table_header?(first) ->
         table(rows, indent, item)
 
       Schema.only?(item, "object") ->
@@ -847,7 +841,7 @@ defmodule Tacit do
   end
 
   defp require_row!(line, spaces, text, indent) do
-    check_tab!(text, line)
+    check_tab!(text, line, spaces)
     if spaces != indent, do: Error.syntax!(line, "unexpected indentation")
     if marker?(text), do: Error.syntax!(line, "mixed marked and unmarked list")
   end
@@ -862,9 +856,9 @@ defmodule Tacit do
 
   defp cell_boundary(text, width) do
     quoted_end =
-      case Regex.run(~r/\A#{@quoted}/u, text) do
-        [value] -> byte_size(value)
-        _ -> nil
+      case Lexer.quoted_prefix(text) do
+        {:ok, quoted, _} -> byte_size(quoted)
+        :error -> nil
       end
 
     boundary = quoted_end || Bracketed.boundary(text)
@@ -892,7 +886,7 @@ defmodule Tacit do
         []
 
       [{n, spaces, text} | tail] ->
-        check_tab!(text, n)
+        check_tab!(text, n, spaces)
         if spaces != indent, do: Error.syntax!(n, "unexpected indentation")
         if marker?(text) != marked, do: Error.syntax!(n, "mixed marked and unmarked list")
         {nested, rest} = children(tail, indent)

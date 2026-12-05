@@ -1,0 +1,223 @@
+defmodule Tacit.Lexer do
+  @moduledoc false
+  alias Tacit.Chars
+
+  def line({raw, number}) do
+    stripped = trim_line(raw)
+    text = String.trim_leading(stripped, " ")
+    {number, byte_size(stripped) - byte_size(text), text}
+  end
+
+  defp trim_line(""), do: ""
+
+  defp trim_line(raw) do
+    if :binary.last(raw) in [32, 13],
+      do: trim_line(binary_part(raw, 0, byte_size(raw) - 1)),
+      else: raw
+  end
+
+  def header?(text), do: String.starts_with?(text, ["$schema ", "$schema: "])
+
+  def quoted_prefix(<<34, rest::binary>> = source) do
+    case quoted_end(rest, 1) do
+      nil ->
+        :error
+
+      length ->
+        <<quoted::binary-size(length), tail::binary>> = source
+        {:ok, quoted, tail}
+    end
+  end
+
+  def quoted_prefix(_), do: :error
+
+  defp quoted_end(<<34, _::binary>>, offset), do: offset + 1
+
+  defp quoted_end(<<92, point::utf8, rest::binary>>, offset) when point != 10,
+    do: quoted_end(rest, offset + 1 + byte_size(<<point::utf8>>))
+
+  defp quoted_end(<<point::utf8, rest::binary>>, offset) when point >= 32 and point != 92,
+    do: quoted_end(rest, offset + byte_size(<<point::utf8>>))
+
+  defp quoted_end(_, _), do: nil
+
+  def assignment_head(text) do
+    {key, tail} = assignment_key(text)
+    equal = String.trim_leading(tail, " ")
+
+    with true <- key != "",
+         <<"=", value::binary>> <- equal do
+      if equal == tail and not String.starts_with?(value, " "),
+        do: {:ok, key, value},
+        else: :spaced
+    else
+      _ -> :no
+    end
+  end
+
+  defp assignment_key(<<34, _::binary>> = text) do
+    case quoted_prefix(text) do
+      {:ok, key, tail} -> {key, tail}
+      :error -> {"", text}
+    end
+  end
+
+  defp assignment_key(text), do: split_while(text, &(&1 not in [32, ?=, 34, ?[, ?], ?{, ?}]))
+
+  def assignment_offset(text), do: assignment_offset(text, 0)
+
+  defp assignment_offset(text, offset) do
+    {key, tail} = assignment_key(text)
+
+    if key != "" and String.starts_with?(tail, "=") do
+      offset
+    else
+      case :binary.match(text, " ") do
+        {index, 1} ->
+          next = index + 1
+          assignment_offset(binary_part(text, next, byte_size(text) - next), offset + next)
+
+        :nomatch ->
+          nil
+      end
+    end
+  end
+
+  def comma_offsets(text), do: comma_offsets(text, 0, true, [])
+
+  defp comma_offsets("", _, _, acc), do: Enum.reverse(acc)
+
+  defp comma_offsets(<<34, rest::binary>> = text, offset, true, acc) do
+    case quoted_prefix(text) do
+      {:ok, token, tail} -> comma_offsets(tail, offset + byte_size(token), false, acc)
+      :error -> comma_offsets(rest, offset + 1, false, acc)
+    end
+  end
+
+  defp comma_offsets(<<",", " ", rest::binary>>, offset, _, acc),
+    do: comma_offsets(rest, offset + 2, true, [offset | acc])
+
+  defp comma_offsets(<<byte, rest::binary>>, offset, _, acc),
+    do: comma_offsets(rest, offset + 1, byte in [32, ?=], acc)
+
+  def table_header?(text) do
+    {key, tail} = split_while(text, &(&1 not in [34, ?=] and not Chars.space?(&1)))
+
+    case tail do
+      <<"  ", more::binary>> ->
+        case String.trim_leading(more, " ") do
+          <<point::utf8, _::binary>> -> key != "" and not Chars.space?(point)
+          _ -> false
+        end
+
+      _ ->
+        false
+    end
+  end
+
+  def split_while(source, predicate) do
+    length = prefix_size(source, predicate, 0)
+    <<prefix::binary-size(length), rest::binary>> = source
+    {prefix, rest}
+  end
+
+  defp prefix_size(<<point::utf8, rest::binary>>, predicate, offset) do
+    if predicate.(point),
+      do: prefix_size(rest, predicate, offset + byte_size(<<point::utf8>>)),
+      else: offset
+  end
+
+  defp prefix_size(_, _, offset), do: offset
+
+  defmodule Token do
+    @moduledoc false
+    @enforce_keys [:type, :text, :line, :column]
+    defstruct [:type, :text, :line, :column]
+  end
+
+  def bracket_token(source, line, column) do
+    case bracket_prefix(source) do
+      {:ok, type, text, rest} ->
+        {:ok, %Token{type: type, text: text, line: line, column: column}, rest}
+
+      :error ->
+        :error
+    end
+  end
+
+  defp bracket_prefix(<<34, _::binary>> = source) do
+    case quoted_prefix(source) do
+      {:ok, token, rest} -> {:ok, :quoted, token, rest}
+      :error -> :error
+    end
+  end
+
+  defp bracket_prefix(<<" ", _::binary>> = source) do
+    {token, rest} = split_while(source, &(&1 == 32))
+    {:ok, :space, token, rest}
+  end
+
+  defp bracket_prefix(<<point, rest::binary>>) when point in [?[, ?], ?{, ?}, ?=],
+    do: {:ok, :punctuation, <<point>>, rest}
+
+  defp bracket_prefix(<<point, rest::binary>>)
+       when point in [?,, ?:] and
+              (rest == "" or binary_part(rest, 0, 1) in [" ", "]", "}"]),
+       do: {:ok, :punctuation, <<point>>, rest}
+
+  defp bracket_prefix(source), do: bracket_word(source, source, 0)
+
+  defp bracket_word(<<point::utf8, rest::binary>>, source, length) do
+    cond do
+      point in [?,, ?:] and punctuation_boundary?(rest) ->
+        finish_word(source, length)
+
+      point in [34, ?[, ?], ?{, ?}, ?=] or Chars.control?(point) or Chars.space?(point) ->
+        finish_word(source, length)
+
+      true ->
+        bracket_word(rest, source, length + byte_size(<<point::utf8>>))
+    end
+  end
+
+  defp bracket_word(_, source, length), do: finish_word(source, length)
+
+  defp punctuation_boundary?(rest), do: rest == "" or String.starts_with?(rest, [" ", "]", "}"])
+
+  defp finish_word(_, 0), do: :error
+
+  defp finish_word(source, length) do
+    <<token::binary-size(length), rest::binary>> = source
+    {:ok, :bare, token, rest}
+  end
+
+  def bracket_boundary(<<open, rest::binary>>) when open in [?[, ?{],
+    do: bracket_boundary(rest, [closing(open)], 1)
+
+  def bracket_boundary(_), do: nil
+
+  defp bracket_boundary(<<34, _::binary>> = source, stack, offset) do
+    case quoted_prefix(source) do
+      {:ok, quoted, rest} -> bracket_boundary(rest, stack, offset + byte_size(quoted))
+      :error -> nil
+    end
+  end
+
+  defp bracket_boundary(<<open, rest::binary>>, stack, offset) when open in [?[, ?{],
+    do: bracket_boundary(rest, [closing(open) | stack], offset + 1)
+
+  defp bracket_boundary(<<close, _::binary>>, [close], offset), do: offset + 1
+
+  defp bracket_boundary(<<close, rest::binary>>, [close | stack], offset),
+    do: bracket_boundary(rest, stack, offset + 1)
+
+  defp bracket_boundary(<<point, _::binary>>, _, _) when point in [?], ?}, 10, 13], do: nil
+
+  defp bracket_boundary(<<_, rest::binary>>, stack, offset),
+    do: bracket_boundary(rest, stack, offset + 1)
+
+  defp bracket_boundary(<<>>, _, _), do: nil
+
+  defp closing(?[), do: ?]
+  defp closing(?{), do: ?}
+end
