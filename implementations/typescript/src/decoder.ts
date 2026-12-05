@@ -131,7 +131,7 @@ export class Decoder {
         if (!map && !pairs && !bracketedContainer(token) && !(token.startsWith('"') && validJson(token))) {
           const fields = this.resolver.positional(s);
           if (fields && !s.properties?.has(bareMapKey(prefix))) {
-            const split = positionalSplit(token, line.number);
+            const split = positionalSplit(token, line.number, true);
             if (!split || !split[0].length || split[0].length > fields.length) {
               throw new TacitError(`expected 1 to ${fields.length} positional values before named values`, line.number);
             }

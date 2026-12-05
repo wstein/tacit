@@ -1757,5 +1757,11 @@
     "input": "name: Schmidt, Anna\n",
     "value": {"name":"Schmidt, Anna"},
     "text": "name Schmidt, Anna\n"
+  },
+  {
+    "name": "comma positional mode does not extend keyed subschema shorthand",
+    "schema": "meta-light",
+    "input": "properties\n  value: string, null\n",
+    "errorLine": 2
   }
 ]

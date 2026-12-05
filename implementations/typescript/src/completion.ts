@@ -124,7 +124,7 @@ export function complete(
         !bracketedContainer(value) && !(value.startsWith('"') && validJson(value)) &&
         !fields(field)?.has(bareMapKey(value.split(" ", 1)[0]))) {
       try {
-        const split = positionalSplit(value, line.number);
+        const split = positionalSplit(value, line.number, true);
         if (split && split[0].length <= positional.length) {
           for (const key of positional.slice(0, split[0].length)) used.add(key);
           for (const [key] of split[1]) used.add(key);
