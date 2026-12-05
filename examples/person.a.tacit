@@ -5,7 +5,7 @@ bio
   Likes Ruby and long walks.
 
   Based in Berlin.
-tags admin dev "on call"
+tags admin, dev, on call
 address zip=10115 city=Berlin
   geo lat=52.53 lon=13.38
 orders

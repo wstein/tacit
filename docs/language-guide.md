@@ -52,6 +52,17 @@ and the item schema rules out containers, a scalar list can be written inline.
 tags admin dev "on call"
 ```
 
+Alternatively, use comma-space to keep multiword items bare.
+
+```tacit
+tags admin, dev, on call
+```
+
+All items on that line use comma-space separation. Write `tags "a, b", c`
+for a literal comma-space inside one item. A comma without a following space
+inside a word stays literal, and trailing commas are errors. Bracketed lists
+continue to use spaces.
+
 Use `--inline-lists` to emit eligible inline lists. Flat arrays whose items
 disallow strings and containers can also wrap across lines.
 
