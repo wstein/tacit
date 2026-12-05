@@ -94,7 +94,10 @@ export class Encoder {
     const schema = this.resolver.resolve(this.resolver.root);
     const form = this.value(data, schema, 0, true);
     let lines: string[];
-    if ("inline" in form) {
+    // A literal schema header at the start of a root string must stay data.
+    if (typeof data === "string" && /^\$schema:? /.test(data)) {
+      lines = [stringifyJson(data)];
+    } else if ("inline" in form) {
       const rawString = typeof data === "string" && !form.inline.startsWith('"');
       lines = [rawString && (container(schema) || form.inline.startsWith("#")) ? stringifyJson(data) : form.inline];
     } else {

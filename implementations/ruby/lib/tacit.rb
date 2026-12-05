@@ -603,7 +603,9 @@ module Tacit
       s = resolve(@root)
       kind, x = value(data, s, 0)
       lines =
-        if kind == :inline
+        if data.is_a?(String) && data.match?(/\A\$schema:? /)
+          [JSON.generate(data)] # a literal schema header at the start of a root string must stay data
+        elsif kind == :inline
           # A raw string at the root could be mistaken for a key line.
           data.is_a?(String) && (container?(s) || x.start_with?("#")) && !x.start_with?('"') ? [JSON.generate(data)] : [x]
         elsif data.is_a?(String) && x.any? { |l| l.start_with?("#") }

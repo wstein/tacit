@@ -1551,5 +1551,37 @@
     "input": "[😀 https://example.org]\n",
     "errorLine": 1,
     "errorMessage": "at offset 8 of the bracketed value"
+  },
+  {
+    "name": "root string with a literal schema header stays quoted",
+    "schema": {
+      "type": "string"
+    },
+    "value": "$schema x",
+    "text": "\"$schema x\"\n"
+  },
+  {
+    "name": "root multiline string with a literal colon schema header stays quoted",
+    "schema": {
+      "type": "string"
+    },
+    "value": "$schema: x\ny",
+    "text": "\"$schema: x\\ny\"\n"
+  },
+  {
+    "name": "root multiline string with a literal schema header stays quoted",
+    "schema": {
+      "type": "string"
+    },
+    "value": "$schema literal\nsecond line",
+    "text": "\"$schema literal\\nsecond line\"\n"
+  },
+  {
+    "name": "root multiline string with a schema-like prefix remains a text block",
+    "schema": {
+      "type": "string"
+    },
+    "value": "$schemax\ny",
+    "text": "$schemax\ny\n"
   }
 ]
