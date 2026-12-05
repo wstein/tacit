@@ -639,7 +639,16 @@ module Tacit
         token = ref.empty? || ref.match?(/\s/) || ref.start_with?('"') ? JSON.generate(ref) : ref
         head << "#{key} #{token}"
       end
-      (head + notes(s, 0) + lines).join("\n") + "\n"
+      output = (head + notes(s, 0) + lines).join("\n") + "\n"
+      if head.empty? && (data.is_a?(Array) || data.is_a?(Hash))
+        # Unmarked items or rows can together look like a different JSON document.
+        start = output.index(/[^ \t\r\n]/)
+        json = Tacit.json_container_at(output, start) if start
+        if json && output[json[1]..].match?(/\A[ \t\r\n]*\z/) && JSON.generate(json[0]) != JSON.generate(data)
+          return Bracketed.dump(data, @format_config&.inline_map_separator) + "\n"
+        end
+      end
+      output
     end
 
     private

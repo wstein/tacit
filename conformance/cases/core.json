@@ -2088,5 +2088,24 @@
     "schema": {"type":"object","properties":{"age":{"type":"integer"}}},
     "input": "meta {\n  \"a\": 1\n}\nage nope\n",
     "errorLine": 4
+  },
+  {
+    "name": "a multi-line root string list cannot turn into a JSON number list",
+    "schema": {"type":"array","items":{"type":"string"}},
+    "value": ["[","1","]"],
+    "text": "[\"[\" \"1\" \"]\"]\n"
+  },
+  {
+    "name": "a multi-line root string list cannot turn into a JSON object",
+    "schema": {"type":"array","items":{"type":"string"}},
+    "value": ["{","}"],
+    "text": "[\"{\" \"}\"]\n"
+  },
+  {
+    "name": "a Tacit schema header disambiguates a JSON-shaped root list",
+    "schema": {"type":"array","items":{"type":"string"}},
+    "options": {"schemaRef":"list.schema.tacit"},
+    "value": ["[","1","]"],
+    "text": "$schema list.schema.tacit\n[\n1\n]\n"
   }
 ]
