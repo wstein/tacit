@@ -220,8 +220,11 @@ defmodule Tacit.Writer do
       pad(indent, heading)
       | Enum.map(list, fn %Object{entries: pairs} ->
           row =
-            Enum.map_join(pairs, "  ", fn {key, value} ->
-              scalar(value, Schema.property(item, key), options, :cell)
+            pairs
+            |> Enum.with_index()
+            |> Enum.map_join("  ", fn {{key, value}, index} ->
+              context = if index == 0, do: :first_cell, else: :cell
+              scalar(value, Schema.property(item, key), options, context)
             end)
 
           pad(indent, row)
@@ -247,9 +250,10 @@ defmodule Tacit.Writer do
         String.starts_with?(value, ["\"", "=", "[", "{"]) or
         Regex.match?(~r/[\x00-\x1f\x7f]/u, value) or not Schema.allows?(schema, "string") or
         literal?(value, schema) or
-        (context == :line and String.starts_with?(value, ["#", "- ", "$schema "])) or
+        (context in [:line, :first_cell] and String.starts_with?(value, ["#", "- "])) or
+        (context == :line and String.starts_with?(value, ["$schema ", "$schema: "])) or
         (Schema.allows?(schema, "object") and String.contains?(value, "=")) or
-        (context == :cell and String.contains?(value, "  ")) or
+        (context in [:cell, :first_cell] and String.contains?(value, "  ")) or
         (context == :comma_item and
            (String.starts_with?(value, ",") or String.ends_with?(value, ",") or
               String.contains?(value, [", ", "=", "\""]) or

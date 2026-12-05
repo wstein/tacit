@@ -47,6 +47,35 @@ defmodule Tacit.WriterTest do
     assert_layout(value, schema, [markers: true], "- sku X-1\n  qty 10\n- sku Y 2\n  qty 3\n")
   end
 
+  test "root scalar strings that resemble schema headers stay data" do
+    schema = JSON.decode!(~s({"type":"string"}))
+
+    for value <- ["$schema: foo", "$schema foo"] do
+      assert_layout(value, schema, [], JSON.encode!(value) <> "\n")
+    end
+
+    list_schema = JSON.decode!(~s({"type":"array","items":{"type":"string"}}))
+    assert_layout(["$schema: foo", "next"], list_schema, [], "\"$schema: foo\"\nnext\n")
+  end
+
+  test "unaligned tables quote first cells that resemble comments or markers" do
+    schema = JSON.decode!(~s({"type":"array","items":{"type":"object","properties":{
+      "first":{"type":"string"},"second":{"type":"string"}
+    }}}))
+
+    value =
+      JSON.decode!(
+        ~s([{"first":"#hidden","second":"#data"},{"first":"- marker","second":"value"}])
+      )
+
+    assert_layout(
+      value,
+      schema,
+      [tables: true],
+      "first  second\n\"#hidden\"  #data\n\"- marker\"  value\n"
+    )
+  end
+
   test "colon, Boolean and comma preferences compose" do
     schema = JSON.decode!(~s({"type":"object","properties":{
       "active":{"type":"boolean"},"tags":{"type":"array","items":{"type":"string"}}
