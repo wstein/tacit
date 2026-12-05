@@ -61,3 +61,15 @@ test("CLI formatting preserves document comments and literal hashes", () => {
   assert.equal(repeated.status, 0, repeated.stderr);
   assert.equal(repeated.stdout, annotated.stdout);
 });
+
+test("CLI warns and returns unchanged bytes when comment restoration is unsafe", () => {
+  const fixture = JSON.parse(readFileSync(new URL("../../fixtures/format-comments.json", import.meta.url), "utf8"));
+  // The quoted root string would begin with a schema header if rendered as a block.
+  const input = Buffer.from(fixture.fallbackInput, "utf8");
+  const result = spawnSync(process.execPath, [
+    "dist/cli.js", "format", "../fixtures/root-string.schema.json", "-",
+  ], { input });
+  assert.equal(result.status, 0, result.stderr.toString("utf8"));
+  assert.deepEqual(result.stdout, input);
+  assert.equal(result.stderr.toString("utf8"), "warning: comments prevented reformatting, output unchanged\n");
+});

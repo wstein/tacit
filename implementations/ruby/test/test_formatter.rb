@@ -160,6 +160,19 @@ class TestFormatter < Minitest::Test
     assert_equal annotated, repeated
   end
 
+  def test_cli_warns_and_returns_unchanged_bytes_when_comment_restoration_is_unsafe
+    fixture = JSON.parse(File.read(File.join(__dir__, "../../fixtures/format-comments.json")))
+    # The quoted root string would begin with a schema header if rendered as a block.
+    input = fixture.fetch("fallbackInput")
+    cli = File.expand_path("../bin/tacit", __dir__)
+    schema = File.expand_path("../../fixtures/root-string.schema.json", __dir__)
+    output, error, status = Open3.capture3(RbConfig.ruby, cli, "format", schema, "-", stdin_data: input, binmode: true)
+
+    assert status.success?, error
+    assert_equal input.b, output
+    assert_equal "warning: comments prevented reformatting, output unchanged\n", error
+  end
+
   def test_table_output_preserves_each_rows_key_order
     schema = { "type" => "array", "items" => { "type" => "object" } }
     input = "name Alice\nid 1\n\nid 2\nname Bob\n"
