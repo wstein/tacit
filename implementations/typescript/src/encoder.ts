@@ -4,7 +4,7 @@ import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
-import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, commaListWord, compact, bracketedContainer, inlineListEdgeWhitespace, literal, marker, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, commaListWord, compact, bracketedContainer, edgeWhitespace, literal, marker, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -56,7 +56,7 @@ function schemaTypeWords(value: Json | undefined): string | undefined {
 
 function blockString(text: string): string[] | undefined {
   const lines = text.split("\n");
-  if (lines.length < 2 || text !== text.trim() || /^ *#/.test(lines.at(-1)!)) return;
+  if (lines.length < 2 || edgeWhitespace(text) || /^ *#/.test(lines.at(-1)!)) return;
   if (lines.some(line => /[ \t]$|[\x00-\x08\x0b-\x1f\x7f]|^ *\t/.test(line))) return;
   return lines;
 }
@@ -147,7 +147,7 @@ export class Encoder {
 
   private token(value: Json, s: Effective, cell = false, first = cell): string {
     if (typeof value === "string") {
-      const quote = !allows(s, "string") || !value || value !== value.trim() || value.startsWith('"') ||
+      const quote = !allows(s, "string") || !value || edgeWhitespace(value) || value.startsWith('"') ||
         marker(value) || control.test(value) || (cell && value.includes(this.compactProfile ? " " : "  ")) ||
         (first && value.startsWith("#")) || literal(value, s) || (bracketedContainer(value) && container(s)) ||
         (allows(s, "object") && assignmentPairs(value, 2));
@@ -338,7 +338,7 @@ export class Encoder {
     }
     const words = tokens.map((token, index) => {
       const child = value[index];
-      return typeof child === "string" && (!simpleListWord(token) || inlineListEdgeWhitespace(token) || token.startsWith(",") || token.endsWith(","))
+      return typeof child === "string" && (!simpleListWord(token) || token.startsWith(",") || token.endsWith(","))
         ? stringifyJson(child) : token;
     });
     const text = words.join(" ");
