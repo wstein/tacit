@@ -287,8 +287,10 @@ named fields in an indented continuation.
 The [structured person schema](../examples/person-positional/person.schema.tacit)
 declares `last first` as the positions for `name` and `zip city` for
 `address`. Local formatter hints choose comma-space for `name` and spaces
-for `address`. Comma-space separates list items in `tags`. The postcode is a
-string, and the schema reference is a document header.
+for `address`. The example puts the two styles side by side to show how one
+schema can format each field differently. Comma-space separates list items
+in `tags`. The postcode is a string, and the schema reference is a document
+header.
 
 ```tacit
 properties
