@@ -7,6 +7,12 @@ available at [`spec/tacit-0.8.md`](../spec/tacit-0.8.md); that file preserves
 the original text at tag `v0.8.0`. The proposed rules are in the
 [Draft 0.9 specification](../spec/tacit-0.9.md).
 
+JSON input is provisional in Draft 0.9. A later draft may remove
+schema-free JSON documents and strict JSON containers in favor of a single
+Tacit syntax with optional punctuation and a JSON import tool; see
+[issue #65](https://github.com/wstein/tacit/issues/65). Prefer Tacit syntax
+in documents meant to outlive Draft 0.9.
+
 ## Root input precedence
 
 | Context | Input | Draft 0.9 interpretation |

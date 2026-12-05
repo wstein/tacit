@@ -60,6 +60,10 @@ Goal: For every schema S and every JSON value v that the encoder accepts under S
 - Permit strict JSON object and array values at Tacit value boundaries,
   including multiline containers. Their leaves are checked against the
   effective property and item schemas.
+- JSON input (schema-free JSON documents and strict JSON containers inside
+  Tacit) is provisional. A later draft may replace it with a single Tacit
+  syntax and a JSON import tool; see
+  [issue #65](https://github.com/wstein/tacit/issues/65).
 - Keep schema-directed reading for a Tacit document. A schema-bound bare
   scalar such as `42` remains a Tacit token; under a string schema it is the
   string `"42"`.
