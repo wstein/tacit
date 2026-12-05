@@ -5,9 +5,15 @@ class Conformance < Minitest::Test
   directory = File.expand_path("../../../conformance", __dir__)
   files = [File.join(directory, "cases/core.json"), *Dir.glob(File.join(directory, "draft-0.10/*.json")).sort]
 
+  test_names = {}
   files.each do |file|
     Tacit.parse_json(File.read(file, encoding: "UTF-8")).each do |fixture|
-      define_method("test_#{fixture.fetch('name').tr(' ', '_')}") do
+      test_name = "test_#{fixture.fetch('name').tr(' ', '_')}"
+      if test_names.key?(test_name)
+        raise ArgumentError, "Duplicate conformance test #{test_name.inspect} in #{test_names.fetch(test_name)} and #{file}"
+      end
+      test_names[test_name] = file
+      define_method(test_name) do
         schema = fixture["schema"]
         schema = Tacit.meta_light if schema == "meta-light"
         opts = fixture.fetch("options", {}).transform_keys(&:to_sym)
