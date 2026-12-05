@@ -1,6 +1,6 @@
 defmodule Tacit.Writer do
   @moduledoc false
-  alias Tacit.{Error, JSON, Number, Object, Schema}
+  alias Tacit.{Chars, Error, JSON, Number, Object, Schema}
 
   def encode!(value, schema, options) do
     schema = Schema.root(schema, options)
@@ -73,15 +73,24 @@ defmodule Tacit.Writer do
 
   defp bracket_form(value, schema) when is_binary(value) do
     if Number.token?(value) or value in ~w(true false null) or
-         Regex.match?(~r/\A-?0[0-9]/, value),
+         leading_zero?(value),
        do: JSON.encode!(value),
        else: scalar(value, schema, [], :token)
   end
 
   defp bracket_form(value, schema), do: scalar(value, schema, [], :token)
 
+  defp bracket_start_at_boundary?(value) do
+    String.starts_with?(value, ["[", "{"]) or String.contains?(value, [" [", " {", "=[", "={"])
+  end
+
+  defp leading_zero?("-" <> rest), do: leading_unsigned_zero?(rest)
+  defp leading_zero?(value), do: leading_unsigned_zero?(value)
+  defp leading_unsigned_zero?(<<"0", digit, _::binary>>) when digit in ?0..?9, do: true
+  defp leading_unsigned_zero?(_), do: false
+
   defp bracket_key(key) do
-    if Regex.match?(~r/(*UCP)[\s\[\]{}=,:\x{FEFF}"\x7f]/u, key),
+    if Chars.any?(key, &(Chars.space_or_bom?(&1) or &1 in ~c( []{}=,:" ) or &1 == 127)),
       do: JSON.encode!(key),
       else: render_key(key)
   end
@@ -375,18 +384,19 @@ defmodule Tacit.Writer do
         (Schema.container?(schema) and String.starts_with?(value, ["[", "{"])) or
         (context == :value and String.starts_with?(value, ["[", "{"]) and
            is_nil(Tacit.Bracketed.boundary(value))) or
-        Regex.match?(~r/[\x00-\x1f\x7f]/u, value) or not Schema.allows?(schema, "string") or
+        Chars.any?(value, &Chars.control?/1) or not Schema.allows?(schema, "string") or
         literal?(value, schema) or
         (context in [:line, :first_cell] and String.starts_with?(value, ["#", "- "])) or
         (context == :line and String.starts_with?(value, ["$schema ", "$schema: "])) or
         (Schema.allows?(schema, "object") and Tacit.packed_assignment?(value)) or
         (context in [:cell, :first_cell] and
-           (String.contains?(value, "  ") or Regex.match?(~r/(?:^|[ =])[\[{]/, value))) or
+           (String.contains?(value, "  ") or bracket_start_at_boundary?(value))) or
         (context == :comma_item and
            (String.starts_with?(value, ",") or String.ends_with?(value, ",") or
               String.contains?(value, [", ", "=", "\""]) or
-              Regex.match?(~r/\A\x{FEFF}|\x{FEFF}\z/u, value))) or
-        (context == :token and Regex.match?(~r/(*UCP)[\s\[\]{}=,:\x{FEFF}"]/u, value))
+              (String.starts_with?(value, "\uFEFF") or String.ends_with?(value, "\uFEFF")))) or
+        (context == :token and
+           Chars.any?(value, &(Chars.space_or_bom?(&1) or &1 in ~c( []{}=,:" ))))
 
     if quote?, do: JSON.encode!(value), else: value
   end
@@ -443,7 +453,8 @@ defmodule Tacit.Writer do
 
   defp render_key(key) do
     if key in ["", "-", "$schema"] or String.starts_with?(key, ["#", "\"", "[", "{"]) or
-         String.ends_with?(key, ":") or Regex.match?(~r/[\s=\x00-\x1f]/u, key) do
+         String.ends_with?(key, ":") or
+         Chars.any?(key, &(Chars.space?(&1) or &1 < 32 or &1 == ?=)) do
       JSON.encode!(key)
     else
       key
