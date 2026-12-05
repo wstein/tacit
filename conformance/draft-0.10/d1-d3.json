@@ -42,5 +42,11 @@
   {"name": "D4 literal tab in indentation is a syntax error", "schema": {}, "input": "outer\n\tinner x\n", "error": "syntax", "hint": "Tab is not allowed here. Use a space."},
   {"name": "D4 literal tab in comment content is allowed", "schema": {"type": "object"}, "input": "# a\tb\nnote draft\n", "value": {"note": "draft"}},
   {"name": "D4 escaped tab in a quoted value is data", "schema": {"type": "object", "properties": {"text": {"type": "string"}}}, "input": "text \"a\\tb\"\n", "value": {"text": "a\tb"}},
-  {"name": "D4 literal tab in a text block is preserved", "schema": {"type": "object", "properties": {"text": {"type": "string"}}}, "input": "text\n  a\tb\n", "value": {"text": "a\tb"}}
+  {"name": "D4 literal tab in a text block is preserved", "schema": {"type": "object", "properties": {"text": {"type": "string"}}}, "input": "text\n  a\tb\n", "value": {"text": "a\tb"}},
+  {"name": "D5 trim entry edges", "schema": {}, "input": "[a ,  b c ]\n", "value": ["a", "b c"]},
+  {"name": "D5 preserve repeated interior spaces", "schema": {}, "input": "[a, b  c]\n", "value": ["a", "b  c"]},
+  {"name": "D5 trim container padding", "schema": {}, "input": "[ x, y ]\n", "value": ["x", "y"]},
+  {"name": "D5 preserve quoted edge spaces", "schema": {}, "input": "[\" a\", b]\n", "value": [" a", "b"]},
+  {"name": "D5 trim map value edges", "schema": {}, "input": "{a: 1 , b: x y }\n", "value": {"a": 1, "b": "x y"}},
+  {"name": "D5 trim map padding", "schema": {}, "input": "{ a: 1, b: 2 }\n", "value": {"a": 1, "b": 2}}
 ]

@@ -1,6 +1,6 @@
 # Tacit Draft 0.10 working notes
 
-These notes record the D1 through D4 decisions and typing rule 2 (R2) from
+These notes record the D1 through D5 decisions and typing rule 2 (R2) from
 [issue #65](https://github.com/wstein/tacit/issues/65). The
 [Draft 0.9 specification](tacit-0.9.md) continues to describe the current
 reference implementations.
@@ -90,16 +90,32 @@ space.” A double-quoted string can represent a tab with the escape `\t`.
 This is a breaking change for Draft 0.9 documents that used literal tabs
 in positions now rejected by D4.
 
+## D5. Edge spaces in comma mode
+
+In comma mode, remove leading and trailing ASCII spaces (U+0020) from
+each entry, key, and value. Preserve interior spaces exactly. Spaces
+directly inside the brackets are padding. Quote a value to preserve an
+edge space. The formatter quotes such values automatically and emits
+`, ` between entries when it writes a comma-mode container.
+
+| Input | Result |
+| --- | --- |
+| `[a ,  b c ]` | `["a","b c"]` |
+| `[a, b  c]` | `["a","b  c"]` |
+| `[ x, y ]` | `["x","y"]` |
+| `[" a", b]` | `[" a","b"]` |
+| `{a: 1 , b: x y }` | `{"a":1,"b":"x y"}` |
+| `{ a: 1, b: 2 }` | `{"a":1,"b":2}` |
+
 ## Open points
 
-Trimming spaces around comma-separated entries remains open, including
-`{a: 1 , b: 2}`. The diagnostics for an unquoted multiword map value in
-space mode (`{a: x y}`) and a missing separator space between map entries
+The role of `: ` inside lists remains open. The diagnostics for an
+unquoted multiword map value in space mode (`{a: x y}`) and a missing separator space between map entries
 (`{a: 1,b: 2}`) also remain open. Unicode whitespace apart from horizontal
 tabs, multiline bracket layout, comments inside brackets, and profile
 import remain open.
 
 ## Proposed conformance cases
 
-The [D1–D4 and R2 cases](../conformance/draft-0.10/d1-d3.json) record expected
+The [D1–D5 and R2 cases](../conformance/draft-0.10/d1-d3.json) record expected
 Draft 0.10 results. They are outside the Draft 0.9 test corpus.
