@@ -172,7 +172,7 @@ pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace
 }
 
 .playground-diagnostics p { margin: .35rem 0 0; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
-.playground-diagnostics p:empty, .playground-actions p:empty { display: none; }
+.playground-diagnostics p:empty, .playground-actions p:empty, #playground-schema-error:empty { display: none; }
 .playground .playground-error { color: var(--error); }
 #playground-input .playground-error-mark {
   background: var(--error-tint);

@@ -18,6 +18,8 @@ const rules = compilePatterns(grammar);
 const element = name => document.getElementById("playground-" + name);
 
 const schema = element("schema");
+const schemaPanel = element("schema-panel");
+const schemaError = element("schema-error");
 const schemaSyntax = element("schema-syntax");
 let schemaDrafts = {
   tacit: schema.value,
@@ -33,6 +35,7 @@ const formattingPreset = () => !packFields.checked ? "default" : packRoot.checke
 const positionalHelp = element("positional-help");
 const tables = element("tables");
 const comments = element("comments");
+const commentsHelp = element("comments-help");
 const validate = element("validate");
 const validationStatus = element("validation");
 const uncheckedStatus = element("unchecked");
@@ -147,8 +150,8 @@ function failWorker(message) {
   const failed = inFlight;
   stopWorker();
   if (failed?.id === requestId) {
-    status.textContent = message;
-    status.classList.add("playground-error");
+    copyStatus.textContent = message;
+    copyStatus.classList.add("playground-error");
   }
 }
 
@@ -161,7 +164,11 @@ function createWorker() {
     inFlight = undefined;
     if (data.id === requestId) {
       setDiagnostics(data.diagnostics, data.line);
-      if (data.error !== undefined) {
+      if (data.schemaError) {
+        schemaPanel.open = true;
+        schemaError.textContent = data.error;
+        schema.setAttribute("aria-invalid", "true");
+      } else if (data.error !== undefined) {
         status.textContent = data.error;
         status.classList.add("playground-error");
       } else {
@@ -197,6 +204,9 @@ function schedule() {
   reuse.disabled = true;
   status.textContent = "";
   copyStatus.textContent = "";
+  copyStatus.classList.remove("playground-error");
+  schemaError.textContent = "";
+  schema.removeAttribute("aria-invalid");
   validationStatus.textContent = "";
   uncheckedStatus.textContent = "";
   status.classList.remove("playground-error");
@@ -210,6 +220,7 @@ function schedule() {
   positionalHelp.hidden = !positional.checked || positional.disabled;
   tables.disabled = mode.value === "decode";
   comments.disabled = mode.value === "decode";
+  commentsHelp.hidden = comments.checked || comments.disabled;
   timer = setTimeout(() => {
     if (inFlight) stopWorker();
     if (!worker) worker = createWorker();
