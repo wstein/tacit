@@ -22,6 +22,47 @@ The `$schema` header points to the schema for this document. It tells Tacit
 that `age` is an integer and `zip` is a string. Indentation puts `zip` and
 `city` inside `address`.
 
+## Motivation
+
+Structured data is often written or reviewed by hand: configuration,
+fixtures, test cases, and more and more often text that a language model
+reads or writes. The usual formats each make one part of that harder.
+
+- **JSON** is exact, but most of its characters are punctuation. Quotes,
+  braces, brackets, and commas are easy to get wrong when editing, and they
+  add tokens without adding information.
+- **YAML** removes the punctuation by guessing types from the text. `no`
+  can become `false`, `010` can become a number, and a postal code can lose
+  its leading zero. The same line can mean different things in different
+  places.
+
+Many of these documents already have a JSON Schema, because the application
+or API validates them. Tacit uses that schema to read the text. The schema
+says that `zip` is a string and `age` is an integer, so neither needs quotes,
+and `10115` is never misread as a number. Quotes appear only where a value
+would otherwise be ambiguous.
+
+The goals that follow from this:
+
+- **Lossless:** every document converts to JSON and back without changing
+  types, values, or key order. Shared conformance cases and byte-for-byte
+  comparisons between the Ruby and TypeScript implementations check this.
+- **Low punctuation:** indentation carries structure. Tables, inline lists,
+  and positional fields keep repetitive data compact.
+- **Readable and commentable:** whole-line comments stay in the document
+  and survive formatting, and the formatter can write the schema's titles
+  and descriptions as comments.
+- **Suited to language models:** in the benchmark's Dispatch fixture, Tacit
+  needs fewer tokens than compact JSON and clearly fewer than YAML, pretty
+  JSON, or XML.
+  Error messages name the line and, for common mistakes, the fix. The
+  [LLM benchmark](experiments/llm/draft-08/README.md) measures how reliably
+  models read and write Tacit compared with JSON, YAML, and XML.
+
+The trade-off is deliberate: a Tacit document cannot be read correctly
+without its schema. The `$schema` header names it, and the schema itself
+can also be written in Tacit.
+
 ## Try it
 
 [Open the browser playground](https://wstein.github.io/tacit/playground/) to
