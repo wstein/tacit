@@ -1544,5 +1544,12 @@
     "input": "[{a:1}]\n",
     "errorLine": 1,
     "errorMessage": "separate map keys and values with = or a space"
+  },
+  {
+    "name": "bracketed list diagnostics count Unicode code points",
+    "schema": {"type":"array","items":{"type":"string"}},
+    "input": "[😀 https://example.org]\n",
+    "errorLine": 1,
+    "errorMessage": "at offset 8 of the bracketed value"
   }
 ]

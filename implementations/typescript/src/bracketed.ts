@@ -10,7 +10,8 @@ export function parseBracketed(text: string): Json {
   let offset = 0;
   let token: string | undefined;
   const fail = (hint?: string): never => {
-    throw new Error(`invalid bracketed Tacit at offset ${offset} of the bracketed value${hint ? `: ${hint}` : ""}`);
+    const codePointOffset = [...text.slice(0, offset)].length;
+    throw new Error(`invalid bracketed Tacit at offset ${codePointOffset} of the bracketed value${hint ? `: ${hint}` : ""}`);
   };
   const advance = (container?: Container) => {
     pattern.lastIndex = offset;
