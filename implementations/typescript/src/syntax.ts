@@ -56,11 +56,11 @@ export const simpleMapKey = (text: string) =>
 // A quote inside a bare word does not begin a quoted item.
 const commaListSeparator = /(?<![^ ])"(?:[^"\\]|\\.)*"|, /g;
 
-export const inlineListEdgeWhitespace = (text: string) =>
+export const edgeWhitespace = (text: string) =>
   /^[\p{White_Space}\uFEFF]|[\p{White_Space}\uFEFF]$/u.test(text);
 
 export function commaListWord(text: string): boolean {
-  return !inlineListEdgeWhitespace(text) && !text.startsWith(",") && !text.endsWith(",") &&
+  return !edgeWhitespace(text) && !text.startsWith(",") && !text.endsWith(",") &&
     !text.includes(", ") && !text.includes('"') && simpleListWord(text.replaceAll(" ", ""));
 }
 
@@ -77,7 +77,7 @@ export function inlineListTokens(text: string, line: number): string[] | undefin
   if (tokens.length) {
     tokens.push(text.slice(start));
     for (const token of tokens) {
-      if (!(token.startsWith('"') ? validJson(token) && !inlineListEdgeWhitespace(token) : commaListWord(token))) {
+      if (!(token.startsWith('"') ? validJson(token) && !edgeWhitespace(token) : commaListWord(token))) {
         throw new TacitError("invalid comma-separated list item", line);
       }
     }

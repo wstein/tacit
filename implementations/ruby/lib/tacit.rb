@@ -495,12 +495,12 @@ module Tacit
       !text.empty? && !text.start_with?('"', "[", "{") && !text.match?(/[ \x00-\x1f\x7f]/)
     end
 
-    def inline_list_edge_whitespace?(text)
+    def edge_whitespace?(text)
       text.match?(/\A[\p{Space}\uFEFF]|[\p{Space}\uFEFF]\z/)
     end
 
     def comma_list_word?(text)
-      !inline_list_edge_whitespace?(text) && !text.start_with?(",") && !text.end_with?(",") &&
+      !edge_whitespace?(text) && !text.start_with?(",") && !text.end_with?(",") &&
         !text.include?(", ") && !text.include?('"') && simple_list_word?(text.delete(" "))
     end
 
@@ -890,7 +890,7 @@ module Tacit
       end
       words = tokens.each_with_index.map do |token, index|
         child = value[index]
-        child.is_a?(String) && (!simple_list_word?(token) || inline_list_edge_whitespace?(token) || token.start_with?(",") || token.end_with?(",")) ? JSON.generate(child) : token
+        child.is_a?(String) && (!simple_list_word?(token) || token.start_with?(",") || token.end_with?(",")) ? JSON.generate(child) : token
       end
       text = words.join(" ")
       return unless fits.call(text)
@@ -1100,7 +1100,7 @@ module Tacit
 
     def needs_quote?(str, s, cell, line_start = cell)
       return true unless allows?(s, "string")
-      return true if str.empty? || str != str.strip || str.start_with?('"') || marker?(str)
+      return true if str.empty? || edge_whitespace?(str) || str.start_with?('"') || marker?(str)
       return true if str.match?(/[\x00-\x1f\x7f]/) # newlines, tabs, control chars
       return true if cell && str.include?(@compact ? " " : "  ")
       return true if line_start && str.start_with?("#") # would read as a comment line
@@ -1114,7 +1114,7 @@ module Tacit
 
     # Multi-line strings become an indented text block when that round-trips safely.
     def block_string?(str)
-      str.include?("\n") && str == str.strip && !str.include?("\r") &&
+      str.include?("\n") && !edge_whitespace?(str) && !str.include?("\r") &&
         !str.lines.last.start_with?("#") && # a trailing "#" line would read as a comment
         str.split("\n").none? { |l| l.match?(/[ \t]\z/) || l.match?(/[\x00-\x08\x0b-\x1f\x7f]/) }
     end
