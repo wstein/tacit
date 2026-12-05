@@ -30,3 +30,25 @@ class Conformance < Minitest::Test
     end
   end
 end
+
+class Draft010Conformance < Minitest::Test
+  directory = File.expand_path("../../../conformance/draft-0.10", __dir__)
+  Dir.glob(File.join(directory, "*.json")).sort.each do |file|
+    Tacit.parse_json(File.read(file, encoding: "UTF-8")).each do |fixture|
+      define_method("test_#{fixture.fetch('name').tr(' ', '_')}") do
+        schema = fixture.fetch("schema")
+        input = fixture.fetch("input")
+        if fixture.key?("error")
+          error = assert_raises(Tacit::Error) { Tacit.load(input, schema, exact_numbers: true) }
+          kind = error.message.include?(" is not a valid ") ? "type" : "syntax"
+          assert_equal fixture.fetch("error"), kind
+          assert_includes error.message, fixture.fetch("hint") if fixture.key?("hint")
+        else
+          value = Tacit.load(input, schema, exact_numbers: true)
+          assert_equal JSON.generate(fixture.fetch("value")), JSON.generate(value)
+          assert_equal JSON.generate(value), JSON.generate(Tacit.load(Tacit.dump(value, schema), schema, exact_numbers: true))
+        end
+      end
+    end
+  end
+end

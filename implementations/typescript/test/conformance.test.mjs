@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { metaLight } from "../dist/schema-files.js";
@@ -23,4 +23,24 @@ for (const fixture of parseJson(readFileSync(new URL("core.json", path), "utf8")
     assert.equal(stringifyJson(decode(input, schema, options)), stringifyJson(value));
     assert.equal(encode(value, schema, options), fixture.get("text"));
   });
+}
+
+const draftPath = new URL("../../../conformance/draft-0.10/", import.meta.url);
+for (const file of readdirSync(draftPath).filter(name => name.endsWith(".json")).sort()) {
+  for (const fixture of parseJson(readFileSync(new URL(file, draftPath), "utf8"))) {
+    test(fixture.get("name"), () => {
+      const schema = fixture.get("schema");
+      const input = fixture.get("input");
+      if (fixture.has("error")) {
+        assert.throws(() => decode(input, schema), error =>
+          error instanceof TacitError &&
+          (/ is not a valid /.test(error.message) ? "type" : "syntax") === fixture.get("error") &&
+          (!fixture.has("hint") || error.message.includes(fixture.get("hint"))));
+        return;
+      }
+      const decoded = decode(input, schema);
+      assert.equal(stringifyJson(decoded), stringifyJson(fixture.get("value")));
+      assert.equal(stringifyJson(decode(encode(decoded, schema), schema)), stringifyJson(decoded));
+    });
+  }
 }

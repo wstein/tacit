@@ -35,7 +35,7 @@ class TestFormatter < Minitest::Test
       output, error, status = Open3.capture3(RbConfig.ruby, cli, "decode", schema.path, "-", stdin_data: '{"zip":10115}')
       assert_equal 1, status.exitstatus
       assert_empty output
-      assert_match(/JSON input is not supported; convert with `tacit encode SCHEMA data\.json`/, error)
+      assert_match(/use `a: 1` or `a=1`/, error)
     end
   end
 

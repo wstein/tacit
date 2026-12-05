@@ -3,17 +3,37 @@
 module Tacit
   class Bracketed
     WORD = /[^[:space:]"\[\]{},:=\x00-\x1f\x7f]+/
-    TOKEN = /\G(?: +|#{JSON_STRING_TOKEN}|[\[\]{}=]|#{WORD})/
+    TOKEN = /\G(?: +|#{JSON_STRING_TOKEN}|[\[\]{}=]|[,:](?= |[\]}]|\z)|(?:#{WORD}|[,:](?! |[\]}]|\z))+)/
 
-    def self.dump(value, separator = "equals")
+
+    # Find the end of one bracketed token without interpreting its contents.
+    def self.boundary(text, start = 0)
+      return unless ["[", "{"].include?(text[start])
+      delimiters = []
+      cursor = start
+      while (match = /#{JSON_STRING_TOKEN}|["\[\]{}\r\n]/.match(text, cursor))
+        cursor = match.end(0)
+        case match[0]
+        when "[" then delimiters << "]"
+        when "{" then delimiters << "}"
+        when "]", "}"
+          return unless delimiters.pop == match[0]
+          return cursor if delimiters.empty?
+        when '"', "\r", "\n" then return
+        end
+      end
+      nil
+    end
+
+    def self.dump(value, separator = "equals", comma_lists = false)
       case value
       when Array
-        "[" + value.map { |item| dump(item, separator) }.join(" ") + "]"
+        "[" + value.map { |item| dump(item, separator, comma_lists) }.join(comma_lists ? ", " : " ") + "]"
       when Hash
-        glue = separator == "space" ? " " : "="
+        glue = { "space" => " ", "colon" => ": " }.fetch(separator, "=")
         entries = value.map do |key, child|
           name = key.match?(/\A#{WORD}\z/) ? key : JSON.generate(key)
-          name + glue + dump(child, separator)
+          name + glue + dump(child, separator, comma_lists)
         end
         "{" + entries.join(" ") + "}"
       when String
@@ -24,17 +44,24 @@ module Tacit
       end
     end
 
-    def initialize(text, line, exact_numbers: false)
+    SPACED_EQUALS_HINT = "remove the spaces around `=` or use `: `"
+    LIST_COLON_HINT = 'use `{a: 1}` for a map or quote `"a: 1"`'
+    MAP_COLON_HINT = "use `a: 1` or `a=1`"
+
+    Token = Struct.new(:start, :end, :text)
+    Part = Struct.new(:token, :child)
+
+    def initialize(text, line)
       @text = text
       @line = line
       @offset = 0
-      @exact_numbers = exact_numbers
     end
 
     def parse
-      advance
-      result = value
-      invalid if @token
+      open = advance
+      invalid(nil, open.start) unless ["[", "{"].include?(open.text)
+      result = container(open)
+      invalid unless @offset == @text.length
       result
     rescue JSON::ParserError
       invalid
@@ -42,91 +69,103 @@ module Tacit
 
     private
 
-    FLOW_MAP_START = /\A\{ *[\p{L}_][\p{L}\p{M}\p{N}_-]*: /
-    FLOW_MAP_HINT = "This looks like a YAML flow map. Use space-separated key=value pairs."
-
-    def invalid(hint = nil)
-      suggestion = ". #{FLOW_MAP_HINT}" if hint && @text.end_with?("}") && @text.match?(FLOW_MAP_START)
-      raise Error, "line #{@line}: invalid bracketed Tacit at offset #{@offset} of the bracketed value#{": #{hint}" if hint}#{suggestion} JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
+    def invalid(hint = nil, offset = @offset)
+      raise Error, "line #{@line}: invalid bracketed Tacit at offset #{offset} of the bracketed value#{": #{hint}" if hint}"
     end
 
-    def advance(container = nil)
+    def advance
       match = TOKEN.match(@text, @offset)
-      if !match && @offset < @text.length
-        case @text[@offset]
-        when "," then invalid("separate entries with spaces")
-        when ":"
-          hint = if container == :list
-                   "Quote values containing a colon, such as URLs"
-                 else
-                   "separate map keys and values with = or a space. Quote keys and values containing a colon"
-                 end
-          invalid(hint)
-        else invalid
-        end
-      end
-      @token = match&.[](0)
-      @offset = match.end(0) if match
-    end
-
-    def space(container)
-      return false unless @token&.start_with?(" ")
-      advance(container)
-      true
-    end
-
-    def word(container)
-      token = @token
-      invalid unless token && (token.start_with?('"') || token.match?(/\A#{WORD}\z/))
-      advance(container)
+      invalid unless match
+      token = Token.new(@offset, match.end(0), match[0])
+      @offset = token.end
       token
     end
 
-    def value(parent = nil)
-      case @token
-      when "[" then list(parent)
-      when "{" then map(parent)
-      else
-        token = word(parent)
-        return JsonNumber.from_token(token) if @exact_numbers && token.match?(NUM)
-
-        token.start_with?('"') || token.match?(NUM) || %w[true false null].include?(token) ? JSON.parse(token) : token
-      end
-    end
-
-    def list(parent)
-      advance(:list)
-      space(:list)
-      items = []
-      until @token == "]"
-        items << value(:list)
-        invalid unless space(:list) || @token == "]"
-      end
-      advance(parent)
-      items
-    end
-
-    def map(parent)
-      advance(:map)
-      space(:map)
-      entries = {}
-      style = nil
-      until @token == "}"
-        token = word(:map)
-        key = token.start_with?('"') ? JSON.parse(token) : token
-        separator = @token == "=" ? :equals : :space
-        invalid if (style && style != separator) || entries.key?(key)
-        style = separator
-        if separator == :equals
-          advance(:map)
+    def container(open)
+      list = open.text == "["
+      closing = list ? "]" : "}"
+      parts = []
+      comma = false
+      loop do
+        token = advance
+        break if token.text == closing
+        invalid(nil, token.start) if ["]", "}"].include?(token.text)
+        if ["[", "{"].include?(token.text)
+          parts << Part.new(token, container(token))
         else
-          invalid unless space(:map)
+          parts << Part.new(token)
+          comma ||= token.text == "," && @text[token.end] == " "
         end
-        entries[key] = value(:map)
-        invalid unless space(:map) || @token == "}"
       end
-      advance(parent)
-      entries
+      end_offset = @offset - 1
+      index = 0
+      peek = -> { parts[index]&.token&.text }
+      space = lambda do
+        next false unless peek.call&.start_with?(" ")
+        index += 1
+        true
+      end
+      error = ->(hint = nil, token = parts[index]&.token) { invalid(hint, token&.start || end_offset) }
+      word = lambda do
+        part = parts[index]
+        error.call if !part || part.child || [",", ":", "="].include?(part.token.text) || part.token.text.start_with?(" ")
+        index += 1
+        part.token
+      end
+      entry = lambda do
+        if (child = parts[index]&.child)
+          index += 1
+          next child
+        end
+        error.call(list ? LIST_COLON_HINT : MAP_COLON_HINT) if peek.call == ":"
+        first = word.call
+        next first if !comma || first.text.start_with?('"')
+        ending = first.end
+        while index < parts.length && peek.call != ","
+          error.call(list ? LIST_COLON_HINT : MAP_COLON_HINT) if peek.call == ":"
+          error.call if peek.call == "=" || parts[index].child || peek.call.start_with?('"')
+          ending = word.call.end unless space.call
+        end
+        Token.new(first.start, ending, @text[first.start...ending])
+      end
+      result = list ? [] : {}
+      explicit_map = nil
+      space.call
+      while index < parts.length
+        if list
+          result << entry.call
+          error.call(LIST_COLON_HINT) if peek.call == ":"
+        else
+          name = word.call
+          key = name.text.start_with?('"') ? JSON.parse(name.text) : name.text
+          error.call(nil, name) if result.key?(key)
+          before = space.call
+          explicit = ["=", ":"].include?(peek.call)
+          error.call unless explicit_map.nil? || explicit_map == explicit
+          explicit_map = explicit
+          case peek.call
+          when "="
+            index += 1
+            error.call(SPACED_EQUALS_HINT) if before || space.call
+          when ":"
+            index += 1
+            error.call(MAP_COLON_HINT) unless space.call
+          else
+            error.call(MAP_COLON_HINT, name) unless before
+          end
+          result[key] = entry.call
+        end
+        gap = space.call
+        break if index == parts.length
+        if comma
+          error.call unless peek.call == ","
+          index += 1
+          error.call unless space.call && index < parts.length
+        elsif !gap
+          error.call
+        end
+      end
+      result
     end
   end
 end

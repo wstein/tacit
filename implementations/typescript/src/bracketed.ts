@@ -1,98 +1,153 @@
-import { JsonNumber, numberPattern, parseJson, stringifyJson, type Json } from "./json.js";
+import { parseJson, stringifyJson, numberPattern, type Json } from "./json.js";
 
-const tokenPattern = / +|"(?:[^"\\\x00-\x1f]|\\.)*"|[\[\]{}=]|[^\s"\[\]{},:=\x00-\x1f\x7f]+/y;
-const bareWord = /^[^\s"\[\]{},:=\x00-\x1f\x7f]+$/;
+const tokenPattern = / +|"(?:[^"\\\x00-\x1f]|\\.)*"|[\[\]{}=]|[,:](?= |[\]}]|$)|(?:[^\p{White_Space}"\[\]{}=,:\x00-\x1f\x7f]|[,:](?! |[\]}]|$))+/uy;
+const bareWord = /^[^\p{White_Space}"\[\]{},:=\x00-\x1f\x7f]+$/u;
 
-type Container = "list" | "map";
+export type BracketedValue = Token | BracketedValue[] | Map<string, BracketedValue>;
 
-const convertHint = "JSON input is not supported; convert with `tacit encode SCHEMA data.json`";
-const flowMapStart = /^\{ *[\p{L}_][\p{L}\p{M}\p{N}_-]*: /u;
-const flowMapHint = "This looks like a YAML flow map. Use space-separated key=value pairs.";
+type Token = { start: number; end: number; text: string };
+type Part = { token: Token; child?: BracketedValue };
 
-export function parseBracketed(text: string): Json {
+export const spacedEqualsHint = "remove the spaces around `=` or use `: `";
+const listColonHint = 'use `{a: 1}` for a map or quote `"a: 1"`';
+const mapColonHint = "use `a: 1` or `a=1`";
+
+export function parseBracketed(text: string): BracketedValue {
   const pattern = new RegExp(tokenPattern);
   let offset = 0;
-  let token: string | undefined;
-  const fail = (hint?: string): never => {
-    const codePointOffset = [...text.slice(0, offset)].length;
-    const suggestion = hint && text.endsWith("}") && flowMapStart.test(text) ? `. ${flowMapHint}` : "";
-    throw new Error(`invalid bracketed Tacit at offset ${codePointOffset} of the bracketed value${hint ? `: ${hint}` : ""}${suggestion} ${convertHint}`);
+  const fail = (hint?: string, at = offset): never => {
+    const position = [...text.slice(0, at)].length;
+    throw new Error("invalid bracketed Tacit at offset " + position + " of the bracketed value" + (hint ? ": " + hint : ""));
   };
-  const advance = (container?: Container) => {
-    pattern.lastIndex = offset;
-    token = pattern.exec(text)?.[0];
-    if (!token && offset < text.length) {
-      if (text[offset] === ",") fail("separate entries with spaces");
-      if (text[offset] === ":") {
-        fail(container === "list"
-          ? "Quote values containing a colon, such as URLs"
-          : "separate map keys and values with = or a space. Quote keys and values containing a colon");
+  const next = (): Token => {
+    const start = offset;
+    pattern.lastIndex = start;
+    const match = pattern.exec(text);
+    if (!match) return fail();
+    offset = pattern.lastIndex;
+    return { start, end: offset, text: match[0] };
+  };
+  const container = (open: Token): BracketedValue => {
+    const close = open.text === "[" ? "]" : "}";
+    const parts: Part[] = [];
+    let comma = false;
+    let closing: Token;
+    for (;;) {
+      const token = next();
+      if (token.text === close) {
+        closing = token;
+        break;
       }
-      fail();
-    }
-    offset = pattern.lastIndex || offset;
-  };
-  const space = (container: Container) => {
-    const found = token?.startsWith(" ") ?? false;
-    if (found) advance(container);
-    return found;
-  };
-  const word = (container?: Container): string => {
-    if (token === undefined || !(token.startsWith('"') || bareWord.test(token))) return fail();
-    const current = token;
-    advance(container);
-    return current;
-  };
-  const is = (expected: string) => token === expected;
-  const value = (parent?: Container): Json => {
-    if (token === "[") {
-      advance("list");
-      space("list");
-      const items: Json[] = [];
-      while (!is("]")) {
-        items.push(value("list"));
-        if (!space("list") && !is("]")) fail();
+      if (token.text === "]" || token.text === "}") return fail(undefined, token.start);
+      if (token.text === "[" || token.text === "{") parts.push({ token, child: container(token) });
+      else {
+        parts.push({ token });
+        comma ||= token.text === "," && text[token.end] === " ";
       }
-      advance(parent);
-      return items;
     }
-    if (token === "{") {
-      advance("map");
-      space("map");
-      const entries = new Map<string, Json>();
-      let style: "equals" | "space" | undefined;
-      while (!is("}")) {
-        const name = word("map");
-        const key = name.startsWith('"') ? parseJson(name) as string : name;
-        const separator = is("=") ? "equals" : "space";
-        if ((style && style !== separator) || entries.has(key)) fail();
-        style = separator;
-        if (separator === "equals") advance("map");
-        else if (!space("map")) fail();
-        entries.set(key, value("map"));
-        if (!space("map") && !is("}")) fail();
+    let index = 0;
+    const peek = () => parts[index]?.token.text;
+    const space = () => {
+      if (!peek()?.startsWith(" ")) return false;
+      index++;
+      return true;
+    };
+    const error = (hint?: string, part = parts[index]) => fail(hint, part?.token.start ?? closing.start);
+    const word = (): Token => {
+      const part = parts[index];
+      if (!part || part.child || /^[,:=]$/.test(part.token.text) || part.token.text.startsWith(" ")) return error();
+      index++;
+      return part.token;
+    };
+    const entry = (): BracketedValue => {
+      const part = parts[index];
+      if (part?.child) {
+        index++;
+        return part.child;
       }
-      advance(parent);
-      return entries;
+      if (peek() === ":") return error(close === "]" ? listColonHint : mapColonHint);
+      const first = word();
+      if (!comma || first.text.startsWith('"')) return first;
+      let end = first.end;
+      while (index < parts.length && peek() !== ",") {
+        if (peek() === ":") return error(close === "]" ? listColonHint : mapColonHint);
+        if (peek() === "=" || parts[index].child || peek()?.startsWith('"')) return error();
+        if (!space()) end = word().end;
+      }
+      return { start: first.start, end, text: text.slice(first.start, end) };
+    };
+    const items: BracketedValue[] = [];
+    const map = new Map<string, BracketedValue>();
+    let explicitMap: boolean | undefined;
+    space();
+    while (index < parts.length) {
+      if (close === "]") {
+        items.push(entry());
+        if (peek() === ":") return error(listColonHint);
+      } else {
+        const name = word();
+        const key: unknown = name.text.startsWith('"') ? parseJson(name.text) : name.text;
+        if (typeof key !== "string" || map.has(key)) return error(undefined, { token: name });
+        const before = space();
+        const explicit = peek() === "=" || peek() === ":";
+        if (explicitMap !== undefined && explicitMap !== explicit) return error();
+        explicitMap = explicit;
+        switch (peek()) {
+          case "=":
+            index++;
+            if (before || space()) return error(spacedEqualsHint);
+            break;
+          case ":":
+            index++;
+            if (!space()) return error(mapColonHint);
+            break;
+          default:
+            if (!before) return error(mapColonHint, { token: name });
+        }
+        map.set(key, entry());
+      }
+      const gap = space();
+      if (index === parts.length) break;
+      if (comma) {
+        if (peek() !== ",") return error();
+        index++;
+        if (!space() || index === parts.length) return error();
+      } else if (!gap) return error();
     }
-    const current = word(parent);
-    if (current.startsWith('"')) return parseJson(current);
-    if (current === "true" || current === "false") return current === "true";
-    if (current === "null") return null;
-    return numberPattern.test(current) ? new JsonNumber(current) : current;
+    return close === "]" ? items : map;
   };
-  advance();
-  const result = value();
-  if (token !== undefined) fail();
+  const open = next();
+  if (open.text !== "[" && open.text !== "{") return fail(undefined, open.start);
+  const result = container(open);
+  if (offset !== text.length) return fail();
   return result;
 }
 
-export function printBracketed(value: Json, separator: "space" | "equals" = "equals"): string {
-  if (Array.isArray(value)) return "[" + value.map(item => printBracketed(item, separator)).join(" ") + "]";
+/** Find the end of one bracketed token without interpreting its contents. */
+export function bracketedEnd(text: string, start = 0): number | undefined {
+  if (text[start] !== "[" && text[start] !== "{") return;
+  const delimiters: string[] = [];
+  const tokens = /"(?:[^"\\\x00-\x1f]|\\.)*"|["[\]{}\r\n]/g;
+  tokens.lastIndex = start;
+  for (let match = tokens.exec(text); match; match = tokens.exec(text)) {
+    switch (match[0]) {
+      case "[": delimiters.push("]"); break;
+      case "{": delimiters.push("}"); break;
+      case "]": case "}":
+        if (delimiters.pop() !== match[0]) return;
+        if (!delimiters.length) return tokens.lastIndex;
+        break;
+      case '"': case "\r": case "\n": return;
+    }
+  }
+}
+
+export function printBracketed(value: Json, separator: "space" | "equals" | "colon" = "equals", commaLists = false): string {
+  if (Array.isArray(value)) return "[" + value.map(item => printBracketed(item, separator, commaLists)).join(commaLists ? ", " : " ") + "]";
   if (value instanceof Map) {
-    const glue = separator === "space" ? " " : "=";
+    const glue = separator === "space" ? " " : separator === "colon" ? ": " : "=";
     const entries = [...value].map(([key, child]) =>
-      (bareWord.test(key) ? key : stringifyJson(key)) + glue + printBracketed(child, separator));
+      (bareWord.test(key) ? key : stringifyJson(key)) + glue + printBracketed(child, separator, commaLists));
     return "{" + entries.join(" ") + "}";
   }
   return typeof value === "string" && bareWord.test(value) &&

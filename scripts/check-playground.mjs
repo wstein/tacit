@@ -19,9 +19,9 @@ await import("../site/public/js/playground-worker.mjs");
 const common = { schema: '{"type":"object","properties":{"name":{"type":"string"}}}', preset: "default", tables: false };
 onMessage({ data: { ...common, id: 1, mode: "decode", input: "name Anna Schmidt\n" } });
 assert.deepEqual(response, { id: 1, result: '{\n  "name": "Anna Schmidt"\n}\n' });
-onMessage({ data: { ...common, id: 101, mode: "decode", input: '{"name": "Anna Schmidt"}' } });
+onMessage({ data: { ...common, id: 101, mode: "decode", input: '{"name":"Anna Schmidt"}' } });
 assert.equal(response.id, 101);
-assert.match(response.error, /JSON input is not supported; convert with `tacit encode SCHEMA data\.json`/);
+assert.match(response.error, /use `a: 1` or `a=1`/);
 onMessage({ data: { ...common, id: 2, mode: "encode", input: "{" } });
 assert.equal(response.id, 2);
 assert.match(response.error, /JSON/);
@@ -81,7 +81,7 @@ assert.ok(typoRanges.length > 0);
 for (const { from, to } of typoRanges) assert.equal(typo.slice(from, to), "sze");
 onMessage({ data: { ...common, id: 12, mode: "decode", input: "\tname Anna" } });
 assert.equal(response.line, 1);
-assert.match(response.error, /tab in indentation/);
+assert.match(response.error, /Tab is not allowed here. Use a space./);
 
 for (const name of ["pack-fields", "pack-root", "positional"]) {
   assert.match(page, new RegExp(`id="playground-${name}" type="checkbox"`));

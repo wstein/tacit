@@ -164,12 +164,18 @@ export class Encoder {
     }
   }
 
+  private bracketed(value: Json): string {
+    const format = this.formatConfig;
+    const separator = format?.keyColon === "prefer" ? "colon" : format?.inlineMapSeparator;
+    return printBracketed(value, separator, format?.listSeparator === "comma");
+  }
+
   private checkedBracketed(value: Json, schema: Effective): string {
     const mismatch = this.resolver.typeMismatch(value, schema);
     if (mismatch) {
       throw new TacitError(`value ${stringifyJson(mismatch.value)} at ${mismatch.path} does not match schema type`);
     }
-    return printBracketed(value, this.formatConfig?.inlineMapSeparator);
+    return this.bracketed(value);
   }
 
   private value(v: Json, s: Effective, indent: number, annotate: boolean, pack = false, prefixWidth = indent): Form {
@@ -183,7 +189,7 @@ export class Encoder {
       }
       if (this.formatConfig?.inlineContainers === "bracketed" &&
           !this.comments && !this.constraints.hasSourceComments) {
-        const inline = printBracketed(v, this.formatConfig.inlineMapSeparator);
+        const inline = this.bracketed(v);
         const width = Math.min(this.constraints.printWidth ?? Infinity, this.formatConfig.lineWidth ?? 100);
         if ([...inline].length + prefixWidth <= width && this.canBracket(v, s) && !this.resolver.typeMismatch(v, s)) return { inline };
       }
@@ -203,7 +209,7 @@ export class Encoder {
 
   token(value: Json, s: Effective, cell = false, first = cell): string {
     if (typeof value === "string") {
-      const quote = !allows(s, "string") || !value || edgeWhitespace(value) || value.startsWith('"') ||
+      const quote = !allows(s, "string") || !value || edgeWhitespace(value) || value.startsWith('"') || value.startsWith("=") ||
         marker(value) || control.test(value) ||
         (cell && (value.includes(this.compactProfile ? " " : "  ") || /(?:^|[ =])[\[{]/.test(value))) ||
         (first && value.startsWith("#")) || literal(value, s) || (bracketedContainer(value) && container(s)) ||

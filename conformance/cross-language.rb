@@ -6,6 +6,13 @@ STDIN.each_line do |line|
   request = Tacit.parse_json(line)
   schema = request.fetch("schema")
   begin
+    if (fixture = request["draft_fixture"])
+      decoded = Tacit.load(fixture.fetch("input"), schema, exact_numbers: true)
+      output = Tacit.dump(decoded, schema)
+      value = Tacit.load(output, schema, exact_numbers: true)
+      puts JSON.generate({ "value" => decoded, "text" => output, "roundtrip" => value })
+      next
+    end
     config = request["format_config"]
     encoded = Tacit.dump(
       request.fetch("value"), schema,
