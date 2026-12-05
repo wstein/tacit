@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const site = join(root, "site");
 const fixtureRoot = "implementations/typescript/test/fixtures";
 const repository = "https://github.com/wstein/tacit/blob/main/";
-const currentSpecification = "spec/tacit-0.9.md";
+const currentSpecification = "spec/tacit-0.10.md";
 const specifications = new Map([
   [currentSpecification, "specification"],
   ["spec/tacit-0.8.md", "specification/0.8"],
@@ -24,7 +24,7 @@ const routes = new Map([
   ["docs/format-config.md", "format-config"],
   ["docs/fixtures.md", "fixture-guide"],
   ...specifications,
-  ["docs/migration-0.8-to-0.9.md", "migration"],
+  ["docs/migration-0.8-to-0.10.md", "migration"],
   ["implementations/typescript/README.md", "typescript"],
   ["implementations/ruby/README.md", "ruby"],
   ["conformance/README.md", "conformance"],
@@ -135,7 +135,7 @@ try {
         const archived = file !== currentSpecification;
         const draftNotice = archived
           ? "**Archived Draft 0.8.** [Current specification](../)\n\n"
-          : "**Draft 0.9.**\n\n";
+          : "**Draft 0.10.**\n\n";
         // Keep the archive's content file outside the specification leaf page.
         const contentRoute = archived ? "specification-archive" : route;
         const metadata = archived ? { source: file, url: `/${route}/` } : { source: file };

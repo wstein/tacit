@@ -1,6 +1,6 @@
 # Tacit conformance cases
 
-The [Draft 0.9 specification](../spec/tacit-0.9.md) defines the current
+The [Draft 0.10 specification](../spec/tacit-0.10.md) defines the current
 format. This language-neutral corpus is the executable reference for its
 rules. If a fixture disagrees with the specification, follow the
 specification until the discrepancy is resolved. For the Draft 0.8 release,
@@ -74,3 +74,8 @@ input. The encoder output must also match byte for byte. The generator covers
 bracketed containers, record tables, positional fields, and numbers with
 decimal, exponent, signed zero, and large integer spellings. Failures print
 the seed, case number, schema, value, and available Tacit output.
+
+The `draft-0.10/*.json` corpus exercises D1–D6 and schema-directed typing.
+Both reference test suites check expected values, diagnostic classes and
+hints, and decode–encode–decode round trips. The cross-language runner
+also checks matching diagnostics and byte-for-byte encoder output.
