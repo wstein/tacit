@@ -1055,8 +1055,11 @@ are permitted in comment content and in text blocks as specified by D4.
 
 The schema-free checker rejects unambiguous indentation tabs and tests
 structural dedents. It treats a nonempty marker as a candidate for the
-compact continuation and can use caller-supplied text-block indents to
-preserve relative content. A deeper line starting with a tab or a line
+compact continuation. A deeper block beneath a key without an inline
+value is a possible text block. The checker allows relative indentation
+within that block, but a dedent below its base must reach an enclosing
+structural indent. A caller that has selected a text block can supply its
+base indent to preserve relative content. A deeper line starting with a tab or a line
 accepted through `RawText` needs form selection before its syntax can be
 validated. The checker exercises bracketed productions directly as
 well as checking document candidates.
