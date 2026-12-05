@@ -9,17 +9,19 @@ defmodule Tacit.Schema do
 
   defstruct [:locations, :documents, :anchors, :root_base]
 
-  @meta_source Path.expand("../../priv/meta_light.schema.json", __DIR__)
-  @external_resource @meta_source
-  @meta_json File.read!(@meta_source)
-
   @types ~w(array boolean integer null number object string)
   @dictionaries ~w(properties patternProperties $defs definitions dependentSchemas dependencies)
   @children ~w(additionalProperties items prefixItems allOf anyOf oneOf not if then else contains
                propertyNames unevaluatedItems unevaluatedProperties additionalItems contentSchema)
 
   @doc "Return the bundled lite meta-schema for reading Tacit schema documents."
-  def meta_light, do: Tacit.JSON.decode!(@meta_json)
+  def meta_light do
+    :tacit
+    |> :code.priv_dir()
+    |> Path.join("meta_light.schema.json")
+    |> File.read!()
+    |> Tacit.JSON.decode!()
+  end
 
   def root(node, options \\ []) do
     draft = draft_version(options[:draft])

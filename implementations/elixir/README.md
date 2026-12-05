@@ -19,6 +19,11 @@ Tacit.encode!(value, schema, key_colon: :prefer)
 # => "name: Anna Schmidt\nage: 34\n"
 ```
 
+The public codec functions are `Tacit.decode!/3` and `Tacit.encode!/3`.
+Both accept a schema and keyword options. Codec errors expose
+`Tacit.Error.kind` (`"syntax"` or `"type"`) and the 1-based
+`Tacit.Error.line` as fields.
+
 `Tacit.Object` retains key order. `Tacit.Number` retains the source lexeme,
 including signed zero, trailing fraction zeroes, and exponents beyond the
 range of a float. Pass the schema to the decoder and encoder as an ordered

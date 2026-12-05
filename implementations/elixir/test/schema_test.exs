@@ -2,11 +2,14 @@ defmodule Tacit.SchemaTest do
   use ExUnit.Case, async: true
   alias Tacit.{JSON, Number, Schema}
 
-  test "the bundled lite meta-schema matches the Ruby reference" do
+  test "the bundled lite meta-schema matches both reference implementations" do
     bundled = Path.expand("../priv/meta_light.schema.json", __DIR__) |> File.read!()
     reference = Path.expand("../../ruby/lib/meta_light.schema.json", __DIR__) |> File.read!()
 
+    typescript = Path.expand("../../typescript/assets/meta_light.schema.json", __DIR__)
+
     assert bundled == reference
+    assert bundled == File.read!(typescript)
     assert Schema.meta_light() == JSON.decode!(bundled)
   end
 

@@ -114,11 +114,14 @@ defmodule Tacit.JSON do
 end
 
 defmodule Tacit.Error do
+  @moduledoc "A Tacit diagnostic with a string kind and one-based source line."
   defexception [:kind, :line, :detail]
 
   @impl true
   def message(error), do: "line #{error.line}: #{error.detail}"
 
+  @doc false
   def syntax!(line, detail), do: raise(__MODULE__, kind: "syntax", line: line, detail: detail)
+  @doc false
   def type!(line, detail), do: raise(__MODULE__, kind: "type", line: line, detail: detail)
 end
