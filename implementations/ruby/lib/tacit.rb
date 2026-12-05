@@ -863,7 +863,7 @@ module Tacit
         return unless scalar?(child) && notes(property, 0).empty?
         token = map_token(child, property)
         looks_named = index.zero? && schema["properties"].key?(bare_map_key(token))
-        if child.is_a?(String) && (token.include?("=") || looks_named)
+        if child.is_a?(String) && (token.include?("=") || token.end_with?(",") || looks_named)
           token = JSON.generate(child)
         elsif looks_named
           return
@@ -1353,6 +1353,8 @@ module Tacit
     # Returns [words, pairs]; nil if the text holds an unquoted word that is
     # neither a plain token nor part of a well-formed assignment tail.
     def positional_split(text, line)
+      comma = comma_separated_tokens(text, line, positional: true)
+      return [comma, []] if comma
       words = []
       until text.empty?
         if (pairs = assignment_pairs(text, 1))
@@ -1377,24 +1379,32 @@ module Tacit
       [words, []]
     end
 
-    def inline_list_tokens(text, line)
+    def comma_separated_tokens(text, line, positional: false)
+      kind = positional ? "positional" : "list"
+      separator = positional ? /(?<![^ =])#{JSON_STRING_TOKEN}|, / : /(?<![^ ])#{JSON_STRING_TOKEN}|, /
       words = []
       start = 0
-      text.scan(/(?<![^ ])#{JSON_STRING_TOKEN}|, /) do
+      text.scan(separator) do
         match = Regexp.last_match
         next unless match[0] == ", "
         words << text[start...match.begin(0)]
         start = match.end(0)
-        raise Error, "line #{line.no}: use one space after a list comma" if text[start] == " "
+        raise Error, "line #{line.no}: use one space after a #{kind} comma" if text[start] == " "
       end
       unless words.empty?
         words << text[start..]
-        unless words.all? { |word| QUOTED_JSON_STRING.match?(word) || comma_list_word?(word) }
-          raise Error, "line #{line.no}: invalid comma-separated list item"
+        unless words.all? { |word| QUOTED_JSON_STRING.match?(word) || (comma_list_word?(word) && (!positional || !word.include?("="))) }
+          item = positional ? "positional value" : "list item"
+          raise Error, "line #{line.no}: invalid comma-separated #{item}"
         end
         return words
       end
+      nil
+    end
 
+    def inline_list_tokens(text, line)
+      comma = comma_separated_tokens(text, line)
+      return comma if comma
       tokens = simple_list_tokens(text, line)
       if tokens&.any? { |word| word.start_with?(",") || word.end_with?(",") }
         raise Error, "line #{line.no}: leading or trailing comma in inline list item"
