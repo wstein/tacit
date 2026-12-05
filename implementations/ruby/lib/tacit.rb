@@ -1253,7 +1253,7 @@ module Tacit
             indent = raw[/\A[ \t\r]*/].length
             @layout_anchors[[]] = Line.new(index + 1, indent, raw[indent..], raw, false)
           end
-          return @root.nil? ? parsed : check_container(parsed, s, index + 1)
+          return @root.nil? ? parsed : check_container(parsed, s, index + 1, root: true)
         rescue JSON::ParserError
           # The document may use Tacit syntax instead.
         end
@@ -1282,7 +1282,7 @@ module Tacit
       if lo + 1 == hi &&
          ((!container?(s) && !first.text.include?("\n")) || first.text.start_with?("[", "{") ||
           json?(first.text) || !boolean_value(first.text, s).nil?)
-        return inline_value(first.text, s, first)
+        return inline_value(first.text, s, first, root: true)
       end
       block_value(lo, hi, s, first)
     end
@@ -1906,11 +1906,11 @@ module Tacit
     end
 
     # ---- scalars
-    def inline_value(tok, s, l)
+    def inline_value(tok, s, l, root: false)
       return JSON.parse(tok) if tok.start_with?('"')
       if tok.start_with?("[", "{") && container?(s)
         value = Bracketed.new(tok, l&.no, exact_numbers: true).parse
-        return check_container(value, s, l&.no)
+        return check_container(value, s, l&.no, root: root)
       end
       return nil if tok == "null" && allows?(s, "null")
       boolean = boolean_value(tok, s)
@@ -1928,11 +1928,12 @@ module Tacit
       raise Error, "line #{l&.no}: bad quoted string: #{e.message[0, 60]}"
     end
 
-    def check_container(value, schema, line)
+    def check_container(value, schema, line, root:)
       if (mismatch = type_mismatch(value, schema))
         child, effective, path = mismatch
         location = path.empty? ? "" : " at #{path}"
-        raise Error, "line #{line}: #{JSON.generate(child)}#{location} is not a valid #{types(effective).join('|')}"
+        context = " (JSON pointer relative to this container)" unless root || path.empty?
+        raise Error, "line #{line}: #{JSON.generate(child)}#{location} is not a valid #{types(effective).join('|')}#{context}"
       end
       @exact_numbers ? value : native_numbers(value)
     end

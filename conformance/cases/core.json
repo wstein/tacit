@@ -2417,7 +2417,7 @@
     "schema": {"type":"object","properties":{"n":{"type":"array","items":{"type":"integer"}}}},
     "input": "n [\"x\"]\n",
     "errorLine": 1,
-    "errorMessage": "\"x\" at /0 is not a valid integer"
+    "errorMessage": "\"x\" at /0 is not a valid integer (JSON pointer relative to this container)"
   },
   {
     "name": "embedded JSON string lists reject numeric items",
@@ -2452,7 +2452,7 @@
     "schema": {"type":"object","properties":{"data":{"$ref":"#/$defs/row"}},"$defs":{"row":{"type":"object","properties":{"a/b~":{"type":"array","items":{"type":"integer"}}}}}},
     "input": "data {\"a/b~\": [\"x\"]}\n",
     "errorLine": 1,
-    "errorMessage": "\"x\" at /a~1b~0/0 is not a valid integer"
+    "errorMessage": "\"x\" at /a~1b~0/0 is not a valid integer (JSON pointer relative to this container)"
   },
   {
     "name": "typed embedded JSON accepts exact integral exponents",
