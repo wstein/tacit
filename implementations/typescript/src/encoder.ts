@@ -116,7 +116,7 @@ export class Encoder {
       if ((typeof data === "string" && lines[0]?.startsWith("#")) ||
           (lines.length === 1 && container(schema) &&
             (bracketedContainer(lines[0]) || validJson(lines[0]) || booleanValue(lines[0], schema) !== undefined))) {
-        lines = [printBracketed(data, this.formatConfig?.inlineMapSeparator)];
+        lines = [this.checkedBracketed(data, schema)];
       }
     }
     const header = [];
@@ -134,19 +134,24 @@ export class Encoder {
       const json = jsonContainerAt(body, body.search(/[^ \t\r\n]/));
       if (json && /^[ \t\r\n]*$/.test(body.slice(json.end)) &&
           stringifyJson(json.value) !== stringifyJson(data)) {
-        body = printBracketed(data, this.formatConfig?.inlineMapSeparator);
+        body = this.checkedBracketed(data, schema);
       }
     }
     return [...preamble, body].join("\n") + "\n";
   }
 
+  private checkedBracketed(value: Json, schema: Effective): string {
+    const mismatch = this.resolver.typeMismatch(value, schema);
+    if (mismatch) {
+      throw new TacitError(`value ${stringifyJson(mismatch.value)} at ${mismatch.path} does not match schema type`);
+    }
+    return printBracketed(value, this.formatConfig?.inlineMapSeparator);
+  }
+
   private value(v: Json, s: Effective, indent: number, annotate: boolean, pack = false, prefixWidth = indent): Form {
     if (v instanceof Map || Array.isArray(v)) {
       const kind = v instanceof Map ? "object" : "array";
-      if (!allows(s, kind)) {
-        if (!container(s)) throw new TacitError(`${kind} does not match schema type`);
-        return { inline: printBracketed(v, this.formatConfig?.inlineMapSeparator) };
-      }
+      if (!allows(s, kind)) throw new TacitError(`${kind} does not match schema type`);
       if (!(v instanceof Map ? v.size : v.length)) {
         const explicit = this.formatConfig
           ? this.formatConfig.emptyCollections === "explicit" : this.compactProfile;
@@ -156,7 +161,7 @@ export class Encoder {
           !this.comments && !this.constraints.hasSourceComments) {
         const inline = printBracketed(v, this.formatConfig.inlineMapSeparator);
         const width = Math.min(this.constraints.printWidth ?? Infinity, this.formatConfig.lineWidth ?? 100);
-        if ([...inline].length + prefixWidth <= width && this.canBracket(v)) return { inline };
+        if ([...inline].length + prefixWidth <= width && this.canBracket(v) && !this.resolver.typeMismatch(v, s)) return { inline };
       }
       return { block: v instanceof Map ? this.object(v, s, indent, annotate, pack) : this.array(v, s, indent, annotate) };
     }

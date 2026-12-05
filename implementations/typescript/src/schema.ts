@@ -256,6 +256,23 @@ export class Resolver {
     return this.resolve(s.additionalProperties);
   }
 
+  /** Check only the effective types used to decode, not JSON Schema assertions. */
+  typeMismatch(value: Json, schema: Effective, path = ""): { value: Json; schema: Effective; path: string } | undefined {
+    if (!allows(schema, kindOf(value))) return { value, schema, path };
+    if (value instanceof Map) {
+      for (const [key, child] of value) {
+        const mismatch = this.typeMismatch(child, this.property(schema, key), path + "/" + key.replace(/~/g, "~0").replace(/\//g, "~1"));
+        if (mismatch) return mismatch;
+      }
+    } else if (Array.isArray(value)) {
+      const item = this.item(schema);
+      for (const [index, child] of value.entries()) {
+        const mismatch = this.typeMismatch(child, item, path + "/" + index);
+        if (mismatch) return mismatch;
+      }
+    }
+  }
+
   positional(s: Effective): string[] | undefined {
     if (only(s, "object") && s.positional?.every(key => s.properties?.has(key) && !container(this.property(s, key)))) {
       return s.positional;

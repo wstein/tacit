@@ -54,7 +54,7 @@ module Tacit
                         schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width, has_source_comments: has_source_comments).encode(data)
   end
 
-  def self.load(text, schema = true, registry: [], draft: nil, exact_numbers: false)
+  def self.load(text, schema = nil, registry: [], draft: nil, exact_numbers: false)
     Decoder.new(schema, registry: registry, draft: draft, exact_numbers: exact_numbers).decode(text)
   end
 
@@ -468,6 +468,26 @@ module Tacit
       ap.is_a?(Hash) ? resolve(ap) : {}
     end
 
+    # Check only the effective types used to decode, not JSON Schema assertions.
+    def type_mismatch(value, schema, path = "")
+      return [value, schema, path] unless allows?(schema, json_type(value))
+      case value
+      when Hash
+        value.each do |key, child|
+          pointer = key.to_s.gsub("~", "~0").gsub("/", "~1")
+          mismatch = type_mismatch(child, prop_schema(schema, key), "#{path}/#{pointer}")
+          return mismatch if mismatch
+        end
+      when Array
+        item = item_schema(schema)
+        value.each_with_index do |child, index|
+          mismatch = type_mismatch(child, item, "#{path}/#{index}")
+          return mismatch if mismatch
+        end
+      end
+      nil
+    end
+
     def positional_fields(schema)
       fields = schema["x-tacit-positional"]
       return unless only?(schema, "object") && fields
@@ -628,7 +648,7 @@ module Tacit
           [JSON.generate(data)] # a root text block can't start or end with a "#" line
         elsif x.size == 1 && container?(s) &&
               (x[0].start_with?("[", "{") || json?(x[0]) || !boolean_value(x[0], s).nil?)
-          [Bracketed.dump(data, @format_config&.inline_map_separator)]
+          [checked_bracketed(data, s)]
         else
           x
         end
@@ -647,7 +667,7 @@ module Tacit
         start = body.index(/[^ \t\r\n]/)
         json = Tacit.json_container_at(body, start) if start
         if json && body[json[1]..].match?(/\A[ \t\r\n]*\z/) && JSON.generate(json[0]) != JSON.generate(data)
-          body = Bracketed.dump(data, @format_config&.inline_map_separator)
+          body = checked_bracketed(data, s)
         end
       end
       (preamble + [body]).join("\n") + "\n"
@@ -668,23 +688,15 @@ module Tacit
     def value(v, s, ind, pack: false, prefix_width: ind)
       case v
       when Hash
-        unless allows?(s, "object")
-          # bracketed Tacit; the decoder only reads it where a container is allowed
-          raise Error, "object does not match schema type #{types(s).join('|')}" unless container?(s)
-          return [:inline, Bracketed.dump(v, @format_config&.inline_map_separator)]
-        end
+        raise Error, "object does not match schema type #{types(s).join('|')}" unless allows?(s, "object")
         return empty(v, s) if v.empty?
-        bracketed = bracketed_value(v, prefix_width)
+        bracketed = bracketed_value(v, s, prefix_width)
         return [:inline, bracketed] if bracketed
         [:block, object_lines(v, s, ind, pack: pack)]
       when Array
-        unless allows?(s, "array")
-          # bracketed Tacit; the decoder only reads it where a container is allowed
-          raise Error, "array does not match schema type #{types(s).join('|')}" unless container?(s)
-          return [:inline, Bracketed.dump(v, @format_config&.inline_map_separator)]
-        end
+        raise Error, "array does not match schema type #{types(s).join('|')}" unless allows?(s, "array")
         return empty(v, s) if v.empty?
-        bracketed = bracketed_value(v, prefix_width)
+        bracketed = bracketed_value(v, s, prefix_width)
         return [:inline, bracketed] if bracketed
         lines = (!allows?(s, "object") && plain_array_lines(v, s, ind)) || marker_lines(v, s, ind)
         [:block, lines]
@@ -699,10 +711,18 @@ module Tacit
       end
     end
 
-    def bracketed_value(value, indent)
+    def checked_bracketed(value, schema)
+      if (mismatch = type_mismatch(value, schema))
+        child, effective, path = mismatch
+        raise Error, "value #{JSON.generate(child)} at #{path} does not match schema type #{types(effective).join('|')}"
+      end
+      Bracketed.dump(value, @format_config&.inline_map_separator)
+    end
+
+    def bracketed_value(value, schema, indent)
       return unless @format_config&.inline_containers == "bracketed" && !@comments && !@has_source_comments
       text = Bracketed.dump(value, @format_config.inline_map_separator)
-      text if text.length + indent <= (@format_config.line_width || 100) && can_bracket?(value)
+      text if text.length + indent <= (@format_config.line_width || 100) && can_bracket?(value) && !type_mismatch(value, schema)
     end
 
     def layout_for(value)
@@ -1223,17 +1243,20 @@ module Tacit
         @layout_anchors = {}
         @path = []
       end
-      begin
-        parsed = Tacit.parse_json(src, exact_numbers: @exact_numbers)
-        if @track_layout
+      s = resolve(@root)
+      if @root.nil? || (container?(s) && src.match?(/\A[ \t\r\n]*[\[{]/))
+        begin
+          parsed = Tacit.parse_json(src, exact_numbers: @root.nil? ? @exact_numbers : true)
           raw, index = src.each_line.with_index.find { |line, _| line.match?(/[^ \t\r\n]/) }
-          raw = raw.chomp
-          indent = raw[/\A[ \t\r]*/].length
-          @layout_anchors[[]] = Line.new(index + 1, indent, raw[indent..], raw, false)
+          if @track_layout
+            raw = raw.chomp
+            indent = raw[/\A[ \t\r]*/].length
+            @layout_anchors[[]] = Line.new(index + 1, indent, raw[indent..], raw, false)
+          end
+          return @root.nil? ? parsed : check_container(parsed, s, index + 1)
+        rescue JSON::ParserError
+          # The document may use Tacit syntax instead.
         end
-        return parsed
-      rescue JSON::ParserError
-        # The document may use Tacit syntax instead.
       end
       @lines = scan_lines(src)
       @comments = @lines.select(&:comment).to_h { |line| [line.no, line] } if @track_layout
@@ -1248,7 +1271,6 @@ module Tacit
       hi = @lines.size
       hi -= 1 while hi > lo && @lines[hi - 1].text.nil?
       lo += 1 while lo < hi && @lines[lo].text.nil?
-      s = resolve(@root)
       return empty_value(s, nil) if lo == hi
 
       first = @lines[lo]
@@ -1886,7 +1908,10 @@ module Tacit
     # ---- scalars
     def inline_value(tok, s, l)
       return JSON.parse(tok) if tok.start_with?('"')
-      return Bracketed.new(tok, l&.no, exact_numbers: @exact_numbers).parse if tok.start_with?("[", "{") && container?(s)
+      if tok.start_with?("[", "{") && container?(s)
+        value = Bracketed.new(tok, l&.no, exact_numbers: true).parse
+        return check_container(value, s, l&.no)
+      end
       return nil if tok == "null" && allows?(s, "null")
       boolean = boolean_value(tok, s)
       return boolean unless boolean.nil?
@@ -1901,6 +1926,24 @@ module Tacit
       raise Error, "line #{l&.no}: #{tok.inspect} is not a valid #{types(s).join('|')}"
     rescue JSON::ParserError => e
       raise Error, "line #{l&.no}: bad quoted string: #{e.message[0, 60]}"
+    end
+
+    def check_container(value, schema, line)
+      if (mismatch = type_mismatch(value, schema))
+        child, effective, path = mismatch
+        location = path.empty? ? "" : " at #{path}"
+        raise Error, "line #{line}: #{JSON.generate(child)}#{location} is not a valid #{types(effective).join('|')}"
+      end
+      @exact_numbers ? value : native_numbers(value)
+    end
+
+    def native_numbers(value)
+      case value
+      when JsonNumber then JSON.parse(value.source)
+      when Array then value.map { |child| native_numbers(child) }
+      when Hash then value.transform_values { |child| native_numbers(child) }
+      else value
+      end
     end
 
     def json_string_length(text, l)

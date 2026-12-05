@@ -6,9 +6,10 @@ require "tmpdir"
 require_relative "../lib/tacit"
 
 class TestFormatter < Minitest::Test
-  def test_complete_json_scalars_retain_their_json_type_even_with_a_tacit_schema
+  def test_explicit_tacit_scalar_schema_controls_bare_root_values
     schema = { "type" => "string" }
-    assert_equal 42, Tacit.load("42", schema)
+    assert_equal "42", Tacit.load("42", schema)
+    assert_equal 42, Tacit.load("42")
     assert_equal "42", Tacit.load("$schema string.schema.tacit\n42", schema)
     assert_equal "1e400", Tacit.load("1e400", exact_numbers: true).source
   end
@@ -19,6 +20,28 @@ class TestFormatter < Minitest::Test
     output, error, status = Open3.capture3(RbConfig.ruby, cli, "decode", fixture, stdin_data: "")
     assert status.success?, error
     assert_equal "{\n  \"reading\": 1e400,\n  \"enabled\": false\n}\n", output
+  end
+
+  def test_cli_applies_an_explicit_schema_to_scalar_roots_and_json_containers
+    cli = File.expand_path("../bin/tacit", __dir__)
+    Tempfile.create(["tacit-json-schema", ".json"]) do |schema|
+      File.write(schema.path, '{"type":"string"}')
+      output, error, status = Open3.capture3(RbConfig.ruby, cli, "decode", schema.path, "-", stdin_data: "42")
+      assert status.success?, error
+      assert_equal "\"42\"\n", output
+
+      File.write(schema.path, '{"type":"object","properties":{"zip":{"type":"string"}}}')
+      output, error, status = Open3.capture3(RbConfig.ruby, cli, "decode", schema.path, "-", stdin_data: '{"zip":10115}')
+      assert_equal 1, status.exitstatus
+      assert_empty output
+      assert_match %r{10115 at /zip is not a valid string}, error
+    end
+  end
+
+  def test_json_container_type_checks_use_exact_numbers_even_with_native_number_output
+    schema = { "type" => "array", "items" => { "type" => "integer" } }
+    assert_equal [2.0], Tacit.load("[2.0]", schema)
+    assert_raises(Tacit::Error) { Tacit.load("[1e-400]", schema) }
   end
 
   def test_cli_keeps_leading_comments_above_a_value_formatted_as_standalone_json
