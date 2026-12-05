@@ -21,6 +21,26 @@ class TestFormatter < Minitest::Test
     assert_equal "{\n  \"reading\": 1e400,\n  \"enabled\": false\n}\n", output
   end
 
+  def test_cli_keeps_leading_comments_above_a_value_formatted_as_standalone_json
+    cli = File.expand_path("../bin/tacit", __dir__)
+    [
+      ["integer", "# answer\n42\n", "# answer\n42\n"],
+      ["object", "# empty\n{}\n", "# empty\n{}\n"],
+      ["string", "# code\n42\n", "# code\n\"42\"\n"]
+    ].each do |type, source, expected|
+      Tempfile.create(["tacit-root-comments", ".json"]) do |schema|
+        schema.write(JSON.generate({ "type" => type }))
+        schema.flush
+        [source, expected].each do |input|
+          output, error, status = Open3.capture3(RbConfig.ruby, cli, "format", schema.path, "-", "--compact", stdin_data: input)
+          assert status.success?, error
+          assert_equal expected, output
+          assert_empty error
+        end
+      end
+    end
+  end
+
   def test_normalizes_indentation_and_preserves_header_and_data
     schema = { "type" => "object", "properties" => {
       "address" => { "type" => "object" }, "bio" => { "type" => "string" }
