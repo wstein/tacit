@@ -43,4 +43,17 @@ node implementations/typescript/dist/cli.js decode examples/person.intro.tacit
 - [Draft 2020-12 meta-schema registry](examples/json-schema-2020-12/README.md) for schemas in Tacit
 - [CLI and Prettier guide](docs/command-line.md) for formatting and editor setup
 - [TypeScript](implementations/typescript/README.md) and [Ruby](implementations/ruby/README.md) implementations
-- [Format specification](spec/tacit-0.8.txt), [conformance cases](conformance/README.md), and [contributor guide](docs/contributing.md)
+- [Format specification](spec/tacit-0.8.txt), [conformance cases](conformance/README.md), and [contributing to Tacit](CONTRIBUTING.md)
+
+## Licensing
+
+Tacit's original code, tooling, tests, conformance fixtures, and examples are
+licensed under the [MIT License](LICENSE). The specification in `spec/` and
+the project documentation, including the prose on the documentation site,
+are licensed under [Creative Commons Attribution 4.0 International](LICENSE-CC-BY-4.0).
+Credit **Werner Stein and Tacit contributors** when reusing the specification
+or documentation, and indicate any changes.
+
+Third-party material retains its accompanying license and attribution.
+See the [JSON Schema registry attribution](examples/json-schema-2020-12/README.md)
+for the bundled meta-schema copies.
