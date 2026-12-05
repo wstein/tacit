@@ -15,6 +15,10 @@
 
 ### Added
 
+- Draft 0.9: decode a complete strict JSON document when no schema argument
+  or Tacit header is supplied, so tools and models can paste ordinary JSON
+  without wrapping it first. Tacit values remain schema-directed, and JSON
+  containers embedded in Tacit check nested effective types.
 - Formatting defaults can enable tables and comments generated from schema
   titles and descriptions. Both CLIs support `--no-tables` and
   `--no-comments` to override those defaults.
