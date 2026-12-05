@@ -132,6 +132,9 @@ export class Decoder {
           const fields = this.resolver.positional(s);
           if (fields && !s.properties?.has(bareMapKey(prefix))) {
             const split = positionalSplit(token, line.number, true);
+            if (split?.[2] && split[0].length > fields.length) {
+              throw new TacitError(`expected 1 to ${fields.length} positional values, found ${split[0].length}; quote a value containing comma-space`, line.number);
+            }
             if (!split || !split[0].length || split[0].length > fields.length) {
               throw new TacitError(`expected 1 to ${fields.length} positional values before named values`, line.number);
             }

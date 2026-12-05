@@ -1763,5 +1763,61 @@
     "schema": "meta-light",
     "input": "properties\n  value: string, null\n",
     "errorLine": 2
+  },
+  {
+    "name": "comma positional mode reports extra values with a quoting hint",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"},"name,":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
+    "input": "name 01067, Dresden, Altstadt\n",
+    "errorLine": 1,
+    "errorMessage": "expected 1 to 2 positional values, found 3; quote a value containing comma-space"
+  },
+  {
+    "name": "automatic positional separators save quotes for a multiword value",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"},"name,":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
+    "options": {"positional":true,"formatConfig":{"defaults":{"positionalSeparator":"auto"}}},
+    "value": {"name":{"last":"van der Meer","first":"Anna"}},
+    "text": "name van der Meer, Anna\n"
+  },
+  {
+    "name": "automatic positional separators preserve a value containing comma-space",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"},"name,":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
+    "options": {"positional":true,"formatConfig":{"defaults":{"positionalSeparator":"auto"}}},
+    "value": {"name":{"last":"van der Meer","first":"Anna, Marie"}},
+    "text": "name \"van der Meer\" \"Anna, Marie\"\n"
+  },
+  {
+    "name": "explicit comma positional separators quote literal comma endings",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"},"name,":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
+    "options": {"positional":true,"formatConfig":{"defaults":{"positionalSeparator":"comma"}}},
+    "value": {"name":{"last":"Schmidt,","first":"Anna, Marie"}},
+    "text": "name \"Schmidt,\", \"Anna, Marie\"\n"
+  },
+  {
+    "name": "explicit comma positional separators retain indented continuation fields",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"},"name,":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
+    "options": {"positional":true,"formatConfig":{"defaults":{"positionalSeparator":"comma"}}},
+    "value": {"name":{"last":"Schmidt","first":"Anna","suffix":"Jr."}},
+    "text": "name Schmidt, Anna\n  suffix Jr.\n"
+  },
+  {
+    "name": "explicit comma positional separators fall back to spaces at the width limit",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"},"name,":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
+    "options": {"positional":true,"formatConfig":{"defaults":{"positionalSeparator":"comma","lineWidth":17}}},
+    "value": {"name":{"last":"Schmidt","first":"Anna"}},
+    "text": "name Schmidt Anna\n"
+  },
+  {
+    "name": "comma positional separators quote a prefix that would look like a property name",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"},"name,":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
+    "options": {"positional":true,"formatConfig":{"defaults":{"positionalSeparator":"comma"}}},
+    "value": {"name":{"last":"name","first":"Anna"}},
+    "text": "name \"name\", Anna\n"
+  },
+  {
+    "name": "a single quoted positional value falls back to named fields",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"},"name,":{"type":"string"}},"x-tacit-positional":["last"]}}},
+    "options": {"positional":true,"formatConfig":{"defaults":{"positionalSeparator":"comma"}}},
+    "value": {"name":{"last":"van der Meer"}},
+    "text": "name\n  last van der Meer\n"
   }
 ]

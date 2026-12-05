@@ -159,10 +159,10 @@ export function assignmentPairs(text: string, minimum: number): [string, string]
  * Returns undefined if an unquoted word is neither a plain token nor part of
  * a well-formed assignment tail.
  */
-export function positionalSplit(text: string, line: number, allowCommas = false): [string[], [string, string][]] | undefined {
+export function positionalSplit(text: string, line: number, allowCommas = false): [string[], [string, string][], comma?: true] | undefined {
   if (allowCommas) {
     const comma = commaSeparatedTokens(text, line, true);
-    if (comma) return [comma, []];
+    if (comma) return [comma, [], true];
   }
   const words: string[] = [];
   let start = 0;
