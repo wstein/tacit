@@ -7,11 +7,17 @@ export function parseBracketed(text: string): Json {
   const pattern = new RegExp(tokenPattern);
   let offset = 0;
   let token: string | undefined;
-  const fail = (): never => { throw new Error(`invalid bracketed Tacit at offset ${offset}`); };
+  const fail = (hint?: string): never => {
+    throw new Error(`invalid bracketed Tacit at offset ${offset}${hint ? `: ${hint}` : ""}`);
+  };
   const advance = () => {
     pattern.lastIndex = offset;
     token = pattern.exec(text)?.[0];
-    if (!token && offset < text.length) fail();
+    if (!token && offset < text.length) {
+      if (text[offset] === ",") fail("separate entries with spaces");
+      if (text[offset] === ":") fail("separate map keys and values with = or a space");
+      fail();
+    }
     offset = pattern.lastIndex || offset;
   };
   const space = () => {
