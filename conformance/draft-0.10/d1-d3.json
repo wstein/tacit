@@ -28,5 +28,12 @@
   {"name": "D3 trailing comma before closing bracket is invalid", "schema": {}, "input": "[a,]\n", "error": "syntax"},
   {"name": "D3 trailing colon before closing brace is invalid", "schema": {}, "input": "{a:}\n", "error": "syntax"},
   {"name": "D3 comma within an inline list token stays literal", "schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}}}, "input": "tags a,b c\n", "value": {"tags": ["a,b", "c"]}},
-  {"name": "D3 comma within a positional token stays literal", "schema": {"type": "object", "properties": {"name": {"type": "object", "properties": {"last": {"type": "string"}, "first": {"type": "string"}}, "x-tacit-positional": ["last", "first"]}}}, "input": "name Schmidt,Anna Maria\n", "value": {"name": {"last": "Schmidt,Anna", "first": "Maria"}}}
+  {"name": "D3 comma within a positional token stays literal", "schema": {"type": "object", "properties": {"name": {"type": "object", "properties": {"last": {"type": "string"}, "first": {"type": "string"}}, "x-tacit-positional": ["last", "first"]}}}, "input": "name Schmidt,Anna Maria\n", "value": {"name": {"last": "Schmidt,Anna", "first": "Maria"}}},
+  {"name": "D3 literal tab after comma is a syntax error", "schema": {}, "input": "[1,\t2]\n", "error": "syntax", "hint": "Tab is not allowed here. Use a space."},
+  {"name": "D3 literal tab after colon is a syntax error", "schema": {}, "input": "{a:\t1}\n", "error": "syntax", "hint": "Tab is not allowed here. Use a space."},
+  {"name": "D3 literal tab in a bare value is a syntax error", "schema": {"type": "object", "properties": {"text": {"type": "string"}}}, "input": "text a\tb\n", "error": "syntax", "hint": "Tab is not allowed here. Use a space."},
+  {"name": "D3 literal tab in a quoted value is a syntax error", "schema": {"type": "object", "properties": {"text": {"type": "string"}}}, "input": "text \"a\tb\"\n", "error": "syntax", "hint": "Tab is not allowed here. Use a space."},
+  {"name": "D3 literal tab in indentation is a syntax error", "schema": {}, "input": "outer\n\tinner x\n", "error": "syntax", "hint": "Tab is not allowed here. Use a space."},
+  {"name": "D3 escaped tab in a quoted value is data", "schema": {"type": "object", "properties": {"text": {"type": "string"}}}, "input": "text \"a\\tb\"\n", "value": {"text": "a\tb"}},
+  {"name": "D3 literal tab in a text block is preserved", "schema": {"type": "object", "properties": {"text": {"type": "string"}}}, "input": "text\n  a\tb\n", "value": {"text": "a\tb"}}
 ]

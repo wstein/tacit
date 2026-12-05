@@ -53,11 +53,10 @@ Tacit. Converting strict JSON remains an explicit operation, such as
 ## D3. A space or line ending after a separator
 
 In separator positions, an unquoted comma or colon separates only when
-followed by an ASCII space (U+0020) or the end of the line. A tab after
-either punctuation mark does not trigger a separator. Otherwise the
-punctuation is part of the token. A trailing comma or colon immediately
+followed by an ASCII space (U+0020) or the end of the line. Otherwise the punctuation is part of the token,
+subject to the literal tab rule below. A trailing comma or colon immediately
 before a closing bracket is a syntax error. Multiline bracket layout and
-the remaining treatment of tabs and Unicode whitespace remain open.
+the treatment of other Unicode whitespace remain open.
 
 | Input | Result |
 | --- | --- |
@@ -70,6 +69,18 @@ the remaining treatment of tabs and Unicode whitespace remain open.
 
 Existing comma-space inline lists and positional prefixes require no
 migration.
+
+### Literal tabs
+
+A literal horizontal tab (U+0009) outside text block content is a syntax
+error. Report it at the tab with the hint “Tab is not allowed here. Use a
+space.” This applies after a comma or colon, in a bare or quoted value, and
+in indentation. Inside a text block, a tab after the required space
+indentation is preserved as content. A double-quoted string can also
+represent a tab with the escape `\t`.
+
+This is a breaking change for Draft 0.9 documents that used literal tabs
+outside text blocks.
 
 ## Proposed conformance cases
 
