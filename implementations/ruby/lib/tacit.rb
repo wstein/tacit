@@ -1311,7 +1311,7 @@ module Tacit
             fields = positional_fields(s)
             prefix = bare_map_key(tok.partition(" ").first)
             if fields && !s["properties"].key?(prefix)
-              words, named = positional_split(tok, l)
+              words, named = positional_split(tok, l, allow_commas: true)
               unless words && !words.empty? && words.length <= fields.length
                 raise Error, "line #{l.no}: expected 1 to #{fields.length} positional values before named values"
               end
@@ -1352,9 +1352,11 @@ module Tacit
     # Positional values first, then key=value pairs, as with named arguments.
     # Returns [words, pairs]; nil if the text holds an unquoted word that is
     # neither a plain token nor part of a well-formed assignment tail.
-    def positional_split(text, line)
-      comma = comma_separated_tokens(text, line, positional: true)
-      return [comma, []] if comma
+    def positional_split(text, line, allow_commas: false)
+      if allow_commas
+        comma = comma_separated_tokens(text, line, positional: true)
+        return [comma, []] if comma
+      end
       words = []
       until text.empty?
         if (pairs = assignment_pairs(text, 1))
