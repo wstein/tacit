@@ -230,8 +230,8 @@ document itself.
 
 The [structured person schema](../examples/person-positional/person.schema.tacit)
 declares `last first` as the positions for `name` and `zip city` for
-`address`. Comma-space separates positions in the name and list items in
-`tags`. The postcode is a string, and the schema reference is a document header.
+`address`. Comma-space separates positions in both objects and list items
+in `tags`. The postcode is a string, and the schema reference is a document header.
 
 | [Tacit](../examples/person-positional/person.tacit) | [JSON](../examples/person-positional/person.json) |
 | --- | --- |
@@ -239,8 +239,17 @@ declares `last first` as the positions for `name` and `zip city` for
 | `name: Schmidt, Anna` | `"name": {"last": "Schmidt", "first": "Anna"},` |
 | `age: 34` | `"age": 34,` |
 | `tags: admin, dev, on call` | `"tags": ["admin", "dev", "on call"],` |
-| `address: 10115 Berlin` | `"address": {"zip": "10115", "city": "Berlin"}` |
+| `address: 10115, Berlin` | `"address": {"zip": "10115", "city": "Berlin"}` |
 | | `}` |
+
+From the repository root, reproduce this layout with either CLI:
+
+```sh
+tacit format examples/person-positional/person.tacit --schema-format --positional
+```
+
+`--schema-format` reads the example schema's formatting hints, and
+`--positional` enables positional output.
 
 Quote a value containing a literal comma-space, as in
 `name Schmidt, "Anna, Marie"`. Use an indented continuation for any named

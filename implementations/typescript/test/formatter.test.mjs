@@ -41,6 +41,14 @@ test("the compact schema preset reproduces the inline schema example", () => {
   assert.equal(result.stdout, readFileSync(path, "utf8"));
 });
 
+test("the positional person example is stable with its schema formatting hints", () => {
+  const path = "../../examples/person-positional/person.tacit";
+  const result = spawnSync(process.execPath, ["dist/cli.js", "format", path, "--schema-format", "--positional"]);
+  assert.equal(result.status, 0, result.stderr.toString("utf8"));
+  assert.deepEqual(result.stdout, readFileSync(path));
+  assert.equal(result.stderr.toString("utf8"), "");
+});
+
 test("CLI formatting preserves document comments and literal hashes", () => {
   const fixture = JSON.parse(readFileSync(new URL("../../fixtures/format-comments.json", import.meta.url), "utf8"));
   const schemaFile = "../../examples/person.schema.json";
