@@ -212,7 +212,7 @@ export class Decoder {
       const key = bareMapKey(words[index]);
       const token = words[index + 1];
       if (!simpleMapKey(key) || !mapValueToken(token)) throw new TacitError("invalid inline map pair", line);
-      if (!token.startsWith('"') && !bracketedContainer(token) && (token.includes("=") || key.includes("="))) {
+      if (key.includes("=") || (!token.startsWith('"') && !bracketedContainer(token) && token.includes("="))) {
         throw new TacitError(`mixed bare and named pairs; use key=value throughout or quote ${JSON.stringify(token)}`, line);
       }
       yield [key, token];

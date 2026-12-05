@@ -247,9 +247,9 @@ export interface Line {
 const jsonTokenOpenings = /"(?:[^"\\\x00-\x1f]|\\.)*"|[\[{]/g;
 
 export function openJsonToken(text: string): boolean {
-  for (const match of text.matchAll(jsonTokenOpenings)) {
-    if (!match[0].startsWith('"') && (match.index === 0 || /[ =]/.test(text[match.index - 1])) &&
-        !jsonContainerAt(text, match.index)) return true;
+  for (const match of text.matchAll(/(?:^|[ =])[\[{]/g)) {
+    const start = match.index + match[0].length - 1;
+    if (!jsonContainerAt(text, start)) return true;
   }
   return false;
 }

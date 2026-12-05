@@ -2181,5 +2181,68 @@
     "input": "note [\n] 2\n",
     "value": {"note":"[","]":"2"},
     "text": "note \"[\"\n] 2\n"
+  },
+  {
+    "name": "an internal quote in a key cannot hide a JSON-shaped value from the encoder",
+    "schema": {"type":"array","items":{"type":"object","properties":{"a\"b":{"type":"string"},"]":{"type":"string"}}}},
+    "options": {"markers":true},
+    "value": [{"a\"b":"c\" [1, \"2\"","]":"x"}],
+    "text": "- a\"b \"c\\\" [1, \\\"2\\\"\"\n  ] x\n"
+  },
+  {
+    "name": "a singleton list with a potential JSON opener falls back to a block",
+    "schema": {"type":"array","items":{"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}},"]":{"type":"string"}}}},
+    "options": {"markers":true,"inlineLists":true},
+    "value": [{"tags":["a=["],"]":"x"}],
+    "text": "- tags\n    a=[\n  ] x\n"
+  },
+  {
+    "name": "automatic list separators do not count a JSON opener as a quote saving",
+    "schema": {"type":"array","items":{"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}},"]":{"type":"string"}}}},
+    "options": {"markers":true,"inlineLists":true},
+    "value": [{"tags":["hello [1","2"],"]":"x"}],
+    "text": "- tags \"hello [1\" 2\n  ] x\n"
+  },
+  {
+    "name": "comma inline lists quote a potential JSON opener",
+    "schema": {"type":"array","items":{"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}},"]":{"type":"string"}}}},
+    "options": {"markers":true,"inlineLists":true,"formatConfig":{"defaults":{"listSeparator":"comma"}}},
+    "value": [{"tags":["hello [1","2"],"]":"x"}],
+    "text": "- tags \"hello [1\", 2\n  ] x\n"
+  },
+  {
+    "name": "auto positional output uses spaces when an opener needs quotes",
+    "schema": {"type":"object","properties":{"item":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"},"]":{"type":"string"}},"x-tacit-positional":["a","b"]}}},
+    "options": {"positional":true,"formatConfig":{"defaults":{"positionalSeparator":"auto"}}},
+    "value": {"item":{"a":"hello [1","b":"2","]":"x"}},
+    "text": "item \"hello [1\" 2\n  ] x\n"
+  },
+  {
+    "name": "comma positional output quotes a potential JSON opener",
+    "schema": {"type":"object","properties":{"item":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"},"]":{"type":"string"}},"x-tacit-positional":["a","b"]}}},
+    "options": {"positional":true,"formatConfig":{"defaults":{"positionalSeparator":"comma"}}},
+    "value": {"item":{"a":"hello [1","b":"2","]":"x"}},
+    "text": "item \"hello [1\", 2\n  ] x\n"
+  },
+  {
+    "name": "space positional output quotes an assignment-like JSON opener",
+    "schema": {"type":"object","properties":{"item":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"},"]":{"type":"string"}},"x-tacit-positional":["a","b"]}}},
+    "options": {"positional":true,"formatConfig":{"defaults":{"positionalSeparator":"space"}}},
+    "value": {"item":{"a":"a=[","b":"2","]":"x"}},
+    "text": "item \"a=[\" 2\n  ] x\n"
+  },
+  {
+    "name": "a bare map key containing equals is rejected before a JSON list",
+    "schema": {"type":"object","properties":{"meta":{"type":"object"}}},
+    "input": "meta a=b [1, 2]\n",
+    "errorLine": 1,
+    "errorMessage": "mixed bare and named pairs"
+  },
+  {
+    "name": "a bare map key containing equals is rejected before a JSON map",
+    "schema": {"type":"object","properties":{"meta":{"type":"object"}}},
+    "input": "meta a=b {\"q\": 1}\n",
+    "errorLine": 1,
+    "errorMessage": "mixed bare and named pairs"
   }
 ]
