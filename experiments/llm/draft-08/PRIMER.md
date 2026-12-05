@@ -11,7 +11,7 @@ Write `key value`; the rest of the line is the value. Colons are optional.
 Indent children two spaces. Prefer explicit `{}`, `[]`, and `""`.
 Use JSON quotes for ambiguous strings or keys: empty, edge whitespace,
 control characters, leading quotes or markers, or a token that would
-read as another allowed type. Inline JSON containers are valid.
+read as another allowed type. Use `[a 1]` and `{a=1}` for bracketed containers.
 Indented text blocks preserve blank lines and deeper indentation.
 Quote multiline strings whose last line starts with `#`.
 
