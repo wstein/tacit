@@ -3,6 +3,7 @@
   "displayName": "Tacit Language",
   "description": "Syntax highlighting for Tacit documents and schemas.",
   "version": "0.1.0",
+  "license": "MIT",
   "publisher": "wstein",
   "repository": {
     "type": "git",

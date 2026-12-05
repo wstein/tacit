@@ -56,4 +56,5 @@ or documentation, and indicate any changes.
 
 Third-party material retains its accompanying license and attribution.
 See the [JSON Schema registry attribution](examples/json-schema-2020-12/README.md)
-for the bundled meta-schema copies.
+for the bundled meta-schema copies. The JSON snapshots and Tacit transcriptions
+under `examples/json-schema-2020-12/` follow the upstream BSD 3-Clause terms.

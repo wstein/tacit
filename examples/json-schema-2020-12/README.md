@@ -4,7 +4,11 @@
 meta-schema](https://json-schema.org/draft/2020-12/schema) written in Tacit.
 The schemas are published by [json-schema.org](https://json-schema.org/draft/2020-12).
 The JSON snapshots are copied from [Ajv's bundled Draft 2020-12 schemas](https://github.com/ajv-validator/ajv/tree/ecb78b25e50c76bea299c9dfb3e47ae32720f35c/lib/refs/json-schema-2020-12).
-See the accompanying [Ajv MIT license and copyright notice](LICENSE.ajv).
+The JSON snapshots and their Tacit transcriptions retain the upstream
+[JSON Schema Specification Authors’ copyright and license terms](LICENSE.json-schema).
+This repository redistributes those schemas under the BSD 3-Clause option.
+The [Ajv MIT license and copyright notice](LICENSE.ajv) is also included for
+the copies sourced from Ajv.
 
 The seven relative references in the root resolve by `$id` to these files.
 Property and definition names use the `keyColon: maps` style. Keyed
