@@ -1,0 +1,35 @@
+# Changelog
+
+## Unreleased
+
+Changes planned for the first tagged release, `v0.8.0`.
+
+### Breaking changes
+
+- Bracketed Tacit replaces inline JSON arrays and objects. Lists use spaces
+  (`[a b 1]`), and maps use either spaces (`{a b c 4}`) or assignments
+  (`{a=b c=4}`). JSON commas and colon separators are rejected inside
+  brackets. The standalone JSON input and output of the CLI still use JSON.
+- In schema-typed, keyed inline scalar lists, a comma followed by a space
+  outside quotes selects comma-separated mode. For example,
+  `tags admin, on call` contains two items. Quote literal comma-space
+  within an item. A trailing bare comma such as in `tags Berlin,` is an
+  error.
+
+### Added
+
+- Schema formatting options for bracketed containers, map separators and
+  inline-list separators.
+- Ruby CLI support for preserving original number tokens through conversion
+  and formatting, including `-0`, `1e2` and `1e400`. Ruby callers can opt
+  in with `exact_numbers: true`.
+- A browser playground with schema-aware completion, validation and
+  inline diagnostics.
+- Shared conformance cases and byte-for-byte encoder comparisons across
+  Ruby 3.4, Ruby 4.0 and TypeScript.
+
+### Licensing
+
+Original implementations, tests and examples use MIT. The specification
+and documentation use CC BY 4.0. Bundled third-party files retain their
+upstream notices. See the [licensing section](README.md#licensing).
