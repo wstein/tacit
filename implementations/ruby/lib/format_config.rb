@@ -17,6 +17,40 @@ module Tacit
       new(merged)
     end
 
+    def self.local_positional(value)
+      field = "nested x-tacit-format"
+      settings = local_positional_object(value, field, %w[positional positionalSeparator defaults])
+      if settings.key?("defaults")
+        raise Error, "format config: nested x-tacit-format must use either direct settings or defaults" if settings.size > 1
+
+        settings = local_positional_object(settings["defaults"], "#{field} defaults", %w[positional positionalSeparator])
+      end
+      result = {}
+      if settings.key?("positional")
+        positional = settings["positional"]
+        raise Error, "format config: positional must be a boolean" unless positional == true || positional == false
+
+        result["positionalOutput"] = positional
+      end
+      if settings.key?("positionalSeparator")
+        separator = settings["positionalSeparator"]
+        raise Error, "format config: positionalSeparator must be one of auto, space, comma" unless %w[auto space comma].include?(separator)
+
+        result["positionalSeparator"] = separator
+      end
+      result
+    end
+
+    def self.local_positional_object(value, field, keys)
+      raise Error, "format config: #{field} must be an object" unless value.is_a?(Hash)
+      if (key = value.keys.find { |name| !keys.include?(name) })
+        raise Error, "format config: unknown #{field} key #{key.inspect}"
+      end
+
+      value
+    end
+    private_class_method :local_positional_object
+
     def initialize(value)
       config = object(value, "root", %w[profile defaults paths])
       @config = config

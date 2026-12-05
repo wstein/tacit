@@ -67,4 +67,26 @@ class TestFormatConfig < Minitest::Test
     assert_equal data, Tacit.load(result, schema)
     assert_equal result, Tacit.format(result, schema, format_config: config)
   end
+
+  def test_nested_positional_settings_are_validated_only_with_schema_formatting
+    value = {"one" => {"a" => "x", "b" => "y"}}
+    input = "one x y\n"
+    cases = [
+      [{"tables" => true}, /unknown nested x-tacit-format key "tables"/],
+      [{"defaults" => {"bogus" => 1}}, /unknown nested x-tacit-format defaults key "bogus"/],
+      [{"positional" => "yes"}, /positional must be a boolean/],
+      [{"defaults" => {"positionalSeparator" => "invalid"}}, /positionalSeparator must be one of/],
+      [{"positional" => true, "defaults" => {}}, /must use either direct settings or defaults/]
+    ]
+    cases.each do |hint, message|
+      schema = {"type" => "object", "properties" => {
+        "one" => {"type" => "object", "properties" => {"a" => {"type" => "string"}, "b" => {"type" => "string"}},
+                  "x-tacit-positional" => %w[a b], "x-tacit-format" => hint}
+      }}
+      assert_equal value, Tacit.load(input, schema)
+      assert_equal "one\n  a x\n  b y\n", Tacit.dump(value, schema)
+      assert_match message, assert_raises(Tacit::Error) { Tacit.dump(value, schema, schema_format: true) }.message
+      assert_match message, assert_raises(Tacit::Error) { Tacit.format(input, schema, schema_format: true) }.message
+    end
+  end
 end

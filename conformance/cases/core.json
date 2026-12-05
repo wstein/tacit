@@ -2498,7 +2498,7 @@
   },
   {
     "name": "local positional preferences override global defaults independently",
-    "schema": {"type":"object","properties":{"one":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":true,"positionalSeparator":"space"}},"two":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":false}},"three":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"]}},"x-tacit-format":{"defaults":{"positional":true,"positionalSeparator":"comma"}}},
+    "schema": {"type":"object","properties":{"one":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"defaults":{"positional":true,"positionalSeparator":"space"}}},"two":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":false}},"three":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"]}},"x-tacit-format":{"defaults":{"positional":true,"positionalSeparator":"comma"}}},
     "options": {"schemaFormat":true},
     "value": {"one":{"a":"x","b":"y"},"two":{"a":"x","b":"y"},"three":{"a":"x","b":"y"}},
     "text": "one x y\ntwo\n  a x\n  b y\nthree x, y\n"

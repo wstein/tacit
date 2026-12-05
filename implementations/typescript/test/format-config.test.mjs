@@ -76,3 +76,25 @@ test("record-only packing preserves root key lines and measures width in code po
   assert.equal(format(result, schema, { formatConfig }), result);
   assert.throws(() => config({ defaults: { lineWidth: 0 } }), /positive integer/);
 });
+
+test("nested positional settings are validated only when schema formatting is enabled", () => {
+  const value = parseJson('{"one":{"a":"x","b":"y"}}');
+  const input = "one x y\n";
+  const cases = [
+    [{ tables: true }, /unknown nested x-tacit-format key "tables"/],
+    [{ defaults: { bogus: 1 } }, /unknown nested x-tacit-format defaults key "bogus"/],
+    [{ positional: "yes" }, /positional must be a boolean/],
+    [{ defaults: { positionalSeparator: "invalid" } }, /positionalSeparator must be one of/],
+    [{ positional: true, defaults: {} }, /must use either direct settings or defaults/],
+  ];
+  for (const [hint, error] of cases) {
+    const schema = parseJson(JSON.stringify({ type: "object", properties: {
+      one: { type: "object", properties: { a: { type: "string" }, b: { type: "string" } },
+        "x-tacit-positional": ["a", "b"], "x-tacit-format": hint },
+    } }));
+    assert.equal(stringifyJson(decode(input, schema)), stringifyJson(value));
+    assert.equal(encode(value, schema), "one\n  a x\n  b y\n");
+    assert.throws(() => encode(value, schema, { schemaFormat: true }), error);
+    assert.throws(() => format(input, schema, { schemaFormat: true }), error);
+  }
+});
