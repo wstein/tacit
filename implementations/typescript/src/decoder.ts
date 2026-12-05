@@ -298,7 +298,14 @@ export class Decoder {
         return this.extendedTable(start + 1, end, indent, item, this.tableKeys(first));
       }
     }
-    const rows = this.lines.slice(start, end).filter(line => line.text);
+    const scalarLines = !container(item) || (only(item, "array") && !container(this.resolver.item(item)));
+    const rows = this.lines.slice(start, end).flatMap(line => {
+      if (!scalarLines || !line.raw.includes("\n")) return [line];
+      // A scalar-only block still gives each physical line its own meaning.
+      return scan(line.raw, false, line.number).map(part => ({
+        ...part, start: line.start + part.start, end: line.start + part.end,
+      }));
+    }).filter(line => line.text);
     for (const line of rows) {
       this.requireIndent(line, indent);
       if (marker(line.text)) throw new TacitError("marker in an unmarked array", line.number);

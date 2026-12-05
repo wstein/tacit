@@ -244,11 +244,21 @@ export interface Line {
   comment: boolean;
 }
 
+const jsonTokenOpenings = /"(?:[^"\\\x00-\x1f]|\\.)*"|[\[{]/g;
+
+export function openJsonToken(text: string): boolean {
+  for (const match of text.matchAll(jsonTokenOpenings)) {
+    if (!match[0].startsWith('"') && (match.index === 0 || /[ =]/.test(text[match.index - 1])) &&
+        !jsonContainerAt(text, match.index)) return true;
+  }
+  return false;
+}
+
 function jsonContinuationEnd(source: string, start: number, end: number, indent: number): number {
   let cursor = start;
   for (;;) {
     let next: number | undefined;
-    for (const match of source.slice(cursor, end).matchAll(/"(?:[^"\\\x00-\x1f]|\\.)*"|[\[{]/g)) {
+    for (const match of source.slice(cursor, end).matchAll(jsonTokenOpenings)) {
       if (match[0].startsWith('"')) continue;
       const opening = cursor + match.index;
       if (opening !== start && source[opening - 1] !== " " && source[opening - 1] !== "=") continue;
@@ -268,10 +278,10 @@ function jsonContinuationEnd(source: string, start: number, end: number, indent:
   }
 }
 
-export function scan(source: string, multilineJson = false): Line[] {
+export function scan(source: string, multilineJson = false, firstLine = 1): Line[] {
   const lines: Line[] = [];
   let start = 0;
-  let number = 1;
+  let number = firstLine;
   while (start <= source.length) {
     const newline = source.indexOf("\n", start);
     let end = newline < 0 ? source.length : newline;

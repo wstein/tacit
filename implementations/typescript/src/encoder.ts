@@ -3,7 +3,7 @@ import { FormatConfig, type FormatLayout } from "./format-config.js";
 import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, jsonContainerAt, stringifyJson, type Json, type JsonObject } from "./json.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
-import { assignmentPairs, bareAssignmentKey, bareMapKey, booleanValue, canWrapList, commaListWord, compact, bracketedContainer, edgeWhitespace, literal, marker, schemaHeaderPrefix, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, booleanValue, canWrapList, commaListWord, compact, bracketedContainer, edgeWhitespace, literal, marker, openJsonToken, schemaHeaderPrefix, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -43,7 +43,7 @@ export function displayWidth(text: string): number {
 }
 
 export function keyToken(key: string): string {
-  return !key || /\s/.test(key) || control.test(key) || key.startsWith('"') || key.startsWith("#") ||
+  return !key || /\s/.test(key) || control.test(key) || key.startsWith('"') || key.startsWith("#") || bracketedContainer(key) ||
     key === "-" || key.includes("=") || (key.length > 1 && key.endsWith(":")) ? JSON.stringify(key) : key;
 }
 
@@ -121,16 +121,17 @@ export class Encoder {
       header.push(`${key} ${token}`);
     }
     const notes = this.notes(schema, 0, true);
-    const output = [...header, ...notes, ...lines].join("\n") + "\n";
-    if (!header.length && (Array.isArray(data) || data instanceof Map)) {
-      // Unmarked items or rows can together look like a different JSON document.
-      const json = jsonContainerAt(output, output.search(/[^ \t\r\n]/));
-      if (json && /^[ \t\r\n]*$/.test(output.slice(json.end)) &&
+    const body = [...notes, ...lines].join("\n") + "\n";
+    if (Array.isArray(data) || data instanceof Map) {
+      // Unmarked items or rows can together look like a different JSON value,
+      // including when a Tacit header precedes the container.
+      const json = jsonContainerAt(body, body.search(/[^ \t\r\n]/));
+      if (json && /^[ \t\r\n]*$/.test(body.slice(json.end)) &&
           stringifyJson(json.value) !== stringifyJson(data)) {
-        return printBracketed(data, this.formatConfig?.inlineMapSeparator) + "\n";
+        return [...header, printBracketed(data, this.formatConfig?.inlineMapSeparator)].join("\n") + "\n";
       }
     }
-    return output;
+    return [...header, body].join("\n");
   }
 
   private value(v: Json, s: Effective, indent: number, annotate: boolean, pack = false, prefixWidth = indent): Form {
@@ -168,7 +169,8 @@ export class Encoder {
   token(value: Json, s: Effective, cell = false, first = cell): string {
     if (typeof value === "string") {
       const quote = !allows(s, "string") || !value || edgeWhitespace(value) || value.startsWith('"') ||
-        marker(value) || control.test(value) || (cell && value.includes(this.compactProfile ? " " : "  ")) ||
+        marker(value) || control.test(value) ||
+        (cell && (value.includes(this.compactProfile ? " " : "  ") || /(?:^|[ =])[\[{]/.test(value))) ||
         (first && value.startsWith("#")) || literal(value, s) || (bracketedContainer(value) && container(s)) ||
         (allows(s, "object") && assignmentPairs(value, 2));
       return quote ? JSON.stringify(value) : value;
@@ -203,7 +205,7 @@ export class Encoder {
       const property = this.resolver.property(schema, key);
       let token = keyToken(key);
       if ((indent === 0 && key === "$schema" && !this.resolver.schemaKeyIsData()) ||
-          (index === 0 && (literal(token, schema) || bracketedContainer(token)))) token = JSON.stringify(key);
+          (index === 0 && literal(token, schema))) token = JSON.stringify(key);
       const keyColon = this.formatConfig?.keyColon;
       // "maps": a colon on keys the schema does not declare under "properties"
       const colon = key === "$schema" ? "" : keyColon === "prefer" ? ":"
@@ -266,7 +268,9 @@ export class Encoder {
       const form = compactValue === undefined
         ? this.value(child, property, indent + 2, annotate, false, [...head].length + 1)
         : { inline: compactValue };
-      const lines = "inline" in form ? [head + " " + form.inline]
+      const lines = "inline" in form
+        ? [head + " " + (typeof child === "string" && form.inline === child && openJsonToken(child)
+          ? stringifyJson(child) : form.inline)]
         : child instanceof Map && this.layout(child) !== "block" ? this.objectMemberLines(head, form.block, indent) : [head, ...form.block];
       const notes = this.notes(property, indent, annotate);
       const canPack = this.layout(data) !== "block" && (this.formatConfig?.packing !== "records" || pack) &&
@@ -419,7 +423,7 @@ export class Encoder {
   private mapToken(value: Json, schema: Effective): string | undefined {
     if (!scalar(value)) return;
     const token = this.token(value, schema);
-    return typeof value === "string" && !simpleListWord(token) ? stringifyJson(value) : token;
+    return typeof value === "string" && (!simpleListWord(token) || openJsonToken(token)) ? stringifyJson(value) : token;
   }
 
   private array(data: Json[], schema: Effective, indent: number, annotate: boolean): string[] {

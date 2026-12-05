@@ -639,16 +639,17 @@ module Tacit
         token = ref.empty? || ref.match?(/\s/) || ref.start_with?('"') ? JSON.generate(ref) : ref
         head << "#{key} #{token}"
       end
-      output = (head + notes(s, 0) + lines).join("\n") + "\n"
-      if head.empty? && (data.is_a?(Array) || data.is_a?(Hash))
-        # Unmarked items or rows can together look like a different JSON document.
-        start = output.index(/[^ \t\r\n]/)
-        json = Tacit.json_container_at(output, start) if start
-        if json && output[json[1]..].match?(/\A[ \t\r\n]*\z/) && JSON.generate(json[0]) != JSON.generate(data)
-          return Bracketed.dump(data, @format_config&.inline_map_separator) + "\n"
+      body = (notes(s, 0) + lines).join("\n") + "\n"
+      if data.is_a?(Array) || data.is_a?(Hash)
+        # Unmarked items or rows can together look like a different JSON value,
+        # including when a Tacit header precedes the container.
+        start = body.index(/[^ \t\r\n]/)
+        json = Tacit.json_container_at(body, start) if start
+        if json && body[json[1]..].match?(/\A[ \t\r\n]*\z/) && JSON.generate(json[0]) != JSON.generate(data)
+          return (head + [Bracketed.dump(data, @format_config&.inline_map_separator)]).join("\n") + "\n"
         end
       end
-      output
+      (head + [body]).join("\n")
     end
 
     private
@@ -780,7 +781,7 @@ module Tacit
         # a data key "$schema" in column 0 would read as the header line
         tok = JSON.generate(k.to_s) if ind.zero? && k.to_s == "$schema" && !schema_key_is_data?
         # a first key could end up after "- ": keep it from reading as a value
-        tok = JSON.generate(k.to_s) if i == skip && (literal_for?(tok, s) || tok.start_with?("[", "{"))
+        tok = JSON.generate(k.to_s) if i == skip && literal_for?(tok, s)
         colon = case @format_config&.key_colon
                 when "prefer" then k.to_s == "$schema" ? "" : ":"
                 when "maps" then map_key?(s, k.to_s) ? ":" : ""
@@ -836,7 +837,8 @@ module Tacit
         compact_value = simple_list(v, ps, head) || simple_map(v, ps, head)
         kind, x = compact_value ? [:inline, compact_value] : value(v, ps, ind + INDENT, prefix_width: head.length + 1)
         lines = if kind == :inline
-                  ["#{head} #{x}"]
+                  token = v.is_a?(String) && x == v && open_json_token?(v) ? JSON.generate(v) : x
+                  ["#{head} #{token}"]
                 elsif v.is_a?(Hash) && layout_for(v) != "block"
                   object_member_lines(head, x, ind)
                 else
@@ -981,7 +983,7 @@ module Tacit
     def map_token(child, property)
       return unless scalar?(child)
       token = scalar(child, property)
-      child.is_a?(String) && !simple_list_word?(token) ? JSON.generate(child) : token
+      child.is_a?(String) && (!simple_list_word?(token) || open_json_token?(token)) ? JSON.generate(child) : token
     end
 
     def marker_lines(arr, s, ind)
@@ -1163,11 +1165,23 @@ module Tacit
       end
     end
 
+    def open_json_token?(text)
+      text.scan(/#{JSON_STRING_TOKEN}|[\[{]/) do
+        match = Regexp.last_match
+        start = match.begin(0)
+        if !match[0].start_with?('"') && (start.zero? || text[start - 1].match?(/[ =]/)) &&
+           !Tacit.json_container_at(text, start)
+          return true
+        end
+      end
+      false
+    end
+
     def needs_quote?(str, s, cell, line_start = cell)
       return true unless allows?(s, "string")
       return true if str.empty? || edge_whitespace?(str) || str.start_with?('"') || marker?(str)
       return true if str.match?(/[\x00-\x1f\x7f]/) # newlines, tabs, control chars
-      return true if cell && str.include?(@compact ? " " : "  ")
+      return true if cell && (str.include?(@compact ? " " : "  ") || str.match?(/(?:\A|[ =])[\[{]/))
       return true if line_start && str.start_with?("#") # would read as a comment line
       return true if str == "null" && allows?(s, "null")
       return true unless boolean_value(str, s).nil?
@@ -1186,7 +1200,7 @@ module Tacit
 
     def key_token(k)
       k = k.to_s
-      quote = k.empty? || k.match?(/[\s\x00-\x1f\x7f]/) || k.start_with?('"', "#") || k == "-" ||
+      quote = k.empty? || k.match?(/[\s\x00-\x1f\x7f]/) || k.start_with?('"', "#", "[", "{") || k == "-" ||
               k.include?("=") || (k.length > 1 && k.end_with?(":")) # "a:" would read as key "a" with the optional colon
       quote ? JSON.generate(k) : k
     end
@@ -1249,10 +1263,9 @@ module Tacit
 
     private
 
-    def scan_lines(source)
+    def scan_lines(source, multiline_json: true, number: 1)
       lines = []
       start = 0
-      number = 1
       while start <= source.length
         newline = source.index("\n", start)
         finish = newline || source.length
@@ -1260,7 +1273,7 @@ module Tacit
         raise Error, "line #{number}: tab in indentation" if first.match?(/\A *\t/)
         indent = first[/\A */].length
         comment = first[indent] == "#"
-        finish = json_continuation_end(source, start, finish, indent) if newline && !comment
+        finish = json_continuation_end(source, start, finish, indent) if multiline_json && newline && !comment
         raw = source[start...finish].sub(/[ \t\r]+\z/, "")
         text = raw[indent..]
         lines << Line.new(number, indent, text.nil? || text.empty? || comment ? nil : text, raw, comment)
@@ -1674,12 +1687,12 @@ module Tacit
         end
       elsif only?(is, "array")
         iis = item_schema(is)
-        lines_at(lo, hi, ind).map.with_index do |line, index|
+        lines_at(lo, hi, ind, scalar_lines: !container?(iis)).map.with_index do |line, index|
           at(index, line) { cells(line).map { |cell| inline_value(cell, iis, line) } }
         end
       else
         index = 0
-        lines_at(lo, hi, ind).flat_map do |line|
+        lines_at(lo, hi, ind, scalar_lines: !container?(is)).flat_map do |line|
           words = wrap_list?(is) ? line.text.split(/ +/, -1) : [line.text]
           words = [line.text] unless words.all? { |word| simple_list_word?(word) }
           words.map do |word|
@@ -1734,15 +1747,23 @@ module Tacit
 
     # Lines of an unmarked list, table or rows. A "- " line here would be ambiguous
     # (item or text?): markers are all-or-none per array.
-    def lines_at(lo, hi, ind)
-      (lo...hi).filter_map do |i|
-        l = @lines[i]
-        next unless l.text
-        raise Error, "line #{l.no}: expected indent #{ind}, got #{l.indent}" unless l.indent == ind
-        if marker?(l.text)
-          raise Error, "line #{l.no}: \"- \" item in a list without markers (use \"- \" for all items, or quote the text)"
+    def lines_at(lo, hi, ind, scalar_lines: false)
+      (lo...hi).flat_map do |i|
+        line = @lines[i]
+        # Scalar-only blocks still give each physical line its own meaning.
+        parts = if scalar_lines && line.raw.include?("\n")
+                  scan_lines(line.raw, multiline_json: false, number: line.no)
+                else
+                  [line]
+                end
+        parts.filter_map do |part|
+          next unless part.text
+          raise Error, "line #{part.no}: expected indent #{ind}, got #{part.indent}" unless part.indent == ind
+          if marker?(part.text)
+            raise Error, "line #{part.no}: \"- \" item in a list without markers (use \"- \" for all items, or quote the text)"
+          end
+          part
         end
-        l
       end
     end
 
