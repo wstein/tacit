@@ -2020,21 +2020,18 @@
   },
   {
     "name": "standalone JSON accepts tab indentation and preserves number tokens and escapes",
-    "schema": true,
     "input": "{\n\t\"b\":[-0,1e400,{\"emoji\":\"\\uD83D\\uDE00\",\"path\":\"a\\\\b\"}],\n\t\"a\":true\n}\n",
     "value": {"b":[-0,1e400,{"emoji":"😀","path":"a\\b"}],"a":true},
     "text": "b\n  - -0\n  - 1e400\n  -\n    emoji 😀\n    path a\\b\na true\n"
   },
   {
     "name": "standalone JSON accepts a scalar root with whitespace",
-    "schema": true,
     "input": " \tfalse\r\n",
     "value": false,
     "text": "false\n"
   },
   {
     "name": "standalone JSON accepts an exact number scalar",
-    "schema": true,
     "input": "1e-400\n",
     "value": 1e-400,
     "text": "1e-400\n"
@@ -2068,11 +2065,11 @@
     "text": "a\n  - 1\n  - 2\nb\n  q a=b\n"
   },
   {
-    "name": "literal strings in embedded JSON are not coerced by the schema",
+    "name": "literal strings in embedded JSON are rejected by numeric item types",
     "schema": {"type":"object","properties":{"meta":{"type":"object","properties":{"n":{"type":"number"},"b":{"type":"boolean"}}}}},
     "input": "meta {\"n\":\"12\",\"b\":\"false\"}\n",
-    "value": {"meta":{"n":"12","b":"false"}},
-    "text": "meta\n  n \"12\"\n  b \"false\"\n"
+    "errorLine": 1,
+    "errorMessage": "\"12\" at /n is not a valid number"
   },
   {
     "name": "multiline JSON data may follow a named key and end before its sibling",
@@ -2393,5 +2390,82 @@
     "options": {"markers":false},
     "value": {"mixed":[1,{"label":"A"}]},
     "text": "mixed\n  - 1\n  -\n    label A\n"
+  },
+  {
+    "name": "an explicit string schema retains bare numeric root text",
+    "schema": {"type":"string"},
+    "input": "42\n",
+    "value": "42",
+    "text": "\"42\"\n"
+  },
+  {
+    "name": "an explicit integer schema preserves exact root number checks",
+    "schema": {"type":"integer"},
+    "input": "1e-400\n",
+    "errorLine": 1,
+    "errorMessage": "is not a valid integer"
+  },
+  {
+    "name": "native bracketed Tacit checks each integer item",
+    "schema": {"type":"object","properties":{"n":{"type":"array","items":{"type":"integer"}}}},
+    "input": "n [1 x]\n",
+    "errorLine": 1,
+    "errorMessage": "\"x\" at /1 is not a valid integer"
+  },
+  {
+    "name": "embedded JSON arrays do not coerce strings to numbers",
+    "schema": {"type":"object","properties":{"n":{"type":"array","items":{"type":"integer"}}}},
+    "input": "n [\"x\"]\n",
+    "errorLine": 1,
+    "errorMessage": "\"x\" at /0 is not a valid integer"
+  },
+  {
+    "name": "embedded JSON string lists reject numeric items",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
+    "input": "tags [\"a\", 1]\n",
+    "errorLine": 1,
+    "errorMessage": "1 at /1 is not a valid string"
+  },
+  {
+    "name": "typed JSON roots check property types without scalar coercion",
+    "schema": {"type":"object","properties":{"zip":{"type":"string"}}},
+    "input": "{\"zip\": 10115}\n",
+    "errorLine": 1,
+    "errorMessage": "10115 at /zip is not a valid string"
+  },
+  {
+    "name": "typed multiline JSON roots permit JSON indentation and check nested property types",
+    "schema": {"type":"object","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"x":{"type":"integer"}}}}}},
+    "input": "\n{\n\t\"rows\":[{\"x\":1e-400}]\n}\n",
+    "errorLine": 2,
+    "errorMessage": "1e-400 at /rows/0/x is not a valid integer"
+  },
+  {
+    "name": "typed embedded JSON checks the actual container kind",
+    "schema": {"type":"object","properties":{"entry":{"type":"array","items":{"type":"integer"}}}},
+    "input": "entry {\"a\": 1}\n",
+    "errorLine": 1,
+    "errorMessage": "is not a valid array"
+  },
+  {
+    "name": "typed nested JSON uses resolved property schemas and escaped pointer segments",
+    "schema": {"type":"object","properties":{"data":{"$ref":"#/$defs/row"}},"$defs":{"row":{"type":"object","properties":{"a/b~":{"type":"array","items":{"type":"integer"}}}}}},
+    "input": "data {\"a/b~\": [\"x\"]}\n",
+    "errorLine": 1,
+    "errorMessage": "\"x\" at /a~1b~0/0 is not a valid integer"
+  },
+  {
+    "name": "typed embedded JSON accepts exact integral exponents",
+    "schema": {"type":"object","properties":{"n":{"type":"array","items":{"type":"integer"}}}},
+    "input": "n [1e400, -0]\n",
+    "value": {"n":[1e400,-0]},
+    "text": "n\n  1e400\n  -0\n"
+  },
+  {
+    "name": "typed JSON validates effective types only",
+    "schema": {"type":"object","properties":{"n":{"type":"integer","minimum":3}},"required":["missing"],"additionalProperties":false},
+    "input": "{\"n\":1,\"other\":\"x\"}\n",
+    "value": {"n":1,"other":"x"},
+    "text": "n 1\nother x\n"
   }
 ]

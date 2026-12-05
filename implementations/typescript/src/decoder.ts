@@ -1,7 +1,8 @@
-import { jsonContainerAt, parseJson, type Json, type JsonObject, quotedLength } from "./json.js";
+import { parseBracketed } from "./bracketed.js";
+import { jsonContainerAt, parseJson, stringifyJson, type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
-  assignmentPairs, bareMapKey, booleanValue, positionalSplit, canWrapList, compact, empty, headerLine, inline, bracketedContainer, literal, mapValueToken, marker, readHeader,
+  assignmentPairs, bareMapKey, booleanValue, positionalSplit, canWrapList, compact, empty, headerLine, inline as inlineScalar, bracketedContainer, literal, mapValueToken, marker, readHeader,
   scan, schemaRefWord, simpleListSchema, inlineListTokens, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
 } from "./syntax.js";
 
@@ -31,9 +32,15 @@ export class Decoder {
   readonly layout?: DocumentLayout;
 
   constructor(source: string, private readonly resolver: Resolver, trackLayout = false) {
-    try { this.rootJson = parseJson(source); }
-    catch (error) {
-      if (!(error instanceof SyntaxError)) throw error;
+    const schema = resolver.resolve(resolver.root);
+    if (resolver.root === undefined || (container(schema) && /^[ \t\r\n]*[\[{]/.test(source))) {
+      try { this.rootJson = parseJson(source); }
+      catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+      }
+      if (this.rootJson !== undefined && resolver.root !== undefined) {
+        this.checkContainer(this.rootJson, schema, jsonRootAnchor(source).number);
+      }
     }
     this.lines = this.rootJson === undefined ? scan(source, true) : [];
     if (trackLayout) {
@@ -79,9 +86,28 @@ export class Decoder {
     if (end === first + 1 &&
         ((!container(s) && !line.text.includes("\n")) || bracketedContainer(line.text) ||
           validJson(line.text) || booleanValue(line.text, s) !== undefined)) {
-      return inline(line.text, s, line.number);
+      return this.inline(line.text, s, line.number);
     }
     return this.block(first, end, s, line);
+  }
+
+  private inline(text: string, schema: Effective, line: number): Json {
+    if (bracketedContainer(text) && container(schema)) {
+      let value: Json;
+      try { value = parseBracketed(text); }
+      catch (error) { throw new TacitError((error as Error).message, line); }
+      return this.checkContainer(value, schema, line);
+    }
+    return inlineScalar(text, schema, line);
+  }
+
+  private checkContainer(value: Json, schema: Effective, line: number): Json {
+    const mismatch = this.resolver.typeMismatch(value, schema);
+    if (mismatch) {
+      const location = mismatch.path ? ` at ${mismatch.path}` : "";
+      throw new TacitError(`${stringifyJson(mismatch.value)}${location} is not a valid ${[...mismatch.schema.types!].join("|")}`, line);
+    }
+    return value;
   }
 
   private blockEnd(start: number, end: number, indent: number): number {
@@ -99,7 +125,7 @@ export class Decoder {
     if (!token.includes(" ") || bracketedContainer(token) || validJson(token)) return;
     const words = simpleListTokens(token, line.number);
     if (!words || words.length < 2) return;
-    const values = words.map(word => inline(word, { types: new Set(["string"]) }, line.number));
+    const values = words.map(word => inlineScalar(word, { types: new Set(["string"]) }, line.number));
     if (values.every(schemaTypeName)) return values;
   }
 
@@ -129,7 +155,7 @@ export class Decoder {
         const words = simpleListTokens(token, line.number);
         if (!words?.length) throw new TacitError("expected scalar enum values", line.number);
         if (start < end) throw new TacitError("value and indented block", line.number);
-        return words.map(word => inline(word, {}, line.number));
+        return words.map(word => inlineScalar(word, {}, line.number));
       }
       if (keyed && s.schemaSyntax === "type") {
         const types = this.schemaTypeList(token, line);
@@ -184,11 +210,11 @@ export class Decoder {
         if (!container(item)) {
           const words = inlineListTokens(token, line.number);
           if (words?.length && (words.length > 1 || !token.startsWith('"'))) {
-            return words.map(word => inline(word, item, line.number));
+            return words.map(word => inlineScalar(word, item, line.number));
           }
         }
       }
-      return inline(token, s, line.number);
+      return this.inline(token, s, line.number);
     }
     while (start < end && !this.lines[start].text &&
       (!this.lines[start].comment || this.lines[start].indent <= line.indent)) start++;
@@ -239,7 +265,7 @@ export class Decoder {
     for (const [key, token] of pairs) {
       if (result.has(key)) throw new TacitError(`duplicate key ${JSON.stringify(key)}`, line.number);
       const property = this.resolver.property(schema, key);
-      result.set(key, this.at(key, line, () => schemaShorthand(token, property) ?? inline(token, property, line.number)));
+      result.set(key, this.at(key, line, () => schemaShorthand(token, property) ?? this.inline(token, property, line.number)));
     }
   }
 
@@ -329,18 +355,18 @@ export class Decoder {
         if (columns) this.layout!.tableColumns.set(this.path, columns);
         const tokens = this.cells(line);
         if (tokens.length !== keys.length) throw new TacitError(`expected ${keys.length} cells, got ${tokens.length}`, line.number);
-        return new Map(keys.map((key, index) => [key, inline(tokens[index], this.resolver.property(item, key), line.number)]));
+        return new Map(keys.map((key, index) => [key, this.inline(tokens[index], this.resolver.property(item, key), line.number)]));
       }));
     }
     if (only(item, "array")) {
       const cell = this.resolver.item(item);
-      return rows.map((line, index) => this.at(index, line, () => this.cells(line).map(text => inline(text, cell, line.number))));
+      return rows.map((line, index) => this.at(index, line, () => this.cells(line).map(text => this.inline(text, cell, line.number))));
     }
     const values: Json[] = [];
     for (const line of rows) {
       const words = canWrapList(item) ? line.text.split(/ +/) : [line.text];
       for (const word of words.every(simpleListWord) ? words : [line.text]) {
-        values.push(this.at(values.length, line, () => inline(word, item, line.number)));
+        values.push(this.at(values.length, line, () => this.inline(word, item, line.number)));
       }
     }
     return values;

@@ -1,4 +1,3 @@
-import { parseBracketed } from "./bracketed.js";
 import { JsonNumber, jsonContainerAt, numberPattern, parseJson, quotedLength, type Json } from "./json.js";
 import { allows, container, emptyType, type Effective } from "./schema.js";
 
@@ -205,10 +204,6 @@ export function validJson(text: string): boolean {
 }
 
 export function inline(text: string, s: Effective, line: number): Json {
-  if (bracketedContainer(text) && container(s)) {
-    try { return parseBracketed(text); }
-    catch (error) { throw new TacitError((error as Error).message, line); }
-  }
   if (text.startsWith('"')) {
     try { return parseJson(text); }
     catch (error) { throw new TacitError(`invalid quoted string: ${(error as Error).message}`, line); }

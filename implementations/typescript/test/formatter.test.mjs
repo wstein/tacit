@@ -16,9 +16,10 @@ test("formats indentation and retains schema references, order and data", () => 
   assert.equal(stringifyJson(decode(input, schema)), stringifyJson(decode(expected, schema)));
 });
 
-test("complete JSON scalars retain their JSON type even with a Tacit schema", () => {
+test("an explicit Tacit scalar schema controls bare root values", () => {
   const shape = parseJson('{"type":"string"}');
-  assert.equal(stringifyJson(decode("42", shape)), "42");
+  assert.equal(decode("42", shape), "42");
+  assert.equal(stringifyJson(decode("42")), "42");
   assert.equal(decode("$schema string.schema.tacit\n42", shape), "42");
 });
 
@@ -28,6 +29,23 @@ test("CLI decodes a standalone JSON file without a schema", () => {
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, '{\n  "reading": 1e400,\n  "enabled": false\n}\n');
+});
+
+test("CLI applies an explicit schema to scalar roots and JSON containers", t => {
+  const directory = mkdtempSync(join(tmpdir(), "tacit-json-schema-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const schema = join(directory, "schema.json");
+  const args = ["dist/cli.js", "decode", schema, "-"];
+  writeFileSync(schema, '{"type":"string"}');
+  const scalar = spawnSync(process.execPath, args, { encoding: "utf8", input: "42" });
+  assert.equal(scalar.status, 0, scalar.stderr);
+  assert.equal(scalar.stdout, '"42"\n');
+
+  writeFileSync(schema, '{"type":"object","properties":{"zip":{"type":"string"}}}');
+  const invalid = spawnSync(process.execPath, args, { encoding: "utf8", input: '{"zip":10115}' });
+  assert.equal(invalid.status, 1);
+  assert.equal(invalid.stdout, "");
+  assert.match(invalid.stderr, /10115 at \/zip is not a valid string/);
 });
 
 test("CLI keeps leading comments above a value formatted as standalone JSON", t => {
