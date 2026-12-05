@@ -33,7 +33,7 @@ if (i = ARGV.index("--list-width"))
 end
 registry = []
 if (i = ARGV.index("--registry"))
-  registry = Tacit.load_registry(ARGV[i + 1])
+  registry = Tacit.load_registry(ARGV[i + 1], exact_numbers: true)
   ARGV.slice!(i, 2)
 end
 header = nil
@@ -76,10 +76,10 @@ begin
     ref = Tacit.schema_ref(document)
   end
   if ref
-    schema = Tacit.find_schema(ref, File.dirname(schema_path), registry, draft, 0)
+    schema = Tacit.find_schema(ref, File.dirname(schema_path), registry, draft, 0, exact_numbers: true)
     input = document
   else
-    schema = Tacit.load_schema(schema_path, meta: meta, registry: registry)
+    schema = Tacit.load_schema(schema_path, meta: meta, registry: registry, exact_numbers: true)
     input = file && file != "-" ? File.read(file) : $stdin.read
   end
   case cmd

@@ -17,7 +17,9 @@ Decimal and exponent spellings, and `-0`, are represented by
 `Tacit::JsonNumber`. Read the original token through `source`.
 `JSON.generate` and `Tacit.dump` preserve that token.
 Calls to `Tacit.load` and `Tacit.load_file` without the option retain their
-native Ruby number types.
+native Ruby number types. Use `exact_numbers: true` on `Tacit.load_schema`
+and `Tacit.load_registry` when loading schemas for exact numeric type
+inference from `const` or `enum`. The CLI uses these options automatically.
 
 ## Rules
 - `key value` on one line (`key: value` is read too; the encoder writes no colon,

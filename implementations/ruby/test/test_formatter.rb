@@ -2,6 +2,7 @@ require "minitest/autorun"
 require "open3"
 require "rbconfig"
 require "tempfile"
+require "tmpdir"
 require_relative "../lib/tacit"
 
 class TestFormatter < Minitest::Test
@@ -37,6 +38,59 @@ class TestFormatter < Minitest::Test
       decoded, error, status = Open3.capture3(RbConfig.ruby, cli, "decode", file.path, "-", stdin_data: formatted)
       assert status.success?, error
       assert_equal json, JSON.generate(Tacit.parse_json(decoded))
+    end
+  end
+
+  def test_cli_preserves_numeric_types_in_explicit_and_resolved_schemas
+    cli = File.expand_path("../bin/tacit", __dir__)
+    json = '{"tiny":1e-400,"rounded":9007199254740992.1}'
+    tacit = "tiny 1e-400\nrounded 9007199254740992.1\n"
+    schema_id = "https://example.test/exact"
+    schemas = {
+      "exact.schema.json" => %({"$id":"#{schema_id}","type":"object","properties":{"tiny":{"const":1e-400},"rounded":{"enum":[9007199254740992.1]}}}),
+      "exact.schema.tacit" => <<~TACIT
+        $id #{schema_id}
+        type object
+        properties
+          tiny
+            const 1e-400
+          rounded
+            enum
+              - 9007199254740992.1
+      TACIT
+    }
+
+    Dir.mktmpdir do |dir|
+      registry = File.join(dir, "registry")
+      Dir.mkdir(registry)
+      schemas.each do |name, source|
+        path = File.join(registry, name)
+        File.write(path, source)
+
+        encoded, error, status = Open3.capture3(RbConfig.ruby, cli, "encode", path, "-", stdin_data: json)
+        assert status.success?, error
+        assert_equal tacit, encoded
+
+        decoded, error, status = Open3.capture3(RbConfig.ruby, cli, "decode", path, "-", stdin_data: tacit)
+        assert status.success?, error
+        assert_equal json, JSON.generate(Tacit.parse_json(decoded))
+
+        file = File.join(dir, "document.tacit")
+        File.write(file, "$schema registry/#{name}\n#{tacit}")
+        decoded, error, status = Open3.capture3(RbConfig.ruby, cli, "decode", file)
+        assert status.success?, error
+        assert_equal json, JSON.generate(Tacit.parse_json(decoded))
+      end
+
+      file = File.join(dir, "document.tacit")
+      File.write(file, "$schema #{schema_id}\n#{tacit}")
+      decoded, error, status = Open3.capture3(RbConfig.ruby, cli, "decode", file, "--registry", registry)
+      assert status.success?, error
+      assert_equal json, JSON.generate(Tacit.parse_json(decoded))
+
+      path = File.join(registry, "exact.schema.json")
+      assert_instance_of Float, Tacit.load_schema(path).dig("properties", "tiny", "const")
+      assert_equal "1e-400", Tacit.load_schema(path, exact_numbers: true).dig("properties", "tiny", "const").source
     end
   end
 
