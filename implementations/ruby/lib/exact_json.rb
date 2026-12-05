@@ -4,6 +4,9 @@ require "strscan"
 
 module Tacit
   class JsonNumber < Numeric
+    MAX_RATIONAL_SCALE = 100_000
+    private_constant :MAX_RATIONAL_SCALE
+
     attr_reader :source
 
     def initialize(source)
@@ -27,7 +30,63 @@ module Tacit
       (exponent || "0").to_i >= fraction.length - trailing_zeros
     end
 
+    def ==(other)
+      other.instance_of?(self.class) && source == other.source
+    end
+    alias eql? ==
+
+    def hash = [self.class, source].hash
+    def to_s = source
+    def inspect = "#<#{self.class} #{source}>"
     def to_json(*) = source
+
+    def zero?
+      !source.split(/[eE]/, 2).first.match?(/[1-9]/)
+    end
+
+    def to_r
+      return Rational(0) if zero?
+
+      mantissa, exponent = source.split(/[eE]/, 2)
+      whole, fraction = mantissa.split(".", 2)
+      fraction ||= ""
+      scale = (exponent || "0").to_i - fraction.length
+      if scale.abs > MAX_RATIONAL_SCALE
+        raise RangeError, "JSON number needs more than #{MAX_RATIONAL_SCALE} decimal places to materialize as a Rational"
+      end
+
+      coefficient = Integer(whole + fraction, 10)
+      scale >= 0 ? Rational(coefficient * 10**scale) : Rational(coefficient, 10**-scale)
+    end
+
+    def to_i = to_r.to_i
+    def to_f = Float(source)
+
+    def <=>(other)
+      return nil unless other.is_a?(Numeric)
+
+      to_r <=> numeric_operand(other)
+    end
+
+    def coerce(other)
+      raise TypeError, "cannot coerce #{other.class} into #{self.class}" unless other.is_a?(Numeric)
+
+      [numeric_operand(other), to_r]
+    end
+
+    def +(other) = to_r + numeric_operand(other)
+    def -(other) = to_r - numeric_operand(other)
+    def *(other) = to_r * numeric_operand(other)
+    def /(other) = to_r / numeric_operand(other)
+    def %(other) = to_r % numeric_operand(other)
+    def **(other) = to_r**numeric_operand(other)
+    def -@ = -to_r
+
+    private
+
+    def numeric_operand(other)
+      other.is_a?(Numeric) && other.real? && other.finite? ? other.to_r : other
+    end
   end
 
   # Preserve numeric tokens while leaving string unescaping to Ruby's JSON codec.

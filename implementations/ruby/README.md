@@ -14,8 +14,18 @@ including `-0`, `1e2`, and `1e400`. To get the same behavior in Ruby code,
 use `Tacit.parse_json(text)` for JSON input or pass `exact_numbers: true` to
 `Tacit.load` or `Tacit.load_file`. Ordinary integers remain Ruby integers.
 Decimal and exponent spellings, and `-0`, are represented by
-`Tacit::JsonNumber`. Read the original token through `source`.
-`JSON.generate` and `Tacit.dump` preserve that token.
+`Tacit::JsonNumber`. Its `source`, `to_s`, `JSON.generate`, and
+`Tacit.dump` preserve the original token. Equality and hashing use the
+token, so `1.0` and `1.00` are distinct hash keys.
+
+Ordering and ordinary arithmetic use the numeric value. Compare `to_r`
+results for numeric equality between differently spelled tokens. Operations
+with finite Ruby floats use their exact binary values, as returned by
+`Float#to_r`. `to_f` opts into float rounding and possible underflow or
+overflow. `to_r` and operations that materialize the value raise
+`RangeError` when the nonzero number needs more than 100,000 decimal
+places of expansion. The exact token is still readable and serializable.
+
 Calls to `Tacit.load` and `Tacit.load_file` without the option retain their
 native Ruby number types. Use `exact_numbers: true` on `Tacit.load_schema`
 and `Tacit.load_registry` when loading schemas for exact numeric type
