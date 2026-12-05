@@ -67,7 +67,8 @@ export class Encoder {
   private readonly formatConfig?: FormatConfig;
 
   private layout(value: JsonObject | Json[]): FormatLayout {
-    return this.layouts?.get(value) ?? "auto";
+    const layout = this.layouts?.get(value);
+    return layout === "positional" || layout === "named" ? "block" : layout ?? "auto";
   }
 
   private canBracket(value: Json): boolean {
@@ -290,7 +291,9 @@ export class Encoder {
   private positionalLines(
     data: JsonObject, schema: Effective, head: string, indent: number, annotate: boolean,
   ): string[] | undefined {
-    if (!(this.options.positional ?? this.formatConfig?.positional) || this.layout(data) === "block" || this.constraints.commentBoundaries?.has(data)) return;
+    const layout = this.layouts?.get(data);
+    const positional = this.options.positional ?? (layout === "positional" || this.formatConfig?.positional);
+    if (!positional || layout === "named" || layout === "block" || this.constraints.commentBoundaries?.has(data)) return;
     const fields = this.resolver.positional(schema);
     if (!fields) return;
     const keys = [...data.keys()];
@@ -411,8 +414,12 @@ export class Encoder {
     const layout = this.layout(data);
     if (!allows(schema, "object")) {
       if (only(item, "object") && data.every((value): value is JsonObject => value instanceof Map && value.size > 0)) {
-        const useTable = ["table", "nested-table"].includes(layout) ||
-          (!["groups", "markers", "block"].includes(layout) && this.options.tables);
+        const useTable = (["table", "nested-table"].includes(layout) ||
+          (!["groups", "markers", "block"].includes(layout) && this.options.tables)) &&
+          !data.some(row => {
+            const rowLayout = this.layouts?.get(row);
+            return rowLayout === "named" || rowLayout === "positional";
+          });
         if (useTable && layout !== "nested-table" && this.tableable(data, item, indent) &&
             !data.some(row => this.constraints.commentBoundaries?.has(row))) {
           const table = this.table(data, item, indent, annotate);
