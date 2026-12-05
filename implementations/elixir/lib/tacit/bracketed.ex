@@ -1,9 +1,7 @@
 defmodule Tacit.Bracketed do
   @moduledoc false
-  alias Tacit.{Error, JSON}
+  alias Tacit.{Error, JSON, Lexer}
 
-  # Whitespace and punctuation become tokens only at their own bracket level.
-  @token ~r/\A(?: +|"(?:[^"\\\x00-\x1f]|\\.)*"|[\[\]{}=]|[,:](?= |[\]}]|\z)|(?:[^\s"\[\]{}=,:\x00-\x1f\x7f]|[,:](?! |[\]}]|\z))+)/u
   @equals_hint "remove the spaces around `=` or use `: `"
   @list_colon ~s(use `{a: 1}` for a map or quote `"a: 1"`)
   @map_colon "use `a: 1` or `a=1`"
@@ -12,80 +10,55 @@ defmodule Tacit.Bracketed do
   @map_colon_value "quote values containing colon-space or use comma-space between map entries"
   @comma_space "use `, ` between entries."
 
-  def boundary(<<open, _::binary>> = source) when open in [?[, ?{] do
-    tokens = Regex.scan(~r/"(?:[^"\\\x00-\x1f]|\\.)*"|["[\]{}\r\n]/u, source, return: :index)
+  defdelegate boundary(source), to: Lexer, as: :bracket_boundary
 
-    Enum.reduce_while(tokens, [], fn [{offset, length}], stack ->
-      case binary_part(source, offset, length) do
-        "[" ->
-          {:cont, ["]" | stack]}
+  def parse!(<<open, rest::binary>>, line, column \\ nil) when open in [?[, ?{] do
+    {tree, remainder, next_column} =
+      container(rest, if(open == ?[, do: :list, else: :map), line, advance(column, "["))
 
-        "{" ->
-          {:cont, ["}" | stack]}
-
-        token when token in ["]", "}"] ->
-          case stack do
-            [^token] -> {:halt, offset + length}
-            [^token | tail] -> {:cont, tail}
-            _ -> {:halt, nil}
-          end
-
-        token when token in ["\"", "\r", "\n"] ->
-          {:halt, nil}
-
-        _ ->
-          {:cont, stack}
-      end
-    end)
-    |> case do
-      length when is_integer(length) -> length
-      _ -> nil
-    end
-  end
-
-  def boundary(_), do: nil
-
-  def parse!(<<open, rest::binary>>, line) when open in [?[, ?{] do
-    {tree, remainder} = container(rest, if(open == ?[, do: :list, else: :map), line)
-    if remainder != "", do: invalid(line, "unexpected text after closing bracket")
+    if remainder != "", do: invalid(line, "unexpected text after closing bracket", next_column)
     tree
   end
 
-  defp container(source, kind, line) do
+  defp container(source, kind, line, column) do
     close = if kind == :list, do: "]", else: "}"
-    {reversed, remaining} = parts(source, close, line, [])
+    {reversed, remaining, next_column} = parts(source, close, line, column, [])
     tokens = Enum.reverse(reversed)
 
     comma =
       Enum.any?(Enum.chunk_every(tokens, 2, 1, :discard), fn [a, b] -> a == "," and space?(b) end)
 
-    {entries(tokens, kind, comma, line, [], nil), remaining}
+    {entries(tokens, kind, comma, line, [], nil), remaining, next_column}
   end
 
-  defp parts(source, close, line, acc) do
-    case Regex.run(@token, source) do
-      [token] ->
-        rest = binary_part(source, byte_size(token), byte_size(source) - byte_size(token))
+  defp parts(source, close, line, column, acc) do
+    case Lexer.bracket_token(source, line, column) do
+      {:ok, token, rest} ->
+        next_column = advance(token.column, token.text)
 
-        cond do
-          token == close ->
-            {acc, rest}
+        case token.text do
+          ^close ->
+            {acc, rest, next_column}
 
-          token in ["]", "}"] ->
-            invalid(line, "unexpected closing bracket")
+          closing when closing in ["]", "}"] ->
+            invalid(token.line, "unexpected closing bracket", token.column)
 
-          token in ["[", "{"] ->
-            {value, tail} = container(rest, if(token == "[", do: :list, else: :map), line)
-            parts(tail, close, line, [{:nested, value} | acc])
+          opening when opening in ["[", "{"] ->
+            kind = if opening == "[", do: :list, else: :map
+            {value, tail, after_child} = container(rest, kind, line, next_column)
+            parts(tail, close, line, after_child, [{:nested, value} | acc])
 
-          true ->
-            parts(rest, close, line, [token | acc])
+          text ->
+            parts(rest, close, line, next_column, [text | acc])
         end
 
-      nil ->
-        invalid(line, "invalid or incomplete token")
+      :error ->
+        invalid(line, "invalid or incomplete token", column)
     end
   end
+
+  defp advance(nil, _), do: nil
+  defp advance(column, text), do: column + length(String.codepoints(text))
 
   defp entries(tokens, kind, comma, line, acc, mode) do
     case skip(tokens) do
@@ -212,5 +185,7 @@ defmodule Tacit.Bracketed do
   defp space?(value), do: is_binary(value) and String.starts_with?(value, " ")
   defp skip([head | rest] = tokens), do: if(space?(head), do: rest, else: tokens)
   defp skip([]), do: []
-  defp invalid(line, detail), do: Error.syntax!(line, "invalid bracketed Tacit: " <> detail)
+
+  defp invalid(line, detail, column \\ nil),
+    do: Error.syntax!(line, "invalid bracketed Tacit: " <> detail, column)
 end
