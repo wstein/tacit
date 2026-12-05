@@ -18,6 +18,7 @@ export class Decoder {
   private readonly lines: Line[];
   private path = "";
   private readonly textBlockLines = new Set<number>();
+  private examinedThrough = 0;
   readonly layout?: DocumentLayout;
 
   constructor(private readonly source: string, private readonly resolver: Resolver, trackLayout = false) {
@@ -41,10 +42,19 @@ export class Decoder {
   }
 
   decode(): Json {
+    let lastLine = Infinity;
     try {
       return this.document();
+    } catch (error) {
+      // Later, unread lines have not been classified as text block content.
+      const line = error instanceof TacitError ? error.line : undefined;
+      const logicalLine = this.lines.find(candidate => candidate.number === line);
+      lastLine = line === undefined ? 0 : Math.max(this.examinedThrough,
+        line + (logicalLine?.raw.split("\n").length ?? 1) - 1);
+      throw error;
     } finally {
       for (const [index, raw] of this.source.split("\n").entries()) {
+        if (index >= lastLine) break;
         const tab = raw.indexOf("\t");
         if (tab < 0 || this.textBlockLines.has(index + 1) || /^ *#/.test(raw)) continue;
         const column = [...raw.slice(0, tab)].length + 1;
@@ -69,9 +79,12 @@ export class Decoder {
     const line = this.lines[first];
     this.layout?.anchors.set("", line);
     if (end > first + 1 && container(s) && bracketedContainer(line.text)) {
-      const body = this.source.slice(line.start + line.indent, this.lines[end - 1].end);
+      const last = this.lines[end - 1];
+      const body = this.source.slice(line.start + line.indent, last.end);
       const json = jsonContainerAt(body);
       if (json && /^[ \t\r\n]*$/.test(body.slice(json.end))) {
+        // The rejected JSON candidate spans every content line in this range.
+        this.examinedThrough = last.number + last.raw.split("\n").length - 1;
         throw new TacitError("JSON input is not supported; convert with `tacit encode SCHEMA data.json`", line.number);
       }
     }
@@ -190,7 +203,7 @@ export class Decoder {
 
       if (keyed && allows(s, "object")) {
         const prefix = token.split(" ", 1)[0];
-        let pairs = assignmentPairs(token, compact(s) ? 1 : 2);
+        let pairs = compact(s) ? assignmentPairs(token, 1, line.number, true) : assignmentPairs(token, 2);
         let map: JsonObject | undefined;
         if (!pairs && s.schemaSyntax === "subschema") {
           if (token.startsWith("enum ")) {
@@ -269,7 +282,7 @@ export class Decoder {
   }
 
   private packedPairs(line: Line, schema: Effective): [string, string][] | undefined {
-    const explicit = assignmentPairs(line.text, 1);
+    const explicit = assignmentPairs(line.text, 1, line.number);
     if (explicit) return explicit;
     // A normal string value may consume the entire line. Only infer bare
     // pairs when the first declared property's schema rules that out.
