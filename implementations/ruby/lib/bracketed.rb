@@ -43,15 +43,21 @@ module Tacit
     private
 
     def invalid(hint = nil)
-      raise Error, "line #{@line}: invalid bracketed Tacit at offset #{@offset}#{": #{hint}" if hint}"
+      raise Error, "line #{@line}: invalid bracketed Tacit at offset #{@offset} of the bracketed value#{": #{hint}" if hint}"
     end
 
-    def advance
+    def advance(container = nil)
       match = TOKEN.match(@text, @offset)
       if !match && @offset < @text.length
         case @text[@offset]
         when "," then invalid("separate entries with spaces")
-        when ":" then invalid("separate map keys and values with = or a space. Quote keys and values containing a colon")
+        when ":"
+          hint = if container == :list
+                   "Quote values containing a colon, such as URLs"
+                 else
+                   "separate map keys and values with = or a space. Quote keys and values containing a colon"
+                 end
+          invalid(hint)
         else invalid
         end
       end
@@ -59,63 +65,63 @@ module Tacit
       @offset = match.end(0) if match
     end
 
-    def space
+    def space(container)
       return false unless @token&.start_with?(" ")
-      advance
+      advance(container)
       true
     end
 
-    def word
+    def word(container)
       token = @token
       invalid unless token && (token.start_with?('"') || token.match?(/\A#{WORD}\z/))
-      advance
+      advance(container)
       token
     end
 
-    def value
+    def value(parent = nil)
       case @token
-      when "[" then list
-      when "{" then map
+      when "[" then list(parent)
+      when "{" then map(parent)
       else
-        token = word
+        token = word(parent)
         return JsonNumber.from_token(token) if @exact_numbers && token.match?(NUM)
 
         token.start_with?('"') || token.match?(NUM) || %w[true false null].include?(token) ? JSON.parse(token) : token
       end
     end
 
-    def list
-      advance
-      space
+    def list(parent)
+      advance(:list)
+      space(:list)
       items = []
       until @token == "]"
-        items << value
-        invalid unless space || @token == "]"
+        items << value(:list)
+        invalid unless space(:list) || @token == "]"
       end
-      advance
+      advance(parent)
       items
     end
 
-    def map
-      advance
-      space
+    def map(parent)
+      advance(:map)
+      space(:map)
       entries = {}
       style = nil
       until @token == "}"
-        token = word
+        token = word(:map)
         key = token.start_with?('"') ? JSON.parse(token) : token
         separator = @token == "=" ? :equals : :space
         invalid if (style && style != separator) || entries.key?(key)
         style = separator
         if separator == :equals
-          advance
+          advance(:map)
         else
-          invalid unless space
+          invalid unless space(:map)
         end
-        entries[key] = value
-        invalid unless space || @token == "}"
+        entries[key] = value(:map)
+        invalid unless space(:map) || @token == "}"
       end
-      advance
+      advance(parent)
       entries
     end
   end
