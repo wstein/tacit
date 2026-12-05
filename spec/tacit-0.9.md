@@ -890,11 +890,13 @@ positional default. An explicit false positional option disables all
 positional output. An explicit true enables positional output for
 eligible objects while respecting named and block paths.
 
-When schema hints are enabled, a nested object schema may put a Boolean
-`positional` and a `positionalSeparator` of `space`, `auto`, or `comma`
-directly inside `x-tacit-format`. Each setting applies only to the keyed
-object selected by that schema and overrides its corresponding document
-default. Other settings in a nested annotation have no local effect.
+When schema hints are enabled, a nested object schema may supply a Boolean
+`positional` or a `positionalSeparator` of `space`, `auto`, or `comma`.
+Put the settings directly inside `x-tacit-format` or inside its `defaults`
+object. The formatter MUST report an error if an annotation it uses mixes
+the two forms, contains another setting, or supplies an invalid value.
+Each setting applies only to the keyed object selected by that schema and
+overrides the corresponding document default, including a sidecar default.
 An explicit formatter option or a positional, named, or block path takes
 precedence over the local `positional` hint. The local separator is used
 whenever the formatter emits positions for that object. The first valid
