@@ -53,7 +53,8 @@ export const simpleMapKey = (text: string) =>
   simpleListWord(text) && !/[\p{White_Space}\uFEFF]/u.test(text) && !text.startsWith("#") &&
   text !== "-" && !(text.length > 1 && text.endsWith(":"));
 
-const commaListSeparator = /"(?:[^"\\]|\\.)*"|, /g;
+// A quote inside a bare word does not begin a quoted item.
+const commaListSeparator = /(?<![^ ])"(?:[^"\\]|\\.)*"|, /g;
 
 export const inlineListEdgeWhitespace = (text: string) =>
   /^[\p{White_Space}\uFEFF]|[\p{White_Space}\uFEFF]$/u.test(text);
