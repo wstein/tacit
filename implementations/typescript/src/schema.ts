@@ -2,6 +2,7 @@ import { JsonNumber, type Json, type JsonObject } from "./json.js";
 
 type Kind = "null" | "boolean" | "integer" | "number" | "string" | "object" | "array";
 type Schema = Json | undefined;
+type LocalFormat = (value: Json) => Pick<Effective, "positionalOutput" | "positionalSeparator">;
 export interface Effective {
   types?: Set<Kind>;
   properties?: Map<string, Json>;
@@ -122,7 +123,7 @@ export class Resolver {
   private readonly resolving = new WeakSet<JsonObject>();
   private readonly rootBase: string;
 
-  constructor(readonly root: Schema, registry: Json[] = [], draft?: string) {
+  constructor(readonly root: Schema, registry: Json[] = [], draft?: string, private readonly localFormat?: LocalFormat) {
     const fallback = draftOf(draft);
     if (draft && !fallback) throw new Error(`Unknown draft ${draft}`);
     this.documents.set(anonymous, root);
@@ -230,12 +231,8 @@ export class Resolver {
     const positions = node.get("x-tacit-positional");
     if (Array.isArray(positions) && positions.length > 1 && positions.every(value => typeof value === "string") &&
         new Set(positions).size === positions.length) own.positional = positions;
-    const format = node !== this.root ? node.get("x-tacit-format") : undefined;
-    if (format instanceof Map) {
-      const positional = format.get("positional");
-      if (typeof positional === "boolean") own.positionalOutput = positional;
-      const separator = format.get("positionalSeparator");
-      if (separator === "space" || separator === "auto" || separator === "comma") own.positionalSeparator = separator;
+    if (node !== this.root && this.localFormat && node.has("x-tacit-format")) {
+      Object.assign(own, this.localFormat(node.get("x-tacit-format")!));
     }
     const parts = [own];
     for (const key of ["anyOf", "oneOf"] as const) {

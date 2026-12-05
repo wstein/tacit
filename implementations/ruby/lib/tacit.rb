@@ -359,12 +359,8 @@ module Tacit
       if positions.is_a?(Array) && positions.length > 1 && positions.all?(String) && positions.uniq.length == positions.length
         part["x-tacit-positional"] = positions
       end
-      format = s["x-tacit-format"] unless s.equal?(@root)
-      if format.is_a?(Hash)
-        positional = format["positional"]
-        part["positionalOutput"] = positional if positional == true || positional == false
-        separator = format["positionalSeparator"]
-        part["positionalSeparator"] = separator if %w[space auto comma].include?(separator)
+      if @schema_format && !s.equal?(@root) && s.key?("x-tacit-format")
+        part.merge!(FormatConfig.local_positional(s["x-tacit-format"]))
       end
       t = declared_types(s)
       part["type"] = t if t
@@ -623,8 +619,8 @@ module Tacit
     include SchemaUtil
 
     def initialize(schema, tables: nil, markers: nil, compact: nil, format_config: nil, schema_format: false, positional: nil, registry: [], draft: nil, comments: nil, schema_ref: nil, inline_lists: nil, inline_maps: nil, list_width: nil, has_source_comments: false)
-      init_schema(schema, registry, draft)
       @schema_format = schema_format
+      init_schema(schema, registry, draft)
       @format_config = schema_format ? FormatConfig.from_schema(schema, format_config) : format_config
       @markers = markers.nil? ? @format_config&.markers : markers
       @tables = tables.nil? ? @format_config&.tables : tables

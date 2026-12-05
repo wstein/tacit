@@ -1,4 +1,4 @@
-import { FormatConfig } from "./format-config.js";
+import { FormatConfig, localPositionalFormat } from "./format-config.js";
 import { loadFormatConfig } from "./format-config-file.js";
 import { resolve } from "node:path";
 import { doc, type Plugin } from "prettier";
@@ -86,7 +86,7 @@ const plugin: Plugin<Document> = {
         if (schema === undefined) {
           throw new Error("Tacit requires a $schema header or the tacitSchema option.");
         }
-        const resolver = new Resolver(schema, settings.registry, settings.draft);
+        const resolver = new Resolver(schema, settings.registry, settings.draft, flags.tacitSchemaFormat ? localPositionalFormat : undefined);
         const decoder = new Decoder(text, resolver, true);
         return { source: text, value: decoder.decode(), layout: decoder.layout!, resolver, schemaRef: ref };
       },

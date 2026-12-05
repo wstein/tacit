@@ -30,6 +30,24 @@ function booleanOption(value: JsonObject, key: string): boolean | undefined {
   return setting;
 }
 
+const positionalOptions = ["positional", "positionalSeparator"];
+
+export function localPositionalFormat(value: Json) {
+  const local = object(value, "nested x-tacit-format", [...positionalOptions, "defaults"]);
+  const settings = local.has("defaults")
+    ? object(local.get("defaults"), "nested x-tacit-format defaults", positionalOptions)
+    : local;
+  if (local.has("defaults") && positionalOptions.some(key => local.has(key))) {
+    throw new TacitError("format config: nested x-tacit-format must use either direct settings or defaults");
+  }
+  return {
+    positionalOutput: booleanOption(settings, "positional"),
+    positionalSeparator: settings.has("positionalSeparator")
+      ? choice(settings, "positionalSeparator", ["auto", "space", "comma"], "space")
+      : undefined,
+  };
+}
+
 export class FormatConfig {
   readonly profile: "default" | "compact";
   readonly assignmentSeparator: "auto" | "equals";
