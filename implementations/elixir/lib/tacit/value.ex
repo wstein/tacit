@@ -21,8 +21,8 @@ defmodule Tacit.Number do
   def token?(source), do: Regex.match?(@pattern, source)
 
   def integral?(%__MODULE__{source: source}) do
-    [mantissa | exponent] = String.split(source, ~r/[eE]/)
-    digits = String.replace(mantissa, ~r/[-.]/, "")
+    [mantissa | exponent] = String.split(source, ["e", "E"])
+    digits = String.replace(mantissa, ["-", "."], "")
 
     places =
       case String.split(mantissa, ".") do
@@ -43,7 +43,7 @@ end
 
 defmodule Tacit.JSON do
   @moduledoc "JSON interop that retains object ordering and number lexemes."
-  alias Tacit.{Number, Object}
+  alias Tacit.{Lexer, Number, Object}
 
   def decode!(source) do
     callbacks = %{
@@ -56,18 +56,33 @@ defmodule Tacit.JSON do
     }
 
     {value, nil, rest} = :json.decode(source, nil, callbacks)
-    if not Regex.match?(~r/\A[ \t\r\n]*\z/, rest), do: raise(ArgumentError, "trailing JSON data")
-    # OTP normalizes some lexemes before calling its number decoders (e.g. -0
-    # becomes 0). Recover numbers in source order without touching JSON strings.
-    tokens =
-      ~r/"(?:[^"\\]|\\.)*"|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/u
-      |> Regex.scan(source)
-      |> List.flatten()
-      |> Enum.reject(&String.starts_with?(&1, "\""))
+    if not json_whitespace?(rest), do: raise(ArgumentError, "trailing JSON data")
 
-    {value, []} = retain_numbers(value, tokens)
+    # OTP can normalize lexemes before calling its number decoders (for
+    # example -0 becomes 0). Read numbers from the validated JSON source.
+    {value, []} = retain_numbers(value, number_tokens(source, []))
     value
   end
+
+  defp json_whitespace?(<<>>), do: true
+
+  defp json_whitespace?(<<byte, rest::binary>>) when byte in [9, 10, 13, 32],
+    do: json_whitespace?(rest)
+
+  defp json_whitespace?(_), do: false
+
+  defp number_tokens(<<34, _::binary>> = source, acc) do
+    {:ok, _, rest} = Lexer.quoted_prefix(source)
+    number_tokens(rest, acc)
+  end
+
+  defp number_tokens(<<byte, _::binary>> = source, acc) when byte == ?- or byte in ?0..?9 do
+    {number, rest} = Lexer.split_while(source, &(&1 in ?0..?9 or &1 in ~c(-+.eE)))
+    number_tokens(rest, [number | acc])
+  end
+
+  defp number_tokens(<<_, rest::binary>>, acc), do: number_tokens(rest, acc)
+  defp number_tokens(<<>>, acc), do: Enum.reverse(acc)
 
   defp retain_numbers(:tacit_number, [source | rest]), do: {%Number{source: source}, rest}
 
