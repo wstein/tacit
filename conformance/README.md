@@ -50,7 +50,7 @@ To run the full TypeScript suite, use `npm test` from
 tests with the same Minitest version as CI.
 
 ```sh
-gem install minitest --version 5.25.4 --no-document
+gem install minitest --version 5.27.0 --no-document
 ruby implementations/ruby/test/test_tacit.rb
 ruby implementations/ruby/test/test_formatter.rb
 ruby implementations/ruby/test/test_format_config.rb
