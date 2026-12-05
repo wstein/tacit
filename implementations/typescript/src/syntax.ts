@@ -65,6 +65,9 @@ export const simpleMapKey = (text: string) =>
 // A quote inside a bare word does not begin a quoted item.
 const commaListSeparator = /(?<![^ ])"(?:[^"\\]|\\.)*"|, /g;
 
+// Assignments may contain quoted values immediately after the equals sign.
+const positionalCommaSeparator = /(?<![^ =])"(?:[^"\\]|\\.)*"|, /g;
+
 export const edgeWhitespace = (text: string) =>
   /^[\p{White_Space}\uFEFF]|[\p{White_Space}\uFEFF]$/u.test(text);
 
@@ -73,26 +76,32 @@ export function commaListWord(text: string): boolean {
     !text.includes(", ") && !text.includes('"') && simpleListWord(text.replaceAll(" ", ""));
 }
 
-/** Only keyed scalar lists recognize comma-plus-space outside a quoted item. */
-export function inlineListTokens(text: string, line: number): string[] | undefined {
+function commaSeparatedTokens(text: string, line: number, positional = false): string[] | undefined {
+  const kind = positional ? "positional" : "list";
   const tokens: string[] = [];
   let start = 0;
-  for (const match of text.matchAll(commaListSeparator)) {
+  for (const match of text.matchAll(positional ? positionalCommaSeparator : commaListSeparator)) {
     if (match[0] !== ", ") continue;
     tokens.push(text.slice(start, match.index));
     start = match.index + 2;
-    if (text[start] === " ") throw new TacitError("use one space after a list comma", line);
+    if (text[start] === " ") throw new TacitError(`use one space after a ${kind} comma`, line);
   }
   if (tokens.length) {
     tokens.push(text.slice(start));
     for (const token of tokens) {
-      if (!(token.startsWith('"') ? validJson(token) && !edgeWhitespace(token) : commaListWord(token))) {
-        throw new TacitError("invalid comma-separated list item", line);
+      if (!(token.startsWith('"') ? validJson(token) && !edgeWhitespace(token) :
+        commaListWord(token) && (!positional || !token.includes("=")))) {
+        throw new TacitError(`invalid comma-separated ${positional ? "positional value" : "list item"}`, line);
       }
     }
     return tokens;
   }
 
+}
+
+export function inlineListTokens(text: string, line: number): string[] | undefined {
+  const comma = commaSeparatedTokens(text, line);
+  if (comma) return comma;
   const words = simpleListTokens(text, line);
   if (words?.some(word => word.startsWith(",") || word.endsWith(","))) {
     throw new TacitError("leading or trailing comma in inline list item", line);
@@ -151,6 +160,8 @@ export function assignmentPairs(text: string, minimum: number): [string, string]
  * a well-formed assignment tail.
  */
 export function positionalSplit(text: string, line: number): [string[], [string, string][]] | undefined {
+  const comma = commaSeparatedTokens(text, line, true);
+  if (comma) return [comma, []];
   const words: string[] = [];
   let start = 0;
   while (start < text.length) {

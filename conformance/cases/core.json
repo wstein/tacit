@@ -1705,5 +1705,57 @@
     "schema": {"type":["boolean","array","string"],"items":{"type":"string"}},
     "value": ["yes"],
     "text": "yes\n"
+  },
+  {
+    "name": "optional colon and comma positional name",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
+    "options": {"positional":true},
+    "input": "name: Schmidt, Anna\n",
+    "value": {"name":{"last":"Schmidt","first":"Anna"}},
+    "text": "name Schmidt Anna\n"
+  },
+  {
+    "name": "comma positional values allow spaces and quoted commas",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
+    "options": {"positional":true},
+    "input": "name van der Meer, \"Anna, Marie\"\n",
+    "value": {"name":{"last":"van der Meer","first":"Anna, Marie"}},
+    "text": "name \"van der Meer\" \"Anna, Marie\"\n"
+  },
+  {
+    "name": "formatter quotes a positional token with a literal trailing comma",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
+    "options": {"positional":true},
+    "value": {"name":{"last":"Schmidt,","first":"Anna"}},
+    "text": "name \"Schmidt,\" Anna\n"
+  },
+  {
+    "name": "space positional prefixes still accept quoted named assignment values containing commas",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
+    "options": {"positional":true},
+    "input": "name Schmidt Anna suffix=\"Sr., PhD\"\n",
+    "value": {"name":{"last":"Schmidt","first":"Anna","suffix":"Sr., PhD"}},
+    "text": "name Schmidt Anna\n  suffix Sr., PhD\n"
+  },
+  {
+    "name": "comma positional values accept named continuation fields",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
+    "options": {"positional":true},
+    "input": "name Schmidt, Anna\n  suffix Jr.\n",
+    "value": {"name":{"last":"Schmidt","first":"Anna","suffix":"Jr."}},
+    "text": "name Schmidt Anna\n  suffix Jr.\n"
+  },
+  {
+    "name": "comma positional values forbid inline named assignments",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
+    "input": "name Schmidt, Anna suffix=Jr.\n",
+    "errorLine": 1
+  },
+  {
+    "name": "comma in a string field stays literal",
+    "schema": {"type":"object","properties":{"name":{"type":"string"}}},
+    "input": "name: Schmidt, Anna\n",
+    "value": {"name":"Schmidt, Anna"},
+    "text": "name Schmidt, Anna\n"
   }
 ]
