@@ -9,8 +9,9 @@ reference implementations.
 
 An unquoted separator comma (see D3) at a container's own bracket level
 selects comma mode. In that mode, separator commas split entries, and
-interior spaces belong to the value. In space mode, spaces separate entries. Quoted and nested
-commas never select the mode of an enclosing container.
+interior spaces belong to the value. In space mode, ASCII spaces (U+0020)
+separate entries. Quoted and nested commas never select the mode of an
+enclosing container.
 
 | Input | Value with untyped items |
 | --- | --- |
@@ -52,10 +53,11 @@ Tacit. Converting strict JSON remains an explicit operation, such as
 ## D3. A space or line ending after a separator
 
 In separator positions, an unquoted comma or colon separates only when
-followed by a space or the end of the line. Otherwise the punctuation is
-part of the token. A trailing comma or colon immediately before a closing
-bracket is a syntax error. Multiline bracket layout and the treatment of
-Unicode whitespace remain open.
+followed by an ASCII space (U+0020) or the end of the line. A tab after
+either punctuation mark does not trigger a separator. Otherwise the
+punctuation is part of the token. A trailing comma or colon immediately
+before a closing bracket is a syntax error. Multiline bracket layout and
+the remaining treatment of tabs and Unicode whitespace remain open.
 
 | Input | Result |
 | --- | --- |
