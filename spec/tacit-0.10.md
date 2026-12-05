@@ -89,7 +89,7 @@ A document is UTF-8 text with lines separated by LF. The decoder removes trailin
 - Bracketed containers: a value beginning with [ or { starts a bracketed container where a container is allowed.
 - Number: a JSON number matching `-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?`.
 
-Optional colon: a colon MAY appear immediately after the key. name: Anna is equivalent to name Anna, and address: is equivalent to address. This applies to raw keys (a trailing colon is removed if the key is longer than one character), quoted keys ("pt br": Olá), keys after markers (- type: string), and the header ($schema: …). Colons inside a key (a:b) or value (url http://x.de) are preserved. The encoder omits the colon. Comma followed by a space is a separator only in the inline scalar-list form in [Section 5.5](#section-5-5).
+Optional colon: a colon MAY appear immediately after the key. name: Anna is equivalent to name Anna, and address: is equivalent to address. This applies to raw keys (a trailing colon is removed if the key is longer than one character), quoted keys ("pt br": Olá), keys after markers (- type: string), and the header ($schema: …). Colons inside a key (a:b) or value (url http://x.de) are preserved. The encoder omits the colon. Comma followed by an ASCII space may separate entries in [bracketed containers](#section-4-bracketed-containers), [inline scalar lists](#section-5-5), and [positional prefixes](#section-5-8).
 
 Comments: a line whose first character after indentation is # is a comment line. Comments occupy whole lines. In key a # b, the value is a # b. Comments carry no data and have no structural effect. They can occur at any indentation level and neither end blocks nor separate objects. They are included in a block only if a more deeply indented content line follows. Text blocks are the exception ([Section 4](#section-4)). Comments are lost on decoding because JSON has no comments.
 
@@ -501,6 +501,11 @@ literal, followed immediately by =. This allows keys such as "pt br" and
 [Section 5.5](#section-5-5). For example, note="gift wrap" is a
 string containing a space, note=null is null when the schema allows it,
 and note="null" is a string. Separate assignments with ASCII spaces.
+Spaces around an assignment’s `=` are errors, including in a packed line
+that starts with a valid assignment. For example, `a=1 b= 2` and
+`a=1 b =2` must be written as `a=1 b=2`. In an inline map under a schema
+that allows an object and excludes strings, this also applies to the first
+assignment, as in `meta a=1`.
 
 A line qualifies as explicit assignments only when every token is an
 assignment. Inside an object block, one or more complete assignments form
