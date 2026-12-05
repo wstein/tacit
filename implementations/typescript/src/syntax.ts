@@ -119,28 +119,43 @@ export const bareMapKey = (text: string) => text.length > 1 ? text.replace(/:$/,
 export const mapValueToken = (text: string) => text.startsWith('"') || simpleListWord(text) || (bracketedContainer(text) && (bracketedEnd(text) === text.length || validJson(text)));
 
 /** Recognize a complete sequence of key=value tokens, including JSON strings. */
-export function assignmentPairs(text: string, minimum: number): [string, string][] | undefined {
+export function assignmentPairs(text: string, minimum: number, line?: number, diagnoseFirst = false): [string, string][] | undefined {
   if (!text.includes("=")) return;
   const pairs: [string, string][] = [];
   let start = 0;
   while (start < text.length) {
+    const diagnose = line !== undefined && (diagnoseFirst || pairs.length > 0);
     let key: string;
     let separator: number;
     if (text[start] === '"') {
       try {
         separator = start + quotedLength(text, start);
-        if (text[separator] !== "=") return;
         key = JSON.parse(text.slice(start, separator)) as string;
       } catch {
+        return;
+      }
+      if (text[separator] !== "=") {
+        if (diagnose && /^ +=/.test(text.slice(separator))) {
+          throw new TacitError(spacedEqualsHint, line);
+        }
         return;
       }
     } else {
       separator = text.indexOf("=", start);
       if (separator <= start) return;
       key = text.slice(start, separator);
-      if (!bareAssignmentKey(key)) return;
+      if (!bareAssignmentKey(key)) {
+        const trimmed = key.replace(/ +$/, "");
+        if (diagnose && trimmed !== key && bareAssignmentKey(trimmed)) {
+          throw new TacitError(spacedEqualsHint, line);
+        }
+        return;
+      }
     }
     const valueStart = separator + 1;
+    if (diagnose && text[valueStart] === " ") {
+      throw new TacitError(spacedEqualsHint, line);
+    }
     let end: number;
     if (text[valueStart] === '"') {
       try { end = valueStart + quotedLength(text, valueStart); }

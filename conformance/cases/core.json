@@ -2074,6 +2074,60 @@
     "errorMessage": "\"12\" at /n is not a valid number"
   },
   {
+    "name": "packed assignments diagnose space after equals",
+    "schema": {"type":"object"},
+    "input": "a=1 b= 2\n",
+    "errorLine": 1,
+    "errorMessage": "remove the spaces around `=` or use `: `"
+  },
+  {
+    "name": "packed assignments diagnose space before equals",
+    "schema": {"type":"object"},
+    "input": "a=1 b =2\n",
+    "errorLine": 1,
+    "errorMessage": "remove the spaces around `=` or use `: `"
+  },
+  {
+    "name": "packed assignments diagnose a spaced equals after a quoted key",
+    "schema": {"type":"object"},
+    "input": "a=1 \"b name\" =2\n",
+    "errorLine": 1,
+    "errorMessage": "remove the spaces around `=` or use `: `"
+  },
+  {
+    "name": "a typed inline object diagnoses space after equals in its first assignment",
+    "schema": {"type":"object","properties":{"meta":{"type":"object"}}},
+    "input": "meta a= 1\n",
+    "errorLine": 1,
+    "errorMessage": "remove the spaces around `=` or use `: `"
+  },
+  {
+    "name": "a typed inline object diagnoses space before equals in its first assignment",
+    "schema": {"type":"object","properties":{"meta":{"type":"object"}}},
+    "input": "meta a =1\n",
+    "errorLine": 1,
+    "errorMessage": "remove the spaces around `=` or use `: `"
+  },
+  {
+    "name": "spaced equals stays literal when a member may be a string",
+    "schema": {"type":"object","properties":{"note":{"type":["object","string"]}}},
+    "value": {"note":"a= b"},
+    "text": "note a= b\n"
+  },
+  {
+    "name": "equals in a normal string stay prose",
+    "schema": {"type":"object","properties":{"note":{"type":"string"}}},
+    "value": {"note":"reads a=1 b =2"},
+    "text": "note reads a=1 b =2\n"
+  },
+  {
+    "name": "an earlier key error is not hidden by a tab in a later text block",
+    "schema": {"type":"object","properties":{"text":{"type":"string"}}},
+    "input": "=bad key\ntext\n  a\tb\n",
+    "errorLine": 1,
+    "errorMessage": "quote object keys containing ="
+  },
+  {
     "name": "literal tabs also fail in unsupported multiline containers",
     "schema": {"type":"object"},
     "input": "meta {\n\t\"value\": [1, 2]\n  }\nnext yes\n",

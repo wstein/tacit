@@ -547,22 +547,38 @@ module Tacit
       text.length > 1 ? text.delete_suffix(":") : text
     end
 
-    def assignment_pairs(text, minimum)
+    def assignment_pairs(text, minimum, line: nil, diagnose_first: false)
       return unless text.include?("=")
       pairs = []
       until text.empty?
+        diagnose = line && (diagnose_first || !pairs.empty?)
         if text.start_with?('"')
-          match = /\A#{JSON_STRING_TOKEN}(?==)/.match(text)
+          match = /\A#{JSON_STRING_TOKEN}/.match(text)
           return unless match
           separator = match.end(0)
+          if text[separator] != "="
+            if diagnose && text[separator..].match?(/\A +=/)
+              raise Error, "line #{line}: #{Bracketed::SPACED_EQUALS_HINT}"
+            end
+            return
+          end
           key = JSON.parse(match[0])
         else
           separator = text.index("=")
           return unless separator
           key = text[0...separator]
-          return unless bare_assignment_key?(key)
+          unless bare_assignment_key?(key)
+            trimmed = key.sub(/ +\z/, "")
+            if diagnose && trimmed != key && bare_assignment_key?(trimmed)
+              raise Error, "line #{line}: #{Bracketed::SPACED_EQUALS_HINT}"
+            end
+            return
+          end
         end
         rest = text[(separator + 1)..]
+        if diagnose && rest.start_with?(" ")
+          raise Error, "line #{line}: #{Bracketed::SPACED_EQUALS_HINT}"
+        end
         if rest.start_with?('"')
           match = /\A#{JSON_STRING_TOKEN}(?= |\z)/.match(rest)
           return unless match
@@ -1286,6 +1302,8 @@ module Tacit
     end
 
     def decode(src)
+      last_line = nil
+      examined_through = 0
       @text_block_lines = {}
       if @track_layout
         @comments = {}
@@ -1315,6 +1333,7 @@ module Tacit
         body = src.lines[(first.no - 1)...(last.no + last.raw.count("\n"))].join[first.indent..]
         json = Tacit.json_container_at(body)
         if json && body[json[1]..].match?(/\A[ \t\r\n]*\z/)
+          examined_through = last.no + last.raw.count("\n")
           raise Error, "line #{first.no}: JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
         end
       end
@@ -1328,8 +1347,15 @@ module Tacit
         return inline_value(first.text, s, first, root: true)
       end
       block_value(lo, hi, s, first)
+    rescue StandardError => error
+      # Later, unread lines have not been classified as text block content.
+      line = error.is_a?(Error) && error.message[/\Aline (\d+):/, 1]
+      logical_line = @lines&.find { |candidate| candidate.no == line.to_i } if line
+      last_line = line ? [examined_through, line.to_i + (logical_line&.raw&.count("\n") || 0)].max : 0
+      raise
     ensure
       src.each_line.with_index(1) do |raw, line|
+        break if last_line && line > last_line
         tab = raw.index("\t")
         next unless tab && !@text_block_lines[line] && !raw.match?(/\A *#/)
         raise Error, "line #{line}: Tab is not allowed here. Use a space. Column #{tab + 1}."
@@ -1438,7 +1464,7 @@ module Tacit
         raise Error, "line #{l.no}: quote object keys containing =" if key.include?("=")
         key = key[0...-1] if key.length > 1 && key.end_with?(":") # optional colon: name: x
       end
-      raise Error, "line #{l.no}: #{Bracketed::SPACED_EQUALS_HINT}" if rest.match?(/\A +=/)
+      raise Error, "line #{l.no}: #{Bracketed::SPACED_EQUALS_HINT}" if rest.match?(/\A(?: +=|= +)/)
       raise Error, "line #{l.no}: expected space after key" unless rest.empty? || rest.start_with?(" ")
       [key, rest.empty? ? nil : rest.sub(/\A +/, "")]
     end
@@ -1480,7 +1506,7 @@ module Tacit
           return types
         end
         if keyed && allows?(s, "object")
-          pairs = assignment_pairs(tok, compact?(s) ? 1 : 2)
+          pairs = compact?(s) ? assignment_pairs(tok, 1, line: l.no, diagnose_first: true) : assignment_pairs(tok, 2)
           if !pairs && s["x-tacit-schema-syntax"] == "subschema" && tok.start_with?("enum ")
             values = member_value(tok[5..].lstrip, hi, hi, prop_schema(s, "enum"), l, keyed: true)
             raise Error, "line #{l.no}: expected enum array" unless values.is_a?(Array)
@@ -1646,7 +1672,7 @@ module Tacit
     end
 
     def packed_pairs(line, schema)
-      explicit = assignment_pairs(line.text, 1)
+      explicit = assignment_pairs(line.text, 1, line: line.no)
       return explicit if explicit
       properties = schema["properties"]
       return unless properties.is_a?(Hash) && !line.text.start_with?('"') && !table_header?(line)
