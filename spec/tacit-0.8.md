@@ -816,6 +816,12 @@ Bracketed layout can be emitted where it fits within the configured width
 The defaults.inlineMapSeparator setting selects equals (default) or space.
 These settings control encoding only.
 
+The optional Boolean defaults.inlineLists and defaults.inlineMaps select
+automatic inline layout for eligible keyed lists and maps. If omitted,
+the profile and packing rules select it. Explicit encoder options
+override the defaults. Explicit inline and block path hints still apply.
+Bracketed containers and packing of named fields use their own settings.
+
 The defaults.listSeparator setting controls eligible inline scalar lists.
 auto (default) selects comma-space where it removes quotes around a
 multiword item and no item contains comma-space. space prefers space

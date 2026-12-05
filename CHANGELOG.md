@@ -30,6 +30,9 @@
   header as `$schema:`.
 - Decode standalone JSON documents and strict JSON containers embedded in
   Tacit values. Encoders continue to write Tacit by default.
+- Use `inlineLists` and `inlineMaps` formatter defaults to select
+  automatic inline layout. Both CLIs support `--no-inline-lists` and
+  `--no-inline-maps` to override those defaults or the compact profile.
 
 ## v0.8.0
 

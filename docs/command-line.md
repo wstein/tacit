@@ -48,6 +48,11 @@ to suppress generated schema annotations. The last flag for each
 feature wins. Per-path table layouts still apply, and source comments
 remain attached to their values.
 
+Use `--inline-lists` and `--inline-maps` to enable automatic inline
+layout, or `--no-inline-lists` and `--no-inline-maps` to disable it,
+including with `--compact`. The last flag for each layout wins.
+Explicit `inline` and `block` path hints continue to apply.
+
 ## Prettier integration
 
 The TypeScript reference includes a Prettier 3 plugin for `.tacit` files.

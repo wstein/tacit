@@ -35,6 +35,8 @@ All three fields are optional. The profile defaults to `default`. The
 | `packing` | `all`, `records` | With `records`, automatic packing applies to object array records. Ordinary objects keep separate key lines. Explicit inline map options and path hints can still select inline maps. |
 | `lineWidth` | Positive integer | A soft limit in Unicode code points, including indentation. Use `100` for readable examples. Packed forms fall back to narrower layouts where possible. A single long value, comment, or reference can exceed the limit. |
 | `booleanStyle` | `true-false` (default), `yes-no`, `on-off` | Select the Boolean spelling when the effective schema allows Boolean and disallows string. Bracketed containers always use `true` and `false`. |
+| `inlineLists` | `true`, `false` | Enable or disable automatic inline layout for keyed scalar lists. When omitted, the compact profile enables it. |
+| `inlineMaps` | `true`, `false` | Enable or disable automatic inline layout for keyed scalar maps. When omitted, the active profile and packing policy choose the layout. |
 | `listSeparator` | `auto` (default), `space`, `comma` | Select separators in eligible keyed inline scalar lists. Auto uses comma-space to save quotes on multiword items when no item contains comma-space. A singleton uses the usual space or block form. |
 | `tables` | `false` (default), `true` | Prefer tables for eligible arrays of objects. A more specific path layout can select a different form. |
 | `comments` | `false` (default), `true` | Emit comments from schema titles and descriptions. Existing source comments follow the formatter's ordinary comment-preservation rules. |
@@ -76,6 +78,11 @@ For example, set `"/name": "positional"` and `"/address": "named"` in
 `--no-positional` disables positional output everywhere.
 `--positional` overrides the document default and respects `named`
 and `block` paths. If both flags appear, the last one wins.
+
+Explicit CLI or Prettier inline options override the corresponding default.
+An `inline` or `block` path still controls its selected value.
+The inline options do not control bracketed containers or compact packing of
+named assignments on an object's own lines.
 
 An inapplicable hint falls back to an available layout. For example, a
 map containing a nested collection cannot use a scalar inline map.
