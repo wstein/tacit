@@ -286,15 +286,18 @@ named fields in an indented continuation.
 
 The [structured person schema](../examples/person-positional/person.schema.tacit)
 declares `last first` as the positions for `name` and `zip city` for
-`address`. Comma-space separates positions in both objects and list items
-in `tags`. The postcode is a string, and the schema reference is a document header.
+`address`. Local formatter hints choose comma-space for `name` and spaces
+for `address`. Comma-space separates list items in `tags`. The postcode is a
+string, and the schema reference is a document header.
 
 ```tacit
 properties
   name object
     x-tacit-positional last first
+    x-tacit-format positional=true positionalSeparator=comma
   address object
     x-tacit-positional zip city
+    x-tacit-format positional=true positionalSeparator=space
 ```
 
 | [Tacit](../examples/person-positional/person.tacit) | [JSON](../examples/person-positional/person.json) |
@@ -303,7 +306,7 @@ properties
 | `name: Schmidt, Anna` | `"name": {"last": "Schmidt", "first": "Anna"},` |
 | `age: 34` | `"age": 34,` |
 | `tags: admin, dev, on call` | `"tags": ["admin", "dev", "on call"],` |
-| `address: 10115, Berlin` | `"address": {"zip": "10115", "city": "Berlin"}` |
+| `address: 10115 Berlin` | `"address": {"zip": "10115", "city": "Berlin"}` |
 | | `}` |
 
 From the repository root, reproduce this layout with either CLI:

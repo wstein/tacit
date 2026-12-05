@@ -609,9 +609,9 @@ the resulting effective object and its properties support the list afterward. De
 anyOf and oneOf branches do not propagate through the union.
 
 The reference formatters emit positional objects only when requested through
-an explicit option or a formatting configuration with `defaults.positional`
-set to true. An explicit formatter option takes precedence over this
-setting. A formatter MUST NOT use positional output if the declared order
+an explicit option, a positional layout path, or a `positional: true`
+formatting hint. The hint may be global in `defaults` or local to the
+object schema. The precedence rules are in [Section 10](#section-10). A formatter MUST NOT use positional output if the declared order
 differs from the actual leading keys, the values cannot safely be written inline,
 or the layout would lose comments attached to those fields. This is a
 syntax declaration, independent of x-tacit-format presentation hints.
@@ -872,8 +872,8 @@ order, or number kind.
 Use the formatter terms consistently: `default` and `compact` are
 presentation profiles; `inline`, `block`, `table`, `markers`, `positional`,
 and `named` are layout choices. `x-tacit-positional` declares positional
-syntax in the decoding schema. The `positional` default, CLI option, or path
-hint controls whether a formatter emits that syntax. A profile or layout
+syntax in the decoding schema. The `positional` default, local hint, CLI
+option, or path hint controls whether a formatter emits that syntax. A profile or layout
 hint never changes how a Tacit token is decoded.
 
 The paths object maps RFC 6901 JSON Pointers into the input data to one
@@ -889,6 +889,18 @@ keeps separate named fields. These paths override the document's
 positional default. An explicit false positional option disables all
 positional output. An explicit true enables positional output for
 eligible objects while respecting named and block paths.
+
+When schema hints are enabled, a nested object schema may put a Boolean
+`positional` and a `positionalSeparator` of `space`, `auto`, or `comma`
+directly inside `x-tacit-format`. Each setting applies only to the keyed
+object selected by that schema and overrides its corresponding document
+default. Other settings in a nested annotation have no local effect.
+An explicit formatter option or a positional, named, or block path takes
+precedence over the local `positional` hint. The local separator is used
+whenever the formatter emits positions for that object. The first valid
+value for each hint is taken from the schema itself, then its resolved
+references, then its `allOf` parts. Hints on `anyOf` and `oneOf` alternatives
+are not propagated from those alternatives to the parent schema.
 
 When schema hints are enabled, a sidecar overrides the schema profile,
 individual default fields, and matching paths. A decoding schema and a
