@@ -1917,5 +1917,47 @@
     "options": {"tables":true,"formatConfig":{"profile":"compact","paths":{"/rows/0":"named"}}},
     "value": {"rows":[{"first":"a","second":"b"}]},
     "text": "rows\n  first a\n  second b\n"
+  },
+  {
+    "name": "table and comment schema defaults are opt-in",
+    "schema": {"type":"object","title":"Inventory","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string","title":"Item code"},"qty":{"type":"integer"}}}}},"x-tacit-format":{"defaults":{"tables":true,"comments":true}}},
+    "options": {},
+    "value": {"rows":[{"sku":"A","qty":2},{"sku":"B","qty":4}]},
+    "text": "rows\n  sku A\n  qty 2\n\n  sku B\n  qty 4\n"
+  },
+  {
+    "name": "schema defaults enable tables and generate schema comments",
+    "schema": {"type":"object","title":"Inventory","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string","title":"Item code"},"qty":{"type":"integer"}}}}},"x-tacit-format":{"defaults":{"tables":true,"comments":true}}},
+    "options": {"schemaFormat":true},
+    "value": {"rows":[{"sku":"A","qty":2},{"sku":"B","qty":4}]},
+    "text": "# Inventory\nrows\n  # sku: Item code\n  sku  qty\n  A    2\n  B    4\n"
+  },
+  {
+    "name": "explicit formatter options can disable both schema defaults",
+    "schema": {"type":"object","title":"Inventory","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string","title":"Item code"},"qty":{"type":"integer"}}}}},"x-tacit-format":{"defaults":{"tables":true,"comments":true}}},
+    "options": {"schemaFormat":true,"tables":false,"comments":false},
+    "value": {"rows":[{"sku":"A","qty":2},{"sku":"B","qty":4}]},
+    "text": "rows\n  sku A\n  qty 2\n\n  sku B\n  qty 4\n"
+  },
+  {
+    "name": "sidecar can turn off tables while preserving the schema comment default",
+    "schema": {"type":"object","title":"Inventory","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string","title":"Item code"},"qty":{"type":"integer"}}}}},"x-tacit-format":{"defaults":{"tables":true,"comments":true}}},
+    "options": {"schemaFormat":true,"formatConfig":{"defaults":{"tables":false}}},
+    "value": {"rows":[{"sku":"A","qty":2},{"sku":"B","qty":4}]},
+    "text": "# Inventory\nrows\n  # Item code\n  sku A\n  qty 2\n\n  sku B\n  qty 4\n"
+  },
+  {
+    "name": "table layout at a path takes precedence over the global default",
+    "schema": {"type":"object","title":"Inventory","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string","title":"Item code"},"qty":{"type":"integer"}}}}},"x-tacit-format":{"defaults":{"tables":true,"comments":true}}},
+    "options": {"schemaFormat":true,"tables":false,"comments":false,"formatConfig":{"paths":{"/rows":"table"}}},
+    "value": {"rows":[{"sku":"A","qty":2},{"sku":"B","qty":4}]},
+    "text": "rows\n  sku  qty\n  A    2\n  B    4\n"
+  },
+  {
+    "name": "explicit formatter flags enable both features over false sidecar defaults",
+    "schema": {"type":"object","title":"Inventory","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string","title":"Item code"},"qty":{"type":"integer"}}}}},"x-tacit-format":{"defaults":{"tables":true,"comments":true}}},
+    "options": {"schemaFormat":true,"tables":true,"comments":true,"formatConfig":{"defaults":{"tables":false,"comments":false}}},
+    "value": {"rows":[{"sku":"A","qty":2},{"sku":"B","qty":4}]},
+    "text": "# Inventory\nrows\n  # sku: Item code\n  sku  qty\n  A    2\n  B    4\n"
   }
 ]

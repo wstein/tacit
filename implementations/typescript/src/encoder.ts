@@ -64,6 +64,8 @@ function blockString(text: string): string[] | undefined {
 export class Encoder {
   private layouts?: WeakMap<JsonObject | Json[], FormatLayout>;
   private readonly compactProfile: boolean;
+  private readonly tables: boolean;
+  private readonly comments: boolean;
   private readonly formatConfig?: FormatConfig;
 
   private layout(value: JsonObject | Json[]): FormatLayout {
@@ -84,6 +86,8 @@ export class Encoder {
   ) {
     this.formatConfig = options.schemaFormat ? FormatConfig.fromSchema(resolver.root, options.formatConfig) : options.formatConfig;
     this.compactProfile = options.compact ?? (this.formatConfig?.profile === "compact");
+    this.tables = options.tables ?? this.formatConfig?.tables ?? false;
+    this.comments = options.comments ?? this.formatConfig?.comments ?? false;
     const width = options.listWidth;
     if (width !== undefined && (!Number.isSafeInteger(width) || width < 1)) {
       throw new TacitError("list width must be a positive integer");
@@ -133,7 +137,7 @@ export class Encoder {
         return !explicit && emptyType(s) === kind ? { block: [] } : { inline: stringifyJson(v) };
       }
       if (this.formatConfig?.inlineContainers === "bracketed" &&
-          !this.options.comments && !this.constraints.hasSourceComments) {
+          !this.comments && !this.constraints.hasSourceComments) {
         const inline = printBracketed(v, this.formatConfig.inlineMapSeparator);
         const width = Math.min(this.constraints.printWidth ?? Infinity, this.formatConfig.lineWidth ?? 100);
         if ([...inline].length + prefixWidth <= width && this.canBracket(v)) return { inline };
@@ -172,7 +176,7 @@ export class Encoder {
   }
 
   private notes(s: Effective, indent: number, annotate: boolean): string[] {
-    if (!annotate || !this.options.comments) return [];
+    if (!annotate || !this.comments) return [];
     return [s.title, s.description].flatMap(text => text?.trim()
       ? text.trim().split(/\r\n?|\n/).map(line => pad(indent) + (line.trimEnd() ? "# " + line.trimEnd() : "#"))
       : []);
@@ -415,7 +419,7 @@ export class Encoder {
     if (!allows(schema, "object")) {
       if (only(item, "object") && data.every((value): value is JsonObject => value instanceof Map && value.size > 0)) {
         const useTable = (["table", "nested-table"].includes(layout) ||
-          (!["groups", "markers", "block"].includes(layout) && this.options.tables)) &&
+          (!["groups", "markers", "block"].includes(layout) && this.tables)) &&
           !data.some(row => {
             const rowLayout = this.layouts?.get(row);
             return rowLayout === "named" || rowLayout === "positional";
@@ -504,7 +508,7 @@ export class Encoder {
   }
 
   private columnNotes(keys: string[], item: Effective, indent: number, annotate: boolean): string[] {
-    return annotate && this.options.comments
+    return annotate && this.comments
       ? keys.flatMap(key => {
           const s = this.resolver.property(item, key);
           const texts = [s.title, s.description].flatMap(text => text?.trim() ? [text.trim().replace(/\s+/g, " ")] : []);

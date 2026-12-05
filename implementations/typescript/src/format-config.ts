@@ -23,6 +23,12 @@ function choice<T extends string>(record: JsonObject, key: string, choices: read
   return value as T;
 }
 
+function booleanDefault(record: JsonObject, key: string): boolean {
+  const value = record.has(key) ? record.get(key) : false;
+  if (typeof value !== "boolean") throw new TacitError(`format config: ${key} must be a boolean`);
+  return value;
+}
+
 export class FormatConfig {
   readonly profile: "default" | "compact";
   readonly assignmentSeparator: "auto" | "equals";
@@ -30,6 +36,8 @@ export class FormatConfig {
   readonly inlineContainers: "block" | "bracketed";
   readonly booleanStyle: "true-false" | "yes-no" | "on-off";
   readonly positional: boolean;
+  readonly tables: boolean;
+  readonly comments: boolean;
   readonly positionalSeparator: "auto" | "space" | "comma";
   readonly listSeparator: "auto" | "space" | "comma";
   readonly inlineMapSeparator: "space" | "equals";
@@ -59,15 +67,15 @@ export class FormatConfig {
     this.config = config;
     this.profile = choice(config, "profile", ["default", "compact"], "default");
     const defaults = config.has("defaults")
-      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections", "packing", "lineWidth", "schemaKeywordPacking", "inlineContainers", "inlineMapSeparator", "listSeparator", "booleanStyle", "positional", "positionalSeparator"])
+      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections", "packing", "lineWidth", "schemaKeywordPacking", "inlineContainers", "inlineMapSeparator", "listSeparator", "booleanStyle", "positional", "positionalSeparator", "tables", "comments"])
       : new Map<string, Json>();
     this.assignmentSeparator = choice(defaults, "assignmentSeparator", ["auto", "equals"], "auto");
     this.keyColon = choice(defaults, "keyColon", ["omit", "prefer", "maps"], "omit");
     this.inlineContainers = choice(defaults, "inlineContainers", ["block", "bracketed"], "block");
     this.booleanStyle = choice(defaults, "booleanStyle", ["true-false", "yes-no", "on-off"], "true-false");
-    const positional = defaults.has("positional") ? defaults.get("positional") : false;
-    if (typeof positional !== "boolean") throw new TacitError("format config: positional must be a boolean");
-    this.positional = positional;
+    this.positional = booleanDefault(defaults, "positional");
+    this.tables = booleanDefault(defaults, "tables");
+    this.comments = booleanDefault(defaults, "comments");
     this.positionalSeparator = choice(defaults, "positionalSeparator", ["auto", "space", "comma"], "space");
     this.listSeparator = choice(defaults, "listSeparator", ["auto", "space", "comma"], "auto");
     this.inlineMapSeparator = choice(defaults, "inlineMapSeparator", ["space", "equals"], "equals");

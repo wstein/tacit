@@ -73,7 +73,7 @@ begin
     abort "error: --format-config and --schema-format apply to encode and format"
   end
   config = Tacit::FormatConfig.new(JSON.parse(File.read(format_config_path))) if format_config_path
-  rendering = options.merge(compact: compact && true, format_config: config, schema_format: !!schema_format, positional: positional, tables: !!tables, markers: !!markers, comments: !!comments, schema_ref: header,
+  rendering = options.merge(compact: compact && true, format_config: config, schema_format: !!schema_format, positional: positional, tables: tables && true, markers: !!markers, comments: comments && true, schema_ref: header,
                             inline_lists: !!inline_lists, inline_maps: !!inline_maps, list_width: list_width)
   if cmd != "encode" && file.nil? && schema_path.end_with?(".tacit")
     document = File.read(schema_path)

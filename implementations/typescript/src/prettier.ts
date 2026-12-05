@@ -23,7 +23,7 @@ function encodeOptions(flags: TacitPrettierOptions, width: number, resolver: Res
   const compact = flags.tacitCompact || (formatConfig?.profile === "compact");
   return {
     formatConfig, positional: flags.tacitPositional,
-    tables: flags.tacitTables,
+    tables: flags.tacitTables, comments: flags.tacitComments,
     compact,
     markers: flags.tacitMarkers,
     inlineLists: flags.tacitInlineLists,
@@ -41,6 +41,7 @@ export interface TacitPrettierOptions {
   tacitRegistry?: string;
   tacitDraft?: string;
   tacitTables?: boolean;
+  tacitComments?: boolean;
   tacitCompact?: boolean;
   tacitMarkers?: boolean;
   tacitInlineLists?: boolean;
@@ -61,7 +62,8 @@ const plugin: Plugin<Document> = {
     tacitDraft: { type: "string", category, description: "Default JSON Schema draft for Tacit reference resolution." },
     tacitMarkers: { type: "boolean", category, description: "Use markers for object arrays that are not formatted as tables.", default: false },
     tacitCompact: { type: "boolean", category, description: "Use compact layouts with explicit empty collections and quoted multiword cells.", default: false },
-    tacitTables: { type: "boolean", category, description: "Render eligible object arrays as tables.", default: false },
+    tacitTables: { type: "boolean", category, description: "Render eligible object arrays as tables." },
+    tacitComments: { type: "boolean", category, description: "Emit comments from schema titles and descriptions." },
     tacitInlineLists: { type: "boolean", category, description: "Render eligible lists inline.", default: false },
     tacitListWidth: { type: "int", category, description: "Maximum display width for wrapped scalar lists." },
     tacitInlineMaps: { type: "boolean", category, description: "Render eligible maps inline.", default: false },
