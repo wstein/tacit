@@ -4,6 +4,15 @@
 
 ### Breaking changes
 
+- Bare bracketed values follow the effective schema. Untyped tokens
+  retain their JSON literal types.
+- Spaced assignments such as `note = draft` are syntax errors. Write
+  `note "= draft"` to preserve the earlier value.
+- Literal tabs are syntax errors outside comment and text block content.
+- Bracketed lists and maps use per-container separator modes. A comma
+  followed by a space selects comma mode, and a colon followed by a space
+  separates map keys and values. Unquoted colon-space is an error in lists.
+
 - In a schema-declared positional prefix, an unquoted comma followed by a
   space now separates values. For example, `name Schmidt, Anna` now reads
   the first position as `Schmidt`. To keep the comma, quote the value as in

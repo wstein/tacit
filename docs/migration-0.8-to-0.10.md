@@ -1,29 +1,43 @@
-# Migrating from Draft 0.8 to Draft 0.9
+# Migrating from Draft 0.8 to Draft 0.10
 
 The released [Draft 0.8 specification](../spec/tacit-0.8.md) remains
 available at tag `v0.8.0`. The updated rules are in the
-[Draft 0.9 specification](../spec/tacit-0.9.md).
+[Draft 0.10 specification](../spec/tacit-0.10.md).
 
-## Bracketed container type checks
+## Bracketed values and separators
 
-Draft 0.9 checks native bracketed containers recursively against effective
-property and item types. For a string property `zip`, use
-`{zip="01219"}`. The native form `{zip=1219}` is a type error at `/zip`.
-This check covers types. Full validation of assertions such as `required`,
-bounds, and patterns is a separate step. A string-only field still reads
-bracket-looking text as text.
+- Bare bracketed values follow the effective schema. For string items,
+  `[12, true, null]` now reads as `["12","true","null"]`. Untyped items
+  retain the JSON literal types. Quote values when their type must
+  remain a string.
+- An unquoted comma followed by a space selects comma mode for its own
+  bracket level. `[1, 2]` has two items. `[1,2]` has one literal item when
+  untyped and fails under an integer item schema.
+- In comma mode, spaces at entry edges are padding. Interior spaces are
+  preserved. Quote a value to preserve leading or trailing spaces.
+- Use `{a: 1}` or `{a=1}`. `{a:1}` and `{"a":1}` lack a separator.
+  A colon followed by a space inside a list entry must be quoted, or
+  written as a map.
+- `note = draft` is a syntax error. Use `note "= draft"` to retain the
+  Draft 0.8 value. Assignments require no spaces around `=`.
+
+## Literal tabs
+
+Tabs are syntax errors outside comments and text block content. Use a
+space for indentation and separators, or `\t` in a quoted string to
+represent a tab as data.
 
 ## Positional comma-space
 
 Draft 0.8 treated comma-space as part of the positional value. For a `name`
 object with positions [`last`, `first`]:
 
-| Input | Draft 0.8 value | Draft 0.9 value |
+| Input | Draft 0.8 value | Draft 0.10 value |
 | --- | --- | --- |
 | `name Schmidt, Anna` | `last: "Schmidt,"`, `first: "Anna"` | `last: "Schmidt"`, `first: "Anna"` |
 | `name "Schmidt," Anna` | `last: "Schmidt,"`, `first: "Anna"` | Same; the quoted comma is literal |
 
-In Draft 0.9, an unquoted comma followed by one ASCII space selects
+In Draft 0.10, an unquoted comma followed by one ASCII space selects
 comma-separated positions. A comma without a following space stays literal.
 Comma mode applies only to the positional prefix on that line; put named
 members in an indented continuation. Use space-separated positions when

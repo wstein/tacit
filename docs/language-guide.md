@@ -91,7 +91,7 @@ mixed text 42 "42"
 In this list, `42` is an integer and `"42"` is a string. Bare `null` is the
 JSON null value where the schema allows it. `"null"` is the string. A missing
 key leaves the property absent, and `[]` and `{}` explicitly represent empty
-collections. See Section 6 of the [specification](../spec/tacit-0.9.md#section-6)
+collections. See Section 6 of the [specification](../spec/tacit-0.10.md#section-6)
 for the full quoting rules, including leading spaces, a leading
 `"`, `- `, or `#`, and consecutive spaces inside a table cell.
 
@@ -207,15 +207,20 @@ document, and a JSON Schema validator enforces the selected draft's rules.
 Use `[a b c 1 2 3 true]` for a mixed native Tacit list. Maps accept either
 `{a b c 4}` or `{a=b c=4}`, and each map uses one separator style.
 Nested values are allowed, for example `{tags=[admin "on call"]}`.
-Bare numbers, booleans, and `null` keep their types inside native Tacit
-brackets. Quote strings such as `"true"` or `"42"` to preserve their type.
+Comma-space selects comma mode for its own container. `[[1, 2] 3]` has
+an inner comma-mode list and an outer space-mode list. Without a space
+after the comma, `[1,2]` has one literal token. In comma mode, edge
+spaces are padding and interior spaces are kept.
 
-Native bracketed containers are checked recursively against the effective
-property and item types. For example, `{zip=10115}` is an error when `zip`
-is a string property. Write `{zip="10115"}` to retain the string type.
-A string-only field can still contain bracket-looking text.
+Use `{zip: 10115}` or `{zip=10115}`. Bare bracketed values follow the
+effective schema, so `zip` is a string if its property schema says so.
+Untyped numbers, booleans, and `null` keep their JSON types. Quoted values
+are strings. An unquoted colon-space inside a list is a syntax error.
 
-Draft 0.9 uses Tacit syntax for documents and embedded containers. To convert
+Tabs must be escaped as `\t` in quoted values. Literal tabs are allowed
+in comments and text block content.
+
+Draft 0.10 uses Tacit syntax for documents and embedded containers. To convert
 a JSON document, run `tacit encode SCHEMA data.json`. JSON remains available
 for schemas and formatting configuration.
 
