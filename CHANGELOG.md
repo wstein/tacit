@@ -15,6 +15,12 @@ Changes planned for the first tagged release, `v0.8.0`.
   `tags admin, on call` contains two items. Quote literal comma-space
   within an item. A trailing bare comma such as in `tags Berlin,` is an
   error.
+- In space-separated inline maps, quote values containing `=`, as in
+  `meta source "a=b"`.
+- In positional objects, quote string values containing `=`, as in
+  `address "a=" Berlin`.
+- On an object line, a single `key=value` is an assignment, including at the
+  head of a grouped record. Quote keys containing `=`, as in `"a=b" second`.
 
 ### Added
 
