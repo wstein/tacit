@@ -28,6 +28,13 @@ associated values when the layout changes, for example when records become a
 table. If comments cannot be placed safely, the CLI writes the original text
 to stdout and a warning to stderr.
 
+## Decode a standalone JSON file
+
+`tacit decode data.json` reads a complete JSON value without a schema
+when stdin supplies no data. With piped Tacit input, the first path
+still names the schema. Pass `tacit decode schema.json -` explicitly
+when the schema is followed by an empty stdin document.
+
 ## Formatting hints
 
 Select layouts per value with a [formatting sidecar](format-config.md).

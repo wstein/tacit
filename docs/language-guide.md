@@ -209,7 +209,19 @@ Use `[a b c 1 2 3 true]` for a mixed list. Maps accept either
 Nested values are allowed, for example `{tags=[admin "on call"]}`.
 Bare numbers, booleans, and `null` keep their types inside the delimiters.
 Quote strings such as `"true"` or `"42"` to preserve their type.
-Commas and colon separators from inline JSON are rejected.
+A complete JSON array or object also works in a container position:
+`tags ["admin", "on call"]` or `meta {"source": "import"}`. JSON can
+appear next to native Tacit, as in `meta source=import flags=[true, false]`.
+For embedded multiline JSON, indent interior lines beyond the line
+that opens it. The closing delimiter can line up with that line.
+The formatter continues to write Tacit layouts.
+
+## Standalone JSON
+
+Tacit decoders also accept a complete JSON document, including a scalar,
+without a schema header. A standalone `42` is a number. In a Tacit
+document, a field such as `zip 10115` still takes its type from the schema.
+Quote `"42"` for a standalone string.
 
 ## Positional objects
 

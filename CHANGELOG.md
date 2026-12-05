@@ -9,6 +9,10 @@
   the first position as `Schmidt`. To keep the comma, quote the value as in
   `name "Schmidt," Anna`.
 
+- A complete standalone JSON document keeps its JSON types even when a
+  Tacit schema is supplied. Quote a root string that also looks like JSON,
+  such as `"42"`.
+
 ### Added
 
 - Formatting defaults can enable tables and comments generated from schema
@@ -24,6 +28,8 @@
   `--no-positional` to keep named fields throughout a document.
 - The opt-in `keyColon: prefer` setting also writes an emitted document
   header as `$schema:`.
+- Decode standalone JSON documents and strict JSON containers embedded in
+  Tacit values. Encoders continue to write Tacit by default.
 
 ## v0.8.0
 

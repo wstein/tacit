@@ -37,7 +37,7 @@ Goal: For every schema S and every JSON value v that the encoder accepts under S
 - Breaking: Comma followed by a space outside quotes now selects comma
   mode in keyed inline scalar lists. Quote literal leading or trailing
   commas. For example, tags Berlin, is now an error.
-- Breaking: Bracketed Tacit replaces inline JSON objects and arrays. There is no legacy decoding mode.
+- Breaking in v0.8.0: Bracketed Tacit replaced inline JSON objects and arrays. The post-release JSON input rules are in Sections 4 and 7.
 - Positional objects accept a prefix of declared fields followed by named assignments.
 - Subschema shorthand supports references and named schema keywords.
 - Breaking: Bare inline map values containing = now require quotes, as in meta source "a=b".
@@ -127,7 +127,9 @@ A value appears inline as a token after the key or marker, or as a block beneath
 Inline token t under E, using the first matching rule:
 
 1. If t begins with ", read it as a quoted string.
-2. If t begins with [ or { and a container is allowed, read it as a bracketed Tacit container.
+2. If t begins with [ or { and a container is allowed, first try a complete
+   JSON array or object. Keep its JSON types and numeric tokens. If it is
+   not JSON, read it as a bracketed Tacit container.
 3. If t is null and null is allowed, read it as null.
 4. If t is `true` or `false` and boolean is allowed, read it as a Boolean.
    If boolean is allowed and string is disallowed, also read lowercase
@@ -146,7 +148,7 @@ Numbers retain their kind. An integer remains an integer, and a floating-point n
 ### Bracketed containers
 
 
-A bracketed container occupies one line. [ and ] enclose a list of values.
+A native bracketed Tacit container occupies one logical line. [ and ] enclose a list of values.
 { and } enclose a map of string keys and values. Values can themselves be
 bracketed lists or maps. Examples:
 
@@ -161,8 +163,9 @@ Entries are separated by one or more ASCII spaces. Spaces are also allowed
 just inside any pair of delimiters, including nested containers. A map chooses either one or more spaces
 between each key and value or an adjacent = with no spaces around it.
 All pairs in that map MUST use the same style. Nested maps choose their own
-style. Duplicate keys, missing values, commas, and colon separators are
-errors. Commas and colons can occur inside quoted strings.
+style. Duplicate keys and missing values are errors. Native delimiters
+use spaces or equals signs. Commas and colons belong inside quoted
+strings or a complete JSON container.
 
 Inside a bracketed container, bare true, false, null, and JSON numbers
 decode to their corresponding types regardless of the schema. This makes
@@ -171,7 +174,23 @@ values are strings. Map keys are always strings. Use double-quoted strings
 with JSON escapes for empty strings or words containing whitespace, control
 characters, quotes, brackets, braces, commas, colons, or equals signs.
 Quote strings such as "42" or "true" to retain their type. The empty
-containers [] and {} remain valid. There is no inline JSON fallback.
+containers [] and {} remain valid. An individual nested value may also
+be a strict JSON array or object.
+
+Post-v0.8.0, complete JSON containers are accepted as values after keys,
+assignments and markers, and in row or table cells. JSON strings and
+numbers inside such a container keep their JSON types, regardless of
+the schema's scalar coercion rules. A field that only permits string
+still reads JSON-looking text as text. Bare Tacit scalar tokens in
+embedded positions continue to follow the schema.
+
+Multiline embedded JSON begins on the value's first line. Nonblank
+interior lines must indent farther than that line. The final delimiter
+may return to its indentation. Internal spaces, tabs, and line breaks
+are JSON whitespace. A value ends at its matching delimiter, followed
+by the spacing required by its surrounding Tacit construct. Native
+Tacit syntax and the encoder's default presentation still apply
+around these values.
 
 Block under E, based on the first non-blank line L:
 
@@ -570,7 +589,21 @@ A key longer than one character that itself ends in : MUST be quoted ("k:" v) to
 
 ## 7 Root, encoder requirements and errors
 
-Root: a document represents a value without a key. If it is empty, apply the empty-value rule from [Section 4](#section-4). If it has just one line and either E disallows containers or the line starts with a bracketed container, or the line is a quoted string, JSON scalar or eligible Boolean alias, read it as an inline value. Otherwise, read the whole document as a block.
+Root: a document represents a value without a key. Post-v0.8.0, a complete
+JSON document decodes as JSON before applying the Tacit rules. This
+includes scalar roots, and the decoder preserves their JSON types
+even when a schema is supplied. JSON Schema validation is a separate
+step. Only JSON whitespace may surround a standalone JSON value.
+A Tacit schema header, comment, or other Tacit content prevents
+standalone JSON recognition.
+
+For Tacit, apply the empty-value rule from [Section 4](#section-4)
+to an empty document. A single line representing a quoted string,
+JSON scalar, eligible Boolean alias or bracketed value is read
+inline. If a row schema applies and the first JSON container is
+followed by a two-space cell separator, read the line as a row.
+If E disallows containers, a single line is also read inline.
+Otherwise read the document as a block.
 
 $schema header: the first content line of a document MAY be $schema `<ref>`, starting in column 0 with an unquoted key. Comments may precede it. It identifies the document's schema. The reference is raw or a quoted string. Encoders that emit a schema header and generated annotations write the header before those annotations. With `keyColon: prefer`, encoders write the header key as `$schema:`.
 
@@ -586,7 +619,8 @@ name Anna Schmidt
 
 The encoder MUST:
 
-- Quote a raw string at the root if E allows a container.
+- Quote a raw string at the root if E allows a container or if the
+  string would otherwise be read as a complete JSON document.
 - Quote root strings, first list items and first row cells when their bare
   form would make the first content line look like a `$schema` header.
 - Write a root container as bracketed Tacit if its normal representation would be a single line that looks like a bracketed container, JSON scalar or eligible Boolean alias.
