@@ -55,3 +55,11 @@ The optional formatter features from
 work. Exact writer coverage includes the shared base layout and the Core
 option and precedence examples in the Elixir suite. A fixture can use
 `baseText` with `baseTextReason` when its `text` uses formatter alignment.
+
+See the [porting guide](../../docs/porting.md) for the lexer, recursive
+parser and schema typer. `Tacit.Error.column` is a one-based Unicode
+code-point position when the decoder knows the exact source location.
+
+`patternProperties` uses the OTP regular expression engine. JSON Schema
+patterns are specified in terms of ECMA-262, so engine-specific constructs
+may behave differently. See [the corpus notes](../../conformance/README.md).
