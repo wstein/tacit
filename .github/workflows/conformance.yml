@@ -41,7 +41,7 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
-      - run: gem install minitest --version 5.25.4 --no-document
+      - run: gem install minitest --version 5.27.0 --no-document
       - run: ruby implementations/ruby/test/conformance.rb
       - run: ruby implementations/ruby/test/test_tacit.rb
       - run: ruby implementations/ruby/test/test_formatter.rb
