@@ -120,18 +120,18 @@ export class Encoder {
       const token = !reference || /\s/.test(reference) || reference.startsWith('"') ? JSON.stringify(reference) : reference;
       header.push(`${key} ${token}`);
     }
-    const notes = this.notes(schema, 0, true);
-    const body = [...notes, ...lines].join("\n") + "\n";
+    const preamble = [...header, ...this.notes(schema, 0, true)];
+    let body = lines.join("\n");
     if (Array.isArray(data) || data instanceof Map) {
       // Unmarked items or rows can together look like a different JSON value,
-      // including when a Tacit header precedes the container.
+      // including when a Tacit header or generated notes precede the container.
       const json = jsonContainerAt(body, body.search(/[^ \t\r\n]/));
       if (json && /^[ \t\r\n]*$/.test(body.slice(json.end)) &&
           stringifyJson(json.value) !== stringifyJson(data)) {
-        return [...header, printBracketed(data, this.formatConfig?.inlineMapSeparator)].join("\n") + "\n";
+        body = printBracketed(data, this.formatConfig?.inlineMapSeparator);
       }
     }
-    return [...header, body].join("\n");
+    return [...preamble, body].join("\n") + "\n";
   }
 
   private value(v: Json, s: Effective, indent: number, annotate: boolean, pack = false, prefixWidth = indent): Form {

@@ -266,7 +266,7 @@ function jsonContinuationEnd(source: string, start: number, end: number, indent:
       if (!parsed || parsed.end <= end || !/^[ \t\r\n\]}]|^$/.test(source[parsed.end] ?? "")) continue;
       const continuation = source.slice(end + 1, parsed.end).split("\n");
       const closing = continuation.pop()!;
-      if (/^[ \t]*/.exec(closing)![0].length < indent ||
+      if (/^[ \t]*/.exec(closing)![0].length <= indent ||
           continuation.some(line => line.trim() && /^[ \t]*/.exec(line)![0].length <= indent)) continue;
       next = parsed.end;
       break;
