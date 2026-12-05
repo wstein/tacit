@@ -759,6 +759,11 @@ separation. comma prefers comma-space for lists with at least two items.
 If the preferred layout does not fit, the encoder may try a space-separated
 list or use the ordinary block layout. The decoder accepts both forms.
 
+Use `yes` and `no` for answers and `on` and `off` for toggles. The
+decoder recognizes these words only where the schema allows Boolean and
+excludes strings, so ordinary text and Boolean-or-string values keep their
+meaning.
+
 The `defaults.booleanStyle` setting selects `true-false` (default), `yes-no`,
 or `on-off`. Alternate spellings are emitted only in scalar positions that
 accept the aliases. Bracketed containers and positions that also allow string
