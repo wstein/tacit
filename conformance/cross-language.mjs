@@ -45,7 +45,14 @@ const dispatchSchema = {
       type: "array",
       items: {
         type: "object",
-        properties: { code: { type: "string" }, amount: { type: "number" } },
+        properties: {
+          code: { type: "string" },
+          details: {
+            type: "object",
+            properties: { note: { type: "string" } },
+          },
+          amount: { type: "number" },
+        },
       },
     },
     mixed: { type: "array" },
@@ -71,24 +78,6 @@ function cases(seed) {
   };
 
   return Array.from({ length: 300 }, (_, index) => {
-    if (index % 5 === 0) {
-      const decimal = () => JSON.rawJSON(numberTokens[random(numberTokens.length)]);
-      const code = `D-${random(100)}`;
-      const amount = numberTokens[random(numberTokens.length)];
-      const events = [{ code, details: { note: "continued" }, amount: JSON.rawJSON(amount) }];
-      const recordSource = `events\n  code=${code}\n    details\n      note continued\n    amount ${amount}\n`;
-      return {
-        schema: dispatchSchema,
-        recordSource,
-        format_config: { profile: "compact", paths: { "/mixed": "markers" } },
-        value: {
-          description: `Dispatch ${index}\n\n# literal text\n    ${integer()}`,
-          readings: [decimal(), decimal()],
-          events,
-          mixed: [word(), [integer()], { amount: decimal() }],
-        },
-      };
-    }
     if (index % 3 === 0) {
       return {
         schema, tables: index % 2 === 0, positional: index % 4 < 2,
@@ -109,8 +98,42 @@ function cases(seed) {
   });
 }
 
+function dispatchCases(seed) {
+  // A separate generator keeps the original cases and their random sequence intact.
+  const random = generator(seed);
+  const numberToken = () => numberTokens[random(numberTokens.length)];
+  const decimal = () => JSON.rawJSON(numberToken());
+  const integer = () => random(2001) - 1000;
+
+  return Array.from({ length: 60 }, (_, index) => {
+    const firstCode = random(100);
+    const records = ["continued", "next stop"].map((note, offset) => ({
+      code: `D-${(firstCode + offset) % 100}`,
+      note,
+      amount: numberToken(),
+    }));
+    const events = records.map(({ code, note, amount }) => ({
+      code, details: { note }, amount: JSON.rawJSON(amount),
+    }));
+    const recordSource = "events\n" + records.map(({ code, note, amount }) =>
+      `  code=${code}\n    details\n      note ${note}\n    amount ${amount}\n`,
+    ).join("\n");
+    return {
+      schema: dispatchSchema,
+      recordSource,
+      format_config: { profile: "compact", paths: { "/mixed": "markers" } },
+      value: {
+        description: `Dispatch ${index}\n\n# literal text\n    ${integer()}`,
+        readings: [decimal(), decimal()],
+        events,
+        mixed: [words[random(words.length)], [integer()], { amount: decimal() }],
+      },
+    };
+  });
+}
+
 for (const seed of seeds) {
-  const testCases = cases(seed);
+  const testCases = [...cases(seed), ...dispatchCases(seed)];
   for (const [index, testCase] of testCases.entries()) {
     const { schema, value, tables, positional, format_config } = testCase;
     try {
