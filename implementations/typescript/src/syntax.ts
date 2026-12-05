@@ -11,7 +11,7 @@ export const marker = (text: string) => text === "-" || text.startsWith("- ");
 export const compact = (s: Effective) => allows(s, "object") && !allows(s, "string");
 export const bracketedContainer = (text: string) => text.startsWith("[") || text.startsWith("{");
 export const tableHeader = (text: string) => !text.startsWith('"') && /^[^\s=]+ {2,}\S/.test(text);
-function booleanValue(text: string, schema: Effective): boolean | undefined {
+export function booleanValue(text: string, schema: Effective): boolean | undefined {
   if (!allows(schema, "boolean")) return;
   if (text === "true") return true;
   if (text === "false") return false;

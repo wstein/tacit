@@ -1658,5 +1658,52 @@
     "options": {"formatConfig":{"defaults":{"inlineContainers":"bracketed","booleanStyle":"on-off"}}},
     "value": [true,false],
     "text": "[true false]\n"
+  },
+  {
+    "name": "a root Boolean alias takes precedence over an object block",
+    "schema": {"type":["boolean","object"]},
+    "value": true,
+    "text": "yes\n",
+    "options": {"formatConfig":{"defaults":{"booleanStyle":"yes-no"}}}
+  },
+  {
+    "name": "a root Boolean alias takes precedence over an array block",
+    "schema": {"type":["boolean","array"]},
+    "value": false,
+    "text": "off\n",
+    "options": {"formatConfig":{"defaults":{"booleanStyle":"on-off"}}}
+  },
+  {
+    "name": "a singleton root array of alias-like strings uses brackets in a Boolean union",
+    "schema": {"type":["boolean","array"],"items":{"type":"string"}},
+    "value": ["yes"],
+    "text": "[yes]\n",
+    "input": "- yes\n"
+  },
+  {
+    "name": "a singleton root array of Booleans uses brackets when its spelling collides",
+    "schema": {"type":["boolean","array"],"items":{"type":"boolean"}},
+    "value": [false],
+    "text": "[false]\n",
+    "options": {"formatConfig":{"defaults":{"booleanStyle":"on-off"}}}
+  },
+  {
+    "name": "a singleton root object with an alias-like key uses brackets in a Boolean union",
+    "schema": {"type":["boolean","object"],"properties":{"yes":{"type":"array"}}},
+    "value": {"yes":[]},
+    "text": "{yes=[]}\n"
+  },
+  {
+    "name": "an alias-like key can still open a multi-line root object",
+    "schema": {"type":["boolean","object"],"properties":{"yes":{"type":"array"},"next":{"type":"boolean"}}},
+    "value": {"yes":[],"next":true},
+    "text": "\"yes\"\nnext true\n",
+    "input": "yes\nnext true\n"
+  },
+  {
+    "name": "a string type in the root union prevents alias interpretation",
+    "schema": {"type":["boolean","array","string"],"items":{"type":"string"}},
+    "value": ["yes"],
+    "text": "yes\n"
   }
 ]

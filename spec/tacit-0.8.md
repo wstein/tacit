@@ -553,7 +553,7 @@ A key longer than one character that itself ends in : MUST be quoted ("k:" v) to
 
 ## 7 Root, encoder requirements and errors
 
-Root: a document represents a value without a key. If it is empty, apply the empty-value rule from [Section 4](#section-4). If it has just one line and either E disallows containers or the line starts with a bracketed container, or the line is a quoted string or JSON scalar, read it as an inline value. Otherwise, read the whole document as a block.
+Root: a document represents a value without a key. If it is empty, apply the empty-value rule from [Section 4](#section-4). If it has just one line and either E disallows containers or the line starts with a bracketed container, or the line is a quoted string, JSON scalar or eligible Boolean alias, read it as an inline value. Otherwise, read the whole document as a block.
 
 $schema header: the first content line of a document MAY be $schema `<ref>`, starting in column 0 with an unquoted key. Comments may precede it. It identifies the document's schema. The reference is raw or a quoted string. Encoders that emit a schema header and generated annotations write the header before those annotations.
 
@@ -572,7 +572,7 @@ The encoder MUST:
 - Quote a raw string at the root if E allows a container.
 - Quote root strings, first list items and first row cells when their bare
   form would make the first content line look like a `$schema` header.
-- Write a root object entirely as bracketed Tacit if its normal representation would be a single line that looks like a bracketed container or JSON scalar.
+- Write a root container as bracketed Tacit if its normal representation would be a single line that looks like a bracketed container, JSON scalar or eligible Boolean alias.
 - Write an empty object or array as a bare key only if the empty-value rule yields exactly that type. Otherwise write {} or [].
 - Write a container that E disallows as bracketed Tacit if E allows another kind of container. Otherwise report an error.
 - Reject scalars whose types E disallows, subject to the exception for strings in [Section 6](#section-6). The encoder MUST never emit a value that the decoder would read differently.

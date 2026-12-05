@@ -1,7 +1,7 @@
 import { type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
-  assignmentPairs, bareMapKey, positionalSplit, canWrapList, compact, empty, headerLine, inline, bracketedContainer, literal, mapValueToken, marker, readHeader,
+  assignmentPairs, bareMapKey, booleanValue, positionalSplit, canWrapList, compact, empty, headerLine, inline, bracketedContainer, literal, mapValueToken, marker, readHeader,
   scan, schemaRefWord, simpleListSchema, inlineListTokens, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
 } from "./syntax.js";
 
@@ -53,7 +53,10 @@ export class Decoder {
     const end = this.lines.findLastIndex(line => line.text) + 1;
     const line = this.lines[first];
     this.layout?.anchors.set("", line);
-    if (end === first + 1 && (!container(s) || bracketedContainer(line.text) || validJson(line.text))) return inline(line.text, s, line.number);
+    if (end === first + 1 &&
+        (!container(s) || bracketedContainer(line.text) || validJson(line.text) || booleanValue(line.text, s) !== undefined)) {
+      return inline(line.text, s, line.number);
+    }
     return this.block(first, end, s, line);
   }
 

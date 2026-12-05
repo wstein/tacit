@@ -4,7 +4,7 @@ import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
-import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, commaListWord, compact, bracketedContainer, edgeWhitespace, literal, marker, schemaHeaderPrefix, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, booleanValue, canWrapList, commaListWord, compact, bracketedContainer, edgeWhitespace, literal, marker, schemaHeaderPrefix, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -103,7 +103,8 @@ export class Encoder {
     } else {
       lines = form.block;
       if ((typeof data === "string" && lines[0]?.startsWith("#")) ||
-          (lines.length === 1 && container(schema) && (bracketedContainer(lines[0]) || validJson(lines[0])))) {
+          (lines.length === 1 && container(schema) &&
+            (bracketedContainer(lines[0]) || validJson(lines[0]) || booleanValue(lines[0], schema) !== undefined))) {
         lines = [printBracketed(data, this.formatConfig?.inlineMapSeparator)];
       }
     }
