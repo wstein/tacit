@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { decode, encode, FormatConfig, parseJson, stringifyJson } from "../implementations/typescript/dist/index.js";
+
+const seeds = process.argv.length > 2 ? process.argv.slice(2).map(Number) : [42, 8128];
+assert.ok(seeds.every(seed => Number.isInteger(seed) && seed > 0 && seed <= 0xffffffff), "Use nonzero 32-bit seeds");
+
+function generator(seed) {
+  let state = seed;
+  return limit => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return (state >>> 0) % limit;
+  };
+}
+
+const words = ["", "plain", "two words", "a  b", "07123", "true", "42", "a=b", "a:b", "a,b", "[x", '"quoted"', "東京", "😀", "line\nbreak"];
+const keys = ["first", "second", "has space", "a=b", "a:b", "a,b", "😀", "", "2"];
+const record = {
+  type: "object",
+  properties: { id: { type: "integer" }, name: { type: "string" }, active: { type: "boolean" } },
+};
+const schema = {
+  type: "object",
+  properties: {
+    address: {
+      type: "object",
+      "x-tacit-positional": ["zip", "city"],
+      properties: { zip: { type: "string" }, city: { type: "string" } },
+    },
+    rows: { type: "array", items: record },
+  },
+};
+
+function cases(seed) {
+  const random = generator(seed);
+  const word = () => words[random(words.length)];
+  const integer = () => random(2001) - 1000;
+  const list = make => Array.from({ length: random(5) }, make);
+  const nested = (depth = 0) => {
+    switch (random(depth >= 3 ? 5 : 7)) {
+      case 0: return null;
+      case 1: return false;
+      case 2: return true;
+      case 3: return integer();
+      case 4: return word();
+      case 5: return list(() => nested(depth + 1));
+      case 6: return Object.fromEntries(list(() => [keys[random(keys.length)], nested(depth + 1)]));
+    }
+  };
+
+  return Array.from({ length: 300 }, (_, index) => {
+    if (index % 3 === 0) {
+      return {
+        schema, tables: index % 2 === 0, positional: index % 4 < 2,
+        value: {
+          address: { zip: "0" + (1000 + random(9000)), city: ["Paris", "New York", "東京"][random(3)] },
+          rows: list(() => ({ id: integer(), name: word().replaceAll("\n", " "), active: random(2) === 0 })),
+        },
+      };
+    }
+    return {
+      schema: true, value: [nested(), nested()],
+      format_config: {
+        defaults: { inlineContainers: "bracketed", inlineMapSeparator: index % 3 === 1 ? "equals" : "space", lineWidth: 1000 },
+      },
+    };
+  });
+}
+
+for (const seed of seeds) {
+  const testCases = cases(seed);
+  for (const [index, testCase] of testCases.entries()) {
+    const { schema, value, tables, positional, format_config } = testCase;
+    try {
+      testCase.text = encode(parseJson(JSON.stringify(value)), parseJson(JSON.stringify(schema)), {
+        tables, positional, formatConfig: format_config && new FormatConfig(parseJson(JSON.stringify(format_config))),
+      });
+    } catch (error) {
+      throw new Error(`Seed ${seed}, case ${index}: TypeScript encode failed\n${JSON.stringify(testCase)}`, { cause: error });
+    }
+  }
+
+  const ruby = spawnSync(process.env.RUBY || "ruby", [fileURLToPath(new URL("./cross-language.rb", import.meta.url))], {
+    input: testCases.map(testCase => JSON.stringify(testCase)).join("\n") + "\n",
+    encoding: "utf8", timeout: 30_000, maxBuffer: 8 * 1024 * 1024,
+  });
+  if (ruby.error) throw ruby.error;
+  assert.equal(ruby.status, 0, ruby.stderr);
+  const replies = ruby.stdout.trimEnd().split("\n");
+  assert.equal(replies.length, testCases.length);
+  for (const [index, testCase] of testCases.entries()) {
+    const reply = parseJson(replies[index]);
+    const expected = JSON.stringify(testCase.value);
+    try {
+      assert.equal(reply.get("error"), undefined);
+      assert.equal(stringifyJson(reply.get("value")), expected, "Ruby decoding TypeScript output");
+      const schema = parseJson(JSON.stringify(testCase.schema));
+      assert.equal(stringifyJson(decode(reply.get("text"), schema)), expected, "TypeScript decoding Ruby output");
+    } catch (error) {
+      throw new Error(`Seed ${seed}, case ${index}\n${JSON.stringify(testCase)}\nRuby reply: ${replies[index]}`, { cause: error });
+    }
+  }
+  console.log(`Seed ${seed}: ${testCases.length} cases passed in both directions`);
+}
