@@ -2,7 +2,7 @@ require "minitest/autorun"
 require_relative "../lib/tacit"
 
 class Conformance < Minitest::Test
-  fixtures = JSON.parse(File.read(File.join(__dir__, "../../../conformance/cases/core.json"), encoding: "UTF-8"))
+  fixtures = Tacit.parse_json(File.read(File.join(__dir__, "../../../conformance/cases/core.json"), encoding: "UTF-8"))
 
   fixtures.each do |fixture|
     define_method("test_#{fixture.fetch('name').tr(' ', '_')}") do
@@ -15,7 +15,7 @@ class Conformance < Minitest::Test
       opts[:schema_format] = opts.delete(:schemaFormat) if opts.key?(:schemaFormat)
       opts[:schema_ref] = opts.delete(:schemaRef) if opts.key?(:schemaRef)
       opts[:format_config] = Tacit::FormatConfig.new(opts.delete(:formatConfig)) if opts.key?(:formatConfig)
-      decode_opts = opts.slice(:registry, :draft)
+      decode_opts = opts.slice(:registry, :draft).merge(exact_numbers: true)
       input = fixture["input"] || fixture.fetch("text")
       if fixture.key?("errorLine")
         error = assert_raises(Tacit::Error) { Tacit.load(input, schema, **decode_opts) }

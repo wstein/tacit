@@ -24,10 +24,11 @@ module Tacit
       end
     end
 
-    def initialize(text, line)
+    def initialize(text, line, exact_numbers: false)
       @text = text
       @line = line
       @offset = 0
+      @exact_numbers = exact_numbers
     end
 
     def parse
@@ -71,6 +72,8 @@ module Tacit
       when "{" then map
       else
         token = word
+        return JsonNumber.from_token(token) if @exact_numbers && token.match?(NUM)
+
         token.start_with?('"') || token.match?(NUM) || %w[true false null].include?(token) ? JSON.parse(token) : token
       end
     end

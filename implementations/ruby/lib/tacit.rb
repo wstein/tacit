@@ -43,6 +43,7 @@ module Tacit
   QUOTED_JSON_STRING = /\A#{JSON_STRING_TOKEN}\z/
   META_LIGHT_PATH = File.join(__dir__, "meta_light.schema.json")
 
+  require_relative "exact_json"
   require_relative "bracketed"
 
   # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
@@ -53,18 +54,18 @@ module Tacit
                         schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width, has_source_comments: has_source_comments).encode(data)
   end
 
-  def self.load(text, schema, registry: [], draft: nil)
-    Decoder.new(schema, registry: registry, draft: draft).decode(text)
+  def self.load(text, schema, registry: [], draft: nil, exact_numbers: false)
+    Decoder.new(schema, registry: registry, draft: draft, exact_numbers: exact_numbers).decode(text)
   end
 
   # Normalize a Tacit document through its data model, retaining its schema header.
   def self.format(text, schema, registry: [], draft: nil, schema_ref: nil, preserve_comments: false, on_comment_fallback: nil, **options)
-    decoder = Decoder.new(schema, registry: registry, draft: draft, track_layout: preserve_comments)
+    decoder = Decoder.new(schema, registry: registry, draft: draft, track_layout: preserve_comments, exact_numbers: true)
     data = decoder.decode(text)
     output = dump(data, schema, registry: registry, draft: draft, schema_ref: schema_ref || self.schema_ref(text), has_source_comments: !Array(decoder.comments).empty?, **options)
     return output if decoder.comments.nil? || decoder.comments.empty?
 
-    restored = FormatComments.restore(output, data, decoder, schema, registry: registry, draft: draft)
+    restored = FormatComments.restore(output, data, decoder, schema, registry: registry, draft: draft, exact_numbers: true)
     return restored if restored
 
     on_comment_fallback&.call
@@ -103,14 +104,14 @@ module Tacit
   # Reads a .tacit file whose schema is named by its "$schema" line.
   # URLs are never fetched: they must match a registry document's $id
   # (or be a json-schema.org meta-schema, then meta-light stands in).
-  def self.load_file(path, registry: [], draft: nil, schema: nil, depth: 0)
+  def self.load_file(path, registry: [], draft: nil, schema: nil, depth: 0, exact_numbers: false)
     raise Error, "#{path}: $schema chain too deep" if depth > 8
     text = File.read(path, encoding: "UTF-8")
     unless schema
       ref = schema_ref(text) or raise Error, "#{path}: no $schema line, pass a schema"
       schema = find_schema(ref, File.dirname(path), registry, draft, depth)
     end
-    load(text, schema, registry: registry, draft: draft)
+    load(text, schema, registry: registry, draft: draft, exact_numbers: exact_numbers)
   end
 
   def self.find_schema(ref, dir, registry, draft, depth)
@@ -376,7 +377,8 @@ module Tacit
       when Hash then "object"
       when Array then "array"
       when Integer then "integer"
-      when Float then v == v.to_i ? "integer" : "number"
+      when JsonNumber then v.integral? ? "integer" : "number"
+      when Float then v.finite? && v == v.to_i ? "integer" : "number"
       else "string"
       end
     end
@@ -1084,6 +1086,7 @@ module Tacit
       when nil then allows?(s, "null")
       when true, false then allows?(s, "boolean")
       when Integer then allows?(s, "integer")
+      when JsonNumber then allows?(s, "number") || (allows?(s, "integer") && v.integral?)
       when Float then allows?(s, "number") || (allows?(s, "integer") && v.finite? && v == v.to_i)
       end
     end
@@ -1126,9 +1129,10 @@ module Tacit
 
     attr_reader :schema_ref, :comments, :layout_anchors
 
-    def initialize(schema, registry: [], draft: nil, track_layout: false)
+    def initialize(schema, registry: [], draft: nil, track_layout: false, exact_numbers: false)
       init_schema(schema, registry, draft)
       @track_layout = track_layout
+      @exact_numbers = exact_numbers
     end
 
     def decode(src)
@@ -1703,12 +1707,15 @@ module Tacit
     # ---- scalars
     def inline_value(tok, s, l)
       return JSON.parse(tok) if tok.start_with?('"')
-      return Bracketed.new(tok, l&.no).parse if tok.start_with?("[", "{") && container?(s)
+      return Bracketed.new(tok, l&.no, exact_numbers: @exact_numbers).parse if tok.start_with?("[", "{") && container?(s)
       return nil if tok == "null" && allows?(s, "null")
       return tok == "true" if %w[true false].include?(tok) && allows?(s, "boolean")
       if tok.match?(NUM) && allows?(s, "integer")
-        v = JSON.parse(tok)
-        return v if allows?(s, "number") || v.is_a?(Integer) || v == v.to_i # 1.0 is an integer too
+        exact = JsonNumber.from_token(tok)
+        if allows?(s, "number") || exact.is_a?(Integer) || exact.integral?
+          return exact if @exact_numbers || exact.is_a?(Integer)
+          return JSON.parse(tok)
+        end
       end
       return tok if allows?(s, "string")
       raise Error, "line #{l&.no}: #{tok.inspect} is not a valid #{types(s).join('|')}"

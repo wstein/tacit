@@ -1,6 +1,7 @@
 require "minitest/autorun"
 require "open3"
 require "rbconfig"
+require "tempfile"
 require_relative "../lib/tacit"
 
 class TestFormatter < Minitest::Test
@@ -14,6 +15,29 @@ class TestFormatter < Minitest::Test
     assert_equal expected, Tacit.format(input, schema)
     assert_equal expected, Tacit.format(expected, schema)
     assert_equal JSON.generate(Tacit.load(input, schema)), JSON.generate(Tacit.load(expected, schema))
+  end
+
+  def test_cli_round_trips_exact_number_tokens
+    cli = File.expand_path("../bin/tacit", __dir__)
+    json = '{"values":[-0,1e2,1e400,1e-400,0.1234567890123456789,9007199254740993]}'
+    Tempfile.create(["tacit-exact", ".json"]) do |file|
+      file.write("true")
+      file.flush
+      tacit, error, status = Open3.capture3(RbConfig.ruby, cli, "encode", file.path, "-", stdin_data: json)
+      assert status.success?, error
+      ["-0", "1e2", "1e400", "1e-400", "0.1234567890123456789", "9007199254740993"].each do |token|
+        assert_includes tacit.lines.map(&:strip), "- #{token}"
+      end
+
+      formatted, error, status = Open3.capture3(RbConfig.ruby, cli, "format", file.path, "-", stdin_data: "# values\n#{tacit}")
+      assert status.success?, error
+      assert_equal "# values\n#{tacit}", formatted
+      assert_empty error
+
+      decoded, error, status = Open3.capture3(RbConfig.ruby, cli, "decode", file.path, "-", stdin_data: formatted)
+      assert status.success?, error
+      assert_equal json, JSON.generate(Tacit.parse_json(decoded))
+    end
   end
 
   def test_cli_preserves_comments_and_literal_hashes
