@@ -3,7 +3,7 @@
 [![Documentation](https://img.shields.io/badge/docs-Tacit-205943)](https://wstein.github.io/tacit/)
 [![Documentation build](https://github.com/wstein/tacit/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/wstein/tacit/actions/workflows/pages.yml)
 [![Reference tests](https://github.com/wstein/tacit/actions/workflows/conformance.yml/badge.svg?branch=main)](https://github.com/wstein/tacit/actions/workflows/conformance.yml)
-[![Format draft 0.8](https://img.shields.io/badge/format-draft%200.8-205943)](spec/tacit-0.8.txt)
+[![Format draft 0.8](https://img.shields.io/badge/format-draft%200.8-205943)](spec/tacit-0.8.md)
 
 Tacit is an experimental low-punctuation, schema-driven text representation
 for JSON. A JSON Schema supplies the types and indentation supplies the structure.
@@ -43,7 +43,7 @@ node implementations/typescript/dist/cli.js decode examples/person.intro.tacit
 - [Draft 2020-12 meta-schema registry](examples/json-schema-2020-12/README.md) for schemas in Tacit
 - [CLI and Prettier guide](docs/command-line.md) for formatting and editor setup
 - [TypeScript](implementations/typescript/README.md) and [Ruby](implementations/ruby/README.md) implementations
-- [Format specification](spec/tacit-0.8.txt), [conformance cases](conformance/README.md), and [contributing to Tacit](CONTRIBUTING.md)
+- [Format specification](spec/tacit-0.8.md), [conformance cases](conformance/README.md), and [contributing to Tacit](CONTRIBUTING.md)
 
 ## Licensing
 

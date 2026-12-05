@@ -1,6 +1,6 @@
 # Tacit formatting specification
 
-The [language specification](../spec/tacit-0.8.txt) defines which documents
+The [language specification](../spec/tacit-0.8.md) defines which documents
 are valid and how they decode. This document defines formatting behavior and
 records the design for a native Prettier printer. Linked
 [Markdown fixtures](fixtures.md) are the executable examples. A passing fixture
