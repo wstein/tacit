@@ -133,8 +133,32 @@ function dispatchCases(seed) {
   });
 }
 
+const booleanSchema = {
+  type: "object",
+  properties: {
+    flag: { type: "boolean" },
+    answer: { type: ["boolean", "string"] },
+    toggle: { type: ["boolean", "string"] },
+  },
+};
+
+function booleanCases(seed) {
+  const values = [true, false, "yes", "no", "on", "off"];
+  return ["true-false", "yes-no", "on-off"].flatMap(booleanStyle =>
+    values.map((answer, index) => ({
+      schema: booleanSchema,
+      format_config: { defaults: { booleanStyle } },
+      value: {
+        flag: (seed + index) % 2 === 0,
+        answer,
+        toggle: values[(index + seed % values.length) % values.length],
+      },
+    })),
+  );
+}
+
 for (const seed of seeds) {
-  const testCases = [...cases(seed), ...dispatchCases(seed)];
+  const testCases = [...cases(seed), ...dispatchCases(seed), ...booleanCases(seed)];
   for (const [index, testCase] of testCases.entries()) {
     const { schema, value, tables, positional, format_config } = testCase;
     try {
