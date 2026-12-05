@@ -1516,5 +1516,19 @@
     "options": {"tables":true},
     "value": [{"name":"a\u00a0","score":1}],
     "text": "name  score\n\"a\u00a0\"  1\n"
+  },
+  {
+    "name": "bracketed list suggests quoting a bare URL",
+    "schema": {"type":"array","items":{"type":"string"}},
+    "input": "[https://example.org]\n",
+    "errorLine": 1,
+    "errorMessage": "Quote keys and values containing a colon"
+  },
+  {
+    "name": "bracketed list accepts a quoted URL",
+    "schema": {"type":"array","items":{"type":"string"}},
+    "options": {"formatConfig":{"defaults":{"inlineContainers":"bracketed"}}},
+    "value": ["https://example.org"],
+    "text": "[\"https://example.org\"]\n"
   }
 ]

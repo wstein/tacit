@@ -51,7 +51,7 @@ module Tacit
       if !match && @offset < @text.length
         case @text[@offset]
         when "," then invalid("separate entries with spaces")
-        when ":" then invalid("separate map keys and values with = or a space")
+        when ":" then invalid("separate map keys and values with = or a space. Quote keys and values containing a colon")
         else invalid
         end
       end
