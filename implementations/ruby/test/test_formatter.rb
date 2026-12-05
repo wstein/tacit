@@ -18,6 +18,50 @@ class TestFormatter < Minitest::Test
     assert_equal JSON.generate(Tacit.load(input, schema)), JSON.generate(Tacit.load(expected, schema))
   end
 
+  def test_exact_numbers_have_token_equality_and_numeric_operations
+    value = Tacit.parse_json("1.50")
+    same = Tacit.parse_json("1.50")
+    alternate = Tacit.parse_json("1.5")
+
+    assert_equal value, same
+    assert value.eql?(same)
+    assert_equal value.hash, same.hash
+    assert_equal "found", { value => "found" }[same]
+    refute_equal value, alternate
+    refute value.eql?(alternate)
+    refute_equal value, 1.5
+    assert_equal "1.50", value.to_s
+    assert_equal "#<Tacit::JsonNumber 1.50>", value.inspect
+    assert_equal '[1.50,1.5]', JSON.generate([value, alternate])
+
+    assert_equal Rational(3, 2), value.to_r
+    assert_equal alternate.to_r, value.to_r
+    assert_equal 1.5, value.to_f
+    assert_equal 0, value <=> alternate
+    assert_equal(-1, value <=> 2)
+    assert_equal [1, value, 2], [2, value, 1].sort
+    assert_equal Rational(5, 2), value + 1
+    assert_equal Rational(5, 2), 1 + value
+    assert_equal Rational(1, 2), 2 - value
+    assert_equal Rational(3, 4), value / 2
+    assert_equal Rational(9, 4), value**2
+    assert_equal 0.1.to_r + value.to_r, 0.1 + value
+    assert_nil value <=> "1.50"
+  end
+
+  def test_exact_numbers_bound_rational_materialization
+    value = Tacit.parse_json("1e100001")
+    assert_equal "1e100001", value.to_s
+    assert_equal "1e100001", JSON.generate(value)
+    assert_raises(RangeError) { value.to_r }
+    assert_raises(RangeError) { Tacit.parse_json("1e-100001").to_r }
+
+    assert_equal Rational(1, 10**400), Tacit.parse_json("1e-400").to_r
+    assert_equal Rational(10**400), Tacit.parse_json("1e400").to_r
+    assert_equal Rational(0), Tacit.parse_json("-0e100001").to_r
+    assert Tacit.parse_json("-0").zero?
+  end
+
   def test_cli_round_trips_exact_number_tokens
     cli = File.expand_path("../bin/tacit", __dir__)
     json = '{"values":[-0,1e2,1e400,1e-400,0.1234567890123456789,9007199254740993]}'
