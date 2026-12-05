@@ -1,15 +1,15 @@
 # Tacit Draft 0.10 working notes
 
-These notes record the initial D1 and D2 decisions from
+These notes record the D1 through D3 decisions from
 [issue #65](https://github.com/wstein/tacit/issues/65). The
 [Draft 0.9 specification](tacit-0.9.md) continues to describe the current
 reference implementations.
 
 ## D1. Separator mode per container
 
-An unquoted entry comma at a container's own bracket level selects comma
-mode. In that mode, commas separate entries, and interior spaces belong to
-the value. In space mode, spaces separate entries. Quoted and nested
+An unquoted separator comma (see D3) at a container's own bracket level
+selects comma mode. In that mode, separator commas split entries, and
+interior spaces belong to the value. In space mode, spaces separate entries. Quoted and nested
 commas never select the mode of an enclosing container.
 
 | Input | Value with untyped items |
@@ -29,7 +29,7 @@ positions are strings. Double-quoted tokens always denote strings.
 ## D2. Key and value separators
 
 Both ordinary Tacit lines and bracketed maps accept `: ` and `=` as key
-and value separators. A colon separates only when followed by a space.
+and value separators. D3 defines when a colon separates.
 Equals may have spaces on either side. Colons inside tokens such as
 `xml:lang`, `12:30`, and `http://x` remain part of the token. A key that
 contains `: ` or `=` must be quoted.
@@ -49,9 +49,29 @@ These are Tacit rules. JSON-looking input uses these rules when read as
 Tacit. Converting strict JSON remains an explicit operation, such as
 `tacit encode SCHEMA data.json`.
 
+## D3. A space or line ending after a separator
+
+In separator positions, an unquoted comma or colon separates only when
+followed by a space or the end of the line. Otherwise the punctuation is
+part of the token. A trailing comma or colon immediately before a closing
+bracket is a syntax error. Multiline bracket layout and the treatment of
+Unicode whitespace remain open.
+
+| Input | Result |
+| --- | --- |
+| `[1, 2]` | `[1,2]` |
+| `[1,2]` | `["1,2"]` with untyped items |
+| `[1,2]` with integer items | Type error with the hint “use `, ` between entries” |
+| `[a,]` or `{a:}` | Syntax error |
+| `tags a,b c` with string items | `{"tags":["a,b","c"]}` |
+| `name Schmidt,Anna Maria` with positions `last first` | `{"name":{"last":"Schmidt,Anna","first":"Maria"}}` |
+
+Existing comma-space inline lists and positional prefixes require no
+migration.
+
 ## Proposed conformance cases
 
-The [D1 and D2 cases](../conformance/draft-0.10/d1-d2.json) record expected
+The [D1 through D3 cases](../conformance/draft-0.10/d1-d3.json) record expected
 Draft 0.10 results. They are outside the Draft 0.9 test corpus. The cases
-leave comma-without-space, Unicode whitespace, multiline layout, comment
+leave Unicode whitespace, multiline layout, comment
 handling, and profile import decisions open as tracked in issue #65.
