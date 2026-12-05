@@ -39,7 +39,7 @@ export class Decoder {
         if (!(error instanceof SyntaxError)) throw error;
       }
       if (this.rootJson !== undefined && resolver.root !== undefined) {
-        this.checkContainer(this.rootJson, schema, jsonRootAnchor(source).number);
+        this.checkContainer(this.rootJson, schema, jsonRootAnchor(source).number, true);
       }
     }
     this.lines = this.rootJson === undefined ? scan(source, true) : [];
@@ -86,26 +86,27 @@ export class Decoder {
     if (end === first + 1 &&
         ((!container(s) && !line.text.includes("\n")) || bracketedContainer(line.text) ||
           validJson(line.text) || booleanValue(line.text, s) !== undefined)) {
-      return this.inline(line.text, s, line.number);
+      return this.inline(line.text, s, line.number, true);
     }
     return this.block(first, end, s, line);
   }
 
-  private inline(text: string, schema: Effective, line: number): Json {
+  private inline(text: string, schema: Effective, line: number, root = false): Json {
     if (bracketedContainer(text) && container(schema)) {
       let value: Json;
       try { value = parseBracketed(text); }
       catch (error) { throw new TacitError((error as Error).message, line); }
-      return this.checkContainer(value, schema, line);
+      return this.checkContainer(value, schema, line, root);
     }
     return inlineScalar(text, schema, line);
   }
 
-  private checkContainer(value: Json, schema: Effective, line: number): Json {
+  private checkContainer(value: Json, schema: Effective, line: number, root: boolean): Json {
     const mismatch = this.resolver.typeMismatch(value, schema);
     if (mismatch) {
       const location = mismatch.path ? ` at ${mismatch.path}` : "";
-      throw new TacitError(`${stringifyJson(mismatch.value)}${location} is not a valid ${[...mismatch.schema.types!].join("|")}`, line);
+      const context = mismatch.path && !root ? " (JSON pointer relative to this container)" : "";
+      throw new TacitError(`${stringifyJson(mismatch.value)}${location} is not a valid ${[...mismatch.schema.types!].join("|")}${context}`, line);
     }
     return value;
   }
