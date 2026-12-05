@@ -81,7 +81,9 @@ defmodule Tacit.Writer do
   defp bracket_form(value, schema), do: scalar(value, schema, [], :token)
 
   defp bracket_key(key) do
-    if String.contains?(key, [",", ":"]), do: JSON.encode!(key), else: render_key(key)
+    if Regex.match?(~r/(*UCP)[\s\[\]{}=,:\x{FEFF}"\x7f]/u, key),
+      do: JSON.encode!(key),
+      else: render_key(key)
   end
 
   defp compact?(schema),
@@ -158,7 +160,13 @@ defmodule Tacit.Writer do
         cell = Schema.item(item)
 
         Enum.map(list, fn row ->
-          [first | rest] = Enum.map(row, &scalar(&1, cell, options, :cell))
+          [first | rest] =
+            row
+            |> Enum.with_index()
+            |> Enum.map(fn {value, index} ->
+              context = if index == 0, do: :first_cell, else: :cell
+              scalar(value, cell, options, context)
+            end)
 
           first =
             if String.starts_with?(first <> " ", ["$schema ", "$schema: "]),
@@ -252,7 +260,8 @@ defmodule Tacit.Writer do
           if flat_map?(pairs, schema) do
             "{" <>
               Enum.map_join(pairs, " ", fn {key, child} ->
-                key <> "=" <> scalar(child, Schema.property(schema, key), options, :token)
+                bracket_key(key) <>
+                  "=" <> scalar(child, Schema.property(schema, key), options, :token)
               end) <> "}"
           end
 

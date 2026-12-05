@@ -76,6 +76,31 @@ defmodule Tacit.WriterTest do
     )
   end
 
+  test "unmarked array rows quote the first cell before emitting a line" do
+    schema = JSON.decode!(~s({"type":"array","items":{"type":"array","items":{"type":"string"}}}))
+    value = [["#hidden", "#data"], ["- marker", "value"], ["[left]", "right"]]
+
+    assert_layout(
+      value,
+      schema,
+      [],
+      "\"#hidden\"  #data\n\"- marker\"  value\n\"[left]\"  right\n"
+    )
+  end
+
+  test "flat brackets quote delimiter and quote characters in map keys" do
+    value = %Tacit.Object{entries: [{"a]b", "one"}, {"a\"b", "two"}]}
+    schema = JSON.decode!(~s({"type":"object","additionalProperties":{"type":"string"}}))
+    expected = "{\"a]b\"=one \"a\\\"b\"=two}\n"
+    assert_layout(value, schema, [flat_brackets: true], expected)
+
+    nested_schema = JSON.decode!(~s({"type":"object","properties":{
+      "payload":{"type":"object","additionalProperties":{"type":"string"}}
+    }}))
+    nested = %Tacit.Object{entries: [{"payload", value}]}
+    assert_layout(nested, nested_schema, [flat_brackets: true], "payload " <> expected)
+  end
+
   test "colon, Boolean and comma preferences compose" do
     schema = JSON.decode!(~s({"type":"object","properties":{
       "active":{"type":"boolean"},"tags":{"type":"array","items":{"type":"string"}}

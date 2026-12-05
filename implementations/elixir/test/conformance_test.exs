@@ -33,15 +33,20 @@ defmodule Tacit.ConformanceTest do
       draft: Object.get(options, "draft", nil)
     ]
 
-    case Object.get(fixture, "diagnostic", nil) do
-      nil ->
+    case Object.get(fixture, "diagnostic", :absent) do
+      :absent ->
         decoded = Tacit.decode!(input, schema, schema_options)
         assert JSON.encode!(decoded) == JSON.encode!(Object.get(fixture, "value", nil))
         encoded = Tacit.encode!(decoded, schema, schema_options)
 
         if is_nil(options) or match?(%Object{entries: []}, options) do
-          expected = Object.get(fixture, "baseText", Object.get(fixture, "text", nil))
-          if is_binary(expected), do: assert(encoded == expected)
+          if base = Object.get(fixture, "baseText", nil) do
+            assert reason = Object.get(fixture, "baseTextReason", nil)
+            assert is_binary(reason) and reason != ""
+            assert encoded == base
+          else
+            if expected = Object.get(fixture, "text", nil), do: assert(encoded == expected)
+          end
         end
 
         assert JSON.encode!(Tacit.decode!(encoded, schema, schema_options)) ==
