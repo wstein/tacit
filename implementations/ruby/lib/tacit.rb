@@ -49,7 +49,7 @@ module Tacit
   # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
   # comments:   write title/description from the schema as comment lines above keys.
   # schema_ref: write a first line "$schema <ref>" naming the document's schema.
-  def self.dump(data, schema, tables: false, markers: false, compact: nil, format_config: nil, schema_format: false, positional: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil, has_source_comments: false)
+  def self.dump(data, schema, tables: false, markers: false, compact: nil, format_config: nil, schema_format: false, positional: nil, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil, has_source_comments: false)
     Encoder.new(schema, tables: tables, markers: markers, compact: compact, format_config: format_config, schema_format: schema_format, positional: positional, registry: registry, draft: draft, comments: comments,
                         schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width, has_source_comments: has_source_comments).encode(data)
   end
@@ -588,12 +588,12 @@ module Tacit
   class Encoder
     include SchemaUtil
 
-    def initialize(schema, tables: false, markers: false, compact: nil, format_config: nil, schema_format: false, positional: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil, has_source_comments: false)
+    def initialize(schema, tables: false, markers: false, compact: nil, format_config: nil, schema_format: false, positional: nil, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil, has_source_comments: false)
       init_schema(schema, registry, draft)
       @tables = tables
       @markers = markers
-      @positional = positional
       @format_config = schema_format ? FormatConfig.from_schema(schema, format_config) : format_config
+      @positional = positional.nil? ? @format_config&.positional : positional
       @compact = compact.nil? ? @format_config&.profile == "compact" : compact
       @inline_lists = inline_lists
       @inline_maps = inline_maps

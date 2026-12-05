@@ -290,7 +290,7 @@ export class Encoder {
   private positionalLines(
     data: JsonObject, schema: Effective, head: string, indent: number, annotate: boolean,
   ): string[] | undefined {
-    if (!this.options.positional || this.layout(data) === "block" || this.constraints.commentBoundaries?.has(data)) return;
+    if (!(this.options.positional ?? this.formatConfig?.positional) || this.layout(data) === "block" || this.constraints.commentBoundaries?.has(data)) return;
     const fields = this.resolver.positional(schema);
     if (!fields) return;
     const keys = [...data.keys()];

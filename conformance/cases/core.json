@@ -1833,5 +1833,54 @@
     "options": {"schemaRef":"person schema.tacit","comments":true,"formatConfig":{"defaults":{"keyColon":"prefer"}}},
     "value": {"name":"Anna"},
     "text": "$schema: \"person schema.tacit\"\n# Person\nname: Anna\n"
+  },
+  {
+    "name": "schema positional formatting is opt-in",
+    "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"}},"x-tacit-positional":["zip","city"]}},"x-tacit-format":{"defaults":{"positional":true}}},
+    "options": {},
+    "value": {"address":{"zip":"10115","city":"Berlin"}},
+    "text": "address\n  zip 10115\n  city Berlin\n"
+  },
+  {
+    "name": "schema formatting enables positional output",
+    "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"}},"x-tacit-positional":["zip","city"]}},"x-tacit-format":{"defaults":{"positional":true}}},
+    "options": {"schemaFormat":true},
+    "value": {"address":{"zip":"10115","city":"Berlin"}},
+    "text": "address 10115 Berlin\n"
+  },
+  {
+    "name": "sidecar can enable positional output",
+    "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"}},"x-tacit-positional":["zip","city"]}}},
+    "options": {"formatConfig":{"defaults":{"positional":true}}},
+    "value": {"address":{"zip":"10115","city":"Berlin"}},
+    "text": "address 10115 Berlin\n"
+  },
+  {
+    "name": "sidecar can disable schema positional formatting",
+    "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"}},"x-tacit-positional":["zip","city"]}},"x-tacit-format":{"defaults":{"positional":true}}},
+    "options": {"schemaFormat":true,"formatConfig":{"defaults":{"positional":false}}},
+    "value": {"address":{"zip":"10115","city":"Berlin"}},
+    "text": "address\n  zip 10115\n  city Berlin\n"
+  },
+  {
+    "name": "explicit positional enable overrides the formatter default",
+    "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"}},"x-tacit-positional":["zip","city"]}},"x-tacit-format":{"defaults":{"positional":false}}},
+    "options": {"schemaFormat":true,"positional":true},
+    "value": {"address":{"zip":"10115","city":"Berlin"}},
+    "text": "address 10115 Berlin\n"
+  },
+  {
+    "name": "explicit positional disable overrides the formatter default",
+    "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"}},"x-tacit-positional":["zip","city"]}},"x-tacit-format":{"defaults":{"positional":true}}},
+    "options": {"schemaFormat":true,"positional":false},
+    "value": {"address":{"zip":"10115","city":"Berlin"}},
+    "text": "address\n  zip 10115\n  city Berlin\n"
+  },
+  {
+    "name": "schema positional formatting keeps the existing order rule",
+    "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"}},"x-tacit-positional":["zip","city"]}},"x-tacit-format":{"defaults":{"positional":true}}},
+    "options": {"schemaFormat":true},
+    "value": {"address":{"city":"Berlin","zip":"10115"}},
+    "text": "address\n  city Berlin\n  zip 10115\n"
   }
 ]
