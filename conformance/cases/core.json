@@ -1826,5 +1826,12 @@
     "options": {"positional":true,"formatConfig":{"defaults":{"positionalSeparator":"comma","booleanStyle":"on-off"}}},
     "value": {"settings":{"enabled":true,"place":"Berlin Mitte","label":"off"}},
     "text": "settings on, Berlin Mitte, off\n"
+  },
+  {
+    "name": "the preferred key colon style includes the document schema header",
+    "schema": {"type":"object","title":"Person","properties":{"name":{"type":"string"}}},
+    "options": {"schemaRef":"person schema.tacit","comments":true,"formatConfig":{"defaults":{"keyColon":"prefer"}}},
+    "value": {"name":"Anna"},
+    "text": "$schema: \"person schema.tacit\"\n# Person\nname: Anna\n"
   }
 ]

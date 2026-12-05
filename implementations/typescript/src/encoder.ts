@@ -111,7 +111,9 @@ export class Encoder {
     const header = [];
     const reference = this.options.schemaRef;
     if (reference !== undefined && !this.resolver.schemaKeyIsData()) {
-      header.push("$schema " + (!reference || /\s/.test(reference) || reference.startsWith('"') ? JSON.stringify(reference) : reference));
+      const key = this.formatConfig?.keyColon === "prefer" ? "$schema:" : "$schema";
+      const token = !reference || /\s/.test(reference) || reference.startsWith('"') ? JSON.stringify(reference) : reference;
+      header.push(`${key} ${token}`);
     }
     const notes = this.notes(schema, 0, true);
     return [...header, ...notes, ...lines].join("\n") + "\n";
