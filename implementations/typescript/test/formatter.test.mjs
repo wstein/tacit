@@ -14,6 +14,20 @@ test("formats indentation and retains schema references, order and data", () => 
   assert.equal(stringifyJson(decode(input, schema)), stringifyJson(decode(expected, schema)));
 });
 
+test("complete JSON scalars retain their JSON type even with a Tacit schema", () => {
+  const shape = parseJson('{"type":"string"}');
+  assert.equal(stringifyJson(decode("42", shape)), "42");
+  assert.equal(decode("$schema string.schema.tacit\n42", shape), "42");
+});
+
+test("CLI decodes a standalone JSON file without a schema", () => {
+  const result = spawnSync(process.execPath, ["dist/cli.js", "decode", "../fixtures/standalone-data.json"], {
+    encoding: "utf8", input: "",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, '{\n  "reading": 1e400,\n  "enabled": false\n}\n');
+});
+
 test("CLI derives the meta-schema and applies both inline options", () => {
   const path = "../../examples/inline.schema.tacit";
   const expected = '$schema https://json-schema.org/draft/2020-12/schema\ntype object\nrequired id name\nproperties\n  id type integer minimum 1\n  name type string maxLength 80\n';

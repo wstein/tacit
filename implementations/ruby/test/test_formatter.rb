@@ -6,6 +6,21 @@ require "tmpdir"
 require_relative "../lib/tacit"
 
 class TestFormatter < Minitest::Test
+  def test_complete_json_scalars_retain_their_json_type_even_with_a_tacit_schema
+    schema = { "type" => "string" }
+    assert_equal 42, Tacit.load("42", schema)
+    assert_equal "42", Tacit.load("$schema string.schema.tacit\n42", schema)
+    assert_equal "1e400", Tacit.load("1e400", exact_numbers: true).source
+  end
+
+  def test_cli_decodes_a_standalone_json_file_without_a_schema
+    cli = File.expand_path("../bin/tacit", __dir__)
+    fixture = File.expand_path("../../fixtures/standalone-data.json", __dir__)
+    output, error, status = Open3.capture3(RbConfig.ruby, cli, "decode", fixture, stdin_data: "")
+    assert status.success?, error
+    assert_equal "{\n  \"reading\": 1e400,\n  \"enabled\": false\n}\n", output
+  end
+
   def test_normalizes_indentation_and_preserves_header_and_data
     schema = { "type" => "object", "properties" => {
       "address" => { "type" => "object" }, "bio" => { "type" => "string" }
