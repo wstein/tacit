@@ -620,7 +620,8 @@ module Tacit
           data.is_a?(String) && (container?(s) || x.start_with?("#")) && !x.start_with?('"') ? [JSON.generate(data)] : [x]
         elsif data.is_a?(String) && x.any? { |l| l.start_with?("#") }
           [JSON.generate(data)] # a root text block can't start or end with a "#" line
-        elsif x.size == 1 && container?(s) && (x[0].start_with?("[", "{") || json?(x[0]))
+        elsif x.size == 1 && container?(s) &&
+              (x[0].start_with?("[", "{") || json?(x[0]) || !boolean_value(x[0], s).nil?)
           [Bracketed.dump(data, @format_config&.inline_map_separator)]
         else
           x
@@ -1196,7 +1197,8 @@ module Tacit
 
       first = @lines[lo]
       @layout_anchors&.[]=([], first)
-      if lo + 1 == hi && (!container?(s) || first.text.start_with?("[", "{") || json?(first.text))
+      if lo + 1 == hi &&
+         (!container?(s) || first.text.start_with?("[", "{") || json?(first.text) || !boolean_value(first.text, s).nil?)
         return inline_value(first.text, s, first)
       end
       block_value(lo, hi, s, first)
