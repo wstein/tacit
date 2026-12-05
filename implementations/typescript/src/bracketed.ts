@@ -1,25 +1,24 @@
-import { JsonNumber, jsonContainerAt, numberPattern, parseJson, stringifyJson, type Json } from "./json.js";
+import { JsonNumber, numberPattern, parseJson, stringifyJson, type Json } from "./json.js";
 
 const tokenPattern = / +|"(?:[^"\\\x00-\x1f]|\\.)*"|[\[\]{}=]|[^\s"\[\]{},:=\x00-\x1f\x7f]+/y;
 const bareWord = /^[^\s"\[\]{},:=\x00-\x1f\x7f]+$/;
 
 type Container = "list" | "map";
 
+const convertHint = "Convert JSON with tacit encode SCHEMA data.json.";
 const flowMapStart = /^\{ *[\p{L}_][\p{L}\p{M}\p{N}_-]*: /u;
-const flowMapHint = "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON.";
+const flowMapHint = "This looks like a YAML flow map. Use space-separated key=value pairs.";
 
 export function parseBracketed(text: string): Json {
   const pattern = new RegExp(tokenPattern);
   let offset = 0;
   let token: string | undefined;
-  let tokenStart = 0;
   const fail = (hint?: string): never => {
     const codePointOffset = [...text.slice(0, offset)].length;
     const suggestion = hint && text.endsWith("}") && flowMapStart.test(text) ? `. ${flowMapHint}` : "";
-    throw new Error(`invalid bracketed Tacit at offset ${codePointOffset} of the bracketed value${hint ? `: ${hint}` : ""}${suggestion}`);
+    throw new Error(`invalid bracketed Tacit at offset ${codePointOffset} of the bracketed value${hint ? `: ${hint}` : ""}${suggestion} ${convertHint}`);
   };
   const advance = (container?: Container) => {
-    tokenStart = offset;
     pattern.lastIndex = offset;
     token = pattern.exec(text)?.[0];
     if (!token && offset < text.length) {
@@ -46,14 +45,6 @@ export function parseBracketed(text: string): Json {
   };
   const is = (expected: string) => token === expected;
   const value = (parent?: Container): Json => {
-    if (token === "[" || token === "{") {
-      const json = jsonContainerAt(text, tokenStart);
-      if (json) {
-        offset = json.end;
-        advance(parent);
-        return json.value;
-      }
-    }
     if (token === "[") {
       advance("list");
       space("list");

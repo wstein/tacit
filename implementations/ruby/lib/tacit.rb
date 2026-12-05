@@ -1287,20 +1287,6 @@ module Tacit
         @path = []
       end
       s = resolve(@root)
-      if @root.nil? || (container?(s) && src.match?(/\A[ \t\r\n]*[\[{]/))
-        begin
-          parsed = Tacit.parse_json(src, exact_numbers: @root.nil? ? @exact_numbers : true)
-          raw, index = src.each_line.with_index.find { |line, _| line.match?(/[^ \t\r\n]/) }
-          if @track_layout
-            raw = raw.chomp
-            indent = raw[/\A[ \t\r]*/].length
-            @layout_anchors[[]] = Line.new(index + 1, indent, raw[indent..], raw, false)
-          end
-          return @root.nil? ? parsed : check_container(parsed, s, index + 1, root: true)
-        rescue JSON::ParserError
-          # The document may use Tacit syntax instead.
-        end
-      end
       @lines = scan_lines(src)
       @comments = @lines.select(&:comment).to_h { |line| [line.no, line] } if @track_layout
       header = @lines.find(&:text)
@@ -1318,6 +1304,13 @@ module Tacit
 
       first = @lines[lo]
       @layout_anchors&.[]=([], first)
+      if hi > lo + 1 && container?(s) && first.text.start_with?("[", "{")
+        body = src.lines.drop(first.no - 1).join.lstrip
+        json = Tacit.json_container_at(body)
+        if json && body[json[1]..].strip.empty?
+          raise Error, "line #{first.no}: Convert JSON with tacit encode SCHEMA data.json."
+        end
+      end
       if lo + 1 == hi && only?(s, "array") && only?(item_schema(s), "array")
         first_cell = Tacit.json_container_at(first.text)
         return block_value(lo, hi, s, first) if first_cell && first.text[first_cell[1], 2] == "  "

@@ -1,5 +1,5 @@
 import { parseBracketed } from "./bracketed.js";
-import { jsonContainerAt, parseJson, stringifyJson, type Json, type JsonObject, quotedLength } from "./json.js";
+import { jsonContainerAt, stringifyJson, type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
   assignmentPairs, bareMapKey, booleanValue, positionalSplit, canWrapList, compact, empty, headerLine, inline as inlineScalar, bracketedContainer, literal, mapValueToken, marker, readHeader,
@@ -14,39 +14,17 @@ export interface DocumentLayout {
   tableColumns: Map<string, Map<string, SourceRange>>;
 }
 
-function jsonRootAnchor(source: string): Line {
-  const offset = source.search(/[^ \t\r\n]/);
-  const start = source.lastIndexOf("\n", offset - 1) + 1;
-  const newline = source.indexOf("\n", offset);
-  const end = newline < 0 ? source.length : newline;
-  const raw = source.slice(start, end);
-  const indent = /^[ \t\r]*/.exec(raw)![0].length;
-  return { number: source.slice(0, start).split("\n").length,
-    start, end, indent, raw, text: raw.slice(indent), comment: false };
-}
-
 export class Decoder {
   private readonly lines: Line[];
-  private readonly rootJson?: Json;
   private path = "";
   readonly layout?: DocumentLayout;
 
-  constructor(source: string, private readonly resolver: Resolver, trackLayout = false) {
-    const schema = resolver.resolve(resolver.root);
-    if (resolver.root === undefined || (container(schema) && /^[ \t\r\n]*[\[{]/.test(source))) {
-      try { this.rootJson = parseJson(source); }
-      catch (error) {
-        if (!(error instanceof SyntaxError)) throw error;
-      }
-      if (this.rootJson !== undefined && resolver.root !== undefined) {
-        this.checkContainer(this.rootJson, schema, jsonRootAnchor(source).number, true);
-      }
-    }
-    this.lines = this.rootJson === undefined ? scan(source, true) : [];
+  constructor(private readonly source: string, private readonly resolver: Resolver, trackLayout = false) {
+    this.lines = scan(source, true);
     if (trackLayout) {
       this.layout = {
         comments: new Map(this.lines.filter(line => line.comment).map(line => [line.number, line])),
-        anchors: this.rootJson === undefined ? new Map() : new Map([["", jsonRootAnchor(source)]]),
+        anchors: new Map(),
         tableColumns: new Map(),
       };
     }
@@ -62,7 +40,6 @@ export class Decoder {
   }
 
   decode(): Json {
-    if (this.rootJson !== undefined) return this.rootJson;
     const head = headerLine(this.lines);
     if (head) {
       readHeader(head);
@@ -77,6 +54,13 @@ export class Decoder {
     const end = this.lines.findLastIndex(line => line.text) + 1;
     const line = this.lines[first];
     this.layout?.anchors.set("", line);
+    if (end > first + 1 && container(s) && bracketedContainer(line.text)) {
+      const body = this.source.slice(line.start + line.indent);
+      const json = jsonContainerAt(body);
+      if (json && body.slice(json.end).trim() === "") {
+        throw new TacitError("Convert JSON with tacit encode SCHEMA data.json.", line.number);
+      }
+    }
     if (end === first + 1 && only(s, "array") && only(this.resolver.item(s), "array")) {
       const firstCell = jsonContainerAt(line.text);
       if (firstCell && line.text.startsWith("  ", firstCell.end)) {

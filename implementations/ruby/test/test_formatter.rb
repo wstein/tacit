@@ -14,15 +14,16 @@ class TestFormatter < Minitest::Test
     assert_equal "1e400", Tacit.load("1e400", exact_numbers: true).source
   end
 
-  def test_cli_decodes_a_standalone_json_file_without_a_schema
+  def test_cli_rejects_a_standalone_json_file_and_suggests_conversion
     cli = File.expand_path("../bin/tacit", __dir__)
     fixture = File.expand_path("../../fixtures/standalone-data.json", __dir__)
     output, error, status = Open3.capture3(RbConfig.ruby, cli, "decode", fixture, stdin_data: "")
-    assert status.success?, error
-    assert_equal "{\n  \"reading\": 1e400,\n  \"enabled\": false\n}\n", output
+    assert_equal 1, status.exitstatus
+    assert_empty output
+    assert_match(/Convert JSON with tacit encode SCHEMA data.json/, error)
   end
 
-  def test_cli_applies_an_explicit_schema_to_scalar_roots_and_json_containers
+  def test_cli_applies_an_explicit_schema_to_scalar_roots_and_rejects_json_containers
     cli = File.expand_path("../bin/tacit", __dir__)
     Tempfile.create(["tacit-json-schema", ".json"]) do |schema|
       File.write(schema.path, '{"type":"string"}')
@@ -34,7 +35,7 @@ class TestFormatter < Minitest::Test
       output, error, status = Open3.capture3(RbConfig.ruby, cli, "decode", schema.path, "-", stdin_data: '{"zip":10115}')
       assert_equal 1, status.exitstatus
       assert_empty output
-      assert_match %r{10115 at /zip is not a valid string}, error
+      assert_match(/Convert JSON with tacit encode SCHEMA data.json/, error)
     end
   end
 
@@ -44,7 +45,7 @@ class TestFormatter < Minitest::Test
     assert_raises(Tacit::Error) { Tacit.load("[1e-400]", schema) }
   end
 
-  def test_cli_keeps_leading_comments_above_a_value_formatted_as_standalone_json
+  def test_cli_keeps_leading_comments_above_a_native_root_value
     cli = File.expand_path("../bin/tacit", __dir__)
     [
       ["integer", "# answer\n42\n", "# answer\n42\n"],

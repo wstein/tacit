@@ -3,7 +3,6 @@
 #   tacit encode SCHEMA [FILE.json] [--compact] [--tables|--no-tables] [--markers|--no-markers] [--inline-lists|--no-inline-lists] [--inline-maps|--no-inline-maps] [--header REF]   JSON  -> Tacit
 #   tacit decode SCHEMA [FILE.tacit]                            Tacit -> JSON
 #   tacit decode FILE.tacit             schema taken from the file's "$schema" line
-#   tacit decode FILE.json              read a standalone JSON document
 #   tacit format SCHEMA [FILE.tacit] [--compact] [--tables|--no-tables] [--markers|--no-markers] [--inline-lists|--no-inline-lists] [--inline-maps|--no-inline-maps] [--comments|--no-comments]
 #   tacit format FILE.tacit             schema taken from the file's "$schema" line
 #   SCHEMA is a .json or .tacit file
@@ -89,13 +88,7 @@ begin
   if cmd == "decode" && file.nil? && !ref
     stdin = $stdin.tty? ? "" : $stdin.read
     if stdin.empty?
-      begin
-        value = Tacit.parse_json(document || File.read(schema_path))
-        puts JSON.pretty_generate(value)
-        exit
-      rescue JSON::ParserError
-        # It may instead be a Tacit schema supplied with no input.
-      end
+      abort "error: Provide a schema and Tacit input, or a Tacit document with a schema header. Convert JSON with tacit encode SCHEMA data.json."
     end
   end
   if ref
