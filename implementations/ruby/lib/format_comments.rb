@@ -22,8 +22,8 @@ module Tacit
       anchors[path]
     end
 
-    def restore(output, value, source, schema, registry:, draft:)
-      options = { registry: registry, draft: draft, track_layout: true }
+    def restore(output, value, source, schema, registry:, draft:, exact_numbers:)
+      options = { registry: registry, draft: draft, track_layout: true, exact_numbers: exact_numbers }
       target = Decoder.new(schema, **options)
       target.decode(output)
       lines = output.lines

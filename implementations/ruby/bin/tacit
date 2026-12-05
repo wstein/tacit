@@ -84,9 +84,9 @@ begin
   end
   case cmd
   when "encode"
-    print Tacit.dump(JSON.parse(input), schema, **rendering)
+    print Tacit.dump(Tacit.parse_json(input), schema, **rendering)
   when "decode"
-    puts JSON.pretty_generate(Tacit.load(input, schema, **options))
+    puts JSON.pretty_generate(Tacit.load(input, schema, exact_numbers: true, **options))
   when "format"
     warn_fallback = -> { warn "warning: comments prevented reformatting, output unchanged" }
     print Tacit.format(input, schema, preserve_comments: true, on_comment_fallback: warn_fallback, **rendering)

@@ -7,6 +7,18 @@ punctuation only where the text would otherwise be ambiguous. Lossless round-tri
 JSON ↔ Tacit, given a JSON Schema. Schemas themselves can be written in
 Tacit (`*.schema.tacit`), read via the bundled *meta-schema light*.
 
+## Exact numbers
+
+The CLI preserves JSON number spellings in `encode`, `decode`, and `format`,
+including `-0`, `1e2`, and `1e400`. To get the same behavior in Ruby code,
+use `Tacit.parse_json(text)` for JSON input or pass `exact_numbers: true` to
+`Tacit.load` or `Tacit.load_file`. Ordinary integers remain Ruby integers.
+Decimal and exponent spellings, and `-0`, are represented by
+`Tacit::JsonNumber`. Read the original token through `source`.
+`JSON.generate` and `Tacit.dump` preserve that token.
+Calls to `Tacit.load` and `Tacit.load_file` without the option retain their
+native Ruby number types.
+
 ## Rules
 - `key value` on one line (`key: value` is read too; the encoder writes no colon,
   and quotes keys that end with `:`); nested object/array/text = indented block (2 spaces).
