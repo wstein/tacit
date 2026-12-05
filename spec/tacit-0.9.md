@@ -1,6 +1,6 @@
 # Tacit Draft 0.9 — Specification
 
-> The [Draft 0.10 specification](tacit-0.10.md) describes the newer Tacit input syntax.
+> **Unreleased draft.** [Draft 0.10](tacit-0.10.md) supersedes this specification.
 
 [Draft 0.8 archive](tacit-0.8.md) · [Archived plain-text draft](tacit-0.8.txt)
 
