@@ -34,6 +34,6 @@ bio
   # This is part of the biography
   Based in Berlin.
 # Tags for search
-tags admin "on call"
+tags admin, on call
 # EOF
 ```

@@ -4,7 +4,7 @@ import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
-import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, compact, bracketedContainer, literal, marker, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, commaListWord, compact, bracketedContainer, literal, marker, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -320,13 +320,29 @@ export class Encoder {
     if (layout === "block" || !(layout === "inline" || this.options.inlineLists || this.compactProfile)) return;
     const item = this.resolver.item(schema);
     if (container(item) || this.constraints.commentBoundaries?.has(value)) return;
-    const words = value.map(child => {
-      const token = this.token(child, item);
-      return typeof child === "string" && !simpleListWord(token) ? stringifyJson(child) : token;
+    const tokens = value.map(child => this.token(child, item));
+    const separator = this.formatConfig?.listSeparator ?? "auto";
+    const savesQuotes = value.some((child, index) => typeof child === "string" &&
+      child.includes(" ") && tokens[index] === child && commaListWord(child));
+    const useComma = tokens.length > 1 && (separator === "comma" || (separator === "auto" &&
+      savesQuotes && !value.some(child => typeof child === "string" && child.includes(", "))));
+    const fits = (text: string) =>
+      (this.options.listWidth === undefined || displayWidth(head + " " + text) <= this.options.listWidth) &&
+      (this.formatConfig?.lineWidth === undefined || this.fits(head + " " + text));
+    if (useComma) {
+      const comma = tokens.map((token, index) => {
+        const child = value[index];
+        return typeof child === "string" && !commaListWord(token) ? stringifyJson(child) : token;
+      }).join(", ");
+      if (fits(comma)) return comma;
+    }
+    const words = tokens.map((token, index) => {
+      const child = value[index];
+      return typeof child === "string" && (!simpleListWord(token) || token.startsWith(",") || token.endsWith(","))
+        ? stringifyJson(child) : token;
     });
     const text = words.join(" ");
-    if (this.options.listWidth !== undefined && displayWidth(head + " " + text) > this.options.listWidth) return;
-    if (this.formatConfig?.lineWidth !== undefined && !this.fits(head + " " + text)) return;
+    if (!fits(text)) return;
     if ((words.length > 1 || !text.startsWith('"')) && !literal(text, schema)) return text;
   }
 

@@ -30,6 +30,7 @@ const schema = {
       "x-tacit-positional": ["zip", "city"],
       properties: { zip: { type: "string" }, city: { type: "string" } },
     },
+    tags: { type: "array", items: { type: "string" } },
     rows: { type: "array", items: record },
   },
 };
@@ -55,8 +56,10 @@ function cases(seed) {
     if (index % 3 === 0) {
       return {
         schema, tables: index % 2 === 0, positional: index % 4 < 2,
+        format_config: { defaults: { listSeparator: ["auto", "space", "comma"][index / 3 % 3] }, paths: { "/tags": "inline" } },
         value: {
           address: { zip: "0" + (1000 + random(9000)), city: ["Paris", "New York", "東京"][random(3)] },
+          tags: list(() => word()),
           rows: list(() => ({ id: integer(), name: word().replaceAll("\n", " "), active: random(2) === 0 })),
         },
       };
