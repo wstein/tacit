@@ -892,9 +892,9 @@ module Tacit
         child = values[index]
         return unless scalar?(child) && notes(property, 0).empty?
         token = scalar(child, property)
-        quote_space = !simple_list_word?(token) || token.include?("=") || token.end_with?(",") ||
+        quote_space = !simple_list_word?(token) || token.include?("=") || token.end_with?(",") || open_json_token?(token) ||
           (index.zero? && schema["properties"].key?(bare_map_key(token)))
-        quote_comma = !comma_list_word?(token) || token.include?("=") ||
+        quote_comma = !comma_list_word?(token) || token.include?("=") || open_json_token?(token) ||
           (index.zero? && schema["properties"].key?(bare_map_key((token + ",").partition(" ").first)))
         tokens << (child.is_a?(String) && quote_space ? JSON.generate(child) : token)
         comma_tokens << (child.is_a?(String) && quote_comma ? JSON.generate(child) : token)
@@ -933,7 +933,7 @@ module Tacit
       tokens = value.map { |child| scalar(child, item) }
       separator = @format_config&.list_separator || "auto"
       saves_quotes = value.each_with_index.any? do |child, index|
-        child.is_a?(String) && child.include?(" ") && tokens[index] == child && comma_list_word?(child)
+        child.is_a?(String) && child.include?(" ") && tokens[index] == child && comma_list_word?(child) && !open_json_token?(child)
       end
       use_comma = tokens.size > 1 && (separator == "comma" || (separator == "auto" &&
         saves_quotes && value.none? { |child| child.is_a?(String) && child.include?(", ") }))
@@ -941,13 +941,13 @@ module Tacit
       if use_comma
         comma = tokens.each_with_index.map do |token, index|
           child = value[index]
-          child.is_a?(String) && !comma_list_word?(token) ? JSON.generate(child) : token
+          child.is_a?(String) && (!comma_list_word?(token) || open_json_token?(token)) ? JSON.generate(child) : token
         end.join(", ")
         return comma if fits.call(comma)
       end
       words = tokens.each_with_index.map do |token, index|
         child = value[index]
-        child.is_a?(String) && (!simple_list_word?(token) || token.start_with?(",") || token.end_with?(",")) ? JSON.generate(child) : token
+        child.is_a?(String) && (!simple_list_word?(token) || token.start_with?(",") || token.end_with?(",") || open_json_token?(token)) ? JSON.generate(child) : token
       end
       text = words.join(" ")
       return unless fits.call(text)
@@ -1167,13 +1167,8 @@ module Tacit
     end
 
     def open_json_token?(text)
-      text.scan(/#{JSON_STRING_TOKEN}|[\[{]/) do
-        match = Regexp.last_match
-        start = match.begin(0)
-        if !match[0].start_with?('"') && (start.zero? || text[start - 1].match?(/[ =]/)) &&
-           !Tacit.json_container_at(text, start)
-          return true
-        end
+      text.scan(/(?:\A|[ =])([\[{])/) do
+        return true unless Tacit.json_container_at(text, Regexp.last_match.begin(1))
       end
       false
     end
@@ -1572,7 +1567,7 @@ module Tacit
         unless simple_map_key?(key) && (QUOTED_JSON_STRING.match?(token) || simple_list_word?(token) || container)
           raise Error, "line #{line.no}: invalid inline map pair"
         end
-        if !token.start_with?('"') && !container && (token.include?("=") || key.include?("="))
+        if key.include?("=") || (!token.start_with?('"') && !container && token.include?("="))
           raise Error, "line #{line.no}: mixed bare and named pairs; use key=value throughout or quote #{token.inspect}"
         end
         [key, token]

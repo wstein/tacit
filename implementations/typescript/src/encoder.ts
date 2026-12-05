@@ -323,9 +323,9 @@ export class Encoder {
       const value = data.get(key)!;
       if (this.notes(property, 0, annotate).length || !scalar(value)) return;
       const token = this.token(value, property);
-      const quoteSpace = !simpleListWord(token) || token.includes("=") || token.endsWith(",") ||
+      const quoteSpace = !simpleListWord(token) || token.includes("=") || token.endsWith(",") || openJsonToken(token) ||
         (index === 0 && schema.properties?.has(bareMapKey(token)));
-      const quoteComma = !commaListWord(token) || token.includes("=") ||
+      const quoteComma = !commaListWord(token) || token.includes("=") || openJsonToken(token) ||
         (index === 0 && schema.properties?.has(bareMapKey((token + ",").split(" ", 1)[0])));
       values.push(value);
       tokens.push(typeof value === "string" && quoteSpace ? stringifyJson(value) : token);
@@ -371,7 +371,7 @@ export class Encoder {
     const tokens = value.map(child => this.token(child, item));
     const separator = this.formatConfig?.listSeparator ?? "auto";
     const savesQuotes = value.some((child, index) => typeof child === "string" &&
-      child.includes(" ") && tokens[index] === child && commaListWord(child));
+      child.includes(" ") && tokens[index] === child && commaListWord(child) && !openJsonToken(child));
     const useComma = tokens.length > 1 && (separator === "comma" || (separator === "auto" &&
       savesQuotes && !value.some(child => typeof child === "string" && child.includes(", "))));
     const fits = (text: string) =>
@@ -380,13 +380,13 @@ export class Encoder {
     if (useComma) {
       const comma = tokens.map((token, index) => {
         const child = value[index];
-        return typeof child === "string" && !commaListWord(token) ? stringifyJson(child) : token;
+        return typeof child === "string" && (!commaListWord(token) || openJsonToken(token)) ? stringifyJson(child) : token;
       }).join(", ");
       if (fits(comma)) return comma;
     }
     const words = tokens.map((token, index) => {
       const child = value[index];
-      return typeof child === "string" && (!simpleListWord(token) || token.startsWith(",") || token.endsWith(","))
+      return typeof child === "string" && (!simpleListWord(token) || token.startsWith(",") || token.endsWith(",") || openJsonToken(token))
         ? stringifyJson(child) : token;
     });
     const text = words.join(" ");
