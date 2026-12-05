@@ -23,8 +23,10 @@ the bundled lite meta-schema.
 - `diagnostic` replaces `value` on error cases, which always have
   `input`. Its `kind` is `syntax` or `type`, and `line` is the 1-based
   source line. Both fields are required for every port. An empty or
-  incomplete diagnostic fails the suite. Optional `includes` and `suffix` constrain diagnostic
-  wording in the Ruby and TypeScript reference implementations.
+  incomplete diagnostic fails the suite. Optional `includes` and `suffix`
+  constrain wording in the Ruby and TypeScript reference implementations.
+  The Elixir runner checks `column` where present as a 1-based Unicode
+  code-point position. Columns remain optional for other ports.
 
 A reader-only port can check values, error classes and positions and
 defer encoder assertions. `formatConfig`, `schemaFormat`, `schemaRef`,
