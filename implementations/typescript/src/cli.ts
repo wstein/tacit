@@ -10,6 +10,7 @@ const usage = `Usage:
   tacit encode SCHEMA [DATA.json] [--compact] [--tables|--no-tables] [--markers] [--inline-lists] [--inline-maps] [--list-width N] [--comments|--no-comments] [--header REF]
   tacit decode SCHEMA [DATA.tacit]
   tacit decode DATA.tacit   # resolve the schema from the document header
+  tacit decode DATA.json    # read a standalone JSON document
   tacit format SCHEMA [DATA.tacit] [--compact] [--tables|--no-tables] [--markers] [--inline-lists] [--inline-maps] [--list-width N] [--comments|--no-comments] [--header REF]
   tacit format DATA.tacit   # resolve the schema from the document header
   tacit encode|format ... [--format-config FILE] [--schema-format] [--positional|--no-positional]
@@ -71,7 +72,22 @@ function main(): void {
   // A single Tacit path can be an input with a header or a schema with stdin.
   const possibleDocument = data === undefined && schema.endsWith(".tacit") ? read(schema) : undefined;
   const ref = possibleDocument === undefined ? undefined : schemaReference(possibleDocument);
-  const text = ref === undefined ? read(data) : possibleDocument!;
+  let stdin: string | undefined;
+  if (command === "decode" && data === undefined && ref === undefined) {
+    // When stdin supplies data, the positional argument remains the schema.
+    stdin = process.stdin.isTTY ? "" : read();
+    if (!stdin) {
+      const document = possibleDocument ?? read(schema);
+      try {
+        const value = parseJson(document);
+        process.stdout.write(stringifyJson(value, 2) + "\n");
+        return;
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+      }
+    }
+  }
+  const text = ref === undefined ? stdin ?? read(data) : possibleDocument!;
   const resolved = ref === undefined
     ? loadSchema(schema, options)
     : loadReference(ref, resolve(schema), options);

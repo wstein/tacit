@@ -3,6 +3,7 @@
 #   tacit encode SCHEMA [FILE.json] [--compact] [--tables|--no-tables] [--markers] [--inline-lists] [--inline-maps] [--header REF]   JSON  -> Tacit
 #   tacit decode SCHEMA [FILE.tacit]                            Tacit -> JSON
 #   tacit decode FILE.tacit             schema taken from the file's "$schema" line
+#   tacit decode FILE.json              read a standalone JSON document
 #   tacit format SCHEMA [FILE.tacit] [--compact] [--tables|--no-tables] [--markers] [--inline-lists] [--inline-maps] [--comments|--no-comments]
 #   tacit format FILE.tacit             schema taken from the file's "$schema" line
 #   SCHEMA is a .json or .tacit file
@@ -85,12 +86,24 @@ begin
     document = File.read(schema_path)
     ref = Tacit.schema_ref(document)
   end
+  if cmd == "decode" && file.nil? && !ref
+    stdin = $stdin.tty? ? "" : $stdin.read
+    if stdin.empty?
+      begin
+        value = Tacit.parse_json(document || File.read(schema_path))
+        puts JSON.pretty_generate(value)
+        exit
+      rescue JSON::ParserError
+        # It may instead be a Tacit schema supplied with no input.
+      end
+    end
+  end
   if ref
     schema = Tacit.find_schema(ref, File.dirname(schema_path), registry, draft, 0, exact_numbers: true)
     input = document
   else
     schema = Tacit.load_schema(schema_path, meta: meta, registry: registry, exact_numbers: true)
-    input = file && file != "-" ? File.read(file) : $stdin.read
+    input = file && file != "-" ? File.read(file) : stdin || $stdin.read
   end
   case cmd
   when "encode"
