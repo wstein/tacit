@@ -60,6 +60,11 @@ defmodule Tacit.ConformanceTest do
         assert %Number{source: line} = Object.get(diagnosis, "line", nil)
         assert error.line >= 1
         assert Integer.to_string(error.line) == line
+
+        case Object.get(diagnosis, "column", nil) do
+          %Number{source: column} -> assert error.column == String.to_integer(column)
+          nil -> :ok
+        end
     end
   end
 end
