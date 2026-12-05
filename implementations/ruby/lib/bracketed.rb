@@ -42,13 +42,19 @@ module Tacit
 
     private
 
-    def invalid
-      raise Error, "line #{@line}: invalid bracketed Tacit at offset #{@offset}"
+    def invalid(hint = nil)
+      raise Error, "line #{@line}: invalid bracketed Tacit at offset #{@offset}#{": #{hint}" if hint}"
     end
 
     def advance
       match = TOKEN.match(@text, @offset)
-      invalid if !match && @offset < @text.length
+      if !match && @offset < @text.length
+        case @text[@offset]
+        when "," then invalid("separate entries with spaces")
+        when ":" then invalid("separate map keys and values with = or a space")
+        else invalid
+        end
+      end
       @token = match&.[](0)
       @offset = match.end(0) if match
     end

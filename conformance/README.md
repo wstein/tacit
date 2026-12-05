@@ -10,7 +10,8 @@ The string `"meta-light"` selects the implementation’s bundled lite meta-schem
 Successful cases have a JSON `value` and an exact encoder result in `text`,
 including its final LF.
 The decoder consumes `input` when present, otherwise `text`. Error cases supply
-`input` and the expected 1-based `errorLine`. A decoder-only port can run all
+`input` and the expected 1-based `errorLine`. Cases with `errorMessage` also
+require that substring in the diagnostic. A decoder-only port can run all
 decoder assertions and defer exact encoding assertions. The options
 `formatConfig`, `schemaFormat`, `schemaRef`, and `comments` affect the encoder output only.
 

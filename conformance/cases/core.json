@@ -1053,19 +1053,22 @@
     "name": "bracketed parser rejects JSON comma list",
     "schema": true,
     "input": "[1, 2]\n",
-    "errorLine": 1
+    "errorLine": 1,
+    "errorMessage": "separate entries with spaces"
   },
   {
     "name": "bracketed parser rejects JSON object",
     "schema": true,
     "input": "{\"a\": 1}\n",
-    "errorLine": 1
+    "errorLine": 1,
+    "errorMessage": "separate map keys and values with = or a space"
   },
   {
     "name": "bracketed parser rejects colon map",
     "schema": true,
     "input": "{a: b c: 4}\n",
-    "errorLine": 1
+    "errorLine": 1,
+    "errorMessage": "separate map keys and values with = or a space"
   },
   {
     "name": "bracketed parser rejects mixed separators",
