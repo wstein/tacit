@@ -820,7 +820,11 @@ The optional Boolean defaults.inlineLists and defaults.inlineMaps select
 automatic inline layout for eligible keyed lists and maps. If omitted,
 the profile and packing rules select it. Explicit encoder options
 override the defaults. Explicit inline and block path hints still apply.
-Bracketed containers and packing of named fields use their own settings.
+Disabling inline maps prevents moving packed fields up to the map key line.
+Bracketed containers and packing within blocks use their own settings.
+The optional Boolean defaults.markers prefers explicit markers for object
+arrays that are not formatted as tables. Explicit options and path layouts
+can override the preference. Markers required by the syntax remain.
 
 The defaults.listSeparator setting controls eligible inline scalar lists.
 auto (default) selects comma-space where it removes quotes around a

@@ -33,6 +33,8 @@
 - Use `inlineLists` and `inlineMaps` formatter defaults to select
   automatic inline layout. Both CLIs support `--no-inline-lists` and
   `--no-inline-maps` to override those defaults or the compact profile.
+- Use the `markers` formatter default to prefer marked object arrays.
+  Both CLIs support `--no-markers` to override the preference.
 
 ## v0.8.0
 

@@ -53,6 +53,10 @@ layout, or `--no-inline-lists` and `--no-inline-maps` to disable it,
 including with `--compact`. The last flag for each layout wins.
 Explicit `inline` and `block` path hints continue to apply.
 
+Use `--markers` or `--no-markers` to override the preference for marked
+object arrays. Path-selected layouts and markers required by the syntax
+still apply.
+
 ## Prettier integration
 
 The TypeScript reference includes a Prettier 3 plugin for `.tacit` files.

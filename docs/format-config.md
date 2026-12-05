@@ -38,6 +38,7 @@ All three fields are optional. The profile defaults to `default`. The
 | `inlineLists` | `true`, `false` | Enable or disable automatic inline layout for keyed scalar lists. When omitted, the compact profile enables it. |
 | `inlineMaps` | `true`, `false` | Enable or disable automatic inline layout for keyed scalar maps. When omitted, the active profile and packing policy choose the layout. |
 | `listSeparator` | `auto` (default), `space`, `comma` | Select separators in eligible keyed inline scalar lists. Auto uses comma-space to save quotes on multiword items when no item contains comma-space. A singleton uses the usual space or block form. |
+| `markers` | `false` (default), `true` | Prefer explicit markers for object arrays that are not formatted as tables. Explicit path layouts and markers required by the syntax still apply. |
 | `tables` | `false` (default), `true` | Prefer tables for eligible arrays of objects. A more specific path layout can select a different form. |
 | `comments` | `false` (default), `true` | Emit comments from schema titles and descriptions. Existing source comments follow the formatter's ordinary comment-preservation rules. |
 | `positional` | `false` (default), `true` | Allow positional output for fields declared in `x-tacit-positional` when their order matches the data. An explicit formatter option takes precedence over this default. |
@@ -81,8 +82,9 @@ and `block` paths. If both flags appear, the last one wins.
 
 Explicit CLI or Prettier inline options override the corresponding default.
 An `inline` or `block` path still controls its selected value.
-The inline options do not control bracketed containers or compact packing of
-named assignments on an object's own lines.
+Disabling inline maps also keeps a packed first line of fields below the
+map key. The packing policy still controls named assignments on the object's
+own lines. Bracketed containers also have their own setting.
 
 An inapplicable hint falls back to an available layout. For example, a
 map containing a nested collection cannot use a scalar inline map.
