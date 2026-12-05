@@ -228,18 +228,19 @@ or Prettier's `tacitPositional` to emit it when the data has the same
 key order. Use named fields when their meaning should be visible in the
 document itself.
 
-A name schema can declare the positions with
-`"x-tacit-positional": ["last", "first"]` and give both properties type
-`string`. With that declaration, comma followed by one space separates the
-values, so each value can contain spaces:
+The [structured person schema](../examples/person-positional/person.schema.tacit)
+declares `last first` as the positions for `name` and `zip city` for
+`address`. Comma-space separates positions in the name and list items in
+`tags`. The postcode is a string, and the schema reference is a document header.
 
-```tacit
-name: Schmidt, Anna
-```
-
-```json
-{"name": {"last": "Schmidt", "first": "Anna"}}
-```
+| [Tacit](../examples/person-positional/person.tacit) | [JSON](../examples/person-positional/person.json) |
+| --- | --- |
+| `$schema: person.schema.tacit` | `{` |
+| `name: Schmidt, Anna` | `"name": {"last": "Schmidt", "first": "Anna"},` |
+| `age: 34` | `"age": 34,` |
+| `tags: admin, dev, on call` | `"tags": ["admin", "dev", "on call"],` |
+| `address: 10115 Berlin` | `"address": {"zip": "10115", "city": "Berlin"}` |
+| | `}` |
 
 Quote a value containing a literal comma-space, as in
 `name Schmidt, "Anna, Marie"`. Use an indented continuation for any named
