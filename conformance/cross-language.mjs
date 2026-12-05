@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { decode, encode, FormatConfig, parseJson, stringifyJson } from "../implementations/typescript/dist/index.js";
@@ -211,3 +212,34 @@ for (const seed of seeds) {
   }
   console.log(`Seed ${seed}: ${testCases.length} cases passed in both directions`);
 }
+
+const draftPath = new URL("./draft-0.10/", import.meta.url);
+const fixtureFiles = readdirSync(draftPath).filter(name => name.endsWith(".json")).sort();
+const draftCases = fixtureFiles.flatMap(file => parseJson(readFileSync(new URL(file, draftPath), "utf8")));
+const draftRuby = spawnSync(process.env.RUBY || "ruby", [fileURLToPath(new URL("./cross-language.rb", import.meta.url))], {
+  input: draftCases.map(fixture => stringifyJson(new Map([
+    ["schema", fixture.get("schema")], ["draft_fixture", fixture],
+  ]))).join("\n") + "\n",
+  encoding: "utf8", timeout: 30_000, maxBuffer: 8 * 1024 * 1024,
+});
+if (draftRuby.error) throw draftRuby.error;
+assert.equal(draftRuby.status, 0, draftRuby.stderr);
+const draftReplies = draftRuby.stdout.trimEnd().split("\n").map(line => parseJson(line));
+assert.equal(draftReplies.length, draftCases.length);
+for (const [index, fixture] of draftCases.entries()) {
+  const name = fixture.get("name");
+  const schema = fixture.get("schema");
+  const reply = draftReplies[index];
+  if (fixture.has("error")) {
+    assert.equal(typeof reply.get("error"), "string", name);
+    assert.throws(() => decode(fixture.get("input"), schema), { message: reply.get("error") }, name);
+  } else {
+    const expected = stringifyJson(fixture.get("value"));
+    const value = decode(fixture.get("input"), schema);
+    assert.equal(stringifyJson(value), expected, name);
+    assert.equal(stringifyJson(reply.get("value")), expected, name);
+    assert.equal(stringifyJson(reply.get("roundtrip")), expected, name);
+    assert.equal(encode(value, schema), reply.get("text"), name);
+  }
+}
+console.log("Draft 0.10: " + draftCases.length + " shared cases passed in both references");

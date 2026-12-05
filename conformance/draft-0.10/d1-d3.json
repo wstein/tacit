@@ -48,5 +48,9 @@
   {"name": "D5 trim container padding", "schema": {}, "input": "[ x, y ]\n", "value": ["x", "y"]},
   {"name": "D5 preserve quoted edge spaces", "schema": {}, "input": "[\" a\", b]\n", "value": [" a", "b"]},
   {"name": "D5 trim map value edges", "schema": {}, "input": "{a: 1 , b: x y }\n", "value": {"a": 1, "b": "x y"}},
-  {"name": "D5 trim map padding", "schema": {}, "input": "{ a: 1, b: 2 }\n", "value": {"a": 1, "b": 2}}
+  {"name": "D5 trim map padding", "schema": {}, "input": "{ a: 1, b: 2 }\n", "value": {"a": 1, "b": 2}},
+  {"name": "D6 unquoted colon-space fails in comma mode", "schema": {}, "input": "[a: 1, b]\n", "error": "syntax", "hint": "use `{a: 1}` for a map or quote `\"a: 1\"`"},
+  {"name": "D6 unquoted colon-space fails in space mode", "schema": {}, "input": "[a: 1]\n", "error": "syntax", "hint": "use `{a: 1}` for a map or quote `\"a: 1\"`"},
+  {"name": "D6 quoted colon-space is literal", "schema": {}, "input": "[\"a: 1\", b]\n", "value": ["a: 1", "b"]},
+  {"name": "D6 colon without space is literal", "schema": {}, "input": "[a:1]\n", "value": ["a:1"]}
 ]

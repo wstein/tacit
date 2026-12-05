@@ -1,4 +1,4 @@
-import { parseBracketed } from "./bracketed.js";
+import { bracketedEnd, parseBracketed, type BracketedValue } from "./bracketed.js";
 import { jsonContainerAt, stringifyJson, type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
@@ -17,6 +17,7 @@ export interface DocumentLayout {
 export class Decoder {
   private readonly lines: Line[];
   private path = "";
+  private readonly textBlockLines = new Set<number>();
   readonly layout?: DocumentLayout;
 
   constructor(private readonly source: string, private readonly resolver: Resolver, trackLayout = false) {
@@ -40,6 +41,19 @@ export class Decoder {
   }
 
   decode(): Json {
+    try {
+      return this.document();
+    } finally {
+      for (const [index, raw] of this.source.split("\n").entries()) {
+        const tab = raw.indexOf("\t");
+        if (tab < 0 || this.textBlockLines.has(index + 1) || /^ *#/.test(raw)) continue;
+        const column = [...raw.slice(0, tab)].length + 1;
+        throw new TacitError("Tab is not allowed here. Use a space. Column " + column + ".", index + 1);
+      }
+    }
+  }
+
+  private document(): Json {
     const head = headerLine(this.lines);
     if (head) {
       readHeader(head);
@@ -62,8 +76,8 @@ export class Decoder {
       }
     }
     if (end === first + 1 && only(s, "array") && only(this.resolver.item(s), "array")) {
-      const firstCell = jsonContainerAt(line.text);
-      if (firstCell && line.text.startsWith("  ", firstCell.end)) {
+      const firstCell = bracketedEnd(line.text) ?? jsonContainerAt(line.text)?.end;
+      if (firstCell !== undefined && line.text.startsWith("  ", firstCell)) {
         return this.block(first, end, s, line);
       }
     }
@@ -77,12 +91,36 @@ export class Decoder {
 
   private inline(text: string, schema: Effective, line: number, root = false): Json {
     if (bracketedContainer(text) && container(schema)) {
-      let value: Json;
+      let value: BracketedValue;
       try { value = parseBracketed(text); }
       catch (error) { throw new TacitError((error as Error).message, line); }
-      return this.checkContainer(value, schema, line, root);
+      return this.checkContainer(this.typeBracketed(value, schema, line, "", root), schema, line, root);
     }
     return inlineScalar(text, schema, line);
+  }
+
+  private typeBracketed(value: BracketedValue, schema: Effective, line: number, path: string, root: boolean): Json {
+    if (value instanceof Map) {
+      return new Map([...value].map(([key, child]) => [
+        key,
+        this.typeBracketed(child, this.resolver.property(schema, key), line,
+          path + "/" + key.replace(/~/g, "~0").replace(/\//g, "~1"), root),
+      ]));
+    }
+    if (Array.isArray(value)) {
+      const item = this.resolver.item(schema);
+      return value.map((child, index) => this.typeBracketed(child, item, line, path + "/" + index, root));
+    }
+    try {
+      return inlineScalar(value.text, schema, line);
+    } catch (error) {
+      if (!(error instanceof TacitError) || value.text.startsWith('"')) throw error;
+      const location = path ? " at " + path : "";
+      const context = path && !root ? " (JSON pointer relative to this container)" : "";
+      const hint = value.text.includes(",") && allows(schema, "integer") ? "; use `, ` between entries" : "";
+      throw new TacitError(JSON.stringify(value.text) + location + " is not a valid " +
+        [...schema.types ?? []].join("|") + context + hint, line);
+    }
   }
 
   private checkContainer(value: Json, schema: Effective, line: number, root: boolean): Json {
@@ -263,8 +301,8 @@ export class Decoder {
         if (line.indent < indent) throw new TacitError("text block dedented", line.number);
         this.layout?.comments.delete(line.number);
         return line.raw.split("\n").map((raw, index) => {
-          if (/^ *\t/.test(raw)) throw new TacitError("tab in indentation", line.number + index);
-          return raw.replace(/[ \t\r]+$/, "").slice(indent);
+          this.textBlockLines.add(line.number + index);
+          return raw.replace(/[ \r]+$/, "").slice(indent);
         });
       }).join("\n");
     }
@@ -479,9 +517,9 @@ export class Decoder {
           throw new TacitError("expected two spaces between cells", line.number);
         }
       } else {
-        const json = jsonContainerAt(text);
-        if (json && (json.end === text.length || text.startsWith("  ", json.end))) {
-          size = json.end;
+        const boundary = bracketedEnd(text) ?? jsonContainerAt(text)?.end;
+        if (boundary !== undefined && (boundary === text.length || text.startsWith("  ", boundary))) {
+          size = boundary;
         } else {
           const gap = text.search(/ {2,}/);
           size = gap < 0 ? text.length : gap;

@@ -1050,25 +1050,25 @@
     "input": "{a=b c=4}\n"
   },
   {
-    "name": "comma-delimited JSON lists require conversion",
+    "name": "comma-space selects bracketed list mode",
     "schema": true,
     "input": "[1, 2]\n",
-    "errorLine": 1,
-    "errorMessage": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
+    "value": [1,2],
+    "text": "- 1\n- 2\n"
   },
   {
-    "name": "colon-delimited JSON objects require conversion",
+    "name": "colon-space separates a quoted bracketed key",
     "schema": true,
     "input": "{\"a\": 1}\n",
-    "errorLine": 1,
-    "errorMessage": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
+    "value": {"a":1},
+    "text": "a 1\n"
   },
   {
-    "name": "bracketed parser rejects colon map",
+    "name": "space-mode maps accept colon-space",
     "schema": true,
     "input": "{a: b c: 4}\n",
-    "errorLine": 1,
-    "errorMessage": "separate map keys and values with = or a space"
+    "value": {"a":"b","c":4},
+    "text": "a b\nc 4\n"
   },
   {
     "name": "bracketed parser rejects mixed separators",
@@ -1422,23 +1422,11 @@
     "errorLine": 1
   },
   {
-    "name": "bracketed lists still reject comma space",
-    "schema": {
-      "type": "object",
-      "properties": {
-        "tags": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "note": {
-          "type": "string"
-        }
-      }
-    },
+    "name": "typed bracketed lists accept comma-space",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}},"note":{"type":"string"}}},
     "input": "tags [a, b]\n",
-    "errorLine": 1
+    "value": {"tags":["a","b"]},
+    "text": "tags\n  a\n  b\n"
   },
   {
     "name": "comma list quotes both edges with nonbreaking space",
@@ -1518,11 +1506,11 @@
     "text": "name  score\n\"a\u00a0\"  1\n"
   },
   {
-    "name": "mixed flow map gives a YAML flow hint",
+    "name": "comma-mode map accepts a nested space-mode list",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: 1, b: [x], c: string}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
+    "value": {"test":{"a":1,"b":["x"],"c":"string"}},
+    "text": "test\n  a 1\n  b\n    - x\n  c string\n"
   },
   {
     "name": "native bracketed Tacit remains accepted",
@@ -1533,53 +1521,53 @@
     "text": "{test={a=1 b=[x] c=string}}\n"
   },
   {
-    "name": "a keyed strict JSON object requires conversion",
-    "schema": {"type": "object", "properties": {"test": {"type": "object"}}},
+    "name": "a keyed object rejects a colon without following space",
+    "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {\"a\":1,\"b\":[\"x\"],\"c\":\"string\"}\n",
     "errorLine": 1,
-    "errorMessage": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
+    "errorMessage": "use `a: 1` or `a=1`"
   },
   {
-    "name": "flow map with a single quoted value gives a YAML flow hint",
+    "name": "quoted comma does not switch map mode",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: \"say \\\"x,y\\\"\"}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
+    "value": {"test":{"a":"say \"x,y\""}},
+    "text": "test\n  a say \"x,y\"\n"
   },
   {
-    "name": "single-entry flow map gives a YAML flow hint",
+    "name": "single-entry map uses colon-space",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: 1}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
+    "value": {"test":{"a":1}},
+    "text": "test\n  a 1\n"
   },
   {
-    "name": "flow maps detect non-ASCII bare keys",
+    "name": "comma mode preserves non-ASCII keys and values",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {städt: Köln, x: 1}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs. JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
+    "value": {"test":{"städt":"Köln","x":1}},
+    "text": "test\n  städt Köln\n  x 1\n"
   },
   {
-    "name": "flow-looking map with trailing text keeps the colon diagnostic",
+    "name": "a valid bracketed map rejects trailing text",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: x} extra, text\n",
     "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
+    "errorMessage": "at offset 6 of the bracketed value"
   },
   {
-    "name": "colon in a bare URL keeps its existing map diagnostic",
+    "name": "a map key with a literal URL colon still requires a value",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {https://example.org/a,b}\n",
     "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
+    "errorMessage": "use `a: 1` or `a=1`"
   },
   {
-    "name": "bracketed list suggests quoting a bare URL at a value-relative offset",
+    "name": "a colon without space in a list URL stays literal",
     "schema": {"type":"object","properties":{"links":{"type":"array","items":{"type":"string"}}}},
     "input": "links [https://example.org]\n",
-    "errorLine": 1,
-    "errorMessage": "at offset 6 of the bracketed value: Quote values containing a colon, such as URLs"
+    "value": {"links":["https://example.org"]},
+    "text": "links\n  https://example.org\n"
   },
   {
     "name": "bracketed list accepts a quoted URL",
@@ -1589,25 +1577,25 @@
     "text": "[\"https://example.org\"]\n"
   },
   {
-    "name": "nested bracketed lists use the list-specific colon hint",
+    "name": "a literal URL colon also works inside nested lists",
     "schema": {"type":"object"},
     "input": "{links=[{} https://example.org]}\n",
-    "errorLine": 1,
-    "errorMessage": "Quote values containing a colon, such as URLs"
+    "value": {"links":[{},"https://example.org"]},
+    "text": "links\n  -\n  - https://example.org\n"
   },
   {
     "name": "nested bracketed maps use the map-specific colon hint",
     "schema": {"type":"array"},
     "input": "[{a:1}]\n",
     "errorLine": 1,
-    "errorMessage": "separate map keys and values with = or a space"
+    "errorMessage": "use `a: 1` or `a=1`"
   },
   {
     "name": "bracketed list diagnostics count Unicode code points",
     "schema": {"type":"array","items":{"type":"string"}},
-    "input": "[😀 https://example.org]\n",
+    "input": "[😀 a: 1]\n",
     "errorLine": 1,
-    "errorMessage": "at offset 8 of the bracketed value"
+    "errorMessage": "at offset 4 of the bracketed value: use `{a: 1}` for a map"
   },
   {
     "name": "root string with a literal schema header stays quoted",
@@ -2066,10 +2054,11 @@
     "text": "zip 10115\nnote [1, 2]\nmeta\n  a\n    - 1\n    - 2\n  n a=b\n  tab \"\\t\"\n"
   },
   {
-    "name": "JSON values in named assignments require conversion",
-    "schema": {"type": "object"},
+    "name": "native comma-space and colon-space containers can occupy named assignments",
+    "schema": {"type":"object"},
     "input": "a=[1,  2] b={\"q\": \"a=b\"}\n",
-    "errorLine": 1
+    "value": {"a":[1,2],"b":{"q":"a=b"}},
+    "text": "a\n  - 1\n  - 2\nb\n  q a=b\n"
   },
   {
     "name": "multiline JSON cannot appear in named assignments",
@@ -2085,10 +2074,11 @@
     "errorMessage": "\"12\" at /n is not a valid number"
   },
   {
-    "name": "multiline JSON cannot follow a named key",
-    "schema": {"type": "object"},
+    "name": "literal tabs also fail in unsupported multiline containers",
+    "schema": {"type":"object"},
     "input": "meta {\n\t\"value\": [1, 2]\n  }\nnext yes\n",
-    "errorLine": 1
+    "errorLine": 2,
+    "errorMessage": "Tab is not allowed here. Use a space."
   },
   {
     "name": "JSON cannot supply bare inline map values",
@@ -2103,22 +2093,25 @@
     "errorLine": 1
   },
   {
-    "name": "JSON cannot supply table cells",
-    "schema": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "tags": {"type": "array"}}}},
+    "name": "comma-mode lists can occupy table cells",
+    "schema": {"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"tags":{"type":"array"}}}},
     "input": "id  tags\na   [\"x\",  \"y\"]\n",
-    "errorLine": 2
+    "value": [{"id":"a","tags":["x","y"]}],
+    "text": "id a\ntags\n  x\n  y\n"
   },
   {
-    "name": "JSON cannot supply row cells",
-    "schema": {"type": "array", "items": {"type": "array", "items": {"type": "array"}}},
+    "name": "comma-mode lists can occupy row cells",
+    "schema": {"type":"array","items":{"type":"array","items":{"type":"array"}}},
     "input": "[1,  2]  [3,  4]\n",
-    "errorLine": 1
+    "value": [[[1,2],[3,4]]],
+    "text": "-\n  -\n    1\n    2\n  -\n    3\n    4\n"
   },
   {
-    "name": "JSON cannot appear inside native bracketed Tacit",
-    "schema": {"type": "array"},
+    "name": "each nested bracketed container chooses its own mode",
+    "schema": {"type":"array"},
     "input": "[x {\"q\": [1, 2]} [3, 4]]\n",
-    "errorLine": 1
+    "value": ["x",{"q":[1,2]},[3,4]],
+    "text": "- x\n-\n  q\n    - 1\n    - 2\n-\n  - 3\n  - 4\n"
   },
   {
     "name": "JSON-shaped content in a Tacit text block preserves indentation",
@@ -2427,18 +2420,18 @@
     "errorMessage": "\"x\" at /0 is not a valid integer (JSON pointer relative to this container)"
   },
   {
-    "name": "bracketed string lists reject numeric items",
+    "name": "numeric-looking bracket tokens follow the string item schema",
     "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
     "input": "tags [\"a\" 1]\n",
-    "errorLine": 1,
-    "errorMessage": "1 at /1 is not a valid string"
+    "value": {"tags":["a","1"]},
+    "text": "tags\n  a\n  1\n"
   },
   {
-    "name": "typed bracketed roots check property types without scalar coercion",
+    "name": "numeric-looking bracket tokens follow the string property schema",
     "schema": {"type":"object","properties":{"zip":{"type":"string"}}},
     "input": "{zip=10115}\n",
-    "errorLine": 1,
-    "errorMessage": "10115 at /zip is not a valid string"
+    "value": {"zip":"10115"},
+    "text": "zip 10115\n"
   },
   {
     "name": "typed roots enforce Tacit indentation rules",
@@ -2496,11 +2489,11 @@
     "text": "1\n\"1.5\"\n"
   },
   {
-    "name": "fractional bracketed values do not fall back to string under anyOf items",
+    "name": "fractional bracket tokens fall back to string under anyOf items",
     "schema": {"type":"array","items":{"anyOf":[{"type":"integer"},{"type":"string"}]}},
     "input": "[1 1.5]\n",
-    "errorLine": 1,
-    "errorMessage": "1.5 at /1 is not a valid integer|string"
+    "value": [1,"1.5"],
+    "text": "1\n\"1.5\"\n"
   },
   {
     "name": "local positional preferences override global defaults independently",
@@ -2550,5 +2543,19 @@
     "options": {"schemaFormat":true},
     "value": {"one":{"a":"x","b":"y"},"two":{"a":"x","b":"y"}},
     "text": "one x, y\ntwo {a=x b=y}\n"
+  },
+  {
+    "name": "bracketed formatter honors comma lists and preferred colons",
+    "schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}}},
+    "options": {"formatConfig": {"defaults": {"inlineContainers": "bracketed", "keyColon": "prefer", "listSeparator": "comma"}}},
+    "value": {"tags": [" a", "x, y", "b"]},
+    "text": "{tags: [\" a\", \"x, y\", b]}\n"
+  },
+  {
+    "name": "bracketed container boundaries work in native named assignments",
+    "schema": {"type": "object"},
+    "input": "a=[one two] b={x=3}\n",
+    "value": {"a": ["one", "two"], "b": {"x": 3}},
+    "text": "a\n  - one\n  - two\nb\n  x 3\n"
   }
 ]
