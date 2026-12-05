@@ -3,7 +3,7 @@ import { bracketedEnd, spacedEqualsHint } from "./bracketed.js";
 import { allows, container, emptyType, type Effective } from "./schema.js";
 
 export class TacitError extends Error {
-  constructor(message: string, readonly line?: number) {
+  constructor(message: string, readonly line?: number, readonly kind: "syntax" | "type" = "syntax") {
     super(line === undefined ? message : `line ${line}: ${message}`);
   }
 }
@@ -230,10 +230,10 @@ export function inline(text: string, s: Effective, line: number): Json {
   if (numberPattern.test(text) && allows(s, "integer")) {
     const number = new JsonNumber(text);
     if (allows(s, "number") || number.integral) return number;
-    if (!allows(s, "string")) throw new TacitError(`${text} is not a valid integer`, line);
+    if (!allows(s, "string")) throw new TacitError(`${text} is not a valid integer`, line, "type");
   }
   if (allows(s, "string")) return text;
-  throw new TacitError(`${JSON.stringify(text)} is not a valid ${[...s.types ?? []].join("|")}`, line);
+  throw new TacitError(`${JSON.stringify(text)} is not a valid ${[...s.types ?? []].join("|")}`, line, "type");
 }
 
 export function empty(s: Effective, line: number): Json {

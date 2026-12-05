@@ -24,7 +24,7 @@ for (const file of files) {
           assert.ok(error instanceof TacitError);
           if (diagnostic.has("line")) assert.equal(error.line, Number(diagnostic.get("line").source));
           if (diagnostic.has("kind")) {
-            assert.equal(/ is not a valid /.test(error.message) ? "type" : "syntax", diagnostic.get("kind"));
+            assert.equal(error.kind, diagnostic.get("kind"));
           }
           if (diagnostic.has("includes")) assert.ok(error.message.includes(diagnostic.get("includes")), error.message);
           if (diagnostic.has("suffix")) assert.ok(error.message.endsWith(diagnostic.get("suffix")), error.message);

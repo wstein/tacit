@@ -22,10 +22,7 @@ class Conformance < Minitest::Test
         if (diagnostic = fixture["diagnostic"])
           error = assert_raises(Tacit::Error) { Tacit.load(input, schema, **decode_opts) }
           assert_match(/\Aline #{diagnostic["line"]}:/, error.message) if diagnostic.key?("line")
-          if diagnostic.key?("kind")
-            kind = error.message.include?(" is not a valid ") ? "type" : "syntax"
-            assert_equal diagnostic["kind"], kind
-          end
+          assert_equal diagnostic["kind"], error.kind if diagnostic.key?("kind")
           assert_includes(error.message, diagnostic["includes"]) if diagnostic.key?("includes")
           assert(error.message.end_with?(diagnostic["suffix"]), error.message) if diagnostic.key?("suffix")
         else

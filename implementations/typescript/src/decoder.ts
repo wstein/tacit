@@ -127,12 +127,12 @@ export class Decoder {
     try {
       return inlineScalar(value.text, schema, line);
     } catch (error) {
-      if (!(error instanceof TacitError) || value.text.startsWith('"')) throw error;
+      if (!(error instanceof TacitError) || error.kind !== "type" || value.text.startsWith('"')) throw error;
       const location = path ? " at " + path : "";
       const context = path && !root ? " (JSON pointer relative to this container)" : "";
       const hint = value.text.includes(",") && allows(schema, "integer") ? "; use `, ` between entries" : "";
       throw new TacitError(JSON.stringify(value.text) + location + " is not a valid " +
-        [...schema.types ?? []].join("|") + context + hint, line);
+        [...schema.types ?? []].join("|") + context + hint, line, "type");
     }
   }
 
@@ -141,7 +141,7 @@ export class Decoder {
     if (mismatch) {
       const location = mismatch.path ? ` at ${mismatch.path}` : "";
       const context = mismatch.path && !root ? " (JSON pointer relative to this container)" : "";
-      throw new TacitError(`${stringifyJson(mismatch.value)}${location} is not a valid ${[...mismatch.schema.types!].join("|")}${context}`, line);
+      throw new TacitError(`${stringifyJson(mismatch.value)}${location} is not a valid ${[...mismatch.schema.types!].join("|")}${context}`, line, "type");
     }
     return value;
   }

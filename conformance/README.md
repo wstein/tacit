@@ -18,9 +18,9 @@ the bundled lite meta-schema.
 - `text` is the exact encoder output, including its final LF. If absent
   on a success case, assert decode–encode–decode instead.
 - `diagnostic` replaces `value` on error cases, which always have
-  `input`. Each field is optional. `kind` asserts `syntax` or `type`,
-  and `line` asserts a 1-based position. `includes` and `suffix` constrain
-  the diagnostic wording in the reference implementations.
+  `input`. Its `kind` is `syntax` or `type`, and `line` is the 1-based
+  source line. Optional `includes` and `suffix` constrain diagnostic
+  wording in the Ruby and TypeScript reference implementations.
 
 A reader-only port can check values, error classes and positions and
 defer encoder assertions. `formatConfig`, `schemaFormat`, `schemaRef`,

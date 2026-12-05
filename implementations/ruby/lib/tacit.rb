@@ -25,7 +25,12 @@ require_relative "format_config"
 require_relative "format_comments"
 
 module Tacit
-  class Error < StandardError; end
+  class Error < StandardError
+    def kind = "syntax"
+  end
+  class DataTypeError < Error
+    def kind = "type"
+  end
   REGISTRY_HINT = "URLs are not fetched. Use --registry or a local path."
   class MissingRegistrySchema < Error
     attr_reader :detail
@@ -1998,7 +2003,7 @@ module Tacit
         end
       end
       return tok if allows?(s, "string")
-      raise Error, "line #{l&.no}: #{tok.inspect} is not a valid #{types(s).join('|')}"
+      raise DataTypeError, "line #{l&.no}: #{tok.inspect} is not a valid #{types(s).join('|')}"
     rescue JSON::ParserError => e
       raise Error, "line #{l&.no}: bad quoted string: #{e.message[0, 60]}"
     end
@@ -2016,12 +2021,12 @@ module Tacit
       else
         begin
           inline_value(value.text, schema, line, exact_numbers: true)
-        rescue Error
+        rescue DataTypeError
           raise if value.text.start_with?('"')
           location = path.empty? ? "" : " at #{path}"
           context = " (JSON pointer relative to this container)" unless root || path.empty?
           hint = "; use `, ` between entries" if value.text.include?(",") && allows?(schema, "integer")
-          raise Error, "line #{line&.no}: #{JSON.generate(value.text)}#{location} is not a valid #{types(schema).join('|')}#{context}#{hint}"
+          raise DataTypeError, "line #{line&.no}: #{JSON.generate(value.text)}#{location} is not a valid #{types(schema).join('|')}#{context}#{hint}"
         end
       end
     end
@@ -2031,7 +2036,7 @@ module Tacit
         child, effective, path = mismatch
         location = path.empty? ? "" : " at #{path}"
         context = " (JSON pointer relative to this container)" unless root || path.empty?
-        raise Error, "line #{line}: #{JSON.generate(child)}#{location} is not a valid #{types(effective).join('|')}#{context}"
+        raise DataTypeError, "line #{line}: #{JSON.generate(child)}#{location} is not a valid #{types(effective).join('|')}#{context}"
       end
       @exact_numbers ? value : native_numbers(value)
     end
