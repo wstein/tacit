@@ -21,6 +21,7 @@ class Conformance < Minitest::Test
         error = assert_raises(Tacit::Error) { Tacit.load(input, schema, **decode_opts) }
         assert_match(/\Aline #{fixture.fetch("errorLine")}:/, error.message)
         assert_includes(error.message, fixture.fetch("errorMessage")) if fixture.key?("errorMessage")
+        assert(error.message.end_with?(fixture.fetch("errorMessageSuffix")), error.message) if fixture.key?("errorMessageSuffix")
       else
         value = fixture.fetch("value")
         assert_equal JSON.generate(value), JSON.generate(Tacit.load(input, schema, **decode_opts))

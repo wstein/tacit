@@ -15,7 +15,8 @@ for (const fixture of parseJson(readFileSync(new URL("core.json", path), "utf8")
     if (fixture.has("errorLine")) {
       assert.throws(() => decode(input, schema, options), error =>
         error instanceof TacitError && error.line === Number(fixture.get("errorLine").source) &&
-        (!fixture.has("errorMessage") || error.message.includes(fixture.get("errorMessage"))));
+        (!fixture.has("errorMessage") || error.message.includes(fixture.get("errorMessage"))) &&
+        (!fixture.has("errorMessageSuffix") || error.message.endsWith(fixture.get("errorMessageSuffix"))));
       return;
     }
     const value = fixture.get("value");
