@@ -47,6 +47,13 @@ module Tacit
     SPACED_EQUALS_HINT = "remove the spaces around `=` or use `: `"
     LIST_COLON_HINT = 'use `{a: 1}` for a map or quote `"a: 1"`'
     MAP_COLON_HINT = "use `a: 1` or `a=1`"
+    MAP_VALUE_SPACE_HINT = "quote values containing spaces or use comma-space between map entries"
+    MAP_VALUE_COLON_HINT = "quote values containing colon-space or use comma-space between map entries"
+    MISSING_COMMA_SPACE_HINT = "use `, ` between entries."
+    MISSING_MAP_KEY_HINT = "expected a map key before the separator"
+    MISSING_MAP_VALUE_HINT = "expected a value after the map key"
+    EMPTY_ENTRY_HINT = "expected an entry before the comma"
+    TRAILING_COMMA_HINT = "remove the trailing comma or add an entry after it"
 
     Token = Struct.new(:start, :end, :text)
     Part = Struct.new(:token, :child)
@@ -122,8 +129,11 @@ module Tacit
         next first if !comma || first.text.start_with?('"')
         ending = first.end
         while index < parts.length && peek.call != ","
-          error.call(list ? LIST_COLON_HINT : MAP_COLON_HINT) if peek.call == ":"
-          error.call if peek.call == "=" || parts[index].child || peek.call.start_with?('"')
+          if peek.call == ":"
+            error.call(list ? LIST_COLON_HINT : MAP_VALUE_COLON_HINT)
+          end
+          error.call(list ? nil : MISSING_COMMA_SPACE_HINT) if peek.call == "="
+          error.call if parts[index].child || peek.call.start_with?('"')
           ending = word.call.end unless space.call
         end
         Token.new(first.start, ending, @text[first.start...ending])
@@ -132,16 +142,20 @@ module Tacit
       explicit_map = nil
       space.call
       while index < parts.length
+        error.call(EMPTY_ENTRY_HINT) if peek.call == ","
         if list
           result << entry.call
           error.call(LIST_COLON_HINT) if peek.call == ":"
         else
+          error.call(MISSING_MAP_KEY_HINT) if ["=", ":"].include?(peek.call)
           name = word.call
           key = name.text.start_with?('"') ? JSON.parse(name.text) : name.text
           error.call(nil, name) if result.key?(key)
           before = space.call
           explicit = ["=", ":"].include?(peek.call)
-          error.call unless explicit_map.nil? || explicit_map == explicit
+          unless explicit_map.nil? || explicit_map == explicit
+            error.call(explicit_map ? MAP_VALUE_SPACE_HINT : nil, name)
+          end
           explicit_map = explicit
           case peek.call
           when "="
@@ -149,20 +163,26 @@ module Tacit
             error.call(SPACED_EQUALS_HINT) if before || space.call
           when ":"
             index += 1
-            error.call(MAP_COLON_HINT) unless space.call
+            error.call(index == parts.length ? MISSING_MAP_VALUE_HINT : MAP_COLON_HINT) unless space.call
           else
             error.call(MAP_COLON_HINT, name) unless before
           end
+          error.call(MISSING_MAP_VALUE_HINT) if index == parts.length || peek.call == ","
           result[key] = entry.call
         end
+        last = parts[index - 1]&.token&.text
         gap = space.call
         break if index == parts.length
+        error.call(TRAILING_COMMA_HINT) if peek.call == "," && index + 1 == parts.length
         if comma
-          error.call unless peek.call == ","
+          error.call(list ? nil : MISSING_COMMA_SPACE_HINT) unless peek.call == ","
           index += 1
-          error.call unless space.call && index < parts.length
+          error.call unless space.call
+          error.call(TRAILING_COMMA_HINT) if index == parts.length
         elsif !gap
-          error.call
+          missing_comma_space = !list && [":", "="].include?(peek.call) && last &&
+                                !last.start_with?('"') && last.include?(",")
+          error.call(missing_comma_space ? MISSING_COMMA_SPACE_HINT : nil)
         end
       end
       result

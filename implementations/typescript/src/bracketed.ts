@@ -12,6 +12,14 @@ export const spacedEqualsHint = "remove the spaces around `=` or use `: `";
 const listColonHint = 'use `{a: 1}` for a map or quote `"a: 1"`';
 const mapColonHint = "use `a: 1` or `a=1`";
 
+const mapValueSpaceHint = "quote values containing spaces or use comma-space between map entries";
+const mapValueColonHint = "quote values containing colon-space or use comma-space between map entries";
+const missingCommaSpaceHint = "use `, ` between entries.";
+const missingMapKeyHint = "expected a map key before the separator";
+const missingMapValueHint = "expected a value after the map key";
+const emptyEntryHint = "expected an entry before the comma";
+const trailingCommaHint = "remove the trailing comma or add an entry after it";
+
 export function parseBracketed(text: string): BracketedValue {
   const pattern = new RegExp(tokenPattern);
   let offset = 0;
@@ -70,8 +78,11 @@ export function parseBracketed(text: string): BracketedValue {
       if (!comma || first.text.startsWith('"')) return first;
       let end = first.end;
       while (index < parts.length && peek() !== ",") {
-        if (peek() === ":") return error(close === "]" ? listColonHint : mapColonHint);
-        if (peek() === "=" || parts[index].child || peek()?.startsWith('"')) return error();
+        if (peek() === ":") {
+          return error(close === "]" ? listColonHint : mapValueColonHint);
+        }
+        if (peek() === "=") return error(close === "}" ? missingCommaSpaceHint : undefined);
+        if (parts[index].child || peek()?.startsWith('"')) return error();
         if (!space()) end = word().end;
       }
       return { start: first.start, end, text: text.slice(first.start, end) };
@@ -81,16 +92,20 @@ export function parseBracketed(text: string): BracketedValue {
     let explicitMap: boolean | undefined;
     space();
     while (index < parts.length) {
+      if (peek() === ",") return error(emptyEntryHint);
       if (close === "]") {
         items.push(entry());
         if (peek() === ":") return error(listColonHint);
       } else {
+        if (peek() === ":" || peek() === "=") return error(missingMapKeyHint);
         const name = word();
         const key: unknown = name.text.startsWith('"') ? parseJson(name.text) : name.text;
         if (typeof key !== "string" || map.has(key)) return error(undefined, { token: name });
         const before = space();
         const explicit = peek() === "=" || peek() === ":";
-        if (explicitMap !== undefined && explicitMap !== explicit) return error();
+        if (explicitMap !== undefined && explicitMap !== explicit) {
+          return error(explicitMap ? mapValueSpaceHint : undefined, { token: name });
+        }
         explicitMap = explicit;
         switch (peek()) {
           case "=":
@@ -99,20 +114,28 @@ export function parseBracketed(text: string): BracketedValue {
             break;
           case ":":
             index++;
-            if (!space()) return error(mapColonHint);
+            if (!space()) return error(index === parts.length ? missingMapValueHint : mapColonHint);
             break;
           default:
             if (!before) return error(mapColonHint, { token: name });
         }
+        if (index === parts.length || peek() === ",") return error(missingMapValueHint);
         map.set(key, entry());
       }
+      const last = parts[index - 1]?.token.text;
       const gap = space();
       if (index === parts.length) break;
+      if (peek() === "," && index + 1 === parts.length) return error(trailingCommaHint);
       if (comma) {
-        if (peek() !== ",") return error();
+        if (peek() !== ",") return error(close === "}" ? missingCommaSpaceHint : undefined);
         index++;
-        if (!space() || index === parts.length) return error();
-      } else if (!gap) return error();
+        if (!space()) return error();
+        if (index === parts.length) return error(trailingCommaHint);
+      } else if (!gap) {
+        const missingCommaSpace = close === "}" && (peek() === ":" || peek() === "=") &&
+          last && !last.startsWith('"') && last.includes(",");
+        return error(missingCommaSpace ? missingCommaSpaceHint : undefined);
+      }
     }
     return close === "]" ? items : map;
   };
