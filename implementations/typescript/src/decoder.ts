@@ -2,7 +2,7 @@ import { type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
   assignmentPairs, bareMapKey, positionalSplit, canWrapList, compact, empty, headerLine, inline, bracketedContainer, literal, mapValueToken, marker, readHeader,
-  scan, schemaRefWord, simpleListSchema, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
+  scan, schemaRefWord, simpleListSchema, inlineListTokens, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
 } from "./syntax.js";
 
 export interface SourceRange { from: number; to: number }
@@ -151,7 +151,7 @@ export class Decoder {
       if (keyed && simpleListSchema(s) && !literal(token, s) && !bracketedContainer(token)) {
         const item = this.resolver.item(s);
         if (!container(item)) {
-          const words = simpleListTokens(token, line.number);
+          const words = inlineListTokens(token, line.number);
           if (words?.length && (words.length > 1 || !token.startsWith('"'))) {
             return words.map(word => inline(word, item, line.number));
           }
