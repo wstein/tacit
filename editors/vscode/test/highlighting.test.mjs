@@ -66,6 +66,10 @@ const cases = [
   ["  url https://example.com/?q=test&id=4", [["url", "key"]]],
   ["url=https://example.com/?q=test&id=4", [["url", "key"]]],
   ["  links https://example.com/?q=test&id=4 title=Learn", [["links", "key"], ["title", "key"]]],
+  ["  R&D=true ref#id=4 key?flag=on", [["R&D", "key"], ["ref#id", "key"], ["key?flag", "key"]]],
+  ["data {R&D=true ref#id=4}", [["data", "key"], ["R&D", "key"], ["ref#id", "key"]]],
+  ["url //example.com/?q=test&id=4", [["url", "key"]]],
+  ["url https://example.com/?q=test&id=4 R&D=true", [["url", "key"], ["R&D", "key"]]],
   ["    größe: 10", [["größe:", "key"]]],
   ['    "pt br" Olá', [['"pt br"', "key"]]],
 ];
