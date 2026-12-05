@@ -12,7 +12,7 @@ for JSON. A JSON Schema supplies the types and indentation supplies the structur
 $schema person.schema.tacit
 name Anna Schmidt
 age 34
-tags admin dev "on call"
+tags admin, dev, on call
 address
   zip 10115
   city Berlin
