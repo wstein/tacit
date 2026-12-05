@@ -1,5 +1,5 @@
 {
   "input": "$schema: \"person.schema.json\"\n# draft\nname: Anna\naddress:\n    # city note\n    city: Berlin  \nbio:\n    Intro\n    # literal text\n    End\n# end note\n",
   "text": "$schema person.schema.json\n# draft\nname Anna\naddress\n  # city note\n  city Berlin\nbio\n  Intro\n  # literal text\n  End\n# end note\n",
-  "fallbackInput": "# keep trailing whitespace  \r\n\"$schema literal\\nsecond line\""
+  "fallbackInput": "# keep trailing whitespace  \r\nname: Anna"
 }

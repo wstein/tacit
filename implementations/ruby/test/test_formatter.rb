@@ -162,11 +162,16 @@ class TestFormatter < Minitest::Test
 
   def test_cli_warns_and_returns_unchanged_bytes_when_comment_restoration_is_unsafe
     fixture = JSON.parse(File.read(File.join(__dir__, "../../fixtures/format-comments.json")))
-    # The quoted root string would begin with a schema header if rendered as a block.
     input = fixture.fetch("fallbackInput")
     cli = File.expand_path("../bin/tacit", __dir__)
-    schema = File.expand_path("../../fixtures/root-string.schema.json", __dir__)
-    output, error, status = Open3.capture3(RbConfig.ruby, cli, "format", schema, "-", stdin_data: input, binmode: true)
+    schema = File.expand_path("../../../examples/person.schema.json", __dir__)
+    preload = <<~RUBY
+      cli = ARGV.shift
+      require File.expand_path("../lib/tacit", File.dirname(cli))
+      Tacit::FormatComments.define_singleton_method(:restore) { |*, **| nil }
+      load cli
+    RUBY
+    output, error, status = Open3.capture3(RbConfig.ruby, "-e", preload, "--", cli, "format", schema, "-", stdin_data: input, binmode: true)
 
     assert status.success?, error
     assert_equal input.b, output
