@@ -23,10 +23,11 @@ function choice<T extends string>(record: JsonObject, key: string, choices: read
   return value as T;
 }
 
-function booleanDefault(record: JsonObject, key: string): boolean {
-  const value = record.has(key) ? record.get(key) : false;
-  if (typeof value !== "boolean") throw new TacitError(`format config: ${key} must be a boolean`);
-  return value;
+function booleanOption(value: JsonObject, key: string): boolean | undefined {
+  if (!value.has(key)) return;
+  const setting = value.get(key);
+  if (typeof setting !== "boolean") throw new TacitError(`format config: ${key} must be a boolean`);
+  return setting;
 }
 
 export class FormatConfig {
@@ -36,6 +37,8 @@ export class FormatConfig {
   readonly inlineContainers: "block" | "bracketed";
   readonly booleanStyle: "true-false" | "yes-no" | "on-off";
   readonly positional: boolean;
+  readonly inlineLists?: boolean;
+  readonly inlineMaps?: boolean;
   readonly tables: boolean;
   readonly comments: boolean;
   readonly positionalSeparator: "auto" | "space" | "comma";
@@ -67,15 +70,17 @@ export class FormatConfig {
     this.config = config;
     this.profile = choice(config, "profile", ["default", "compact"], "default");
     const defaults = config.has("defaults")
-      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections", "packing", "lineWidth", "schemaKeywordPacking", "inlineContainers", "inlineMapSeparator", "listSeparator", "booleanStyle", "positional", "positionalSeparator", "tables", "comments"])
+      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections", "packing", "lineWidth", "schemaKeywordPacking", "inlineContainers", "inlineMapSeparator", "listSeparator", "booleanStyle", "positional", "positionalSeparator", "tables", "comments", "inlineLists", "inlineMaps"])
       : new Map<string, Json>();
     this.assignmentSeparator = choice(defaults, "assignmentSeparator", ["auto", "equals"], "auto");
     this.keyColon = choice(defaults, "keyColon", ["omit", "prefer", "maps"], "omit");
     this.inlineContainers = choice(defaults, "inlineContainers", ["block", "bracketed"], "block");
     this.booleanStyle = choice(defaults, "booleanStyle", ["true-false", "yes-no", "on-off"], "true-false");
-    this.positional = booleanDefault(defaults, "positional");
-    this.tables = booleanDefault(defaults, "tables");
-    this.comments = booleanDefault(defaults, "comments");
+    this.positional = booleanOption(defaults, "positional") ?? false;
+    this.tables = booleanOption(defaults, "tables") ?? false;
+    this.comments = booleanOption(defaults, "comments") ?? false;
+    this.inlineLists = booleanOption(defaults, "inlineLists");
+    this.inlineMaps = booleanOption(defaults, "inlineMaps");
     this.positionalSeparator = choice(defaults, "positionalSeparator", ["auto", "space", "comma"], "space");
     this.listSeparator = choice(defaults, "listSeparator", ["auto", "space", "comma"], "auto");
     this.inlineMapSeparator = choice(defaults, "inlineMapSeparator", ["space", "equals"], "equals");

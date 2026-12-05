@@ -49,7 +49,7 @@ module Tacit
   # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
   # comments:   write title/description from the schema as comment lines above keys.
   # schema_ref: write a first line "$schema <ref>" naming the document's schema.
-  def self.dump(data, schema, tables: nil, markers: false, compact: nil, format_config: nil, schema_format: false, positional: nil, registry: [], draft: nil, comments: nil, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil, has_source_comments: false)
+  def self.dump(data, schema, tables: nil, markers: false, compact: nil, format_config: nil, schema_format: false, positional: nil, registry: [], draft: nil, comments: nil, schema_ref: nil, inline_lists: nil, inline_maps: nil, list_width: nil, has_source_comments: false)
     Encoder.new(schema, tables: tables, markers: markers, compact: compact, format_config: format_config, schema_format: schema_format, positional: positional, registry: registry, draft: draft, comments: comments,
                         schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width, has_source_comments: has_source_comments).encode(data)
   end
@@ -593,15 +593,15 @@ module Tacit
   class Encoder
     include SchemaUtil
 
-    def initialize(schema, tables: nil, markers: false, compact: nil, format_config: nil, schema_format: false, positional: nil, registry: [], draft: nil, comments: nil, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil, has_source_comments: false)
+    def initialize(schema, tables: nil, markers: false, compact: nil, format_config: nil, schema_format: false, positional: nil, registry: [], draft: nil, comments: nil, schema_ref: nil, inline_lists: nil, inline_maps: nil, list_width: nil, has_source_comments: false)
       init_schema(schema, registry, draft)
       @markers = markers
       @format_config = schema_format ? FormatConfig.from_schema(schema, format_config) : format_config
       @tables = tables.nil? ? @format_config&.tables : tables
       @positional = positional
       @compact = compact.nil? ? @format_config&.profile == "compact" : compact
-      @inline_lists = inline_lists
-      @inline_maps = inline_maps
+      @inline_lists = inline_lists.nil? ? @format_config&.inline_lists : inline_lists
+      @inline_maps = inline_maps.nil? ? @format_config&.inline_maps : inline_maps
       if !list_width.nil? && (!list_width.is_a?(Integer) || list_width < 1)
         raise Error, "list width must be a positive integer"
       end
@@ -916,7 +916,7 @@ module Tacit
     end
 
     def object_member_lines(head, block, indent)
-      if @compact && block.length > 1
+      if @compact && @inline_maps != false && block.length > 1
         first = block.first[(indent + INDENT)..]
         return ["#{head} #{first}", *block.drop(1)] if first && assignment_pairs(first, 2) && fits?("#{head} #{first}")
       end
@@ -927,7 +927,7 @@ module Tacit
       return unless value.is_a?(Array) && simple_list_schema?(schema) &&
                     !value.empty? && value.all? { |item| scalar?(item) }
       layout = layout_for(value)
-      return if layout == "block" || !(layout == "inline" || @inline_lists || @compact)
+      return if layout == "block" || !(layout == "inline" || (@inline_lists.nil? ? @compact : @inline_lists))
       item = item_schema(schema)
       return if container?(item)
       tokens = value.map { |child| scalar(child, item) }
@@ -957,7 +957,7 @@ module Tacit
     def simple_map(value, schema, head)
       return unless value.is_a?(Hash) && allows?(schema, "object") && !value.empty?
       layout = layout_for(value)
-      return if layout == "block" || !(layout == "inline" || @inline_maps || @compact)
+      return if layout == "block" || !(layout == "inline" || (@inline_maps.nil? ? @compact : @inline_maps))
       return if @format_config&.packing == "records" && layout != "inline" && !@inline_maps
       return unless value.keys.all?(String)
       separator = @format_config&.assignment_separator

@@ -2244,5 +2244,61 @@
     "input": "meta a=b {\"q\": 1}\n",
     "errorLine": 1,
     "errorMessage": "mixed bare and named pairs"
+  },
+  {
+    "name": "inline list and map schema defaults are opt-in",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}},"labels":{"type":"object","additionalProperties":{"type":"string"}}},"x-tacit-format":{"defaults":{"inlineLists":true,"inlineMaps":true}}},
+    "options": {},
+    "value": {"tags":["admin","dev"],"labels":{"en":"Hello","de":"Hallo"}},
+    "text": "tags\n  admin\n  dev\nlabels\n  en Hello\n  de Hallo\n"
+  },
+  {
+    "name": "schema formatting can enable inline lists and maps",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}},"labels":{"type":"object","additionalProperties":{"type":"string"}}},"x-tacit-format":{"defaults":{"inlineLists":true,"inlineMaps":true}}},
+    "options": {"schemaFormat":true},
+    "value": {"tags":["admin","dev"],"labels":{"en":"Hello","de":"Hallo"}},
+    "text": "tags admin dev\nlabels en Hello de Hallo\n"
+  },
+  {
+    "name": "explicit negative options disable automatic inline layout even under compact",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}},"labels":{"type":"object","additionalProperties":{"type":"string"}}},"x-tacit-format":{"defaults":{"inlineLists":true,"inlineMaps":true}}},
+    "options": {"schemaFormat":true,"compact":true,"inlineLists":false,"inlineMaps":false,"formatConfig":{"defaults":{"packing":"records"}}},
+    "value": {"tags":["admin","dev"],"labels":{"en":"Hello","de":"Hallo"}},
+    "text": "tags\n  admin\n  dev\nlabels\n  en Hello\n  de Hallo\n"
+  },
+  {
+    "name": "inline options override false sidecar defaults",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}},"labels":{"type":"object","additionalProperties":{"type":"string"}}},"x-tacit-format":{"defaults":{"inlineLists":true,"inlineMaps":true}}},
+    "options": {"formatConfig":{"defaults":{"inlineLists":false,"inlineMaps":false}},"inlineLists":true,"inlineMaps":true},
+    "value": {"tags":["admin","dev"],"labels":{"en":"Hello","de":"Hallo"}},
+    "text": "tags admin dev\nlabels en Hello de Hallo\n"
+  },
+  {
+    "name": "inline and block path hints override automatic inline options",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}},"labels":{"type":"object","additionalProperties":{"type":"string"}}},"x-tacit-format":{"defaults":{"inlineLists":true,"inlineMaps":true}}},
+    "options": {"schemaFormat":true,"compact":true,"inlineLists":false,"inlineMaps":true,"formatConfig":{"defaults":{"packing":"records"},"paths":{"/tags":"inline","/labels":"block"}}},
+    "value": {"tags":["admin","dev"],"labels":{"en":"Hello","de":"Hallo"}},
+    "text": "tags admin dev\nlabels\n  en Hello\n  de Hallo\n"
+  },
+  {
+    "name": "explicit inline map paths are honored when automatic inline maps are disabled",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}},"labels":{"type":"object","additionalProperties":{"type":"string"}}},"x-tacit-format":{"defaults":{"inlineLists":true,"inlineMaps":true}}},
+    "options": {"inlineMaps":false,"formatConfig":{"paths":{"/labels":"inline"}}},
+    "value": {"tags":["admin","dev"],"labels":{"en":"Hello","de":"Hallo"}},
+    "text": "tags\n  admin\n  dev\nlabels en Hello de Hallo\n"
+  },
+  {
+    "name": "sidecar can independently disable automatic inline lists under compact",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}},"labels":{"type":"object","additionalProperties":{"type":"string"}}},"x-tacit-format":{"defaults":{"inlineLists":true,"inlineMaps":true}}},
+    "options": {"schemaFormat":true,"compact":true,"formatConfig":{"defaults":{"packing":"records","inlineLists":false}}},
+    "value": {"tags":["admin","dev"],"labels":{"en":"Hello","de":"Hallo"}},
+    "text": "tags\n  admin\n  dev\nlabels en Hello de Hallo\n"
+  },
+  {
+    "name": "disabling inline maps avoids hoisting packed fields to the map key line",
+    "schema": {"type":"object","properties":{"meta":{"type":"object","properties":{"child":{"type":"object"}}}}},
+    "options": {"compact":true,"inlineMaps":false},
+    "value": {"meta":{"a":"x","b":"y","child":{"c":"z"}}},
+    "text": "meta\n  a=x b=y\n  child\n    c z\n"
   }
 ]
