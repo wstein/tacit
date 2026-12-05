@@ -140,6 +140,31 @@ on an object schema. See Section 5.8 of the
 [positional address example](../examples/address.positional.tacit).
 The formatting annotation never changes how a positional token is decoded.
 
+### Format positions per object
+
+Put `positional` or `positionalSeparator` directly in a nested object's
+`x-tacit-format` annotation. With schema formatting enabled, these settings
+override the document defaults for that object. For example, the
+[structured person schema](../examples/person-positional/person.schema.tacit)
+formats `name` with commas and `address` with spaces:
+
+```tacit
+properties
+  name object
+    x-tacit-positional last first
+    x-tacit-format positional=true positionalSeparator=comma
+  address object
+    x-tacit-positional zip city
+    x-tacit-format positional=true positionalSeparator=space
+```
+
+A `positional` path or explicit positive formatter option can enable
+positions over a local `positional: false`. A `named` or `block` path still
+keeps the object in a named form, and an explicit `--no-positional`
+disables positional output throughout the document. The local separator
+applies whenever positions are written. Fields without local hints use
+the document defaults.
+
 ### Keep root fields on separate lines
 
 The [readable sidecar](../examples/readable.format.json) keeps ordinary

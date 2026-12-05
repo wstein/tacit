@@ -1,6 +1,6 @@
 $schema https://json-schema.org/draft/2020-12/schema
 x-tacit-format
-  defaults keyColon=prefer positional=true positionalSeparator=comma listSeparator=comma
+  defaults keyColon=prefer listSeparator=comma
   paths
     /tags inline
 title Person with a structured name
@@ -12,6 +12,7 @@ properties
     additionalProperties false
     required last first
     x-tacit-positional last first
+    x-tacit-format positional=true positionalSeparator=comma
     properties
       last string
         minLength 1
@@ -25,6 +26,7 @@ properties
     additionalProperties false
     required zip city
     x-tacit-positional zip city
+    x-tacit-format positional=true positionalSeparator=space
     properties
       zip string
         pattern ^[0-9]{5}$
