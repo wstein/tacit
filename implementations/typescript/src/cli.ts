@@ -12,13 +12,14 @@ const usage = `Usage:
   tacit decode DATA.tacit   # resolve the schema from the document header
   tacit format SCHEMA [DATA.tacit] [--compact] [--tables] [--markers] [--inline-lists] [--inline-maps] [--list-width N] [--comments] [--header REF]
   tacit format DATA.tacit   # resolve the schema from the document header
-  tacit encode|format ... [--format-config FILE] [--schema-format] [--positional]
+  tacit encode|format ... [--format-config FILE] [--schema-format] [--positional|--no-positional]
   tacit COMMAND ... [--registry DIR] [--draft DRAFT]`;
 
 const read = (file?: string) => readFileSync(file && file !== "-" ? file : 0, "utf8");
 function main(): void {
   const parsed = parseArgs({
     allowPositionals: true,
+    tokens: true,
     options: {
       "help": { type: "boolean", short: "h" },
       "tables": { type: "boolean" },
@@ -26,6 +27,7 @@ function main(): void {
       "format-config": { type: "string" },
       "schema-format": { type: "boolean" },
       "positional": { type: "boolean" },
+      "no-positional": { type: "boolean" },
       "markers": { type: "boolean" },
       "inline-lists": { type: "boolean" },
       "inline-maps": { type: "boolean" },
@@ -47,9 +49,11 @@ function main(): void {
   if (command === "decode" && (flags["format-config"] !== undefined || flags["schema-format"])) {
     throw new Error("--format-config and --schema-format apply to encode and format");
   }
+  const positionalFlag = parsed.tokens.findLast(token =>
+    token.kind === "option" && (token.name === "positional" || token.name === "no-positional"));
   const rendering = {
     formatConfig: flags["format-config"] === undefined ? undefined : loadFormatConfig(flags["format-config"]),
-    schemaFormat: flags["schema-format"], positional: flags.positional,
+    schemaFormat: flags["schema-format"], positional: positionalFlag && positionalFlag.name === "positional",
     ...options, compact: flags.compact, tables: flags.tables, markers: flags.markers, inlineLists: flags["inline-lists"],
     inlineMaps: flags["inline-maps"], listWidth: flags["list-width"] === undefined ? undefined : Number(flags["list-width"]),
     comments: flags.comments, schemaRef: flags.header,
