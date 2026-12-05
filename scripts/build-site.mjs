@@ -9,8 +9,12 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const site = join(root, "site");
 const fixtureRoot = "implementations/typescript/test/fixtures";
 const repository = "https://github.com/wstein/tacit/blob/main/";
-const specification = "spec/tacit-0.8.md";
-const specificationAnchor = /^<a id="(section-[0-9]+(?:-[a-z0-9]+)*)"><\/a>\n\n(#{2,3} [^\n]+)$/gm;
+const currentSpecification = "spec/tacit-0.9.md";
+const specifications = new Map([
+  [currentSpecification, "specification"],
+  ["spec/tacit-0.8.md", "specification/0.8"],
+]);
+const specificationAnchor = /^<a id="(section-[0-9]+(?:-[a-z0-9]+)*)"><\/a>\n\n(#{2,6} [^\n]+)$/gm;
 const routes = new Map([
   ["README.md", "using-tacit"],
   ["docs/language-guide.md", "language-guide"],
@@ -19,7 +23,8 @@ const routes = new Map([
   ["docs/formatting.md", "formatting"],
   ["docs/format-config.md", "format-config"],
   ["docs/fixtures.md", "fixture-guide"],
-  [specification, "specification"],
+  ...specifications,
+  ["docs/migration-0.8-to-0.9.md", "migration"],
   ["implementations/typescript/README.md", "typescript"],
   ["implementations/ruby/README.md", "ruby"],
   ["conformance/README.md", "conformance"],
@@ -57,11 +62,17 @@ function page(project, route, title, body, extra = {}) {
 }
 
 function verifySpecification() {
-  const specificationHtml = readFileSync(join(site, "public/specification/index.html"), "utf8");
-  const source = readFileSync(join(root, specification), "utf8");
-  for (const [, anchor] of source.matchAll(specificationAnchor)) {
-    if (!specificationHtml.includes(`id="${anchor}"`)) {
-      throw new Error(`The rendered specification is missing #${anchor}`);
+  for (const [file, route] of specifications) {
+    const html = readFileSync(join(site, "public", route, "index.html"), "utf8");
+    const source = readFileSync(join(root, file), "utf8");
+    for (const [, anchor] of source.matchAll(specificationAnchor)) {
+      if (!html.includes(`id="${anchor}"`)) {
+        throw new Error(`The rendered specification at /${route}/ is missing #${anchor}`);
+      }
+    }
+    const relatedDraft = file === currentSpecification ? 'href="0.8/"' : 'href="../"';
+    if (!html.includes(relatedDraft)) {
+      throw new Error(`The rendered specification at /${route}/ must link to the other draft`);
     }
   }
   const formatConfigHtml = readFileSync(join(site, "public/format-config/index.html"), "utf8");
@@ -119,9 +130,17 @@ try {
     } else {
       const newline = source.indexOf("\n");
       const body = rewriteLinks(source.slice(newline + 1), file, route);
-      if (file === specification) {
+      if (specifications.has(file)) {
         // GitHub uses explicit HTML anchors. Give Hugo's Markdown headings the same IDs.
-        page(project, route, "Format specification", body.replace(specificationAnchor, "$2 {#$1}"), { source: file });
+        const archived = file !== currentSpecification;
+        const draftNotice = archived
+          ? "**Archived Draft 0.8.** [Current specification](../)\n\n"
+          : "**Draft 0.9.**\n\n";
+        // Keep the archive's content file outside the specification leaf page.
+        const contentRoute = archived ? "specification-archive" : route;
+        const metadata = archived ? { source: file, url: `/${route}/` } : { source: file };
+        page(project, contentRoute, "Format specification",
+          draftNotice + body.replace(specificationAnchor, "$2 {#$1}"), metadata);
       } else {
         const title = file === "README.md" ? "Using Tacit" : source.slice(0, newline).replace(/^# /, "");
         page(project, route, title, body, { source: file });
