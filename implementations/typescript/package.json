@@ -23,7 +23,7 @@
     "@types/node": "24.10.1",
     "esbuild": "0.28.2",
     "prettier": "3.10.1",
-    "typescript": "5.9.3"
+    "typescript": "7.0.2"
   },
   "dependencies": {
     "get-east-asian-width": "1.7.0"
