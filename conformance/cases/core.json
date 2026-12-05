@@ -1518,11 +1518,11 @@
     "text": "name  score\n\"a\u00a0\"  1\n"
   },
   {
-    "name": "bracketed list suggests quoting a bare URL",
-    "schema": {"type":"array","items":{"type":"string"}},
-    "input": "[https://example.org]\n",
+    "name": "bracketed list suggests quoting a bare URL at a value-relative offset",
+    "schema": {"type":"object","properties":{"links":{"type":"array","items":{"type":"string"}}}},
+    "input": "links [https://example.org]\n",
     "errorLine": 1,
-    "errorMessage": "Quote keys and values containing a colon"
+    "errorMessage": "at offset 6 of the bracketed value: Quote values containing a colon, such as URLs"
   },
   {
     "name": "bracketed list accepts a quoted URL",
@@ -1530,5 +1530,19 @@
     "options": {"formatConfig":{"defaults":{"inlineContainers":"bracketed"}}},
     "value": ["https://example.org"],
     "text": "[\"https://example.org\"]\n"
+  },
+  {
+    "name": "nested bracketed lists use the list-specific colon hint",
+    "schema": {"type":"object"},
+    "input": "{links=[{} https://example.org]}\n",
+    "errorLine": 1,
+    "errorMessage": "Quote values containing a colon, such as URLs"
+  },
+  {
+    "name": "nested bracketed maps use the map-specific colon hint",
+    "schema": {"type":"array"},
+    "input": "[{a:1}]\n",
+    "errorLine": 1,
+    "errorMessage": "separate map keys and values with = or a space"
   }
 ]

@@ -3,67 +3,73 @@ import { JsonNumber, numberPattern, parseJson, stringifyJson, type Json } from "
 const tokenPattern = / +|"(?:[^"\\\x00-\x1f]|\\.)*"|[\[\]{}=]|[^\s"\[\]{},:=\x00-\x1f\x7f]+/y;
 const bareWord = /^[^\s"\[\]{},:=\x00-\x1f\x7f]+$/;
 
+type Container = "list" | "map";
+
 export function parseBracketed(text: string): Json {
   const pattern = new RegExp(tokenPattern);
   let offset = 0;
   let token: string | undefined;
   const fail = (hint?: string): never => {
-    throw new Error(`invalid bracketed Tacit at offset ${offset}${hint ? `: ${hint}` : ""}`);
+    throw new Error(`invalid bracketed Tacit at offset ${offset} of the bracketed value${hint ? `: ${hint}` : ""}`);
   };
-  const advance = () => {
+  const advance = (container?: Container) => {
     pattern.lastIndex = offset;
     token = pattern.exec(text)?.[0];
     if (!token && offset < text.length) {
       if (text[offset] === ",") fail("separate entries with spaces");
-      if (text[offset] === ":") fail("separate map keys and values with = or a space. Quote keys and values containing a colon");
+      if (text[offset] === ":") {
+        fail(container === "list"
+          ? "Quote values containing a colon, such as URLs"
+          : "separate map keys and values with = or a space. Quote keys and values containing a colon");
+      }
       fail();
     }
     offset = pattern.lastIndex || offset;
   };
-  const space = () => {
+  const space = (container: Container) => {
     const found = token?.startsWith(" ") ?? false;
-    if (found) advance();
+    if (found) advance(container);
     return found;
   };
-  const word = (): string => {
+  const word = (container?: Container): string => {
     if (token === undefined || !(token.startsWith('"') || bareWord.test(token))) return fail();
     const current = token;
-    advance();
+    advance(container);
     return current;
   };
   const is = (expected: string) => token === expected;
-  const value = (): Json => {
+  const value = (parent?: Container): Json => {
     if (token === "[") {
-      advance();
-      space();
+      advance("list");
+      space("list");
       const items: Json[] = [];
       while (!is("]")) {
-        items.push(value());
-        if (!space() && !is("]")) fail();
+        items.push(value("list"));
+        if (!space("list") && !is("]")) fail();
       }
-      advance();
+      advance(parent);
       return items;
     }
     if (token === "{") {
-      advance();
-      space();
+      advance("map");
+      space("map");
       const entries = new Map<string, Json>();
       let style: "equals" | "space" | undefined;
       while (!is("}")) {
-        const name = word();
+        const name = word("map");
         const key = name.startsWith('"') ? parseJson(name) as string : name;
         const separator = is("=") ? "equals" : "space";
         if ((style && style !== separator) || entries.has(key)) fail();
         style = separator;
-        if (separator === "equals") advance();
-        else if (!space()) fail();
-        entries.set(key, value());
-        if (!space() && !is("}")) fail();
+        if (separator === "equals") advance("map");
+        else if (!space("map")) fail();
+        entries.set(key, value("map"));
+        if (!space("map") && !is("}")) fail();
       }
-      advance();
+      advance(parent);
       return entries;
     }
-    const current = word();
+    const current = word(parent);
     if (current.startsWith('"')) return parseJson(current);
     if (current === "true" || current === "false") return current === "true";
     if (current === "null") return null;
