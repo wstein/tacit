@@ -43,6 +43,8 @@ const cases = [
   ["qty: 1", [["qty:", "key"]]],
   ["名前 value", [["名前", "key"]]],
   ["2fa on", []],
+  ["2024-01 ok", []],
+  ['"2fa" enabled', [['"2fa"', "key"]]],
   ["@type value", []],
   ['"@type" value', [['"@type"', "key"]]],
   ["  -1  2", []],
@@ -137,12 +139,34 @@ test("line boundaries do not change spans in either engine", () => {
   assert.deepEqual(editor, expected);
 });
 
+test("capture scopes are ordered and non-overlapping", () => {
+  const multiline = cases.map(([line]) => line).join("\r\n");
+  for (const { pattern, captures } of rules) {
+    const scoped = captures.filter(([, style]) => style);
+    const exercised = new Set();
+    for (const match of multiline.matchAll(new RegExp(pattern))) {
+      const [matchStart, matchEnd] = match.indices[0];
+      let previousEnd = matchStart;
+      for (const [group] of scoped) {
+        const range = match.indices[group];
+        if (!range) continue;
+        const [start, end] = range;
+        assert.ok(start >= previousEnd && end <= matchEnd,
+          `Unordered or overlapping capture ${group} in ${pattern}`);
+        previousEnd = end;
+        exercised.add(group);
+      }
+    }
+    assert.deepEqual(exercised, new Set(scoped.map(([group]) => group)),
+      `Add input covering all scoped captures in ${pattern}`);
+  }
+});
+
 test("indentation defaults apply only to Tacit", () => {
   assert.deepEqual(manifest.contributes.configurationDefaults, {
     "[tacit]": {
       "editor.tabSize": 2,
       "editor.insertSpaces": true,
-      "editor.detectIndentation": false,
     },
   });
 });
