@@ -10,7 +10,7 @@ const site = join(root, "site");
 const fixtureRoot = "implementations/typescript/test/fixtures";
 const repository = "https://github.com/wstein/tacit/blob/main/";
 const specification = "spec/tacit-0.8.md";
-const specificationAnchor = /^<a id="(section-[0-9-]+)"><\/a>\n\n(#{2,3} [^\n]+)$/gm;
+const specificationAnchor = /^<a id="(section-[0-9]+(?:-[a-z0-9]+)*)"><\/a>\n\n(#{2,3} [^\n]+)$/gm;
 const routes = new Map([
   ["README.md", "using-tacit"],
   ["docs/language-guide.md", "language-guide"],
