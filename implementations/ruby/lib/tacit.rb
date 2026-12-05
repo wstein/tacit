@@ -629,7 +629,9 @@ module Tacit
       head = []
       if @schema_ref && !schema_key_is_data?
         ref = @schema_ref.to_s
-        head << "$schema #{ref.empty? || ref.match?(/\s/) || ref.start_with?('"') ? JSON.generate(ref) : ref}"
+        key = @format_config&.key_colon == "prefer" ? "$schema:" : "$schema"
+        token = ref.empty? || ref.match?(/\s/) || ref.start_with?('"') ? JSON.generate(ref) : ref
+        head << "#{key} #{token}"
       end
       (head + notes(s, 0) + lines).join("\n") + "\n"
     end

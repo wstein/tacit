@@ -570,7 +570,7 @@ A key longer than one character that itself ends in : MUST be quoted ("k:" v) to
 
 Root: a document represents a value without a key. If it is empty, apply the empty-value rule from [Section 4](#section-4). If it has just one line and either E disallows containers or the line starts with a bracketed container, or the line is a quoted string, JSON scalar or eligible Boolean alias, read it as an inline value. Otherwise, read the whole document as a block.
 
-$schema header: the first content line of a document MAY be $schema `<ref>`, starting in column 0 with an unquoted key. Comments may precede it. It identifies the document's schema. The reference is raw or a quoted string. Encoders that emit a schema header and generated annotations write the header before those annotations.
+$schema header: the first content line of a document MAY be $schema `<ref>`, starting in column 0 with an unquoted key. Comments may precede it. It identifies the document's schema. The reference is raw or a quoted string. Encoders that emit a schema header and generated annotations write the header before those annotations. With `keyColon: prefer`, encoders write the header key as `$schema:`.
 
 - URL, for example $schema https://example.com/person.schema.json. Implementations need not fetch URLs. The spike looks for a registry document with a matching $id and performs no fetch. For json-schema.org meta-schema URLs, the lite meta-schema MAY substitute for the referenced meta-schema.
 - Local path, relative to the document, for example $schema schemas/person.schema.tacit. Relative paths keep working when a folder is copied. Absolute paths and file: URLs are allowed but SHOULD be avoided because they can break on another machine.
