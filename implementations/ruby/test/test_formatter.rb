@@ -141,7 +141,7 @@ class TestFormatter < Minitest::Test
   def test_positional_person_example_is_stable_with_its_schema_formatting_hints
     path = File.expand_path("../../../examples/person-positional/person.tacit", __dir__)
     cli = File.expand_path("../bin/tacit", __dir__)
-    output, error, status = Open3.capture3(RbConfig.ruby, cli, "format", path, "--schema-format", "--positional", binmode: true)
+    output, error, status = Open3.capture3(RbConfig.ruby, cli, "format", path, "--schema-format", binmode: true)
 
     assert status.success?, error
     assert_equal File.binread(path), output
