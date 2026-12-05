@@ -1,6 +1,7 @@
 # Tacit — Specification
 
-[Plain text version](tacit-0.8.txt)
+[Archived plain-text draft](tacit-0.8.txt) (frozen and superseded by this Markdown specification).
+
 Dec 3, 2026 · @Werner Stein
 
 <a id="section-1"></a>
@@ -23,9 +24,13 @@ Symbol      Meaning               When used
 
 There are also two words: null, where the schema allows it, and the $schema header. One or more ASCII spaces separate a key from its value, optionally preceded by a colon. Two or more spaces separate cells on table and row lines.
 
+Section links use `section-` followed by all components of the section number joined with hyphens, such as `section-5-8` or `section-5-8-1` for a deeper subsection. Unnumbered headings use a fixed name after their parent section number, such as `section-4-bracketed-containers`.
+
 Status: Draft 0.8. This specification defines the format. The language-neutral conformance corpus is its executable reference and records the expected results across implementations.
 
 Goal: For every schema S and every JSON value v that the encoder accepts under S, decode(encode(v, S), S) = v. Equality means identical types, values and key order.
+
+<a id="section-1-changes"></a>
 
 ### Changes in Draft 0.8
 
@@ -44,6 +49,8 @@ Goal: For every schema S and every JSON value v that the encoder accepts under S
 - Formatting: Set schemaKeywordPacking to inline to pack named keywords
   after a type shorthand. Sidecars that used keyColon maps to get this
   layout need the new setting to retain it.
+
+<a id="section-1-terminology"></a>
 
 ### Terminology
 
@@ -128,6 +135,8 @@ Inline token t under E, using the first matching rule:
 7. Otherwise, report an error.
 
 Numbers retain their kind. An integer remains an integer, and a floating-point number remains a floating-point number even if it is mathematically integral. A value of 1.0 in an integer field is therefore written and read as 1.0. JSON Schema treats both numeric forms as integer when their values are integral. The encoder always writes floating-point numbers with a decimal point or exponent. Applications may normalize numbers such as 1.0 to 1.
+
+<a id="section-4-bracketed-containers"></a>
 
 ### Bracketed containers
 
@@ -641,6 +650,8 @@ orders
 ```
 
 Conformance: an implementation SHOULD pass the language-neutral cases in conformance/cases/core.json and round-trip every schema and valid test instance in the official JSON Schema Test Suite in both variants. The shared cases specify schema, Tacit text, and expected JSON values or error lines. See conformance/README.md for the comparison rules.
+
+<a id="section-8-open-questions"></a>
 
 ### Open questions
 
