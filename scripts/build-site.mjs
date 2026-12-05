@@ -9,6 +9,8 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const site = join(root, "site");
 const fixtureRoot = "implementations/typescript/test/fixtures";
 const repository = "https://github.com/wstein/tacit/blob/main/";
+const specification = "spec/tacit-0.8.md";
+const specificationAnchor = /^<a id="(section-[0-9-]+)"><\/a>\n\n(#{2,3} [^\n]+)$/gm;
 const routes = new Map([
   ["README.md", "using-tacit"],
   ["docs/language-guide.md", "language-guide"],
@@ -17,7 +19,7 @@ const routes = new Map([
   ["docs/formatting.md", "formatting"],
   ["docs/format-config.md", "format-config"],
   ["docs/fixtures.md", "fixture-guide"],
-  ["spec/tacit-0.8.txt", "specification"],
+  [specification, "specification"],
   ["implementations/typescript/README.md", "typescript"],
   ["implementations/ruby/README.md", "ruby"],
   ["conformance/README.md", "conformance"],
@@ -54,17 +56,18 @@ function page(project, route, title, body, extra = {}) {
   writeFileSync(file, JSON.stringify({ title, ...extra }, null, 2) + "\n\n" + body.trim() + "\n");
 }
 
-function textSpecification(source) {
-  const [title, date, ...lines] = source.trimEnd().split("\n");
-  const headings = /^\d+\s+\S/;
-  const sections = [];
-  for (const line of lines) {
-    if (headings.test(line)) sections.push({ title: line, lines: [] });
-    else if (sections.length) sections.at(-1).lines.push(line);
+function verifySpecification() {
+  const specificationHtml = readFileSync(join(site, "public/specification/index.html"), "utf8");
+  const source = readFileSync(join(root, specification), "utf8");
+  for (const [, anchor] of source.matchAll(specificationAnchor)) {
+    if (!specificationHtml.includes(`id="${anchor}"`)) {
+      throw new Error(`The rendered specification is missing #${anchor}`);
+    }
   }
-  return `${title} · ${date}\n\n` + sections.map(section =>
-    "## " + section.title + "\n\n```text\n" + section.lines.join("\n").trim() + "\n```",
-  ).join("\n\n");
+  const formatConfigHtml = readFileSync(join(site, "public/format-config/index.html"), "utf8");
+  if (!formatConfigHtml.includes('href="../specification/#section-5-8"')) {
+    throw new Error("Formatting configuration must link to the rendered Section 5.8");
+  }
 }
 
 const project = mkdtempSync(join(tmpdir(), "tacit-hugo-"));
@@ -113,12 +116,16 @@ try {
         source: file,
         fixtureStatus: metadata.status === "error" ? "Expected diagnostic" : metadata.status === "todo" ? "Proposed" : "Verified layout",
       });
-    } else if (file.endsWith(".txt")) {
-      page(project, route, "Format specification", textSpecification(source), { source: file });
     } else {
       const newline = source.indexOf("\n");
-      const title = file === "README.md" ? "Using Tacit" : source.slice(0, newline).replace(/^# /, "");
-      page(project, route, title, rewriteLinks(source.slice(newline + 1), file, route), { source: file });
+      const body = rewriteLinks(source.slice(newline + 1), file, route);
+      if (file === specification) {
+        // GitHub uses explicit HTML anchors. Give Hugo's Markdown headings the same IDs.
+        page(project, route, "Format specification", body.replace(specificationAnchor, "$2 {#$1}"), { source: file });
+      } else {
+        const title = file === "README.md" ? "Using Tacit" : source.slice(0, newline).replace(/^# /, "");
+        page(project, route, title, body, { source: file });
+      }
     }
   }
 
@@ -127,6 +134,7 @@ try {
   ], { stdio: "inherit" });
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;
+  if (result.status === 0) verifySpecification();
 } finally {
   rmSync(project, { recursive: true, force: true });
 }
