@@ -186,7 +186,7 @@ for its vocabulary references.
 
 For older JSON Schema drafts, the lite meta-schema also accepts schema-valued
 `dependencies` entries such as `a: string`, property lists such as
-`b ["a", "c"]`, and tuple-form `items` using one marked schema per line.
+`b [a c]`, and tuple-form `items` using one marked schema per line.
 `const` and `default` accept any JSON value. Use bracketed Tacit for structured
 values such as `default {}`. The lite meta-schema describes how to read the
 document, and a JSON Schema validator enforces the selected draft's rules.

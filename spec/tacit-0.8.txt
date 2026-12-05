@@ -120,14 +120,15 @@ bracketed lists or maps. Examples:
   {address={zip="00123" city=Berlin} tags=[admin "on call"]}
 
 Entries are separated by one or more ASCII spaces. Spaces are also allowed
-just inside the outer delimiters. A map chooses either one or more spaces
+just inside any pair of delimiters, including nested containers. A map chooses either one or more spaces
 between each key and value or an adjacent = with no spaces around it.
 All pairs in that map MUST use the same style. Nested maps choose their own
 style. Duplicate keys, missing values, commas, and colon separators are
 errors. Commas and colons can occur inside quoted strings.
 
 Inside a bracketed container, bare true, false, null, and JSON numbers
-decode to their corresponding types regardless of the schema. Other bare
+decode to their corresponding types regardless of the schema. This makes
+bracketed values self-describing, including under untyped schema keywords. Other bare
 values are strings. Map keys are always strings. Use double-quoted strings
 with JSON escapes for empty strings or words containing whitespace, control
 characters, quotes, brackets, braces, commas, colons, or equals signs.
@@ -223,7 +224,7 @@ must not start with ", [ or {. A quoted token is a JSON string literal. Spaces
 and escapes inside it belong to the item. A closing quote before another
 token must be followed by an ASCII space.
 
-Inline JSON and a standalone quoted value retain their existing meanings.
+Bracketed containers and standalone quoted values follow Section 4.
 A single quoted token is a string. A single token matching the syntax of an
 allowed null, boolean or numeric value keeps its scalar interpretation. To
 write a singleton array whose item would be read as a scalar, use an indented
@@ -491,7 +492,7 @@ the subschema. Compact formatters can shorten a marked reference-only schema
 to its bare reference.
 • With the "type" annotation, two or more space-separated JSON Schema type names form an array of strings. Bare and JSON-quoted names are allowed. The compact encoder writes type "null" as a quoted token inside this list, as in 'type string "null"'. A single type still produces a string. JSON arrays and block forms remain available. The lite meta-schema declares x-tacit-positional as an array of strings, so it also accepts the inline list form, such as "x-tacit-positional zip city".
 
-• With the "enum" annotation, a keyed enum may use an inline list of scalar tokens. Bare numbers, true, false, and null retain their JSON types. Use JSON quotes to preserve strings with spaces or strings that would otherwise read as numbers, booleans, or null. Inline JSON arrays can include any JSON value. In a keyed subschema, the enum keyword and its list may also appear on the first line, as in "currency: enum EUR CHF" or 'currency: enum ["EUR", "CHF"]'. Any indented sibling keywords extend that subschema.
+• With the "enum" annotation, a keyed enum may use an inline list of scalar tokens. Bare numbers, true, false, and null retain their JSON types. Use JSON quotes to preserve strings with spaces or strings that would otherwise read as numbers, booleans, or null. Bracketed lists can include nested values. In a keyed subschema, the enum keyword and its list may also appear on the first line, as in "currency: enum EUR CHF" or 'currency: enum [EUR CHF]'. Any indented sibling keywords extend that subschema.
 
 Example schema (using an inline list for required and inline maps for id and total):
 
