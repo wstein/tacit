@@ -9,20 +9,20 @@ const grammar = read("../spec/grammar/tacit.peggy").trimEnd();
 const spec = read("../spec/tacit-0.10.md");
 const block = spec.match(/<!-- BEGIN TACIT PEG -->\n```peg\n([\s\S]*?)\n```\n<!-- END TACIT PEG -->/);
 assert.equal(block?.[1], grammar, "The normative PEG and tacit.peggy must match");
-const parser = generate(grammar, { allowedStartRules: ["Document", "List", "Map"] });
+const parser = generate(grammar, { cache: true, allowedStartRules: ["Document", "List", "Map"] });
 
 // Exercise bracket syntax directly, where a raw text interpretation is
 // impossible. A document-level acceptance check alone cannot test that.
-for (const value of ['["x,y" z]', "[[1, 2] 3]", "[[1 2], 3 4]", "[1,2]", '["a: 1", b]']) {
+for (const value of ['["x,y" z]', "[[1, 2] 3]", "[[1 2], 3 4]", "[1,2]", '["a: 1", b]', "[".repeat(32) + "1" + "]".repeat(32)]) {
   assert.doesNotThrow(() => parser.parse(value, { startRule: "List" }), value);
 }
-for (const value of ["[a,]", "[a, ]", "[a: 1, b]", "[a: 1]", "[1,\t2]"]) {
+for (const value of ["[a,]", "[a, ]", "[a: 1, b]", "[a: 1]", "[1,\t2]", "[a\x00b]", "[a\x1fb]", "[a\x7fb]"]) {
   assert.throws(() => parser.parse(value, { startRule: "List" }), parser.SyntaxError, value);
 }
-for (const value of ['{a: 1 b: 2}', '{a: 1, b: x y}', '{url: http://x}', '{"a: b"=1}', '{a x, b y}']) {
+for (const value of ['{a: 1 b: 2}', '{a: 1, b: x y}', '{url: http://x}', '{"a: b"=1}', '{a x, b y}', '{xml:lang de}', '{a,b x}']) {
   assert.doesNotThrow(() => parser.parse(value, { startRule: "Map" }), value);
 }
-for (const value of ['{a:1}', '{"a":1}', '{a = 1}', '{a= 1}', '{a =1}', '{a:}', '{a: 1,b: 2}']) {
+for (const value of ['{a:1}', '{"a":1}', '{a = 1}', '{a= 1}', '{a =1}', '{a:}', '{a: 1,b: 2}', '{a, x}', '{a x,}', '{a\x1fb x}', '{a x\x7f}']) {
   assert.throws(() => parser.parse(value, { startRule: "Map" }), parser.SyntaxError, value);
 }
 
