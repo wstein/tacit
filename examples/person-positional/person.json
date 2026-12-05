@@ -1,0 +1,6 @@
+{
+  "name": {"last": "Schmidt", "first": "Anna"},
+  "age": 34,
+  "tags": ["admin", "dev", "on call"],
+  "address": {"zip": "10115", "city": "Berlin"}
+}

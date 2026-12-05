@@ -1,0 +1,5 @@
+$schema: person.schema.tacit
+name: Schmidt, Anna
+age: 34
+tags: admin, dev, on call
+address: 10115 Berlin

@@ -1,0 +1,28 @@
+$schema https://json-schema.org/draft/2020-12/schema
+title Person with a structured name
+type object
+additionalProperties false
+required name age tags address
+properties
+  name object
+    additionalProperties false
+    required last first
+    x-tacit-positional last first
+    properties
+      last string
+        minLength 1
+      first string
+        minLength 1
+  age integer
+    minimum 0
+  tags array
+    items string
+  address object
+    additionalProperties false
+    required zip city
+    x-tacit-positional zip city
+    properties
+      zip string
+        pattern ^[0-9]{5}$
+      city string
+        minLength 1
