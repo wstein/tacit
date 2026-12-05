@@ -593,7 +593,7 @@ module Tacit
       @tables = tables
       @markers = markers
       @format_config = schema_format ? FormatConfig.from_schema(schema, format_config) : format_config
-      @positional = positional.nil? ? @format_config&.positional : positional
+      @positional = positional
       @compact = compact.nil? ? @format_config&.profile == "compact" : compact
       @inline_lists = inline_lists
       @inline_maps = inline_maps
@@ -688,9 +688,14 @@ module Tacit
       text if text.length + indent <= (@format_config.line_width || 100) && can_bracket?(value)
     end
 
+    def layout_for(value)
+      layout = @layouts&.[](value)
+      %w[positional named].include?(layout) ? "block" : layout
+    end
+
     def can_bracket?(value)
       return true unless value.is_a?(Hash) || value.is_a?(Array)
-      layout = @layouts&.[](value)
+      layout = layout_for(value)
       children = value.is_a?(Hash) ? value.values : value
       (!layout || %w[auto inline].include?(layout)) && children.all? { |child| can_bracket?(child) }
     end
@@ -726,7 +731,7 @@ module Tacit
     end
 
     def enum_words(value)
-      return unless value.is_a?(Array) && !value.empty? && value.all? { |item| scalar?(item) } && @layouts&.[](value) != "block"
+      return unless value.is_a?(Array) && !value.empty? && value.all? { |item| scalar?(item) } && layout_for(value) != "block"
       value.map do |item|
         item.is_a?(String) && !simple_list_word?(item) ? JSON.generate(item) : scalar(item, {})
       end.join(" ")
@@ -767,12 +772,12 @@ module Tacit
                 else ""
                 end
         head = pad(ind) + tok + colon
-        if @compact && @layouts&.[](v) != "block"
+        if @compact && layout_for(v) != "block"
           case ps["x-tacit-schema-syntax"]
           when "subschema"
             if v.is_a?(Hash) && v.keys.first == "type"
               type = v["type"]
-              words = schema_type_words(type) unless @layouts&.[](type) == "block"
+              words = schema_type_words(type) unless layout_for(type) == "block"
               suffix = ALL_TYPES.include?(type) ? type : words
               if suffix && fits?("#{head} #{suffix}")
                 flush.call
@@ -817,12 +822,12 @@ module Tacit
         kind, x = compact_value ? [:inline, compact_value] : value(v, ps, ind + INDENT, prefix_width: head.length + 1)
         lines = if kind == :inline
                   ["#{head} #{x}"]
-                elsif v.is_a?(Hash)
+                elsif v.is_a?(Hash) && layout_for(v) != "block"
                   object_member_lines(head, x, ind)
                 else
                   [head, *x]
                 end
-        can_pack = @layouts&.[](obj) != "block" && (@format_config&.packing != "records" || pack) &&
+        can_pack = layout_for(obj) != "block" && (@format_config&.packing != "records" || pack) &&
                    (@compact || (pack && @inline_maps)) && kind == :inline && note.empty? &&
                    k.is_a?(String) && bare_assignment_key?(k) && !(ind.zero? && k == "$schema")
         assignment = can_pack ? map_token(v, ps) : nil
@@ -856,7 +861,9 @@ module Tacit
     end
 
     def positional_lines(value, schema, head, indent)
-      return unless @positional && @layouts&.[](value) != "block"
+      layout = @layouts&.[](value)
+      positional = @positional.nil? ? (layout == "positional" || @format_config&.positional) : @positional
+      return unless positional && !%w[named block].include?(layout)
       fields = positional_fields(schema)
       return unless fields && value.keys.take(fields.length) == fields
       values = fields.map { |key| value[key] }
@@ -901,7 +908,7 @@ module Tacit
     def simple_list(value, schema, head)
       return unless value.is_a?(Array) && simple_list_schema?(schema) &&
                     !value.empty? && value.all? { |item| scalar?(item) }
-      layout = @layouts&.[](value)
+      layout = layout_for(value)
       return if layout == "block" || !(layout == "inline" || @inline_lists || @compact)
       item = item_schema(schema)
       return if container?(item)
@@ -931,7 +938,7 @@ module Tacit
 
     def simple_map(value, schema, head)
       return unless value.is_a?(Hash) && allows?(schema, "object") && !value.empty?
-      layout = @layouts&.[](value)
+      layout = layout_for(value)
       return if layout == "block" || !(layout == "inline" || @inline_maps || @compact)
       return if @format_config&.packing == "records" && layout != "inline" && !@inline_maps
       return unless value.keys.all?(String)
@@ -965,7 +972,7 @@ module Tacit
     def marker_lines(arr, s, ind)
       is = item_schema(s)
       arr.each_with_index.flat_map do |v, i|
-        if @compact && is["x-tacit-schema-syntax"] == "subschema" && v.is_a?(Hash) && v.size == 1 && @layouts&.[](v) != "block"
+        if @compact && is["x-tacit-schema-syntax"] == "subschema" && v.is_a?(Hash) && v.size == 1 && layout_for(v) != "block"
           ref = v["$ref"]
           if ref.is_a?(String) && simple_list_word?(ref) && schema_ref_word?(ref) && !ref.end_with?(":") &&
              !assignment_pairs(ref, 1) && quietly(i.positive?) { notes(prop_schema(is, "$ref"), ind + INDENT).empty? }
@@ -991,8 +998,9 @@ module Tacit
       is = item_schema(s)
       if only?(is, "object")
         return nil unless arr.all? { |o| o.is_a?(Hash) && !o.empty? }
-        layout = @layouts&.[](arr)
-        use_table = %w[table nested-table].include?(layout) || (!%w[groups markers block].include?(layout) && @tables)
+        layout = layout_for(arr)
+        use_table = (%w[table nested-table].include?(layout) || (!%w[groups markers block].include?(layout) && @tables)) &&
+          arr.none? { |row| %w[named positional].include?(@layouts&.[](row)) }
         if use_table
           if layout != "nested-table" && tableable?(arr, ind)
             table = table_lines(arr, is, ind)

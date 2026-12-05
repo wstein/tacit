@@ -1,6 +1,6 @@
 module Tacit
   class FormatConfig
-    LAYOUTS = %w[auto inline block groups table nested-table markers rows].freeze
+    LAYOUTS = %w[auto inline block groups table nested-table markers rows positional named].freeze
 
     attr_reader :profile, :assignment_separator, :key_colon, :empty_collections, :packing, :line_width, :schema_keyword_packing, :inline_containers, :inline_map_separator, :list_separator, :boolean_style, :positional, :positional_separator
 
@@ -59,7 +59,7 @@ module Tacit
             parent[segment.to_i]
           end
         end
-        result[node] = layout if node.is_a?(Hash) || node.is_a?(Array)
+        result[node] = layout if node.is_a?(Hash) || (node.is_a?(Array) && !%w[positional named].include?(layout))
       end
     end
 

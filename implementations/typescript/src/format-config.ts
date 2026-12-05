@@ -1,10 +1,10 @@
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { TacitError } from "./syntax.js";
 
-export type FormatLayout = "auto" | "inline" | "block" | "groups" | "table" | "nested-table" | "markers" | "rows";
+export type FormatLayout = "auto" | "inline" | "block" | "groups" | "table" | "nested-table" | "markers" | "rows" | "positional" | "named";
 type Container = Json[] | JsonObject;
 
-const layouts: readonly FormatLayout[] = ["auto", "inline", "block", "groups", "table", "nested-table", "markers", "rows"];
+const layouts: readonly FormatLayout[] = ["auto", "inline", "block", "groups", "table", "nested-table", "markers", "rows", "positional", "named"];
 
 function object(value: Json | undefined, field: string, keys?: string[]): JsonObject {
   if (!(value instanceof Map)) throw new TacitError(`format config: ${field} must be an object`);
@@ -103,7 +103,9 @@ export class FormatConfig {
           : Array.isArray(node) && /^(?:0|[1-9][0-9]*)$/.test(segment) ? node[Number(segment)]
           : undefined;
       }
-      if (node instanceof Map || Array.isArray(node)) result.set(node, layout);
+      if (node instanceof Map || (Array.isArray(node) && layout !== "positional" && layout !== "named")) {
+        result.set(node, layout);
+      }
     }
     return result;
   }

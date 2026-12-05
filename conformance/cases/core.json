@@ -1882,5 +1882,40 @@
     "options": {"schemaFormat":true},
     "value": {"address":{"city":"Berlin","zip":"10115"}},
     "text": "address\n  city Berlin\n  zip 10115\n"
+  },
+  {
+    "name": "path hints can request positional and named output in one document",
+    "schema": {"type":"object","properties":{"left":{"type":"object","x-tacit-positional":["first","second"],"properties":{"first":{"type":"string"},"second":{"type":"string"}}},"right":{"type":"object","x-tacit-positional":["first","second"],"properties":{"first":{"type":"string"},"second":{"type":"string"}}}},"x-tacit-format":{"profile":"compact","paths":{"/left":"positional","/right":"named"}}},
+    "options": {"schemaFormat":true},
+    "value": {"left":{"first":"a","second":"b"},"right":{"first":"c","second":"d"}},
+    "text": "left a b\nright\n  first c\n  second d\n"
+  },
+  {
+    "name": "explicit positional disable also overrides an opt-in path",
+    "schema": {"type":"object","properties":{"left":{"type":"object","x-tacit-positional":["first","second"],"properties":{"first":{"type":"string"},"second":{"type":"string"}}},"right":{"type":"object","x-tacit-positional":["first","second"],"properties":{"first":{"type":"string"},"second":{"type":"string"}}}},"x-tacit-format":{"profile":"compact","paths":{"/left":"positional","/right":"named"}}},
+    "options": {"schemaFormat":true,"positional":false},
+    "value": {"left":{"first":"a","second":"b"},"right":{"first":"c","second":"d"}},
+    "text": "left\n  first a\n  second b\nright\n  first c\n  second d\n"
+  },
+  {
+    "name": "explicit positional enable still respects a named path",
+    "schema": {"type":"object","properties":{"left":{"type":"object","x-tacit-positional":["first","second"],"properties":{"first":{"type":"string"},"second":{"type":"string"}}},"right":{"type":"object","x-tacit-positional":["first","second"],"properties":{"first":{"type":"string"},"second":{"type":"string"}}}},"x-tacit-format":{"profile":"compact","paths":{"/left":"positional","/right":"named"}}},
+    "options": {"schemaFormat":true,"positional":true},
+    "value": {"left":{"first":"a","second":"b"},"right":{"first":"c","second":"d"}},
+    "text": "left a b\nright\n  first c\n  second d\n"
+  },
+  {
+    "name": "ineligible positional path falls back to readable named fields",
+    "schema": {"type":"object","properties":{"left":{"type":"object","x-tacit-positional":["first","second"],"properties":{"first":{"type":"string"},"second":{"type":"string"}}},"right":{"type":"object","x-tacit-positional":["first","second"],"properties":{"first":{"type":"string"},"second":{"type":"string"}}}},"x-tacit-format":{"profile":"compact","paths":{"/left":"positional","/right":"named"}}},
+    "options": {"schemaFormat":true},
+    "value": {"left":{"second":"b","first":"a"},"right":{"first":"c","second":"d"}},
+    "text": "left\n  second b\n  first a\nright\n  first c\n  second d\n"
+  },
+  {
+    "name": "named paths keep targeted array records out of tables",
+    "schema": {"type":"object","properties":{"rows":{"type":"array","items":{"type":"object","x-tacit-positional":["first","second"],"properties":{"first":{"type":"string"},"second":{"type":"string"}}}}}},
+    "options": {"tables":true,"formatConfig":{"profile":"compact","paths":{"/rows/0":"named"}}},
+    "value": {"rows":[{"first":"a","second":"b"}]},
+    "text": "rows\n  first a\n  second b\n"
   }
 ]
