@@ -35,7 +35,7 @@ type matters to decoding. A custom meta-schema can describe extension
 keywords at the root. When it reuses the lite meta-schema, nested subschemas
 still use the lite definitions. To type an extension at every depth today,
 use a meta-schema that declares it in its recursive subschema definition. For occasional structured
-values under untyped keywords, inline JSON makes the intended value explicit, as in `default {}`.
+values under untyped keywords, bracketed Tacit makes the intended value explicit, as in `default {}`.
 
 After building the TypeScript reference, decode the example from the
 repository root.

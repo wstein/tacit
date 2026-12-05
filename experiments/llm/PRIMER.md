@@ -93,5 +93,5 @@ A line whose first non-space character is `#` is a comment and is ignored
 Exception: inside a multi-line text block, `#` lines are text.
 
 ## Escape hatch
-Where the schema allows a container, a value may be written as inline JSON: `extra {"a":1}`.
+Where the schema allows a container, write `extra {a=1}` or `extra [a 1]`.
 Use it only when nothing else works.

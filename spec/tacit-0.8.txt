@@ -11,7 +11,7 @@ Symbol      Meaning               When used
 "…"         Quoted string (JSON)  Strings and keys that would be read differently in raw form (Section 6)
 "- "        List marker           When an array would otherwise look like an object. Optional elsewhere (Section 5)
 #           Comment line          Comments and annotations only
-[…] {…}     Inline JSON           An escape hatch for rare cases
+[…] {…}     Bracketed containers Lists and maps on one line (Section 4)
 :           Optional key separator After an object key or $schema before the usual space
 =           Map assignment        Explicit key=value pairs on a single line (Section 5.6)
 
@@ -22,6 +22,7 @@ Status: Draft 0.8. This specification defines the format. The language-neutral c
 Goal: For every schema S and every JSON value v that the encoder accepts under S, decode(encode(v, S), S) = v. Equality means identical types, values and key order.
 
 Changes in Draft 0.8
+• Breaking: Bracketed Tacit replaces inline JSON objects and arrays. There is no legacy decoding mode.
 • Positional objects accept a prefix of declared fields followed by named assignments.
 • Subschema shorthand supports references and named schema keywords.
 • Breaking: Bare inline map values containing = now require quotes, as in meta source "a=b".
@@ -52,7 +53,7 @@ A document is UTF-8 text with lines separated by LF. The decoder removes trailin
 • Marker line: a line whose text is exactly "-" or begins with "- ".
 • Cells: two or more spaces separate cells in table and row lines.
 • Quoted string: a JSON string literal (RFC 8259), including escape sequences, for example "a  b". It can appear as a value, a cell or a key. A quoted string is always a string.
-• Inline JSON: a value beginning with [ or { is read as JSON only where a container is allowed.
+• Bracketed containers: a value beginning with [ or { starts a bracketed container where a container is allowed.
 • Number: a JSON number matching -?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?.
 
 Optional colon: a colon MAY appear immediately after the key. name: Anna is equivalent to name Anna, and address: is equivalent to address. This applies to raw keys (a trailing colon is removed if the key is longer than one character), quoted keys ("pt br": Olá), keys after markers (- type: string), and the header ($schema: …). Colons inside a key (a:b) or value (url http://x.de) are preserved. The encoder omits the colon. The format deliberately excludes commas as separators because they occur frequently in values.
@@ -98,7 +99,7 @@ A value appears inline as a token after the key or marker, or as a block beneath
 Inline token t under E, using the first matching rule:
 
 1. If t begins with ", read it as a quoted string.
-2. If t begins with [ or { and a container is allowed, read it as inline JSON.
+2. If t begins with [ or { and a container is allowed, read it as a bracketed Tacit container.
 3. If t is null and null is allowed, read it as null.
 4. If t is true or false and boolean is allowed, read it as a Boolean.
 5. If t is a number and either integer or number is allowed, read it as a number. If E allows only integer, the value must be mathematically integral. 1.0 remains the floating-point value 1.0.
@@ -106,6 +107,32 @@ Inline token t under E, using the first matching rule:
 7. Otherwise, report an error.
 
 Numbers retain their kind. An integer remains an integer, and a floating-point number remains a floating-point number even if it is mathematically integral. A value of 1.0 in an integer field is therefore written and read as 1.0. JSON Schema treats both numeric forms as integer when their values are integral. The encoder always writes floating-point numbers with a decimal point or exponent. Applications may normalize numbers such as 1.0 to 1.
+
+Bracketed containers
+
+A bracketed container occupies one line. [ and ] enclose a list of values.
+{ and } enclose a map of string keys and values. Values can themselves be
+bracketed lists or maps. Examples:
+
+  [a b c 1 2 3 true]
+  {a b c 4}
+  {a=b c=4}
+  {address={zip="00123" city=Berlin} tags=[admin "on call"]}
+
+Entries are separated by one or more ASCII spaces. Spaces are also allowed
+just inside the outer delimiters. A map chooses either one or more spaces
+between each key and value or an adjacent = with no spaces around it.
+All pairs in that map MUST use the same style. Nested maps choose their own
+style. Duplicate keys, missing values, commas, and colon separators are
+errors. Commas and colons can occur inside quoted strings.
+
+Inside a bracketed container, bare true, false, null, and JSON numbers
+decode to their corresponding types regardless of the schema. Other bare
+values are strings. Map keys are always strings. Use double-quoted strings
+with JSON escapes for empty strings or words containing whitespace, control
+characters, quotes, brackets, braces, commas, colons, or equals signs.
+Quote strings such as "42" or "true" to retain their type. The empty
+containers [] and {} remain valid. There is no inline JSON fallback.
 
 Block under E, based on the first non-blank line L:
 
@@ -200,7 +227,7 @@ Inline JSON and a standalone quoted value retain their existing meanings.
 A single quoted token is a string. A single token matching the syntax of an
 allowed null, boolean or numeric value keeps its scalar interpretation. To
 write a singleton array whose item would be read as a scalar, use an indented
-list or inline JSON.
+list or bracketed Tacit.
 
 A key with an inline simple list cannot also have a child block. The
 shorthand applies only to values after keys, outside table and row cells.
@@ -286,7 +313,7 @@ id: 1 total 19.9 note: "gift wrap". If a line can be read as a normal
 string value, preserve that reading unless it consists of explicit
 assignments. One key per line remains valid.
 
-Standalone quoted values and inline JSON retain their existing meanings.
+Standalone quoted values and bracketed Tacit retain their existing meanings.
 Quote a data key containing =. This rule applies to keys, not ordinary
 string values. Under a list item schema allowing strings, a single marked
 token such as - repair=scheduled remains a string.
@@ -300,7 +327,7 @@ address city=Berlin zip=10115
 Read the inline pairs first, then the child block under the same object
 schema, preserving key order. A duplicate key anywhere in the combined
 map is an error. The continuation must be an object block. It is not
-available for scalar values, inline lists, or inline JSON. A packed
+available for scalar values, inline lists, or bracketed Tacit. A packed
 assignment line may continue into a block only within a grouped array
 record as described above. The shorthand applies outside table and row cells. The reference encoders prefer spaces
 for inline maps where the schema rules out strings and use explicit
@@ -363,7 +390,7 @@ With positions [zip, city] for address and [lat, lon] for geo:
 address 10115 Berlin
   geo 52.53 13.38
 
-Explicit assignments and standalone inline JSON or quoted strings retain
+Explicit assignments and standalone bracketed Tacit or quoted strings retain
 their ordinary meanings. If the first bare token is a declared property
 name, including a key with its optional colon, interpret the line as
 ordinary named pairs. Quote a positional value that would look like such
@@ -413,7 +440,7 @@ A key longer than one character that itself ends in : MUST be quoted ("k:" v) to
 
 7 Root, encoder requirements and errors
 
-Root: a document represents a value without a key. If it is empty, apply the empty-value rule from Section 4. If it has just one line and either E disallows containers or the line is valid JSON, read it as an inline value. Otherwise, read the whole document as a block.
+Root: a document represents a value without a key. If it is empty, apply the empty-value rule from Section 4. If it has just one line and either E disallows containers or the line starts with a bracketed container, or the line is a quoted string or JSON scalar, read it as an inline value. Otherwise, read the whole document as a block.
 
 $schema header: the first content line of a document MAY be $schema <ref>, starting in column 0 with an unquoted key. Comments may precede it. It identifies the document's schema. The reference is raw or a quoted string. Encoders that emit a schema header and generated annotations write the header before those annotations.
 
@@ -428,12 +455,12 @@ name Anna Schmidt
 The encoder MUST:
 
 • Quote a raw string at the root if E allows a container.
-• Write a root object entirely as inline JSON if its normal representation would be a single line that can be read as JSON.
+• Write a root object entirely as bracketed Tacit if its normal representation would be a single line that looks like a bracketed container or JSON scalar.
 • Write an empty object or array as a bare key only if the empty-value rule yields exactly that type. Otherwise write {} or [].
-• Write a container that E disallows as inline JSON if E allows another kind of container. Otherwise report an error.
+• Write a container that E disallows as bracketed Tacit if E allows another kind of container. Otherwise report an error.
 • Reject scalars whose types E disallows, subject to the exception for strings in Section 6. The encoder MUST never emit a value that the decoder would read differently.
 
-The decoder MUST report an error and include the line number for a tab in indentation, incorrect block indentation, a child block following an inline value other than an inline map, a duplicate key, a marker line in an object or in a mixed marked and unmarked array, an incorrect number of cells, an invalid or incomplete quoted string or inline JSON value, a token that is not a value under Section 4, or a block where E allows only scalars. Error messages SHOULD be specific enough for an LLM to correct its output, for example line 2: "abc" is not a valid integer.
+The decoder MUST report an error and include the line number for a tab in indentation, incorrect block indentation, a child block following an inline value other than an inline map, a duplicate key, a marker line in an object or in a mixed marked and unmarked array, an incorrect number of cells, an invalid or incomplete quoted string or bracketed Tacit value, a token that is not a value under Section 4, or a block where E allows only scalars. Error messages SHOULD be specific enough for an LLM to correct its output, for example line 2: "abc" is not a valid integer.
 
 Once a line is classified as a key line, the decoder also accepts extra spaces in its separator. Table and row classification uses the original spacing. The decoder also accepts optional quoting, indentation increments greater than two spaces, a missing blank line between objects when a key repeats, and trailing spaces. The encoder does not produce these forms.
 
@@ -586,3 +613,9 @@ restricts automatic key packing to object array records. lineWidth is a soft
 limit in Unicode code points, including indentation. Formatters may exceed
 it when a value cannot be split without changing its meaning. See docs/format-config.md for
 option details and executable fixtures.
+
+The defaults.inlineContainers setting chooses block (default) or bracketed.
+Bracketed layout can be emitted where it fits within the configured width
+(default 100 code points for bracketed output) and comments can be preserved.
+The defaults.inlineMapSeparator setting selects equals (default) or space.
+These settings control encoding only.
