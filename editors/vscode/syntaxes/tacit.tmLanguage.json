@@ -3,32 +3,59 @@
   "scopeName": "source.tacit",
   "patterns": [
     {
-      "name": "comment.line.number-sign.tacit",
-      "match": "^[ \\t]*#[^\\r\\n]*"
+      "match": "^[ \\t]*(#[^\\r\\n]*)",
+      "captures": {
+        "1": {
+          "name": "comment.line.number-sign.tacit"
+        }
+      }
     },
     {
       "name": "keyword.control.schema.tacit",
       "match": "^\\$schema:?(?=[ \\t]|$)"
     },
     {
-      "name": "punctuation.definition.list.tacit",
-      "match": "^[ \\t]*-(?=[ \\t]|$)"
+      "match": "^[ \\t]*(-)[ \\t]+((?:\"(?:\\\\.|[^\"\\\\\\r\\n])*\"|[\\p{L}_$][\\p{L}\\p{M}\\p{N}_.$-]*)(?::(?=[ \\t]|$)|(?=[ \\t]+[^ \\t\\r\\n])))",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.list.tacit"
+        },
+        "2": {
+          "name": "entity.name.tag.tacit"
+        }
+      }
+    },
+    {
+      "match": "^[ \\t]*(-)(?=[ \\t]|$)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.list.tacit"
+        }
+      }
     },
     {
       "name": "entity.name.tag.tacit",
-      "match": "(?:\"(?:\\\\.|[^\"\\\\\\r\\n])*\"|[^ \\t\\r\\n\"=]+)(?==[^ \\t\\r\\n])"
+      "match": "(?<![^ \\t\\r\\n{])(?:\"(?:\\\\.|[^\"\\\\\\r\\n])*\"|(?![^ \\t\\r\\n\"=]*://)[^ \\t\\r\\n\"=\\[\\]{}?&#]+)(?==[^ \\t\\r\\n])"
     },
     {
-      "name": "entity.name.tag.tacit",
-      "match": "^[ \\t]*\"(?:\\\\.|[^\"\\\\\\r\\n])*\"(?::(?=[ \\t]|$)|(?=[ \\t]+[^ \\t\\r\\n]))"
+      "match": "^[ \\t]*(\"(?:\\\\.|[^\"\\\\\\r\\n])*\"(?::(?=[ \\t]|$)|(?=[ \\t]+[^ \\t\\r\\n])))",
+      "captures": {
+        "1": {
+          "name": "entity.name.tag.tacit"
+        }
+      }
     },
     {
       "name": "string.quoted.double.tacit",
       "match": "\"(?:\\\\.|[^\"\\\\\\r\\n])*\""
     },
     {
-      "name": "entity.name.tag.tacit",
-      "match": "^[ \\t]*[\\p{L}_$][\\p{L}\\p{M}\\p{N}_.$-]*:?(?=[ \\t]|$)"
+      "match": "^[ \\t]*([\\p{L}_$][\\p{L}\\p{M}\\p{N}_.$-]*:?)(?=[ \\t]|$)",
+      "captures": {
+        "1": {
+          "name": "entity.name.tag.tacit"
+        }
+      }
     }
   ]
 }
