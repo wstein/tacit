@@ -9,22 +9,22 @@ use the [conformance corpus at `v0.8.0`](https://github.com/wstein/tacit/tree/v0
 ## Shared fixture format
 
 Both directories use the same JSON fixture structure. A case has a
-\`name\`, an optional \`schema\`, and optional codec \`options\`. Omitting the
-schema exercises decoding without one. The string \`"meta-light"\` selects
+`name`, an optional `schema`, and optional codec `options`. Omitting the
+schema exercises decoding without one. The string `"meta-light"` selects
 the bundled lite meta-schema.
 
-- \`input\` is the Tacit text to decode. If omitted, use \`text\`.
-- \`value\` is the expected decoded JSON value, including explicit null.
-- \`text\` is the exact encoder output, including its final LF. If absent
+- `input` is the Tacit text to decode. If omitted, use `text`.
+- `value` is the expected decoded JSON value, including explicit null.
+- `text` is the exact encoder output, including its final LF. If absent
   on a success case, assert decode–encode–decode instead.
-- \`diagnostic\` replaces \`value\` on error cases, which always have
-  \`input\`. Each field is optional. \`kind\` asserts \`syntax\` or \`type\`,
-  and \`line\` asserts a 1-based position. \`includes\` and \`suffix\` constrain
+- `diagnostic` replaces `value` on error cases, which always have
+  `input`. Each field is optional. `kind` asserts `syntax` or `type`,
+  and `line` asserts a 1-based position. `includes` and `suffix` constrain
   the diagnostic wording in the reference implementations.
 
 A reader-only port can check values, error classes and positions and
-defer encoder assertions. \`formatConfig\`, \`schemaFormat\`, \`schemaRef\`,
-and \`comments\` affect the encoder output only.
+defer encoder assertions. `formatConfig`, `schemaFormat`, `schemaRef`,
+and `comments` affect the encoder output only.
 
 The fixture loader and decoder comparison preserve object key order and
 original numeric tokens. Both runners compare serialized results to catch

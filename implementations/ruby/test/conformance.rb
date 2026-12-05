@@ -30,11 +30,12 @@ class Conformance < Minitest::Test
           assert(error.message.end_with?(diagnostic["suffix"]), error.message) if diagnostic.key?("suffix")
         else
           value = fixture.fetch("value")
-          assert_equal JSON.generate(value), JSON.generate(Tacit.load(input, schema, **decode_opts))
-          output = Tacit.dump(value, schema, **opts)
+          decoded = Tacit.load(input, schema, **decode_opts)
+          assert_equal JSON.generate(value), JSON.generate(decoded)
           if fixture.key?("text")
-            assert_equal fixture["text"], output
+            assert_equal fixture["text"], Tacit.dump(value, schema, **opts)
           else
+            output = Tacit.dump(decoded, schema, **opts)
             assert_equal JSON.generate(value), JSON.generate(Tacit.load(output, schema, **decode_opts))
           end
         end

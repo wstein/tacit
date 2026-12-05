@@ -35,9 +35,12 @@ for (const file of files) {
       const value = fixture.get("value");
       const decoded = decode(input, schema, options);
       assert.equal(stringifyJson(decoded), stringifyJson(value));
-      const output = encode(value, schema, options);
-      if (fixture.has("text")) assert.equal(output, fixture.get("text"));
-      else assert.equal(stringifyJson(decode(output, schema, options)), stringifyJson(value));
+      if (fixture.has("text")) {
+        assert.equal(encode(value, schema, options), fixture.get("text"));
+      } else {
+        const output = encode(decoded, schema, options);
+        assert.equal(stringifyJson(decode(output, schema, options)), stringifyJson(value));
+      }
     });
   }
 }
