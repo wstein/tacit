@@ -1,8 +1,7 @@
 import { printBracketed } from "./bracketed.js";
 import { FormatConfig, type FormatLayout } from "./format-config.js";
 import { eastAsianWidth } from "get-east-asian-width";
-import { JsonNumber, type Json, type JsonObject } from "./json.js";
-import { stringifyJson } from "./json.js";
+import { JsonNumber, jsonContainerAt, stringifyJson, type Json, type JsonObject } from "./json.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import { assignmentPairs, bareAssignmentKey, bareMapKey, booleanValue, canWrapList, commaListWord, compact, bracketedContainer, edgeWhitespace, literal, marker, schemaHeaderPrefix, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
@@ -122,7 +121,16 @@ export class Encoder {
       header.push(`${key} ${token}`);
     }
     const notes = this.notes(schema, 0, true);
-    return [...header, ...notes, ...lines].join("\n") + "\n";
+    const output = [...header, ...notes, ...lines].join("\n") + "\n";
+    if (!header.length && (Array.isArray(data) || data instanceof Map)) {
+      // Unmarked items or rows can together look like a different JSON document.
+      const json = jsonContainerAt(output, output.search(/[^ \t\r\n]/));
+      if (json && /^[ \t\r\n]*$/.test(output.slice(json.end)) &&
+          stringifyJson(json.value) !== stringifyJson(data)) {
+        return printBracketed(data, this.formatConfig?.inlineMapSeparator) + "\n";
+      }
+    }
+    return output;
   }
 
   private value(v: Json, s: Effective, indent: number, annotate: boolean, pack = false, prefixWidth = indent): Form {

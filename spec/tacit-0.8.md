@@ -624,6 +624,8 @@ The encoder MUST:
 - Quote root strings, first list items and first row cells when their bare
   form would make the first content line look like a `$schema` header.
 - Write a root container as bracketed Tacit if its normal representation would be a single line that looks like a bracketed container, JSON scalar or eligible Boolean alias.
+  Also use a lossless bracketed form when the complete headerless
+  output would decode as a different JSON value.
 - Write an empty object or array as a bare key only if the empty-value rule yields exactly that type. Otherwise write {} or [].
 - Write a container that E disallows as bracketed Tacit if E allows another kind of container. Otherwise report an error.
 - Reject scalars whose types E disallows, subject to the exception for strings in [Section 6](#section-6). The encoder MUST never emit a value that the decoder would read differently.
