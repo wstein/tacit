@@ -53,6 +53,39 @@ export const simpleMapKey = (text: string) =>
   simpleListWord(text) && !/[\p{White_Space}\uFEFF]/u.test(text) && !text.startsWith("#") &&
   text !== "-" && !(text.length > 1 && text.endsWith(":"));
 
+const commaListSeparator = /"(?:[^"\\]|\\.)*"|, /g;
+
+export function commaListWord(text: string): boolean {
+  return text === text.trim() && !text.startsWith(",") && !text.endsWith(",") &&
+    !text.includes(", ") && !text.includes('"') && simpleListWord(text.replaceAll(" ", ""));
+}
+
+/** Only keyed scalar lists recognize comma-plus-space outside a quoted item. */
+export function inlineListTokens(text: string, line: number): string[] | undefined {
+  const tokens: string[] = [];
+  let start = 0;
+  for (const match of text.matchAll(commaListSeparator)) {
+    if (match[0] !== ", ") continue;
+    tokens.push(text.slice(start, match.index));
+    start = match.index + 2;
+  }
+  if (tokens.length) {
+    tokens.push(text.slice(start));
+    for (const token of tokens) {
+      if (!(token.startsWith('"') ? validJson(token) && token === token.trim() : commaListWord(token))) {
+        throw new TacitError("invalid comma-separated list item", line);
+      }
+    }
+    return tokens;
+  }
+
+  const words = simpleListTokens(text, line);
+  if (words?.some(word => word.startsWith(",") || word.endsWith(","))) {
+    throw new TacitError("leading or trailing comma in inline list item", line);
+  }
+  return words;
+}
+
 export const bareAssignmentKey = (text: string) => simpleMapKey(text) && !text.includes("=");
 
 export const bareMapKey = (text: string) => text.length > 1 ? text.replace(/:$/, "") : text;

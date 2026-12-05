@@ -385,7 +385,7 @@
         "- x"
       ]
     },
-    "text": "required \"on call\" \"[label\" \"- x\"\n",
+    "text": "required on call, \"[label\", \"- x\"\n",
     "input": "required [\"on call\" \"[label\" \"- x\"]\n"
   },
   {
@@ -565,7 +565,7 @@
     "schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "mixed": {"type": "array", "items": {"type": ["string", "integer"]}}}},
     "options": {"inlineLists": true},
     "value": {"tags": ["admin", "dev", "on call"], "mixed": ["text", 42, "42", "he said \"hi\"", "a\tb", ""]},
-    "text": "tags admin dev \"on call\"\nmixed text 42 \"42\" \"he said \\\"hi\\\"\" \"a\\tb\" \"\"\n"
+    "text": "tags admin, dev, on call\nmixed text 42 \"42\" \"he said \\\"hi\\\"\" \"a\\tb\" \"\"\n"
   },
   {
     "name": "single quoted inline value keeps its scalar meaning",
@@ -1089,6 +1089,352 @@
     "name": "bracketed parser rejects incomplete list",
     "schema": true,
     "input": "[a b\n",
+    "errorLine": 1
+  },
+  {
+    "name": "inline scalar lists switch to comma mode and retain multiword items",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "options": {
+      "inlineLists": true
+    },
+    "value": {
+      "tags": [
+        "admin",
+        "on call",
+        "Dresden Altstadt"
+      ],
+      "note": "gift wrap, red ribbon"
+    },
+    "text": "tags admin, on call, Dresden Altstadt\nnote gift wrap, red ribbon\n"
+  },
+  {
+    "name": "commas without following spaces remain part of scalar words",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "options": {
+      "inlineLists": true
+    },
+    "value": {
+      "tags": [
+        "1,5",
+        "a,b",
+        "x,y,z"
+      ]
+    },
+    "text": "tags 1,5 a,b x,y,z\n",
+    "input": "tags 1,5, a,b, x,y,z\n"
+  },
+  {
+    "name": "comma list quotes a literal separator inside an item",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "options": {
+      "inlineLists": true
+    },
+    "value": {
+      "tags": [
+        "a, b",
+        "c"
+      ]
+    },
+    "text": "tags \"a, b\" c\n",
+    "input": "tags \"a, b\", c\n"
+  },
+  {
+    "name": "forced comma list preserves schema-directed scalar types",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "integer",
+              "boolean"
+            ]
+          }
+        }
+      }
+    },
+    "options": {
+      "inlineLists": true,
+      "formatConfig": {
+        "defaults": {
+          "listSeparator": "comma"
+        }
+      }
+    },
+    "value": {
+      "tags": [
+        1,
+        "42",
+        true,
+        "on call"
+      ]
+    },
+    "text": "tags 1, \"42\", true, on call\n"
+  },
+  {
+    "name": "space formatter preference still accepts comma lists",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "options": {
+      "inlineLists": true,
+      "formatConfig": {
+        "defaults": {
+          "listSeparator": "space"
+        }
+      }
+    },
+    "value": {
+      "tags": [
+        "admin",
+        "on call"
+      ]
+    },
+    "text": "tags admin \"on call\"\n",
+    "input": "tags admin, on call\n"
+  },
+  {
+    "name": "one multiword list member falls back to a block",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "options": {
+      "inlineLists": true
+    },
+    "value": {
+      "tags": [
+        "on call"
+      ]
+    },
+    "text": "tags\n  on call\n"
+  },
+  {
+    "name": "comma mode leaves marked list items intact",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "value": {
+      "tags": [
+        "a, b",
+        "c"
+      ]
+    },
+    "text": "tags\n  a, b\n  c\n",
+    "input": "tags\n  - a, b\n  - c\n"
+  },
+  {
+    "name": "table cells preserve comma space as content",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "score": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "options": {
+      "tables": true
+    },
+    "value": [
+      {
+        "name": "Berlin, Germany",
+        "score": 1
+      }
+    ],
+    "text": "name             score\nBerlin, Germany  1\n"
+  },
+  {
+    "name": "comma list rejects empty items",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "tags a, , b\n",
+    "errorLine": 1
+  },
+  {
+    "name": "comma list rejects leading comma",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "tags , a\n",
+    "errorLine": 1
+  },
+  {
+    "name": "comma list rejects trailing comma",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "tags a, b,\n",
+    "errorLine": 1
+  },
+  {
+    "name": "comma list rejects single trailing comma",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "tags a,\n",
+    "errorLine": 1
+  },
+  {
+    "name": "comma list rejects stray text after a quote",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "tags \"a\" stray, b\n",
+    "errorLine": 1
+  },
+  {
+    "name": "bracketed lists still reject comma space",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "tags [a, b]\n",
     "errorLine": 1
   }
 ]

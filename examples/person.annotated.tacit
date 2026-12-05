@@ -6,7 +6,7 @@ name Anna Schmidt
 # Age in years
 age 34
 # Roles and responsibilities
-tags admin dev "on call"
+tags admin, dev, on call
 # Mailing address and optional coordinates.
 address
   zip 10115

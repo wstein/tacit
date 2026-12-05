@@ -486,6 +486,11 @@ module Tacit
       !text.empty? && !text.start_with?('"', "[", "{") && !text.match?(/[ \x00-\x1f\x7f]/)
     end
 
+    def comma_list_word?(text)
+      text == text.strip && !text.start_with?(",") && !text.end_with?(",") &&
+        !text.include?(", ") && !text.include?('"') && simple_list_word?(text.delete(" "))
+    end
+
     def simple_list_schema?(schema)
       allows?(schema, "array") && !allows?(schema, "object") && !allows?(schema, "string")
     end
@@ -855,12 +860,27 @@ module Tacit
       return if layout == "block" || !(layout == "inline" || @inline_lists || @compact)
       item = item_schema(schema)
       return if container?(item)
-      words = value.map do |child|
-        token = scalar(child, item)
-        child.is_a?(String) && !simple_list_word?(token) ? JSON.generate(child) : token
+      tokens = value.map { |child| scalar(child, item) }
+      separator = @format_config&.list_separator || "auto"
+      saves_quotes = value.each_with_index.any? do |child, index|
+        child.is_a?(String) && child.include?(" ") && tokens[index] == child && comma_list_word?(child)
+      end
+      use_comma = tokens.size > 1 && (separator == "comma" || (separator == "auto" &&
+        saves_quotes && value.none? { |child| child.is_a?(String) && child.include?(", ") }))
+      fits = ->(text) { fits?("#{head} #{text}") && (!@list_width || Tacit.width("#{head} #{text}") <= @list_width) }
+      if use_comma
+        comma = tokens.each_with_index.map do |token, index|
+          child = value[index]
+          child.is_a?(String) && !comma_list_word?(token) ? JSON.generate(child) : token
+        end.join(", ")
+        return comma if fits.call(comma)
+      end
+      words = tokens.each_with_index.map do |token, index|
+        child = value[index]
+        child.is_a?(String) && (!simple_list_word?(token) || token.start_with?(",") || token.end_with?(",")) ? JSON.generate(child) : token
       end
       text = words.join(" ")
-      return if !fits?("#{head} #{text}") || (@list_width && Tacit.width("#{head} #{text}") > @list_width)
+      return unless fits.call(text)
       text if (words.length > 1 || !text.start_with?('"')) && !literal_for?(text, schema)
     end
 
@@ -1268,7 +1288,7 @@ module Tacit
         if keyed && simple_list_schema?(s) && !literal_for?(tok, s) && !tok.start_with?("[", "{")
           item = item_schema(s)
           unless container?(item)
-            words = simple_list_tokens(tok, l)
+            words = inline_list_tokens(tok, l)
             if words && !words.empty? && (words.length > 1 || !tok.start_with?('"'))
               return words.map do |word|
                 if word.start_with?('"') && !QUOTED_JSON_STRING.match?(word)
@@ -1313,6 +1333,30 @@ module Tacit
         text = text[length..].sub(/\A +/, "")
       end
       [words, []]
+    end
+
+    def inline_list_tokens(text, line)
+      words = []
+      start = 0
+      text.scan(/#{JSON_STRING_TOKEN}|, /) do
+        match = Regexp.last_match
+        next unless match[0] == ", "
+        words << text[start...match.begin(0)]
+        start = match.end(0)
+      end
+      unless words.empty?
+        words << text[start..]
+        unless words.all? { |word| QUOTED_JSON_STRING.match?(word) || comma_list_word?(word) }
+          raise Error, "line #{line.no}: invalid comma-separated list item"
+        end
+        return words
+      end
+
+      tokens = simple_list_tokens(text, line)
+      if tokens&.any? { |word| word.start_with?(",") || word.end_with?(",") }
+        raise Error, "line #{line.no}: leading or trailing comma in inline list item"
+      end
+      tokens
     end
 
     def simple_list_tokens(text, line)
