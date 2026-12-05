@@ -34,7 +34,7 @@ defmodule Tacit.WriterTest do
       value,
       schema,
       [flat_brackets: true, inline_lists: true],
-      "tags\n  - [1 2]\n"
+      "tags\n  1  2\n"
     )
   end
 

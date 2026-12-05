@@ -26,8 +26,7 @@ object from `Tacit.JSON.decode!/1` or as a map.
 
 The reader and base writer run every shared fixture from both corpus
 directories. Successful fixtures assert the decoded value and a
-decode–encode–decode round trip. Error fixtures assert the class and line
-where supplied. The Ruby and TypeScript reference runners own exact
+decode–encode–decode round trip. Error fixtures require and assert both the class and line. The Ruby and TypeScript reference runners own exact
 diagnostic text and historical formatter output assertions.
 
 The writer accepts `key_colon: :prefer`, `markers: true`,
@@ -48,5 +47,6 @@ the registry for URI references without fetching URLs.
 
 The optional formatter features from
 [issue #71](https://github.com/wstein/tacit/issues/71) remain follow-up
-work. Exact writer coverage currently consists of the Core layout
-precedence examples in the Elixir suite.
+work. Exact writer coverage includes the shared base layout and the Core
+option and precedence examples in the Elixir suite. A fixture can use
+`baseText` with `baseTextReason` when its `text` uses formatter alignment.

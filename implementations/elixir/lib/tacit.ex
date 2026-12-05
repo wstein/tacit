@@ -630,6 +630,9 @@ defmodule Tacit do
     end)
   end
 
+  @doc false
+  def packed_assignment?(text), do: match?({:ok, [_, _ | _]}, assignments(text))
+
   defp assignments(text), do: assignments(text, [])
   defp assignments("", []), do: :no
   defp assignments("", pairs), do: {:ok, Enum.reverse(pairs)}

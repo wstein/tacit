@@ -6,10 +6,86 @@ defmodule Tacit.Writer do
     schema = Schema.root(schema, options)
     validate!(value, schema)
 
-    write(value, schema, 0, options)
+    value
+    |> write(schema, 0, options)
+    |> root_layout(value, schema)
     |> Enum.join("\n")
     |> Kernel.<>("\n")
   end
+
+  defp root_layout(lines, value, schema) when is_binary(value) do
+    cond do
+      json?(value) or String.starts_with?(value, ["$schema ", "$schema: "]) ->
+        [JSON.encode!(value)]
+
+      text_block?(value, schema) ->
+        String.split(value, "\n")
+
+      true ->
+        lines
+    end
+  end
+
+  defp root_layout(lines, value, schema) do
+    if nonempty_container?(value) and ambiguous_root?(lines, schema) do
+      [bracket_form(value, schema)]
+    else
+      lines
+    end
+  end
+
+  defp ambiguous_root?([line], schema) do
+    json?(line) or boolean_alias?(line, schema) or String.starts_with?(line, ["[", "{"])
+  end
+
+  defp ambiguous_root?(lines, _) do
+    body = Enum.join(lines, "\n")
+
+    if json?(body) do
+      is_list(JSON.decode!(body)) or match?(%Object{}, JSON.decode!(body))
+    else
+      false
+    end
+  end
+
+  defp json?(text) do
+    _ = JSON.decode!(text)
+    true
+  rescue
+    [ArgumentError, ErlangError] -> false
+  end
+
+  defp boolean_alias?(value, schema) do
+    value in ~w(yes no on off) and Schema.allows?(schema, "boolean") and
+      not Schema.allows?(schema, "string")
+  end
+
+  defp bracket_form(list, schema) when is_list(list) do
+    "[" <> Enum.map_join(list, " ", &bracket_form(&1, Schema.item(schema))) <> "]"
+  end
+
+  defp bracket_form(%Object{entries: pairs}, schema) do
+    "{" <>
+      Enum.map_join(pairs, " ", fn {key, value} ->
+        bracket_key(key) <> "=" <> bracket_form(value, Schema.property(schema, key))
+      end) <> "}"
+  end
+
+  defp bracket_form(value, schema) when is_binary(value) do
+    if Number.token?(value) or value in ~w(true false null) or
+         Regex.match?(~r/\A-?0[0-9]/, value),
+       do: JSON.encode!(value),
+       else: scalar(value, schema, [], :token)
+  end
+
+  defp bracket_form(value, schema), do: scalar(value, schema, [], :token)
+
+  defp bracket_key(key) do
+    if String.contains?(key, [",", ":"]), do: JSON.encode!(key), else: render_key(key)
+  end
+
+  defp compact?(schema),
+    do: Schema.allows?(schema, "object") and not Schema.allows?(schema, "string")
 
   defp validate!(value, schema) do
     kind = Schema.kind(value)
@@ -40,7 +116,13 @@ defmodule Tacit.Writer do
       nil ->
         Enum.flat_map(entries, fn {key, child} ->
           field = Schema.property(schema, key)
-          name = render_key(key) <> if(options[:key_colon] == :prefer, do: ":", else: "")
+
+          name =
+            if literal?(key, schema) or boolean_alias?(key, schema),
+              do: JSON.encode!(key),
+              else: render_key(key)
+
+          name = name <> if(options[:key_colon] == :prefer, do: ":", else: "")
           member(name, child, field, indent, options)
         end)
 
@@ -64,7 +146,30 @@ defmodule Tacit.Writer do
       bracket = bracketed(list, schema, options) ->
         [pad(indent, bracket)]
 
-      Schema.only?(schema, "array") and length(list) > 1 and Enum.all?(list, &scalar?/1) ->
+      not Schema.allows?(schema, "object") and Schema.only?(item, "object") and
+          Enum.all?(list, &nonempty_object?/1) ->
+        list
+        |> Enum.map(&write(&1, item, indent, options))
+        |> Enum.intersperse([""])
+        |> Enum.concat()
+
+      not Schema.allows?(schema, "object") and Schema.only?(item, "array") and
+          rowable?(list, item) ->
+        cell = Schema.item(item)
+
+        Enum.map(list, fn row ->
+          [first | rest] = Enum.map(row, &scalar(&1, cell, options, :cell))
+
+          first =
+            if String.starts_with?(first <> " ", ["$schema ", "$schema: "]),
+              do: JSON.encode!(hd(row)),
+              else: first
+
+          pad(indent, Enum.join([first | rest], "  "))
+        end)
+
+      not Schema.allows?(schema, "object") and not Schema.only?(item, "object") and
+          Enum.all?(list, &scalar?/1) ->
         Enum.map(list, &pad(indent, scalar(&1, item, options, :line)))
 
       true ->
@@ -95,6 +200,9 @@ defmodule Tacit.Writer do
       nonempty_container?(value) ->
         [pad(indent, name) | write(value, field, indent + 2, options)]
 
+      implicit_empty?(value, field) ->
+        [pad(indent, name)]
+
       true ->
         [pad(indent, name <> " " <> scalar(value, field, options, :value))]
     end
@@ -103,9 +211,13 @@ defmodule Tacit.Writer do
   defp marked(list, item, indent, options) do
     Enum.flat_map(list, fn
       %Object{entries: [_ | _]} = object ->
-        if Schema.only?(item, "object") do
+        if compact?(item) do
           [first | rest] = write(object, item, indent + 2, options)
-          [pad(indent, "- " <> String.trim_leading(first, " ")) | rest]
+          text = String.trim_leading(first, " ")
+
+          if rest == [] and String.starts_with?(text, "\"") and json?(text),
+            do: [pad(indent, "-"), first],
+            else: [pad(indent, "- " <> text) | rest]
         else
           [pad(indent, "-") | write(object, item, indent + 2, options)]
         end
@@ -117,6 +229,9 @@ defmodule Tacit.Writer do
 
           nonempty_container?(value) ->
             [pad(indent, "-") | write(value, item, indent + 2, options)]
+
+          implicit_empty?(value, item) ->
+            [pad(indent, "-")]
 
           true ->
             [pad(indent, "- " <> scalar(value, item, options, :marker))]
@@ -247,13 +362,17 @@ defmodule Tacit.Writer do
   defp scalar(value, schema, _, context) when is_binary(value) do
     quote? =
       value == "" or value == "-" or String.trim(value) != value or
-        String.starts_with?(value, ["\"", "=", "[", "{"]) or
+        String.starts_with?(value, ["\"", "="]) or
+        (Schema.container?(schema) and String.starts_with?(value, ["[", "{"])) or
+        (context == :value and String.starts_with?(value, ["[", "{"]) and
+           is_nil(Tacit.Bracketed.boundary(value))) or
         Regex.match?(~r/[\x00-\x1f\x7f]/u, value) or not Schema.allows?(schema, "string") or
         literal?(value, schema) or
         (context in [:line, :first_cell] and String.starts_with?(value, ["#", "- "])) or
         (context == :line and String.starts_with?(value, ["$schema ", "$schema: "])) or
-        (Schema.allows?(schema, "object") and String.contains?(value, "=")) or
-        (context in [:cell, :first_cell] and String.contains?(value, "  ")) or
+        (Schema.allows?(schema, "object") and Tacit.packed_assignment?(value)) or
+        (context in [:cell, :first_cell] and
+           (String.contains?(value, "  ") or Regex.match?(~r/(?:^|[ =])[\[{]/, value))) or
         (context == :comma_item and
            (String.starts_with?(value, ",") or String.ends_with?(value, ",") or
               String.contains?(value, [", ", "=", "\""]) or
@@ -290,6 +409,23 @@ defmodule Tacit.Writer do
 
   defp block_line(_, ""), do: ""
   defp block_line(indent, text), do: pad(indent, text)
+
+  defp nonempty_object?(%Object{entries: entries}), do: entries != []
+  defp nonempty_object?(_), do: false
+
+  defp rowable?(list, item) do
+    not Schema.container?(Schema.item(item)) and
+      Enum.all?(list, fn row -> is_list(row) and row != [] and Enum.all?(row, &scalar?/1) end)
+  end
+
+  defp implicit_empty?(value, schema) do
+    cond do
+      Schema.allows?(schema, "object") -> value == %Object{}
+      Schema.allows?(schema, "array") -> value == []
+      Schema.allows?(schema, "string") -> value == ""
+      true -> false
+    end
+  end
 
   defp nonempty_container?(%Object{entries: entries}), do: entries != []
   defp nonempty_container?(list) when is_list(list), do: list != []

@@ -2225,7 +2225,9 @@
     "schema": {"type":"object","properties":{"grid":{"type":"array","items":{"type":"array","items":{"type":"string"}}}}},
     "value": {"grid":[["[","1"],["]","2"]]},
     "input": "grid\n  [  1\n  ]  2\n",
-    "text": "grid\n  \"[\"  1\n  ]    2\n"
+    "text": "grid\n  \"[\"  1\n  ]    2\n",
+    "baseText": "grid\n  \"[\"  1\n  ]  2\n",
+    "baseTextReason": "Core uses two spaces between cells; column alignment belongs to the formatter tier."
   },
   {
     "name": "table encoders quote JSON-like openings in string cells",
