@@ -1,0 +1,4 @@
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/wstein/tacit/security/policy
+    about: Read the security policy before sharing any vulnerability details.
