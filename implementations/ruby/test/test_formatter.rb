@@ -148,6 +148,18 @@ class TestFormatter < Minitest::Test
     assert_empty error
   end
 
+  def test_the_last_positional_cli_flag_overrides_the_example_schema_hints
+    path = File.expand_path("../../../examples/person-positional/person.tacit", __dir__)
+    cli = File.expand_path("../bin/tacit", __dir__)
+    args = [RbConfig.ruby, cli, "format", path, "--schema-format"]
+    named, error, status = Open3.capture3(*args, "--positional", "--no-positional")
+    assert status.success?, error
+    assert_match(/^address:\n  zip: 10115\n  city: Berlin$/, named)
+    positional, error, status = Open3.capture3(*args, "--no-positional", "--positional", binmode: true)
+    assert status.success?, error
+    assert_equal File.binread(path), positional
+  end
+
   def test_cli_preserves_comments_and_literal_hashes
     fixture = JSON.parse(File.read(File.join(__dir__, "../../fixtures/format-comments.json")))
     cli = File.expand_path("../bin/tacit", __dir__)

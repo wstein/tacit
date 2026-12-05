@@ -9,6 +9,7 @@
 #   --format-config FILE  optional JSON formatting sidecar for encode and format
 #   --schema-format      read formatting defaults from the root schema
 #   --positional         emit positional values when the declared order matches the data
+#   --no-positional      keep named fields, even when formatting hints prefer positions
 #   --header REF     write "$schema REF" as first line (a URL or a path relative to the output)
 #   --registry DIR   extra schema documents (by $id) for remote $refs, e.g. the
 #                    official meta-schemas; a .tacit schema is then read with the
@@ -47,7 +48,10 @@ if (i = ARGV.index("--draft"))
   ARGV.slice!(i, 2)
 end
 schema_format = ARGV.delete("--schema-format")
-positional = ARGV.delete("--positional")
+positional_flag = ARGV.reverse.find { |arg| arg == "--positional" || arg == "--no-positional" }
+positional = positional_flag && positional_flag == "--positional"
+ARGV.delete("--positional")
+ARGV.delete("--no-positional")
 format_config_path = nil
 if (i = ARGV.index("--format-config"))
   format_config_path = ARGV[i + 1]
@@ -69,7 +73,7 @@ begin
     abort "error: --format-config and --schema-format apply to encode and format"
   end
   config = Tacit::FormatConfig.new(JSON.parse(File.read(format_config_path))) if format_config_path
-  rendering = options.merge(compact: compact && true, format_config: config, schema_format: !!schema_format, positional: positional && true, tables: !!tables, markers: !!markers, comments: !!comments, schema_ref: header,
+  rendering = options.merge(compact: compact && true, format_config: config, schema_format: !!schema_format, positional: positional, tables: !!tables, markers: !!markers, comments: !!comments, schema_ref: header,
                             inline_lists: !!inline_lists, inline_maps: !!inline_maps, list_width: list_width)
   if cmd != "encode" && file.nil? && schema_path.end_with?(".tacit")
     document = File.read(schema_path)

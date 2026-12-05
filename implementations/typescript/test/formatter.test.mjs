@@ -49,6 +49,17 @@ test("the positional person example is stable with its schema formatting hints",
   assert.equal(result.stderr.toString("utf8"), "");
 });
 
+test("the last positional CLI flag overrides the example schema hints", () => {
+  const path = "../../examples/person-positional/person.tacit";
+  const args = ["dist/cli.js", "format", path, "--schema-format"];
+  const named = spawnSync(process.execPath, [...args, "--positional", "--no-positional"], { encoding: "utf8" });
+  assert.equal(named.status, 0, named.stderr);
+  assert.match(named.stdout, /^address:\n  zip: 10115\n  city: Berlin$/m);
+  const positional = spawnSync(process.execPath, [...args, "--no-positional", "--positional"], { encoding: "utf8" });
+  assert.equal(positional.status, 0, positional.stderr);
+  assert.equal(positional.stdout, readFileSync(path, "utf8"));
+});
+
 test("CLI formatting preserves document comments and literal hashes", () => {
   const fixture = JSON.parse(readFileSync(new URL("../../fixtures/format-comments.json", import.meta.url), "utf8"));
   const schemaFile = "../../examples/person.schema.json";
