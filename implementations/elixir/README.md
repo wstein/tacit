@@ -38,6 +38,9 @@ tables take precedence over optional markers and flat brackets take
 precedence over inline forms. A layout that cannot preserve a value
 falls back to the base form.
 
+To read a Tacit schema document, pass `Tacit.Schema.meta_light()` as the
+decoding schema.
+
 Schema references resolve using the supplied schema and optional
 preloaded `registry: [schema, ...]` documents. Pass `draft:` to set the
 fallback draft when a schema omits its own declaration. The library uses

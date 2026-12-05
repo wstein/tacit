@@ -1,7 +1,7 @@
 defmodule Tacit.ConformanceTest do
   use ExUnit.Case, async: true
 
-  alias Tacit.{Error, JSON, Number, Object}
+  alias Tacit.{Error, JSON, Number, Object, Schema}
 
   root = Path.expand("../../../conformance", __DIR__)
 
@@ -14,7 +14,13 @@ defmodule Tacit.ConformanceTest do
 
     test Object.get(fixture, "name", "") do
       input = Object.get(@fixture, "input", Object.get(@fixture, "text", nil))
-      schema = Object.get(@fixture, "schema", nil)
+
+      schema =
+        case Object.get(@fixture, "schema", nil) do
+          "meta-light" -> Schema.meta_light()
+          supplied -> supplied
+        end
+
       options = Object.get(@fixture, "options", nil)
 
       schema_options = [
