@@ -160,6 +160,10 @@ export class Encoder {
       ? value.integral ? "integer" : "number"
       : "boolean";
     if (!scalar(value) || !allows(s, kind)) throw new TacitError(`value ${stringifyJson(value)} does not match schema type`);
+    if (typeof value === "boolean" && !allows(s, "string")) {
+      if (this.formatConfig?.booleanStyle === "yes-no") return value ? "yes" : "no";
+      if (this.formatConfig?.booleanStyle === "on-off") return value ? "on" : "off";
+    }
     return stringifyJson(value);
   }
 
@@ -294,8 +298,9 @@ export class Encoder {
       const value = data.get(key)!;
       if (this.notes(property, 0, annotate).length || !scalar(value)) return;
       let token = this.mapToken(value, property)!;
-      if (typeof value === "string" && (token.includes("=") ||
-          (index === 0 && schema.properties?.has(bareMapKey(token))))) token = stringifyJson(value);
+      const looksNamed = index === 0 && schema.properties?.has(bareMapKey(token));
+      if (typeof value === "string" && (token.includes("=") || looksNamed)) token = stringifyJson(value);
+      else if (looksNamed) return;
       tokens.push(token);
     }
     const header = head + " " + tokens.join(" ");

@@ -568,9 +568,18 @@ module Tacit
     def compact?(is) = allows?(is, "object") && !allows?(is, "string")
 
     # Token that reads as a non-string scalar under schema s.
+    def boolean_value(token, schema)
+      return unless allows?(schema, "boolean")
+      return true if token == "true"
+      return false if token == "false"
+      return if allows?(schema, "string")
+      return true if token == "yes" || token == "on"
+      return false if token == "no" || token == "off"
+    end
+
     def literal_for?(tok, s)
       (tok == "null" && allows?(s, "null")) ||
-        (%w[true false].include?(tok) && allows?(s, "boolean")) ||
+        !boolean_value(tok, s).nil? ||
         (tok.match?(NUM) && allows?(s, "integer"))
     end
   end
@@ -852,8 +861,11 @@ module Tacit
         child = value[key]
         return unless scalar?(child) && notes(property, 0).empty?
         token = map_token(child, property)
-        if child.is_a?(String) && (token.include?("=") || (index.zero? && schema["properties"].key?(bare_map_key(token))))
+        looks_named = index.zero? && schema["properties"].key?(bare_map_key(token))
+        if child.is_a?(String) && (token.include?("=") || looks_named)
           token = JSON.generate(child)
+        elsif looks_named
+          return
         end
         token
       end
@@ -1089,7 +1101,12 @@ module Tacit
 
       case v
       when nil then "null"
-      when true, false then v.to_s
+      when true, false
+        unless allows?(s, "string")
+          return v ? "yes" : "no" if @format_config&.boolean_style == "yes-no"
+          return v ? "on" : "off" if @format_config&.boolean_style == "on-off"
+        end
+        v.to_s
       when Numeric then JSON.generate(v)
       when String then needs_quote?(v, s, cell, line_start) ? JSON.generate(v) : v
       else raise Error, "unsupported value #{v.inspect}"
@@ -1113,7 +1130,7 @@ module Tacit
       return true if cell && str.include?(@compact ? " " : "  ")
       return true if line_start && str.start_with?("#") # would read as a comment line
       return true if str == "null" && allows?(s, "null")
-      return true if %w[true false].include?(str) && allows?(s, "boolean")
+      return true unless boolean_value(str, s).nil?
       return true if str.match?(NUM) && allows?(s, "integer")
       return true if str.start_with?("[", "{") && container?(s)
       return true if allows?(s, "object") && assignment_pairs(str, 2)
@@ -1724,7 +1741,8 @@ module Tacit
       return JSON.parse(tok) if tok.start_with?('"')
       return Bracketed.new(tok, l&.no, exact_numbers: @exact_numbers).parse if tok.start_with?("[", "{") && container?(s)
       return nil if tok == "null" && allows?(s, "null")
-      return tok == "true" if %w[true false].include?(tok) && allows?(s, "boolean")
+      boolean = boolean_value(tok, s)
+      return boolean unless boolean.nil?
       if tok.match?(NUM) && allows?(s, "integer")
         exact = JsonNumber.from_token(tok)
         if allows?(s, "number") || exact.is_a?(Integer) || exact.integral?
