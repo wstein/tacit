@@ -497,8 +497,10 @@ address 10115 Berlin
   geo 52.53 13.38
 ```
 
-Outside quotes, comma followed by a single ASCII space selects comma
-mode for positional values. Split the whole prefix at comma-space using
+Post-v0.8.0 breaking change: outside quotes, comma followed by a single
+ASCII space selects comma mode for positional values. Before this change,
+`name Schmidt, Anna` retained the comma in the first position. To retain it
+now, write `name "Schmidt," Anna`. Split the whole prefix at comma-space using
 the comma-mode item rules from [Section 5.5](#section-5-5). Items may contain
 internal spaces. A bare comma without a following space is literal inside a
 token. Comma mode permits only positional values on that line. Use indented
@@ -507,7 +509,8 @@ assignments. A string field without positional syntax retains literal commas.
 
 With positions `last` and `first` for `name`, `name: Schmidt, Anna`
 represents `{"name":{"last":"Schmidt","first":"Anna"}}`. The reference
-encoders emit space-separated positions and quote a token ending in a comma.
+encoders emit space-separated positions by default and quote a token ending
+in a comma.
 
 Explicit assignments and standalone bracketed Tacit or quoted strings retain
 their ordinary meanings. If the first bare token is a declared property
@@ -780,3 +783,10 @@ The `defaults.booleanStyle` setting selects `true-false` (default), `yes-no`,
 or `on-off`. Alternate spellings are emitted only in scalar positions that
 accept the aliases. Bracketed containers and positions that also allow string
 keep the canonical Boolean spelling.
+
+The defaults.positionalSeparator setting applies when positional formatting
+is enabled. space (default) writes space-separated values. auto selects
+comma-space when it saves quotes on a multiword value and no positional
+value contains comma-space. comma prefers comma-space for at least two
+positions, quoting literal commas as required. If comma mode is ineligible
+or does not fit, the encoder falls back to spaces or named fields.
