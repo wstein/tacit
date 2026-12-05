@@ -28,12 +28,11 @@ associated values when the layout changes, for example when records become a
 table. If comments cannot be placed safely, the CLI writes the original text
 to stdout and a warning to stderr.
 
-## Decode a standalone JSON file
+## Convert JSON to Tacit
 
-`tacit decode data.json` reads a complete JSON value without a schema
-when stdin supplies no data. With piped Tacit input, the first path
-still names the schema. Pass `tacit decode schema.json -` explicitly
-when the schema is followed by an empty stdin document.
+Run `tacit encode SCHEMA data.json` to convert a JSON document into Tacit.
+The decode command reads Tacit and writes JSON. To decode an empty stdin
+document with a supplied schema, use `tacit decode schema.json -`.
 
 ## Formatting hints
 

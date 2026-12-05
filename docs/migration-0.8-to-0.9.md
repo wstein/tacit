@@ -1,65 +1,21 @@
 # Migrating from Draft 0.8 to Draft 0.9
 
-Draft 0.9 keeps the Draft 0.8 section anchors and adds explicit rules for
-schema-free JSON, JSON containers inside Tacit, schema-directed type checks,
-and positional separators. The released Draft 0.8 specification remains
-available at [`spec/tacit-0.8.md`](../spec/tacit-0.8.md); that file preserves
-the original text at tag `v0.8.0`. The proposed rules are in the
+The released [Draft 0.8 specification](../spec/tacit-0.8.md) remains
+available at tag `v0.8.0`. The updated rules are in the
 [Draft 0.9 specification](../spec/tacit-0.9.md).
 
-JSON input is provisional in Draft 0.9. A later draft may remove
-schema-free JSON documents and strict JSON containers in favor of a single
-Tacit syntax with optional punctuation and a JSON import tool; see
-[issue #65](https://github.com/wstein/tacit/issues/65). Prefer Tacit syntax
-in documents meant to outlive Draft 0.9.
+The experimental support for reading JSON documents and embedded JSON
+containers was removed before the 0.9 release. To convert JSON data,
+run `tacit encode SCHEMA data.json`.
 
-## Root input precedence
+## Bracketed container type checks
 
-| Context | Input | Draft 0.9 interpretation |
-| --- | --- | --- |
-| No schema argument or Tacit header | `42` | Standalone JSON integer `42` |
-| No schema argument or Tacit header | `{"name":"Anna"}` | Standalone JSON object |
-| Root schema is string | `42` | Tacit string `"42"` |
-| Root schema is object; `postal` is string | `{"postal": 1219}` | JSON object type error at `/postal` |
-| Tacit `$schema` header selects a string root | `42` in the body | Tacit string `"42"` |
-
-Schema-free JSON parsing requires one complete strict JSON value; JSON
-whitespace may surround it, but non-whitespace after it is not ignored.
-A `$schema` property in a JSON object is ordinary data. Only a Tacit header
-line selects a schema. If a schema is supplied or a Tacit header is present,
-scalar tokens continue to follow Tacit schema rules. A complete JSON array
-or object is accepted only when the effective schema allows that container,
-and its nested values must match their effective property and item types.
-
-## JSON containers inside Tacit
-
-Draft 0.8 used native bracketed Tacit for lists and maps. Draft 0.9 also
-accepts strict JSON arrays and objects at a Tacit value boundary. The two
-container grammars stay distinct:
-
-| Container text | Interpretation |
-| --- | --- |
-| `{a: 1, b: [x], c: string}` | Invalid: not strict JSON and not native bracketed Tacit |
-| `{a=1 b=[x] c=string}` | Native bracketed Tacit map |
-| `{"a": 1, "b": ["x"], "c": "string"}` | Strict JSON object |
-
-Use the grammar matching the text you have. JSON uses quoted keys, colons,
-commas, and JSON string literals. Native bracketed Tacit uses space-separated
-entries or `key=value` assignments, without comma or colon separators.
-
-The decoder checks each JSON or bracketed value's type against its effective
-schema, recursively through properties and items. A valid JSON container
-with a nested type mismatch is an error; it is not reinterpreted using
-Tacit's bare-token rules. This check is not full JSON Schema validation: it
-does not enforce `required`, bounds, patterns, or other assertions. An
-embedded container’s diagnostic pointer starts at the container value. A
-string-only position keeps bracket-looking text as a string.
-
-For multiline embedded JSON, start the container on the value line. Every
-nonblank continuation and the closing delimiter must be indented deeper than
-the Tacit line that opened it. After the close, ordinary Tacit can resume at
-the surrounding indentation. Tabs and line breaks inside the container are
-JSON whitespace; outside it, Tacit indentation rules apply.
+Draft 0.9 checks native bracketed containers recursively against effective
+property and item types. For a string property `zip`, use
+`{zip="01219"}`. The native form `{zip=1219}` is a type error at `/zip`.
+This check covers types. Full validation of assertions such as `required`,
+bounds, and patterns is a separate step. A string-only field still reads
+bracket-looking text as text.
 
 ## Positional comma-space
 
@@ -82,9 +38,9 @@ same-line named assignments follow.
 A bare fractional token falls through to string when the schema allows
 `integer|string` but not `number`. Thus `1.5` is the string `"1.5"` under
 that union, is an error under `integer` alone, and is numeric under
-`integer|number`. JSON values inside a container do not use this fallback:
-`[1.5]` fails an `integer|string` item schema because the JSON value is a
-number. Write `["1.5"]` to provide a JSON string.
+`integer|number`. Bare values inside native brackets do not use this fallback:
+`[1.5]` fails an `integer|string` item schema because the bracketed value is
+numeric. Write `["1.5"]` to provide a string.
 
 ## Boolean aliases
 

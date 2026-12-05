@@ -9,16 +9,15 @@
   the first position as `Schmidt`. To keep the comma, quote the value as in
   `name "Schmidt," Anna`.
 
-- A complete standalone JSON document keeps its JSON types even when a
-  Tacit schema is supplied. Quote a root string that also looks like JSON,
-  such as `"42"`.
+### Changed
+
+- Experimental JSON document and container decoding was removed before
+  Draft 0.9 shipped. Import JSON with `tacit encode SCHEMA data.json`.
 
 ### Added
 
-- Draft 0.9: decode a complete strict JSON document when no schema argument
-  or Tacit header is supplied, so tools and models can paste ordinary JSON
-  without wrapping it first. Tacit values remain schema-directed, and JSON
-  containers embedded in Tacit check nested effective types.
+- Check native bracketed Tacit containers against their effective
+  schemas, including nested properties and items.
 - Formatting defaults can enable tables and comments generated from schema
   titles and descriptions. Both CLIs support `--no-tables` and
   `--no-comments` to override those defaults.
@@ -32,8 +31,6 @@
   `--no-positional` to keep named fields throughout a document.
 - The opt-in `keyColon: prefer` setting also writes an emitted document
   header as `$schema:`.
-- Decode standalone JSON documents and strict JSON containers embedded in
-  Tacit values. Encoders continue to write Tacit by default.
 - Use `inlineLists` and `inlineMaps` formatter defaults to select
   automatic inline layout. Both CLIs support `--no-inline-lists` and
   `--no-inline-maps` to override those defaults or the compact profile.

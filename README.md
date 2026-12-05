@@ -60,8 +60,7 @@ The goals that follow from this:
   models read and write Tacit compared with JSON, YAML, and XML.
 
 Tacit documents still need an effective schema: a `$schema` header names it,
-and the schema itself can also be written in Tacit. A complete strict JSON
-document can be read directly without a schema.
+and the schema itself can also be written in Tacit.
 
 ## Try it
 
@@ -80,7 +79,7 @@ node implementations/typescript/dist/cli.js decode examples/person.intro.tacit
 ## Learn more
 
 - [Language guide](docs/language-guide.md) for lists, maps, tables, and JSON Schema shorthand
-- [Draft 0.8 to 0.9 migration](docs/migration-0.8-to-0.9.md) for precedence, embedded JSON, and positional separators
+- [Draft 0.8 to 0.9 migration](docs/migration-0.8-to-0.9.md) for positional separators and other Draft 0.9 changes
 - [Product catalog](examples/catalog/catalog.tacit) for a complete example with tables and comments
 - [Draft 2020-12 meta-schema registry](examples/json-schema-2020-12/README.md) for schemas in Tacit
 - [CLI and Prettier guide](docs/command-line.md) for formatting and editor setup

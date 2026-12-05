@@ -210,57 +210,14 @@ Nested values are allowed, for example `{tags=[admin "on call"]}`.
 Bare numbers, booleans, and `null` keep their types inside native Tacit
 brackets. Quote strings such as `"true"` or `"42"` to preserve their type.
 
-Draft 0.9 also accepts strict JSON arrays and objects at a value boundary
-when the effective schema allows that container:
+Native bracketed containers are checked recursively against the effective
+property and item types. For example, `{zip=10115}` is an error when `zip`
+is a string property. Write `{zip="10115"}` to retain the string type.
+A string-only field can still contain bracket-looking text.
 
-```tacit
-tags ["admin", "on call"]
-meta {"source": "import", "flags": [true, false]}
-```
-
-The JSON values inside a container are checked recursively against the
-effective property and item schemas. For example, `{"zip": 10115}` is an
-error when `zip` is a string property. This is type interpretation, not
-full JSON Schema validation.
-
-Native bracket syntax and strict JSON syntax stay separate. With a schema
-that allows the shown fields, `meta {a=1 b=[x] c=string}` is native Tacit,
-and `meta {"a": 1, "b": ["x"], "c": "string"}` is JSON. The mixed form
-`meta {a: 1, b: [x], c: string}` is invalid: it is neither grammar. JSON can
-appear next to native Tacit, as in `meta source=import flags=[true, false]`.
-See the [container comparison in the migration guide](migration-0.8-to-0.9.md#json-containers-inside-tacit)
-for YAML flow syntax, bracketed Tacit, and strict JSON side by side.
-
-For multiline embedded JSON, put the opening delimiter on the value line.
-Indent every nonblank continuation and the closing delimiter deeper than
-that Tacit line. After the close, ordinary Tacit can resume at the
-surrounding indentation. JSON whitespace inside the container includes
-tabs and line breaks. The formatter continues to write Tacit layouts.
-
-## Standalone JSON
-
-When no schema argument or Tacit `$schema` header is supplied, a complete
-strict JSON document is read as JSON first. A standalone `42` is an integer,
-and a complete object or array needs no wrapper. JSON whitespace may appear
-around the value, but trailing non-JSON text makes the whole input invalid
-as standalone JSON.
-
-With a schema argument or a Tacit `$schema` header, root values keep Tacit
-semantics. Under a string root schema, bare `42` means the string `"42"`.
-A strict JSON object or array is accepted only when the effective root
-schema allows that container; nested values must match their effective
-property and item types. A `$schema` data property inside JSON does not act
-as a Tacit header.
-
-| Context | Input | Interpretation |
-| --- | --- | --- |
-| No schema argument or header | `42` | JSON number `42` |
-| Root schema is string | `42` | Tacit string `"42"` |
-| Root schema allows an object; `zip` is string | `{"zip": 10115}` | Type error at `/zip` |
-| Tacit header selects a string root | `42` in the body | Tacit string `"42"` |
-
-See the [Draft 0.8 to 0.9 migration guide](migration-0.8-to-0.9.md) for
-the complete precedence table and positional changes.
+Draft 0.9 uses Tacit syntax for documents and embedded containers. To convert
+a JSON document, run `tacit encode SCHEMA data.json`. JSON remains available
+for schemas and formatting configuration.
 
 ## Positional objects
 
