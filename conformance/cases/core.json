@@ -1583,5 +1583,30 @@
     },
     "value": "$schemax\ny",
     "text": "$schemax\ny\n"
+  },
+  {
+    "name": "a root list quotes header-like text in the first item",
+    "schema": {"type":"array","items":{"type":"string"}},
+    "value": ["$schema x","b"],
+    "text": "\"$schema x\"\nb\n"
+  },
+  {
+    "name": "root string rows quote a header-like first cell",
+    "schema": {"type":"array","items":{"type":"array","items":{"type":"string"}}},
+    "value": [["$schema","x"]],
+    "text": "\"$schema\"  x\n"
+  },
+  {
+    "name": "root string rows quote the colon form of a header-like first cell",
+    "schema": {"type":"array","items":{"type":"array","items":{"type":"string"}}},
+    "value": [["$schema:","x"]],
+    "text": "\"$schema:\"  x\n"
+  },
+  {
+    "name": "a root table with a literal schema column falls back to grouped records",
+    "schema": {"type":"array","items":{"type":"object","properties":{"$schema":{"type":"string"},"name":{"type":"string"}}}},
+    "value": [{"$schema":"x","name":"n"}],
+    "text": "\"$schema\" x\nname n\n",
+    "options": {"tables":true}
   }
 ]

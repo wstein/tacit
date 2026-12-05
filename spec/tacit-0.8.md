@@ -565,6 +565,8 @@ name Anna Schmidt
 The encoder MUST:
 
 - Quote a raw string at the root if E allows a container.
+- Quote root strings, first list items and first row cells when their bare
+  form would make the first content line look like a `$schema` header.
 - Write a root object entirely as bracketed Tacit if its normal representation would be a single line that looks like a bracketed container or JSON scalar.
 - Write an empty object or array as a bare key only if the empty-value rule yields exactly that type. Otherwise write {} or [].
 - Write a container that E disallows as bracketed Tacit if E allows another kind of container. Otherwise report an error.

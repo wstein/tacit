@@ -4,7 +4,7 @@ import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
-import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, commaListWord, compact, bracketedContainer, edgeWhitespace, literal, marker, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, commaListWord, compact, bracketedContainer, edgeWhitespace, literal, marker, schemaHeaderPrefix, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -95,7 +95,7 @@ export class Encoder {
     const form = this.value(data, schema, 0, true);
     let lines: string[];
     // A literal schema header at the start of a root string must stay data.
-    if (typeof data === "string" && /^\$schema:? /.test(data)) {
+    if (typeof data === "string" && schemaHeaderPrefix(data)) {
       lines = [stringifyJson(data)];
     } else if ("inline" in form) {
       const rawString = typeof data === "string" && !form.inline.startsWith('"');
@@ -410,11 +410,16 @@ export class Encoder {
       } else if (only(item, "array")) {
         const cell = this.resolver.item(item);
         if (!container(cell) && data.every((value): value is Json[] => Array.isArray(value) && value.length > 0 && value.every(scalar))) {
-          const rows = this.rows(data.map(row => row.map(value => this.token(value, cell, true))), indent);
+          const cells = data.map(row => row.map(value => this.token(value, cell, true)));
+          if (indent === 0 && schemaHeaderPrefix(cells[0].join("  "))) {
+            cells[0][0] = stringifyJson(data[0][0]);
+          }
+          const rows = this.rows(cells, indent);
           if (this.formatConfig?.lineWidth === undefined || rows.every(line => this.fits(line))) return rows;
         }
       } else if (!only(item, "object") && data.every(scalar)) {
         const words = data.map(value => this.token(value, item, false, true));
+        if (indent === 0 && schemaHeaderPrefix(words[0])) words[0] = stringifyJson(data[0]);
         if (this.options.listWidth !== undefined && canWrapList(item) && words.every(simpleListWord)) {
           return this.wrappedList(words, indent, this.options.listWidth, this.constraints.commentBoundaries?.get(data));
         }

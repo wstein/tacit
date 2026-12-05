@@ -251,9 +251,11 @@ export function splitKey(line: Line): [string, string | undefined] {
   return [key, rest ? rest.replace(/^ +/, "") : undefined];
 }
 
+export const schemaHeaderPrefix = (text: string) => /^\$schema:? /.test(text);
+
 export function headerLine(lines: Line[]): Line | undefined {
   const first = lines.find(line => line.text);
-  if (first?.indent === 0 && /^\$schema:? /.test(first.text)) return first;
+  if (first?.indent === 0 && schemaHeaderPrefix(first.text)) return first;
 }
 
 export function readHeader(line: Line): string {
