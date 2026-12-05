@@ -129,7 +129,12 @@ Inline token t under E, using the first matching rule:
 1. If t begins with ", read it as a quoted string.
 2. If t begins with [ or { and a container is allowed, read it as a bracketed Tacit container.
 3. If t is null and null is allowed, read it as null.
-4. If t is true or false and boolean is allowed, read it as a Boolean.
+4. If t is `true` or `false` and boolean is allowed, read it as a Boolean.
+   If boolean is allowed and string is disallowed, also read lowercase
+   `yes` and `on` as true and `no` and `off` as false. These aliases apply
+   only to values, including typed list items, assignments, positional fields,
+   and table cells. Quoted aliases are strings. Inside bracketed containers,
+   the aliases remain strings.
 5. If t is a number and either integer or number is allowed, read it as a number. If E allows only integer, the value must be mathematically integral. 1.0 remains the floating-point value 1.0.
 6. If string is allowed, read t as a string, character for character.
 7. Otherwise, report an error.
@@ -753,3 +758,8 @@ multiword item and no item contains comma-space. space prefers space
 separation. comma prefers comma-space for lists with at least two items.
 If the preferred layout does not fit, the encoder may try a space-separated
 list or use the ordinary block layout. The decoder accepts both forms.
+
+The `defaults.booleanStyle` setting selects `true-false` (default), `yes-no`,
+or `on-off`. Alternate spellings are emitted only in scalar positions that
+accept the aliases. Bracketed containers and positions that also allow string
+keep the canonical Boolean spelling.
