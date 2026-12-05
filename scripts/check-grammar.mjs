@@ -26,31 +26,86 @@ for (const value of ['{a:1}', '{"a":1}', '{a = 1}', '{a= 1}', '{a =1}', '{a:}', 
   assert.throws(() => parser.parse(value, { startRule: "Map" }), parser.SyntaxError, value);
 }
 
-function tokenizeLines(source) {
+function tokenizeLines(source, textBlockIndents = new Map()) {
   const indentation = [0];
+  const markerIndents = new Set();
   const output = [];
-  for (const physicalLine of source.replaceAll("\r\n", "\n").split("\n")) {
+  let hasContent = false;
+
+  for (const [index, physicalLine] of source.replaceAll("\r\n", "\n").split("\n").entries()) {
     // Escape the two in-band marker characters wherever they appear in input data.
     const line = physicalLine.replace(/[\uE000\uE001]/gu, "\uE002").replace(/ +$/, "");
-    const depth = line.match(/^ */)[0].length;
+    const physicalIndent = line.match(/^ */)[0].length;
+    // A caller that has selected a text block can project its content onto
+    // the block's base indent. Relative indentation stays in the line body.
+    const textIndent = textBlockIndents.get(index + 1);
+    const depth = textIndent ?? physicalIndent;
+    const located = `line ${index + 1}: ${JSON.stringify(physicalLine)}`;
+
+    if (textIndent !== undefined && line && physicalIndent < textIndent) {
+      throw new SyntaxError(`text line is less indented than its block at ${located}`);
+    }
     const body = line.slice(depth);
-    if (!body || body.startsWith("#")) {
+    if (!body || (textIndent === undefined && body.startsWith("#"))) {
       output.push(body, "\n");
       continue;
     }
+    // A deeper line can start with a content tab in a text block. Without
+    // the selected form this lexer only rejects unambiguous indentation tabs.
+    if (textIndent === undefined && body.startsWith("\t") && (depth === 0 || !hasContent)) {
+      throw new SyntaxError(`tab in indentation at ${located}`);
+    }
+
+    for (const markerIndent of markerIndents) {
+      if (depth <= markerIndent) markerIndents.delete(markerIndent);
+    }
+
+    const dedented = depth < indentation.at(-1);
     while (depth < indentation.at(-1)) {
       indentation.pop();
       output.push("\uE001");
     }
-    if (depth > indentation.at(-1)) {
+    const parentDepth = indentation.at(-1);
+    const markerContinuation = depth === parentDepth + 2 && markerIndents.has(parentDepth);
+    if (dedented && depth > parentDepth && !markerContinuation) {
+      throw new SyntaxError(`dedent to ${depth} does not reach an enclosing indent at ${located}`);
+    }
+
+    if (textIndent === undefined && body.startsWith("- ")) markerIndents.add(depth);
+    if (depth > parentDepth) {
       indentation.push(depth);
       output.push("\uE000");
     }
     output.push(body, "\n");
+    hasContent = true;
   }
   output.push("\uE001".repeat(indentation.length - 1));
   return output.join("");
 }
+
+for (const value of ["\tinner x", "  \tinner x", "outer\n\tinner x"]) {
+  assert.throws(() => tokenizeLines(value), /tab in indentation/, value);
+}
+for (const value of [
+  "x\n    y 1\n  z 2",
+  "-\n    y 1\n  z 2",
+  "- first\n    child\nsibling\n    y 1\n  z 2",
+  "outer\n  - first\n      child\n  sibling\n      y 1\n    z 2",
+]) {
+  assert.throws(() => tokenizeLines(value), /does not reach an enclosing indent/, value);
+}
+
+const marker = "- tags\n    a=[\n# comment between fields\n  ] x";
+assert.doesNotThrow(() => parser.parse(tokenizeLines(marker)), marker);
+const text = "text\n  \ta\n      b\n    c\n  # data";
+const textIndents = new Map([[2, 2], [3, 2], [4, 2], [5, 2]]);
+const tokenizedText = tokenizeLines(text, textIndents);
+assert.ok(tokenizedText.includes("\ta\n    b\n  c\n# data"), tokenizedText);
+assert.doesNotThrow(() => parser.parse(tokenizedText), text);
+assert.throws(
+  () => tokenizeLines("text\n x", new Map([[2, 2]])),
+  /text line is less indented than its block/,
+);
 
 let count = 0;
 for (const path of ["../conformance/cases/", "../conformance/draft-0.10/"]) {
