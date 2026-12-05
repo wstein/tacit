@@ -1028,20 +1028,38 @@ executable copy represent those tokens only.
 The physical-line lexer splits at LF and removes trailing spaces as
 described in [Section 2](#section-2). A CRLF line ending can be normalized
 to LF before lexing. The indentation stack starts at zero. A larger
-indent opens a block. A smaller indent closes blocks until it reaches
-an enclosing indent. Structural lines in a block share its indentation.
-Blank lines and comments do not change the stack. For text blocks, strip
-only the block indent and retain the remaining content and relative
-indentation under the rules in [Section 4](#section-4). In particular,
-a line beginning with `#` in text block content is data.
+indent opens a block. A smaller indent closes structural blocks and must
+reach an enclosing indent. Structural lines reject tabs in indentation.
+Blank lines and comments do not change the stack.
 
-At the line level, the productions describe candidate forms. The
-decoder selects the applicable form as specified in
+When `- t` supplies the first key line of a compact object item under
+[Section 5.4](#section-5-4), the item has a virtual continuation at the
+marker's indent plus two ASCII spaces. A dedent within that item can
+reach this level even if its first child was indented more deeply.
+The continuation ends at the next content line at or above the marker's
+level. A bare `-` takes its child indentation from the following block.
+
+For a selected text block, strip only the block's base indent under
+[Section 4](#section-4). The remaining spaces and tabs are content and
+do not push or pop structural indentation. A line beginning with `#`
+in text block content is data.
+
+The PEG defines the token, quoted-string, and bracketed-container
+syntax for a selected form. At document level it enumerates candidate
+forms. The decoder selects the applicable form as specified in
 [Sections 4](#section-4), [5](#section-5) and [7](#section-7). For example,
 the same line can be a key and value, a row, or string content.
 `RawText` preserves that possibility. It cannot be used to recover from
 a syntax error once the applicable form has been selected. Literal tabs
 are permitted in comment content and in text blocks as specified by D4.
+
+The schema-free checker rejects unambiguous indentation tabs and tests
+structural dedents. It treats a nonempty marker as a candidate for the
+compact continuation and can use caller-supplied text-block indents to
+preserve relative content. A deeper line starting with a tab or a line
+accepted through `RawText` needs form selection before its syntax can be
+validated. The checker exercises bracketed productions directly as
+well as checking document candidates.
 
 The header is recognized only at the document start after any leading
 blank or comment lines, under [Section 7](#section-7).
