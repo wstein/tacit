@@ -3,7 +3,7 @@ import { restoreComments } from "./format-comments.js";
 import { Encoder, type EncodeOptions } from "./encoder.js";
 import { type Json } from "./json.js";
 import { Resolver } from "./schema.js";
-import { headerLine, readHeader, scan } from "./syntax.js";
+import { headerLine, readHeader, scan, schemaHeaderPrefix } from "./syntax.js";
 
 export { JsonNumber, parseJson, stringifyJson, type Json, type JsonObject } from "./json.js";
 export { FormatConfig, type FormatLayout } from "./format-config.js";
@@ -46,6 +46,7 @@ export function format(text: string, schema?: Json, options: FormatOptions = {})
 }
 
 export function schemaReference(text: string): string | undefined {
-  const line = headerLine(scan(text));
+  const first = text.split("\n").find(line => !/^[ \t\r]*(?:#|$)/.test(line));
+  const line = first !== undefined && schemaHeaderPrefix(first) ? headerLine(scan(first)) : undefined;
   return line && readHeader(line);
 }

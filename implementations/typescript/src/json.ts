@@ -28,8 +28,10 @@ export function quotedLength(text: string, start = 0): number {
   throw new SyntaxError("Unterminated string");
 }
 
-export function parseJson(text: string): Json {
-  let index = 0;
+interface JsonPrefix { value: Json; end: number }
+
+function parseJsonPrefix(text: string, start: number): JsonPrefix {
+  let index = start;
   const skipSpace = () => { while (/[ \t\r\n]/.test(text[index] ?? "")) index++; };
   const consume = (token: string) => {
     skipSpace();
@@ -77,10 +79,24 @@ export function parseJson(text: string): Json {
     index = match.lastIndex;
     return new JsonNumber(token[0]);
   }
-  const result = value();
-  skipSpace();
-  if (index !== text.length) fail();
-  return result;
+  const parsed = value();
+  return { value: parsed, end: index };
+}
+
+export function parseJson(text: string): Json {
+  const { value, end } = parseJsonPrefix(text, 0);
+  const rest = /^[ \t\r\n]*/.exec(text.slice(end))![0].length;
+  if (end + rest !== text.length) throw new SyntaxError(`Invalid JSON at offset ${end + rest}`);
+  return value;
+}
+
+/** Find a strict JSON array or object at a Tacit token boundary. */
+export function jsonContainerAt(text: string, start = 0): JsonPrefix | undefined {
+  if (text[start] !== "[" && text[start] !== "{") return;
+  try { return parseJsonPrefix(text, start); }
+  catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
 }
 
 export function stringifyJson(value: Json, indent = 0): string {

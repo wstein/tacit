@@ -1,4 +1,4 @@
-import { JsonNumber, numberPattern, parseJson, stringifyJson, type Json } from "./json.js";
+import { JsonNumber, jsonContainerAt, numberPattern, parseJson, stringifyJson, type Json } from "./json.js";
 
 const tokenPattern = / +|"(?:[^"\\\x00-\x1f]|\\.)*"|[\[\]{}=]|[^\s"\[\]{},:=\x00-\x1f\x7f]+/y;
 const bareWord = /^[^\s"\[\]{},:=\x00-\x1f\x7f]+$/;
@@ -9,11 +9,13 @@ export function parseBracketed(text: string): Json {
   const pattern = new RegExp(tokenPattern);
   let offset = 0;
   let token: string | undefined;
+  let tokenStart = 0;
   const fail = (hint?: string): never => {
     const codePointOffset = [...text.slice(0, offset)].length;
     throw new Error(`invalid bracketed Tacit at offset ${codePointOffset} of the bracketed value${hint ? `: ${hint}` : ""}`);
   };
   const advance = (container?: Container) => {
+    tokenStart = offset;
     pattern.lastIndex = offset;
     token = pattern.exec(text)?.[0];
     if (!token && offset < text.length) {
@@ -40,6 +42,14 @@ export function parseBracketed(text: string): Json {
   };
   const is = (expected: string) => token === expected;
   const value = (parent?: Container): Json => {
+    if (token === "[" || token === "{") {
+      const json = jsonContainerAt(text, tokenStart);
+      if (json) {
+        offset = json.end;
+        advance(parent);
+        return json.value;
+      }
+    }
     if (token === "[") {
       advance("list");
       space("list");

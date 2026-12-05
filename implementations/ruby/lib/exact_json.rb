@@ -93,8 +93,9 @@ module Tacit
   class ExactJson
     NUMBER = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/
 
-    def initialize(source)
+    def initialize(source, exact_numbers: true)
       @scanner = StringScanner.new(source)
+      @exact_numbers = exact_numbers
     end
 
     def parse
@@ -102,6 +103,11 @@ module Tacit
       whitespace
       invalid unless @scanner.eos?
       result
+    end
+
+    def parse_prefix
+      result = value(0)
+      [result, @scanner.string.byteslice(0, @scanner.pos).length]
     end
 
     private
@@ -131,7 +137,7 @@ module Tacit
 
       token = @scanner.scan(NUMBER)
       invalid unless token
-      JsonNumber.from_token(token)
+      @exact_numbers ? JsonNumber.from_token(token) : JSON.parse(token)
     end
 
     def string
@@ -166,7 +172,16 @@ module Tacit
 
   private_constant :ExactJson
 
-  def self.parse_json(text)
-    ExactJson.new(text).parse
+  def self.parse_json(text, exact_numbers: true)
+    ExactJson.new(text, exact_numbers: exact_numbers).parse
+  end
+
+  def self.json_container_at(text, start = 0, exact_numbers: true)
+    return unless text[start] == "[" || text[start] == "{"
+
+    value, length = ExactJson.new(text[start..], exact_numbers: exact_numbers).parse_prefix
+    [value, start + length]
+  rescue JSON::ParserError
+    nil
   end
 end

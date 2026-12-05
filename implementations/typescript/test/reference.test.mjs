@@ -24,7 +24,7 @@ test("keeps integral floats and rejects fractional tokens under integer", () => 
   const json = "900719925474099300001.0";
   assert.equal(encode(parseJson(json), integer), json + "\n");
   assert.equal(stringifyJson(decode(json, integer)), json);
-  assert.throws(() => decode("1e-999", integer), /line 1: .*not a valid integer/);
+  assert.throws(() => decode("$schema integer.schema.tacit\n1e-999", integer), /line 2: .*not a valid integer/);
 });
 
 test("quotes schema data when a header would otherwise consume it", () => {

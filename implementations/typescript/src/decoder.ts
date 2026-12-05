@@ -1,4 +1,4 @@
-import { type Json, type JsonObject, quotedLength } from "./json.js";
+import { jsonContainerAt, parseJson, type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
   assignmentPairs, bareMapKey, booleanValue, positionalSplit, canWrapList, compact, empty, headerLine, inline, bracketedContainer, literal, mapValueToken, marker, readHeader,
@@ -15,11 +15,16 @@ export interface DocumentLayout {
 
 export class Decoder {
   private readonly lines: Line[];
+  private readonly rootJson?: Json;
   private path = "";
   readonly layout?: DocumentLayout;
 
   constructor(source: string, private readonly resolver: Resolver, trackLayout = false) {
-    this.lines = scan(source);
+    try { this.rootJson = parseJson(source); }
+    catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    this.lines = this.rootJson === undefined ? scan(source, true) : [];
     if (trackLayout) {
       this.layout = {
         comments: new Map(this.lines.filter(line => line.comment).map(line => [line.number, line])),
@@ -39,12 +44,13 @@ export class Decoder {
   }
 
   decode(): Json {
+    if (this.rootJson !== undefined) return this.rootJson;
     const head = headerLine(this.lines);
     if (head) {
       readHeader(head);
       this.layout?.anchors.set("$header", head);
       if (!this.resolver.schemaKeyIsData()) {
-        this.lines[head.number - 1] = { ...head, text: "", raw: "", comment: true };
+        this.lines[this.lines.indexOf(head)] = { ...head, text: "", raw: "", comment: true };
       }
     }
     const s = this.resolver.resolve(this.resolver.root);
@@ -53,8 +59,15 @@ export class Decoder {
     const end = this.lines.findLastIndex(line => line.text) + 1;
     const line = this.lines[first];
     this.layout?.anchors.set("", line);
+    if (end === first + 1 && only(s, "array") && only(this.resolver.item(s), "array")) {
+      const firstCell = jsonContainerAt(line.text);
+      if (firstCell && line.text.startsWith("  ", firstCell.end)) {
+        return this.block(first, end, s, line);
+      }
+    }
     if (end === first + 1 &&
-        (!container(s) || bracketedContainer(line.text) || validJson(line.text) || booleanValue(line.text, s) !== undefined)) {
+        ((!container(s) && !line.text.includes("\n")) || bracketedContainer(line.text) ||
+          validJson(line.text) || booleanValue(line.text, s) !== undefined)) {
       return inline(line.text, s, line.number);
     }
     return this.block(first, end, s, line);
@@ -100,6 +113,7 @@ export class Decoder {
 
   private member(token: string | undefined, start: number, end: number, s: Effective, line: Line, keyed = false): Json {
     if (token !== undefined) {
+      if (token.includes("\n") && !container(s)) throw new TacitError("value and indented block", line.number);
       if (keyed && s.schemaSyntax === "enum" && !bracketedContainer(token)) {
         const words = simpleListTokens(token, line.number);
         if (!words?.length) throw new TacitError("expected scalar enum values", line.number);
@@ -171,7 +185,7 @@ export class Decoder {
   }
 
   private simpleMap(text: string, schema: Effective, line: Line): JsonObject {
-    const words = simpleListTokens(text, line.number);
+    const words = simpleListTokens(text, line.number, true);
     if (!words?.length || words.length % 2 !== 0) throw new TacitError("expected key-value pairs in inline map", line.number);
     const result: JsonObject = new Map();
     const pairs = [...this.mapPairs(words, line.number)];
@@ -187,7 +201,7 @@ export class Decoder {
       const key = bareMapKey(words[index]);
       const token = words[index + 1];
       if (!simpleMapKey(key) || !mapValueToken(token)) throw new TacitError("invalid inline map pair", line);
-      if (!token.startsWith('"') && (token.includes("=") || key.includes("="))) {
+      if (!token.startsWith('"') && !bracketedContainer(token) && (token.includes("=") || key.includes("="))) {
         throw new TacitError(`mixed bare and named pairs; use key=value throughout or quote ${JSON.stringify(token)}`, line);
       }
       yield [key, token];
@@ -202,7 +216,7 @@ export class Decoder {
     if (!schema.properties || line.text.startsWith('"') || tableHeader(line.text)) return;
     const key = bareMapKey(line.text.split(" ", 1)[0]);
     if (!schema.properties.has(key) || !canWrapList(this.resolver.property(schema, key))) return;
-    const words = simpleListTokens(line.text, line.number);
+    const words = simpleListTokens(line.text, line.number, true);
     if (!words || words.length < 4 || words.length % 2 !== 0 || !simpleListWord(words[1])) return;
     for (let index = 0; index < words.length; index += 2) {
       if (!schema.properties.has(bareMapKey(words[index]))) return;
@@ -226,7 +240,10 @@ export class Decoder {
         if (!line.raw) return [""];
         if (line.indent < indent) throw new TacitError("text block dedented", line.number);
         this.layout?.comments.delete(line.number);
-        return [line.raw.slice(indent)];
+        return line.raw.split("\n").map((raw, index) => {
+          if (/^ *\t/.test(raw)) throw new TacitError("tab in indentation", line.number + index);
+          return raw.replace(/[ \t\r]+$/, "").slice(indent);
+        });
       }).join("\n");
     }
     while (start < end && !this.lines[start].text) start++;
@@ -433,8 +450,13 @@ export class Decoder {
           throw new TacitError("expected two spaces between cells", line.number);
         }
       } else {
-        const gap = text.search(/ {2,}/);
-        size = gap < 0 ? text.length : gap;
+        const json = jsonContainerAt(text);
+        if (json && (json.end === text.length || text.startsWith("  ", json.end))) {
+          size = json.end;
+        } else {
+          const gap = text.search(/ {2,}/);
+          size = gap < 0 ? text.length : gap;
+        }
       }
       result.push(text.slice(0, size));
       text = text.slice(size).replace(/^ +/, "");
@@ -445,7 +467,7 @@ export class Decoder {
 
 /** In an assignment value, a subschema can be a bare type name or a reference. */
 function schemaShorthand(token: string, schema: Effective): JsonObject | undefined {
-  if (schema.schemaSyntax !== "subschema" || token.startsWith('"')) return;
+  if (schema.schemaSyntax !== "subschema" || token.startsWith('"') || bracketedContainer(token)) return;
   if (schemaTypeName(token) && !literal(token, schema)) return new Map([["type", token]]);
   if (schemaRefWord(token)) return new Map([["$ref", token]]);
 }

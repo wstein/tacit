@@ -1,6 +1,7 @@
-import { encode, stringifyJson, type Json } from "./codec.js";
-import { keyToken } from "./encoder.js";
+import { stringifyJson, type Json } from "./codec.js";
+import { Encoder, keyToken } from "./encoder.js";
 import { assignmentPairs, bareAssignmentKey, bareMapKey, headerLine, bracketedContainer, positionalSplit, scan, splitKey, tableHeader, validJson, type Line } from "./syntax.js";
+import { Resolver } from "./schema.js";
 import { localSchema } from "./validate.js";
 
 export interface Completion {
@@ -168,11 +169,14 @@ export function complete(
     const choices = resolved.has("const") ? [resolved.get("const")!] : Array.isArray(enumeration) ? enumeration
       : [...(types.includes("boolean") ? [true, false] : []), ...(types.includes("null") ? [null] : [])];
     const partial = slot.text.slice(0, caret - offset - slot.start);
+    const resolver = new Resolver(resolved);
+    const encoder = new Encoder(resolver, {});
     return choices.flatMap(choice => {
       if (choice instanceof Map || Array.isArray(choice)) return [];
       const label = stringifyJson(choice);
       let text: string;
-      try { text = encode(choice, resolved).trimEnd(); } catch { return []; }
+      try { text = encoder.token(choice, resolver.resolve(resolver.root), layout === "cell", true); }
+      catch { return []; }
       if (typeof choice === "string" && (layout === "token" && /[ =]/.test(choice) ||
           layout === "cell" && / {2,}/.test(choice))) text = label;
       const matches = text.startsWith(partial) || label.startsWith(partial) ||

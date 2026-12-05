@@ -1,5 +1,5 @@
 import { parseBracketed } from "./bracketed.js";
-import { JsonNumber, numberPattern, parseJson, quotedLength, type Json } from "./json.js";
+import { JsonNumber, jsonContainerAt, numberPattern, parseJson, quotedLength, type Json } from "./json.js";
 import { allows, container, emptyType, type Effective } from "./schema.js";
 
 export class TacitError extends Error {
@@ -33,7 +33,7 @@ export const simpleListWord = (text: string) =>
 export const simpleListSchema = (s: Effective) =>
   allows(s, "array") && !allows(s, "object") && !allows(s, "string");
 
-export function simpleListTokens(text: string, line: number): string[] | undefined {
+export function simpleListTokens(text: string, line: number, allowJsonContainers = false): string[] | undefined {
   const tokens: string[] = [];
   let start = 0;
   while (start < text.length) {
@@ -44,6 +44,10 @@ export function simpleListTokens(text: string, line: number): string[] | undefin
       if (end < text.length && text[end] !== " ") {
         throw new TacitError("expected space after quoted list item", line);
       }
+    } else if (allowJsonContainers && bracketedContainer(text.slice(start))) {
+      const json = jsonContainerAt(text, start);
+      if (!json || (json.end < text.length && text[json.end] !== " ")) return;
+      end = json.end;
     } else {
       const space = text.indexOf(" ", start);
       end = space < 0 ? text.length : space;
@@ -112,7 +116,7 @@ export function inlineListTokens(text: string, line: number): string[] | undefin
 export const bareAssignmentKey = (text: string) => simpleMapKey(text) && !text.includes("=");
 
 export const bareMapKey = (text: string) => text.length > 1 ? text.replace(/:$/, "") : text;
-export const mapValueToken = (text: string) => text.startsWith('"') || simpleListWord(text);
+export const mapValueToken = (text: string) => text.startsWith('"') || simpleListWord(text) || (bracketedContainer(text) && validJson(text));
 
 /** Recognize a complete sequence of key=value tokens, including JSON strings. */
 export function assignmentPairs(text: string, minimum: number): [string, string][] | undefined {
@@ -142,6 +146,10 @@ export function assignmentPairs(text: string, minimum: number): [string, string]
       try { end = valueStart + quotedLength(text, valueStart); }
       catch { return; }
       if (end < text.length && text[end] !== " ") return;
+    } else if (text[valueStart] === "[" || text[valueStart] === "{") {
+      const json = jsonContainerAt(text, valueStart);
+      if (!json || (json.end < text.length && text[json.end] !== " ")) return;
+      end = json.end;
     } else {
       const space = text.indexOf(" ", valueStart);
       end = space < 0 ? text.length : space;
@@ -236,19 +244,48 @@ export interface Line {
   comment: boolean;
 }
 
-export function scan(source: string): Line[] {
+function jsonContinuationEnd(source: string, start: number, end: number, indent: number): number {
+  let cursor = start;
+  for (;;) {
+    let next: number | undefined;
+    for (const match of source.slice(cursor, end).matchAll(/"(?:[^"\\\x00-\x1f]|\\.)*"|[\[{]/g)) {
+      if (match[0].startsWith('"')) continue;
+      const opening = cursor + match.index;
+      if (opening !== start && source[opening - 1] !== " " && source[opening - 1] !== "=") continue;
+      const parsed = jsonContainerAt(source, opening);
+      if (!parsed || parsed.end <= end || !/^[ \t\r\n\]}]|^$/.test(source[parsed.end] ?? "")) continue;
+      const continuation = source.slice(end + 1, parsed.end).split("\n");
+      const closing = continuation.pop()!;
+      if (/^[ \t]*/.exec(closing)![0].length < indent ||
+          continuation.some(line => line.trim() && /^[ \t]*/.exec(line)![0].length <= indent)) continue;
+      next = parsed.end;
+      break;
+    }
+    if (next === undefined) return end;
+    cursor = next;
+    const newline = source.indexOf("\n", cursor);
+    end = newline < 0 ? source.length : newline;
+  }
+}
+
+export function scan(source: string, multilineJson = false): Line[] {
+  const lines: Line[] = [];
   let start = 0;
-  return source.split("\n").map((raw, index) => {
-    const end = start + raw.length;
-    const offset = start;
+  let number = 1;
+  while (start <= source.length) {
+    const newline = source.indexOf("\n", start);
+    let end = newline < 0 ? source.length : newline;
+    const first = source.slice(start, end);
+    if (/^ *\t/.test(first)) throw new TacitError("tab in indentation", number);
+    const indent = /^ */.exec(first)![0].length;
+    const comment = first[indent] === "#";
+    if (multilineJson && !comment && newline >= 0) end = jsonContinuationEnd(source, start, end, indent);
+    const raw = source.slice(start, end).replace(/[ \t\r]+$/, "");
+    lines.push({ number, start, end, indent, raw, text: comment ? "" : raw.slice(indent), comment });
+    number += raw.split("\n").length;
     start = end + 1;
-    if (/^ *\t/.test(raw)) throw new TacitError("tab in indentation", index + 1);
-    raw = raw.replace(/[ \t\r]+$/, "");
-    const indent = /^ */.exec(raw)![0].length;
-    const body = raw.slice(indent);
-    const comment = body.startsWith("#");
-    return { number: index + 1, start: offset, end, indent, raw, text: comment ? "" : body, comment };
-  });
+  }
+  return lines;
 }
 
 export function splitKey(line: Line): [string, string | undefined] {
