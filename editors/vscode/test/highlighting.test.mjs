@@ -50,25 +50,85 @@ const cases = [
   ['note "a \\"quote\\" # value=x"', [["note", "key"], ['"a \\"quote\\" # value=x"', "string"]]],
   ['url=https://example.com/#part', [["url", "key"]]],
   ['tag "<em> & text"', [["tag", "key"], ['"<em> & text"', "string"]]],
+  ["  - sku A", [["-", "marker"], ["sku", "key"]]],
+  ['  - "pt br" Olá', [["-", "marker"], ['"pt br"', "key"]]],
+  ["  - city: Berlin", [["-", "marker"], ["city:", "key"]]],
+  ["  - city:", [["-", "marker"], ["city:", "key"]]],
+  ["  - meta/core", [["-", "marker"]]],
+  ["  - true", [["-", "marker"]]],
+  ['  - "single item"', [["-", "marker"], ['"single item"', "string"]]],
+  ["  - qty=2", [["-", "marker"], ["qty", "key"]]],
+  ["  - 𐐀rea 5", [["-", "marker"], ["𐐀rea", "key"]]],
+  ["  paths /bio=block", [["paths", "key"], ["/bio", "key"]]],
+  ["data [ {a=1} {b=2} ]", [["data", "key"], ["a", "key"], ["b", "key"]]],
+  ["[ {a=1} {b=2} ]", [["a", "key"], ["b", "key"]]],
+  ['data {"pt br"=Olá}', [["data", "key"], ['"pt br"', "key"]]],
+  ["  url https://example.com/?q=test&id=4", [["url", "key"]]],
+  ["url=https://example.com/?q=test&id=4", [["url", "key"]]],
+  ["  links https://example.com/?q=test&id=4 title=Learn", [["links", "key"], ["title", "key"]]],
+  ["    größe: 10", [["größe:", "key"]]],
+  ['    "pt br" Olá', [['"pt br"', "key"]]],
 ];
 
-for (const [line, expected] of cases) {
-  test(line.trim(), () => {
-    const web = [...tokenizeTacit(line, rules)];
-    assert.equal(web.map(token => token.text).join(""), line);
-    assert.deepEqual(web.filter(token => token.style).map(token => [token.text.trim(), token.style]), expected);
-    const editor = editorGrammar.tokenizeLine(line).tokens.flatMap(token => {
-      const style = scopes[token.scopes.at(-1)];
-      return style ? [[line.slice(token.startIndex, token.endIndex).trim(), style]] : [];
-    });
-    assert.deepEqual(editor, expected);
+function expectedSpans(source, tokens) {
+  let cursor = 0;
+  return tokens.map(([text, style]) => {
+    const start = source.indexOf(text, cursor);
+    assert.ok(start >= cursor, `Missing expected token ${text}`);
+    cursor = start + text.length;
+    return { start, end: cursor, text, style };
   });
 }
 
-test("line boundaries do not change the result", () => {
+function webSpans(source) {
+  let offset = 0;
+  const tokens = [...tokenizeTacit(source, rules)];
+  assert.equal(tokens.map(token => token.text).join(""), source);
+  return tokens.flatMap(({ text, style }) => {
+    const start = offset;
+    offset += text.length;
+    return style ? [{ start, end: offset, text, style }] : [];
+  });
+}
+
+function editorSpans(line, tokens = editorGrammar.tokenizeLine(line).tokens) {
+  return tokens.flatMap(token => {
+    const style = scopes[token.scopes.at(-1)];
+    const { startIndex: start, endIndex: end } = token;
+    return style ? [{ start, end, text: line.slice(start, end), style }] : [];
+  });
+}
+
+for (const [line, tokens] of cases) {
+  test(line.trim(), () => {
+    const expected = expectedSpans(line, tokens);
+    assert.deepEqual(webSpans(line), expected);
+    assert.deepEqual(editorSpans(line), expected);
+  });
+}
+
+test("line boundaries do not change spans in either engine", () => {
   const multiline = cases.map(([line]) => line).join("\r\n") + "\r\n";
-  const tokens = [...tokenizeTacit(multiline, rules)];
-  assert.equal(tokens.map(token => token.text).join(""), multiline);
-  assert.deepEqual(tokens.filter(token => token.style).map(token => [token.text.trim(), token.style]),
-    cases.flatMap(([, expected]) => expected));
+  let offset = 0;
+  const expected = cases.flatMap(([line, tokens]) => {
+    const spans = expectedSpans(line, tokens).map(token => ({
+      ...token, start: token.start + offset, end: token.end + offset,
+    }));
+    offset += line.length + 2;
+    return spans;
+  });
+  assert.deepEqual(webSpans(multiline), expected);
+
+  let stack;
+  offset = 0;
+  const editor = cases.flatMap(([line]) => {
+    const result = editorGrammar.tokenizeLine(line, stack);
+    stack = result.ruleStack;
+    const spans = editorSpans(line, result.tokens).map(token => ({
+      ...token, start: token.start + offset, end: token.end + offset,
+    }));
+    offset += line.length + 2;
+    return spans;
+  });
+  assert.deepEqual(editor, expected);
 });
