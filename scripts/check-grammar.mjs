@@ -1,6 +1,10 @@
 import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { Decoder } from "../implementations/typescript/dist/decoder.js";
+import { parseJson } from "../implementations/typescript/dist/json.js";
+import { Resolver } from "../implementations/typescript/dist/schema.js";
+import { metaLight } from "../implementations/typescript/dist/schema-files.js";
 
 const { generate } = createRequire(new URL("../spec/grammar/package.json", import.meta.url))("peggy");
 
@@ -74,6 +78,9 @@ function tokenizeLines(source, textBlockIndents = new Map()) {
   const output = [];
 
   for (const [index, physicalLine] of source.replaceAll("\r\n", "\n").split("\n").entries()) {
+    if (/[\u0000-\u0008\u000B-\u001F\u007F]/u.test(physicalLine)) {
+      throw new SyntaxError(`raw control character at line ${index + 1}`);
+    }
     // Escape the two in-band marker characters wherever they appear in input data.
     const line = physicalLine.replace(/[\uE000\uE001]/gu, "\uE002").replace(/ +$/, "");
     const physicalIndent = line.match(/^ */)[0].length;
@@ -162,16 +169,34 @@ assert.throws(
   /text line is less indented than its block/,
 );
 
+for (const source of ["x\u0001y", "# comment\u007f", "text\n  a\u000bb", "a\rb"]) {
+  assert.throws(() => tokenizeLines(source), /raw control character/, JSON.stringify(source));
+}
+assert.doesNotThrow(() => tokenizeLines("x 1\r\n# a\tb\r\n"));
+
 let count = 0;
+let brackets = 0;
 for (const path of ["../conformance/cases/", "../conformance/draft-0.10/"]) {
   const directory = new URL(path, import.meta.url);
   for (const file of readdirSync(directory).filter(name => name.endsWith(".json")).sort()) {
-    for (const fixture of JSON.parse(read(new URL(file, directory)))) {
+    const data = read(new URL(file, directory));
+    const referenceFixtures = parseJson(data);
+    for (const [index, fixture] of JSON.parse(data).entries()) {
       if (!Object.hasOwn(fixture, "value")) continue;
       assert.doesNotThrow(() => parser.parse(tokenizeFixture(fixture)), fixture.name);
+      const reference = referenceFixtures[index];
+      const schema = reference.get("schema") === "meta-light" ? metaLight() : reference.get("schema");
+      const options = reference.get("options");
+      const resolver = new Resolver(schema, options?.get("registry"), options?.get("draft"));
+      new Decoder(fixture.input ?? fixture.text, resolver, false, (span, line) => {
+        const startRule = span.startsWith("[") ? "List" : "Map";
+        assert.doesNotThrow(() => parser.parse(span, { startRule }), `${fixture.name}, line ${line}: ${span}`);
+        brackets++;
+      }).decode();
       count++;
     }
   }
 }
 assert.ok(count > 0);
-console.log(`Accepted ${count} successful Tacit fixtures`);
+assert.ok(brackets > 0, "the corpus did not exercise any bracketed values");
+console.log(`Accepted ${count} successful Tacit fixtures and checked ${brackets} bracketed values`);
