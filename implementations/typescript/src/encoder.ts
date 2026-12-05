@@ -65,6 +65,7 @@ export class Encoder {
   private readonly compactProfile: boolean;
   private readonly inlineLists?: boolean;
   private readonly inlineMaps?: boolean;
+  private readonly markers: boolean;
   private readonly tables: boolean;
   private readonly comments: boolean;
   private readonly formatConfig?: FormatConfig;
@@ -89,6 +90,7 @@ export class Encoder {
     this.compactProfile = options.compact ?? (this.formatConfig?.profile === "compact");
     this.inlineLists = options.inlineLists ?? this.formatConfig?.inlineLists;
     this.inlineMaps = options.inlineMaps ?? this.formatConfig?.inlineMaps;
+    this.markers = options.markers ?? this.formatConfig?.markers ?? false;
     this.tables = options.tables ?? this.formatConfig?.tables ?? false;
     this.comments = options.comments ?? this.formatConfig?.comments ?? false;
     const width = options.listWidth;
@@ -445,11 +447,11 @@ export class Encoder {
             !data.some(row => this.constraints.commentBoundaries?.has(row))) {
           const table = this.table(data, item, indent, annotate);
           if (table.every(line => this.fits(line))) return table;
-        } else if (useTable && !(layout === "auto" && this.options.markers)) {
+        } else if (useTable && !(layout === "auto" && this.markers)) {
           const table = this.nestedTable(data, item, indent, annotate);
           if (table?.every(line => this.fits(line))) return table;
         }
-        if (layout === "markers" || (!["groups", "table", "nested-table", "block"].includes(layout) && this.options.markers)) {
+        if (layout === "markers" || (!["groups", "table", "nested-table", "block"].includes(layout) && this.markers)) {
           return this.markedItems(data, item, indent, annotate);
         }
         const groups = data.map((value, index) => {

@@ -60,7 +60,7 @@ const plugin: Plugin<Document> = {
     tacitSchema: { type: "path", category, description: "Schema path for Tacit documents, relative to the working directory." },
     tacitRegistry: { type: "path", category, description: "Directory of registry schemas, relative to the working directory." },
     tacitDraft: { type: "string", category, description: "Default JSON Schema draft for Tacit reference resolution." },
-    tacitMarkers: { type: "boolean", category, description: "Use markers for object arrays that are not formatted as tables.", default: false },
+    tacitMarkers: { type: "boolean", category, description: "Use markers for object arrays that are not formatted as tables." },
     tacitCompact: { type: "boolean", category, description: "Use compact layouts with explicit empty collections and quoted multiword cells.", default: false },
     tacitTables: { type: "boolean", category, description: "Render eligible object arrays as tables." },
     tacitComments: { type: "boolean", category, description: "Emit comments from schema titles and descriptions." },

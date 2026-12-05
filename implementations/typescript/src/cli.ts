@@ -7,11 +7,11 @@ import { decode, encode, format, loadFormatConfig, parseJson, schemaReference, s
 import { loadReference, loadRegistry, loadSchema } from "./schema-files.js";
 
 const usage = `Usage:
-  tacit encode SCHEMA [DATA.json] [--compact] [--tables|--no-tables] [--markers] [--inline-lists|--no-inline-lists] [--inline-maps|--no-inline-maps] [--list-width N] [--comments|--no-comments] [--header REF]
+  tacit encode SCHEMA [DATA.json] [--compact] [--tables|--no-tables] [--markers|--no-markers] [--inline-lists|--no-inline-lists] [--inline-maps|--no-inline-maps] [--list-width N] [--comments|--no-comments] [--header REF]
   tacit decode SCHEMA [DATA.tacit]
   tacit decode DATA.tacit   # resolve the schema from the document header
   tacit decode DATA.json    # read a standalone JSON document
-  tacit format SCHEMA [DATA.tacit] [--compact] [--tables|--no-tables] [--markers] [--inline-lists|--no-inline-lists] [--inline-maps|--no-inline-maps] [--list-width N] [--comments|--no-comments] [--header REF]
+  tacit format SCHEMA [DATA.tacit] [--compact] [--tables|--no-tables] [--markers|--no-markers] [--inline-lists|--no-inline-lists] [--inline-maps|--no-inline-maps] [--list-width N] [--comments|--no-comments] [--header REF]
   tacit format DATA.tacit   # resolve the schema from the document header
   tacit encode|format ... [--format-config FILE] [--schema-format] [--positional|--no-positional]
   tacit COMMAND ... [--registry DIR] [--draft DRAFT]`;
@@ -31,6 +31,7 @@ function main(): void {
       "positional": { type: "boolean" },
       "no-positional": { type: "boolean" },
       "markers": { type: "boolean" },
+      "no-markers": { type: "boolean" },
       "inline-lists": { type: "boolean" },
       "no-inline-lists": { type: "boolean" },
       "inline-maps": { type: "boolean" },
@@ -62,7 +63,7 @@ function main(): void {
   const rendering = {
     formatConfig: flags["format-config"] === undefined ? undefined : loadFormatConfig(flags["format-config"]),
     schemaFormat: flags["schema-format"], positional: toggle("positional"),
-    ...options, compact: flags.compact, tables: toggle("tables"), markers: flags.markers, inlineLists: toggle("inline-lists"),
+    ...options, compact: flags.compact, tables: toggle("tables"), markers: toggle("markers"), inlineLists: toggle("inline-lists"),
     inlineMaps: toggle("inline-maps"), listWidth: flags["list-width"] === undefined ? undefined : Number(flags["list-width"]),
     comments: toggle("comments"), schemaRef: flags.header,
   };

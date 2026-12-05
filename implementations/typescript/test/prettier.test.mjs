@@ -67,6 +67,17 @@ test("sidecar inline settings honor print width and explicit Prettier overrides"
   assert.equal(await prettify(source, { ...options, tacitCompact: true, tacitInlineLists: false, tacitInlineMaps: false }), block);
 });
 
+test("the Prettier marker option overrides the sidecar default", async () => {
+  const source = "points\n  sku A\n  qty 2\n\n  sku B\n  qty 4\n";
+  const options = {
+    filepath: "stdin.tacit",
+    tacitSchema: "../../examples/person.schema.json",
+    tacitFormatConfig: "../fixtures/marker-defaults.format.json",
+  };
+  assert.equal(await prettify(source, options), "points\n  - sku A\n    qty 2\n  - sku B\n    qty 4\n");
+  assert.equal(await prettify(source, { ...options, tacitMarkers: false }), source);
+});
+
 test("retains row comments when changing groups into a table", async () => {
   const input = "points:\n  # first\n  sku A\n  qty 1\n\n  # second\n  sku B\n  qty 2\n";
   const expected = "points\n  sku  qty\n  # first\n  A    1\n  # second\n  B    2\n";
