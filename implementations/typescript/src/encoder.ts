@@ -110,6 +110,7 @@ export class Encoder {
   encode(data: Json): string {
     this.layouts = this.formatConfig?.layoutsFor(data);
     const schema = this.resolver.resolve(this.resolver.root);
+    if (this.options.schemaFormat) this.checkLocalFormat(data, schema, "");
     const form = this.value(data, schema, 0, true);
     let lines: string[];
     // A root string can otherwise look like a JSON document or a schema header.
@@ -146,6 +147,21 @@ export class Encoder {
       }
     }
     return [...preamble, body].join("\n") + "\n";
+  }
+
+  private checkLocalFormat(value: Json, schema: Effective, path: string): void {
+    if (schema.localFormatError !== undefined) {
+      throw new TacitError(`${schema.localFormatError} at data JSON Pointer ${JSON.stringify(path)}`);
+    }
+    if (value instanceof Map) {
+      for (const [key, child] of value) {
+        const segment = key.replace(/~/g, "~0").replace(/\//g, "~1");
+        this.checkLocalFormat(child, this.resolver.property(schema, key), path + "/" + segment);
+      }
+    } else if (Array.isArray(value) && value.length > 0) {
+      const item = this.resolver.item(schema);
+      value.forEach((child, index) => this.checkLocalFormat(child, item, path + "/" + index));
+    }
   }
 
   private checkedBracketed(value: Json, schema: Effective): string {

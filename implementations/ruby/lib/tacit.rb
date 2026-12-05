@@ -416,7 +416,7 @@ module Tacit
           out[kw] = out[kw] ? { "allOf" => [out[kw], p[kw]] } : p[kw]
         end
         out["prefixItems"] = true if p.key?("prefixItems")
-        %w[title description x-tacit-positional x-tacit-schema-syntax positionalOutput positionalSeparator].each do |key|
+        %w[title description x-tacit-positional x-tacit-schema-syntax positionalOutput positionalSeparator localFormatError].each do |key|
           out[key] = p[key] if !out.key?(key) && p.key?(key) # own first, then references, then allOf
         end
       end
@@ -642,6 +642,7 @@ module Tacit
     def encode(data)
       @layouts = @format_config&.layouts_for(data)
       s = resolve(@root)
+      check_local_format(data, s, "") if @schema_format
       kind, x = value(data, s, 0)
       lines =
         if data.is_a?(String) && (data.match?(SCHEMA_HEADER_PREFIX) ||
@@ -714,6 +715,24 @@ module Tacit
         end
       else
         [:inline, scalar(v, s)]
+      end
+    end
+
+    def check_local_format(value, schema, path)
+      if (error = schema["localFormatError"])
+        raise Error, "#{error} at data JSON Pointer #{JSON.generate(path)}"
+      end
+      case value
+      when Hash
+        value.each do |key, child|
+          segment = key.to_s.gsub("~", "~0").gsub("/", "~1")
+          check_local_format(child, prop_schema(schema, key), "#{path}/#{segment}")
+        end
+      when Array
+        return if value.empty?
+
+        item = item_schema(schema)
+        value.each_with_index { |child, index| check_local_format(child, item, "#{path}/#{index}") }
       end
     end
 

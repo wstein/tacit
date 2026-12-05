@@ -39,6 +39,9 @@ module Tacit
         result["positionalSeparator"] = separator
       end
       result
+    rescue Error => error
+      # Report errors after the encoder knows which data value uses the schema.
+      {"localFormatError" => error.message}
     end
 
     def self.local_positional_object(value, field, keys)
