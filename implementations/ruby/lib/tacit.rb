@@ -1223,17 +1223,25 @@ module Tacit
     end
 
     def decode(src)
+      if @track_layout
+        @comments = {}
+        @layout_anchors = {}
+        @path = []
+      end
       begin
-        return Tacit.parse_json(src, exact_numbers: @exact_numbers)
+        parsed = Tacit.parse_json(src, exact_numbers: @exact_numbers)
+        if @track_layout
+          raw, index = src.each_line.with_index.find { |line, _| line.match?(/[^ \t\r\n]/) }
+          raw = raw.chomp
+          indent = raw[/\A[ \t\r]*/].length
+          @layout_anchors[[]] = Line.new(index + 1, indent, raw[indent..], raw, false)
+        end
+        return parsed
       rescue JSON::ParserError
         # The document may use Tacit syntax instead.
       end
       @lines = scan_lines(src)
-      if @track_layout
-        @comments = @lines.select(&:comment).to_h { |line| [line.no, line] }
-        @layout_anchors = {}
-        @path = []
-      end
+      @comments = @lines.select(&:comment).to_h { |line| [line.no, line] } if @track_layout
       header = @lines.find(&:text)
       if header && header.indent.zero? && header.text.match?(SCHEMA_HEADER_PREFIX)
         @schema_ref = Tacit.schema_ref(header.raw)

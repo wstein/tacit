@@ -1,7 +1,9 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { decode, format, parseJson, stringifyJson } from "../dist/index.js";
 
 const schema = parseJson('{"type":"object","properties":{"address":{"type":"object"},"bio":{"type":"string"}}}');
@@ -26,6 +28,26 @@ test("CLI decodes a standalone JSON file without a schema", () => {
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, '{\n  "reading": 1e400,\n  "enabled": false\n}\n');
+});
+
+test("CLI keeps leading comments above a value formatted as standalone JSON", t => {
+  const directory = mkdtempSync(join(tmpdir(), "tacit-root-comments-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const schema = join(directory, "schema.json");
+  const args = ["dist/cli.js", "format", schema, "-", "--compact"];
+  for (const [type, source, expected] of [
+    ["integer", "# answer\n42\n", "# answer\n42\n"],
+    ["object", "# empty\n{}\n", "# empty\n{}\n"],
+    ["string", "# code\n42\n", '# code\n"42"\n'],
+  ]) {
+    writeFileSync(schema, JSON.stringify({ type }));
+    for (const input of [source, expected]) {
+      const result = spawnSync(process.execPath, args, { encoding: "utf8", input });
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout, expected);
+      assert.equal(result.stderr, "");
+    }
+  }
 });
 
 test("CLI derives the meta-schema and applies both inline options", () => {

@@ -13,6 +13,17 @@ export interface DocumentLayout {
   tableColumns: Map<string, Map<string, SourceRange>>;
 }
 
+function jsonRootAnchor(source: string): Line {
+  const offset = source.search(/[^ \t\r\n]/);
+  const start = source.lastIndexOf("\n", offset - 1) + 1;
+  const newline = source.indexOf("\n", offset);
+  const end = newline < 0 ? source.length : newline;
+  const raw = source.slice(start, end);
+  const indent = /^[ \t\r]*/.exec(raw)![0].length;
+  return { number: source.slice(0, start).split("\n").length,
+    start, end, indent, raw, text: raw.slice(indent), comment: false };
+}
+
 export class Decoder {
   private readonly lines: Line[];
   private readonly rootJson?: Json;
@@ -28,7 +39,7 @@ export class Decoder {
     if (trackLayout) {
       this.layout = {
         comments: new Map(this.lines.filter(line => line.comment).map(line => [line.number, line])),
-        anchors: new Map(),
+        anchors: this.rootJson === undefined ? new Map() : new Map([["", jsonRootAnchor(source)]]),
         tableColumns: new Map(),
       };
     }
