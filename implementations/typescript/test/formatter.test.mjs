@@ -60,6 +60,23 @@ test("the last positional CLI flag overrides the example schema hints", () => {
   assert.equal(positional.stdout, readFileSync(path, "utf8"));
 });
 
+test("the last table and comment CLI flags override sidecar defaults", () => {
+  const input = '{"points":[{"sku":"A","qty":2},{"sku":"B","qty":4}]}';
+  const args = ["dist/cli.js", "encode", "../../examples/person.schema.json", "-",
+    "--format-config", "../fixtures/table-comment-defaults.format.json"];
+  const annotated = "# Person\n# A person with contact details, orders, and preferences.\npoints\n  sku  qty\n  A    2\n  B    4\n";
+  const grouped = "points\n  sku A\n  qty 2\n\n  sku B\n  qty 4\n";
+  for (const [flags, expected] of [
+    [[], annotated],
+    [["--tables", "--no-tables", "--comments", "--no-comments"], grouped],
+    [["--no-tables", "--tables", "--no-comments", "--comments"], annotated],
+  ]) {
+    const result = spawnSync(process.execPath, [...args, ...flags], { encoding: "utf8", input });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, expected);
+  }
+});
+
 test("CLI formatting preserves document comments and literal hashes", () => {
   const fixture = JSON.parse(readFileSync(new URL("../../fixtures/format-comments.json", import.meta.url), "utf8"));
   const schemaFile = "../../examples/person.schema.json";

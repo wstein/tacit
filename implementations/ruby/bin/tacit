@@ -1,9 +1,9 @@
 #!/usr/bin/env ruby
 # Usage:
-#   tacit encode SCHEMA [FILE.json] [--compact] [--tables] [--markers] [--inline-lists] [--inline-maps] [--header REF]   JSON  -> Tacit
+#   tacit encode SCHEMA [FILE.json] [--compact] [--tables|--no-tables] [--markers] [--inline-lists] [--inline-maps] [--header REF]   JSON  -> Tacit
 #   tacit decode SCHEMA [FILE.tacit]                            Tacit -> JSON
 #   tacit decode FILE.tacit             schema taken from the file's "$schema" line
-#   tacit format SCHEMA [FILE.tacit] [--compact] [--tables] [--markers] [--inline-lists] [--inline-maps] [--comments]
+#   tacit format SCHEMA [FILE.tacit] [--compact] [--tables|--no-tables] [--markers] [--inline-lists] [--inline-maps] [--comments|--no-comments]
 #   tacit format FILE.tacit             schema taken from the file's "$schema" line
 #   SCHEMA is a .json or .tacit file
 #   --format-config FILE  optional JSON formatting sidecar for encode and format
@@ -19,12 +19,21 @@
 Encoding.default_external = Encoding::UTF_8
 require_relative "../lib/tacit"
 
-tables = ARGV.delete("--tables")
+toggle = lambda do |name|
+  enable = "--#{name}"
+  disable = "--no-#{name}"
+  flag = ARGV.reverse.find { |arg| arg == enable || arg == disable }
+  ARGV.delete(enable)
+  ARGV.delete(disable)
+  flag && flag == enable
+end
+
+tables = toggle.call("tables")
 compact = ARGV.delete("--compact")
 markers = ARGV.delete("--markers")
 inline_lists = ARGV.delete("--inline-lists")
 inline_maps = ARGV.delete("--inline-maps")
-comments = ARGV.delete("--comments")
+comments = toggle.call("comments")
 list_width = nil
 if (i = ARGV.index("--list-width"))
   value = ARGV[i + 1]
@@ -48,10 +57,7 @@ if (i = ARGV.index("--draft"))
   ARGV.slice!(i, 2)
 end
 schema_format = ARGV.delete("--schema-format")
-positional_flag = ARGV.reverse.find { |arg| arg == "--positional" || arg == "--no-positional" }
-positional = positional_flag && positional_flag == "--positional"
-ARGV.delete("--positional")
-ARGV.delete("--no-positional")
+positional = toggle.call("positional")
 format_config_path = nil
 if (i = ARGV.index("--format-config"))
   format_config_path = ARGV[i + 1]
@@ -73,7 +79,7 @@ begin
     abort "error: --format-config and --schema-format apply to encode and format"
   end
   config = Tacit::FormatConfig.new(JSON.parse(File.read(format_config_path))) if format_config_path
-  rendering = options.merge(compact: compact && true, format_config: config, schema_format: !!schema_format, positional: positional, tables: tables && true, markers: !!markers, comments: comments && true, schema_ref: header,
+  rendering = options.merge(compact: compact && true, format_config: config, schema_format: !!schema_format, positional: positional, tables: tables, markers: !!markers, comments: comments, schema_ref: header,
                             inline_lists: !!inline_lists, inline_maps: !!inline_maps, list_width: list_width)
   if cmd != "encode" && file.nil? && schema_path.end_with?(".tacit")
     document = File.read(schema_path)

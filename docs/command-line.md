@@ -36,6 +36,11 @@ a table for points, and rows for the matrix. Use `--format-config FILE`
 to load it. The person schema also carries the same defaults in
 `x-tacit-format`, enabled with `--schema-format`.
 
+Use `--no-tables` to disable the table preference and `--no-comments`
+to suppress generated schema annotations. The last flag for each
+feature wins. Per-path table layouts still apply, and source comments
+remain attached to their values.
+
 ## Prettier integration
 
 The TypeScript reference includes a Prettier 3 plugin for `.tacit` files.
