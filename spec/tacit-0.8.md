@@ -185,9 +185,9 @@ still reads JSON-looking text as text. Bare Tacit scalar tokens in
 embedded positions continue to follow the schema.
 
 Multiline embedded JSON begins on the value's first line. Nonblank
-interior lines must indent farther than that line. The final delimiter
-may return to its indentation. Internal spaces, tabs, and line breaks
-are JSON whitespace. A value ends at its matching delimiter, followed
+interior lines and the final delimiter must indent farther than that
+line. A delimiter at the original indentation can start a separate
+Tacit line. Internal spaces, tabs, and line breaks are JSON whitespace. A value ends at its matching delimiter, followed
 by the spacing required by its surrounding Tacit construct. Native
 Tacit syntax and the encoder's default presentation still apply
 around these values.
@@ -627,7 +627,8 @@ The encoder MUST:
   form would make the first content line look like a `$schema` header.
 - Write a root container as bracketed Tacit if its normal representation would be a single line that looks like a bracketed container, JSON scalar or eligible Boolean alias.
   Also use a lossless bracketed form when the root body would decode
-  as a different JSON value with or without a schema header.
+  as a different JSON value. Preserve any schema header and generated
+  annotations before the bracketed body.
 - Write an empty object or array as a bare key only if the empty-value rule yields exactly that type. Otherwise write {} or [].
 - Write a container that E disallows as bracketed Tacit if E allows another kind of container. Otherwise report an error.
 - Reject scalars whose types E disallows, subject to the exception for strings in [Section 6](#section-6). The encoder MUST never emit a value that the decoder would read differently.

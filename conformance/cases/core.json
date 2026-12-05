@@ -2005,7 +2005,7 @@
   {
     "name": "two JSON containers can span lines in the same assignment sequence",
     "schema": {"type":"object"},
-    "input": "a=[\n  1,\n  2\n] b={\n  \"q\": \"a=b\"\n}\n",
+    "input": "a=[\n  1,\n  2\n  ] b={\n  \"q\": \"a=b\"\n  }\n",
     "value": {"a":[1,2],"b":{"q":"a=b"}},
     "text": "a\n  - 1\n  - 2\nb\n  q a=b\n"
   },
@@ -2019,7 +2019,7 @@
   {
     "name": "multiline JSON data may follow a named key and end before its sibling",
     "schema": {"type":"object"},
-    "input": "meta {\n\t\"value\": [1, 2]\n}\nnext yes\n",
+    "input": "meta {\n\t\"value\": [1, 2]\n  }\nnext yes\n",
     "value": {"meta":{"value":[1,2]},"next":"yes"},
     "text": "meta\n  value\n    - 1\n    - 2\nnext yes\n"
   },
@@ -2033,7 +2033,7 @@
   {
     "name": "JSON containers may follow markers",
     "schema": {"type":"array","items":{"type":"object"}},
-    "input": "- {\n  \"key\": \"value\"\n}\n- {\"b\":2}\n",
+    "input": "- {\n  \"key\": \"value\"\n  }\n- {\"b\":2}\n",
     "value": [{"key":"value"},{"b":2}],
     "text": "key value\n\nb 2\n"
   },
@@ -2086,7 +2086,7 @@
   {
     "name": "errors retain physical line numbers after embedded JSON",
     "schema": {"type":"object","properties":{"age":{"type":"integer"}}},
-    "input": "meta {\n  \"a\": 1\n}\nage nope\n",
+    "input": "meta {\n  \"a\": 1\n  }\nage nope\n",
     "errorLine": 4
   },
   {
@@ -2158,6 +2158,27 @@
   {
     "name": "a string field containing a JSON opener cannot swallow the next key",
     "schema": {"type":"object","properties":{"note":{"type":"string"},"]":{"type":"string"}}},
+    "value": {"note":"[","]":"2"},
+    "text": "note \"[\"\n] 2\n"
+  },
+  {
+    "name": "generated root comments survive a fallback for a JSON-shaped list",
+    "schema": {"type":"array","title":"Literal characters","items":{"type":"string"}},
+    "options": {"comments":true},
+    "value": ["[","]"],
+    "text": "# Literal characters\n[\"[\" \"]\"]\n"
+  },
+  {
+    "name": "schema header and generated root comments survive a JSON-shaped list fallback",
+    "schema": {"type":"array","title":"Literal characters","items":{"type":"string"}},
+    "options": {"comments":true,"schemaRef":"list.schema.tacit"},
+    "value": ["{","}"],
+    "text": "$schema list.schema.tacit\n# Literal characters\n[\"{\" \"}\"]\n"
+  },
+  {
+    "name": "a closing bracket at the original indent can be a sibling key",
+    "schema": {"type":"object","properties":{"note":{"type":"string"},"]":{"type":"string"}}},
+    "input": "note [\n] 2\n",
     "value": {"note":"[","]":"2"},
     "text": "note \"[\"\n] 2\n"
   }

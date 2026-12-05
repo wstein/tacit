@@ -212,8 +212,8 @@ Quote strings such as `"true"` or `"42"` to preserve their type.
 A complete JSON array or object also works in a container position:
 `tags ["admin", "on call"]` or `meta {"source": "import"}`. JSON can
 appear next to native Tacit, as in `meta source=import flags=[true, false]`.
-For embedded multiline JSON, indent interior lines beyond the line
-that opens it. The closing delimiter can line up with that line.
+For embedded multiline JSON, indent the interior lines and closing
+delimiter beyond the line that opens the JSON value.
 The formatter continues to write Tacit layouts.
 
 ## Standalone JSON

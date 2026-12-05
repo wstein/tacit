@@ -639,17 +639,18 @@ module Tacit
         token = ref.empty? || ref.match?(/\s/) || ref.start_with?('"') ? JSON.generate(ref) : ref
         head << "#{key} #{token}"
       end
-      body = (notes(s, 0) + lines).join("\n") + "\n"
+      preamble = head + notes(s, 0)
+      body = lines.join("\n")
       if data.is_a?(Array) || data.is_a?(Hash)
         # Unmarked items or rows can together look like a different JSON value,
-        # including when a Tacit header precedes the container.
+        # including when a Tacit header or generated notes precede the container.
         start = body.index(/[^ \t\r\n]/)
         json = Tacit.json_container_at(body, start) if start
         if json && body[json[1]..].match?(/\A[ \t\r\n]*\z/) && JSON.generate(json[0]) != JSON.generate(data)
-          return (head + [Bracketed.dump(data, @format_config&.inline_map_separator)]).join("\n") + "\n"
+          body = Bracketed.dump(data, @format_config&.inline_map_separator)
         end
       end
-      (head + [body]).join("\n")
+      (preamble + [body]).join("\n") + "\n"
     end
 
     private
@@ -1297,7 +1298,7 @@ module Tacit
 
           continuation = source[(finish + 1)...json[1]].split("\n", -1)
           closing = continuation.pop
-          next if closing[/\A[ \t]*/].length < indent ||
+          next if closing[/\A[ \t]*/].length <= indent ||
                   continuation.any? { |raw| !raw.strip.empty? && raw[/\A[ \t]*/].length <= indent }
 
           next_cursor = json[1]
