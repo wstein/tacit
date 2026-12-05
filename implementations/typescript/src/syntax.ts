@@ -1,3 +1,4 @@
+import { parseBracketed } from "./bracketed.js";
 import { JsonNumber, numberPattern, parseJson, quotedLength, type Json } from "./json.js";
 import { allows, container, emptyType, type Effective } from "./schema.js";
 
@@ -8,7 +9,7 @@ export class TacitError extends Error {
 }
 export const marker = (text: string) => text === "-" || text.startsWith("- ");
 export const compact = (s: Effective) => allows(s, "object") && !allows(s, "string");
-export const jsonContainer = (text: string) => text.startsWith("[") || text.startsWith("{");
+export const bracketedContainer = (text: string) => text.startsWith("[") || text.startsWith("{");
 export const tableHeader = (text: string) => !text.startsWith('"') && /^[^\s=]+ {2,}\S/.test(text);
 export const literal = (text: string, s: Effective) =>
   (text === "null" && allows(s, "null")) ||
@@ -18,7 +19,7 @@ export const literal = (text: string, s: Effective) =>
 export const canWrapList = (item: Effective) => !allows(item, "string") && !container(item);
 
 export const simpleListWord = (text: string) =>
-  text.length > 0 && !text.startsWith('"') && !jsonContainer(text) && !/[ \x00-\x1f\x7f]/.test(text);
+  text.length > 0 && !text.startsWith('"') && !bracketedContainer(text) && !/[ \x00-\x1f\x7f]/.test(text);
 
 export const simpleListSchema = (s: Effective) =>
   allows(s, "array") && !allows(s, "object") && !allows(s, "string");
@@ -136,9 +137,13 @@ export function validJson(text: string): boolean {
 }
 
 export function inline(text: string, s: Effective, line: number): Json {
-  if (text.startsWith('"') || (jsonContainer(text) && container(s))) {
+  if (bracketedContainer(text) && container(s)) {
+    try { return parseBracketed(text); }
+    catch (error) { throw new TacitError((error as Error).message, line); }
+  }
+  if (text.startsWith('"')) {
     try { return parseJson(text); }
-    catch (error) { throw new TacitError(`invalid inline JSON: ${(error as Error).message}`, line); }
+    catch (error) { throw new TacitError(`invalid quoted string: ${(error as Error).message}`, line); }
   }
   if (text === "null" && allows(s, "null")) return null;
   if ((text === "true" || text === "false") && allows(s, "boolean")) return text === "true";

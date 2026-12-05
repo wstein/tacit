@@ -10,7 +10,7 @@
 #
 # The schema decides how a token is read. Where the schema allows several
 # types (union) or none (untyped), the *shape* decides:
-#   value on the key line  -> scalar (or inline JSON)
+#   value on the key line  -> scalar (or bracketed Tacit)
 #   indented block         -> object, or array if its lines start with "- ",
 #                             or a text block if only strings are allowed
 #
@@ -18,7 +18,7 @@
 #   null            only where the schema allows null
 #   "..."           JSON string, only for strings that cannot be written raw
 #   - item          list marker, only where an array can't be told from an object
-#   [..] / {..}     inline JSON escape hatch for rare edge cases
+#   [..] / {..}     bracketed Tacit for rare edge cases
 require "json"
 require "uri"
 require_relative "format_config"
@@ -43,12 +43,14 @@ module Tacit
   QUOTED_JSON_STRING = /\A#{JSON_STRING_TOKEN}\z/
   META_LIGHT_PATH = File.join(__dir__, "meta_light.schema.json")
 
+  require_relative "bracketed"
+
   # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
   # comments:   write title/description from the schema as comment lines above keys.
   # schema_ref: write a first line "$schema <ref>" naming the document's schema.
-  def self.dump(data, schema, tables: false, markers: false, compact: nil, format_config: nil, schema_format: false, positional: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
+  def self.dump(data, schema, tables: false, markers: false, compact: nil, format_config: nil, schema_format: false, positional: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil, has_source_comments: false)
     Encoder.new(schema, tables: tables, markers: markers, compact: compact, format_config: format_config, schema_format: schema_format, positional: positional, registry: registry, draft: draft, comments: comments,
-                        schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width).encode(data)
+                        schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width, has_source_comments: has_source_comments).encode(data)
   end
 
   def self.load(text, schema, registry: [], draft: nil)
@@ -59,7 +61,7 @@ module Tacit
   def self.format(text, schema, registry: [], draft: nil, schema_ref: nil, preserve_comments: false, on_comment_fallback: nil, **options)
     decoder = Decoder.new(schema, registry: registry, draft: draft, track_layout: preserve_comments)
     data = decoder.decode(text)
-    output = dump(data, schema, registry: registry, draft: draft, schema_ref: schema_ref || self.schema_ref(text), **options)
+    output = dump(data, schema, registry: registry, draft: draft, schema_ref: schema_ref || self.schema_ref(text), has_source_comments: !Array(decoder.comments).empty?, **options)
     return output if decoder.comments.nil? || decoder.comments.empty?
 
     restored = FormatComments.restore(output, data, decoder, schema, registry: registry, draft: draft)
@@ -558,7 +560,7 @@ module Tacit
   class Encoder
     include SchemaUtil
 
-    def initialize(schema, tables: false, markers: false, compact: nil, format_config: nil, schema_format: false, positional: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil)
+    def initialize(schema, tables: false, markers: false, compact: nil, format_config: nil, schema_format: false, positional: false, registry: [], draft: nil, comments: false, schema_ref: nil, inline_lists: false, inline_maps: false, list_width: nil, has_source_comments: false)
       init_schema(schema, registry, draft)
       @tables = tables
       @markers = markers
@@ -573,6 +575,7 @@ module Tacit
       @list_width = list_width
       @line_width = @format_config&.line_width
       @comments = comments
+      @has_source_comments = has_source_comments
       @schema_ref = schema_ref
       @ann = true # false inside the 2nd+ item of an array: annotate the first one only
     end
@@ -587,8 +590,8 @@ module Tacit
           data.is_a?(String) && (container?(s) || x.start_with?("#")) && !x.start_with?('"') ? [JSON.generate(data)] : [x]
         elsif data.is_a?(String) && x.any? { |l| l.start_with?("#") }
           [JSON.generate(data)] # a root text block can't start or end with a "#" line
-        elsif x.size == 1 && container?(s) && json?(x[0])
-          [JSON.generate(data)] # single key line that looks like a literal
+        elsif x.size == 1 && container?(s) && (x[0].start_with?("[", "{") || json?(x[0]))
+          [Bracketed.dump(data, @format_config&.inline_map_separator)]
         else
           x
         end
@@ -612,23 +615,27 @@ module Tacit
     end
 
     # => [:inline, token] or [:block, lines indented at ind]
-    def value(v, s, ind, pack: false)
+    def value(v, s, ind, pack: false, prefix_width: ind)
       case v
       when Hash
         unless allows?(s, "object")
-          # inline JSON escape hatch; the decoder only reads it where a container is allowed
+          # bracketed Tacit; the decoder only reads it where a container is allowed
           raise Error, "object does not match schema type #{types(s).join('|')}" unless container?(s)
-          return [:inline, JSON.generate(v)]
+          return [:inline, Bracketed.dump(v, @format_config&.inline_map_separator)]
         end
         return empty(v, s) if v.empty?
+        bracketed = bracketed_value(v, prefix_width)
+        return [:inline, bracketed] if bracketed
         [:block, object_lines(v, s, ind, pack: pack)]
       when Array
         unless allows?(s, "array")
-          # inline JSON escape hatch; the decoder only reads it where a container is allowed
+          # bracketed Tacit; the decoder only reads it where a container is allowed
           raise Error, "array does not match schema type #{types(s).join('|')}" unless container?(s)
-          return [:inline, JSON.generate(v)]
+          return [:inline, Bracketed.dump(v, @format_config&.inline_map_separator)]
         end
         return empty(v, s) if v.empty?
+        bracketed = bracketed_value(v, prefix_width)
+        return [:inline, bracketed] if bracketed
         lines = (!allows?(s, "object") && plain_array_lines(v, s, ind)) || marker_lines(v, s, ind)
         [:block, lines]
       when String
@@ -640,6 +647,19 @@ module Tacit
       else
         [:inline, scalar(v, s)]
       end
+    end
+
+    def bracketed_value(value, indent)
+      return unless @format_config&.inline_containers == "bracketed" && !@comments && !@has_source_comments
+      text = Bracketed.dump(value, @format_config.inline_map_separator)
+      text if text.length + indent <= (@format_config.line_width || 100) && can_bracket?(value)
+    end
+
+    def can_bracket?(value)
+      return true unless value.is_a?(Hash) || value.is_a?(Array)
+      layout = @layouts&.[](value)
+      children = value.is_a?(Hash) ? value.values : value
+      (!layout || %w[auto inline].include?(layout)) && children.all? { |child| can_bracket?(child) }
     end
 
     def empty(v, s)
@@ -761,7 +781,7 @@ module Tacit
           next
         end
         compact_value = simple_list(v, ps, head) || simple_map(v, ps, head)
-        kind, x = compact_value ? [:inline, compact_value] : value(v, ps, ind + INDENT)
+        kind, x = compact_value ? [:inline, compact_value] : value(v, ps, ind + INDENT, prefix_width: head.length + 1)
         lines = if kind == :inline
                   ["#{head} #{x}"]
                 elsif v.is_a?(Hash)
@@ -1116,7 +1136,7 @@ module Tacit
 
       first = @lines[lo]
       @layout_anchors&.[]=([], first)
-      if lo + 1 == hi && (!container?(s) || json?(first.text))
+      if lo + 1 == hi && (!container?(s) || first.text.start_with?("[", "{") || json?(first.text))
         return inline_value(first.text, s, first)
       end
       block_value(lo, hi, s, first)
@@ -1634,7 +1654,7 @@ module Tacit
     # ---- scalars
     def inline_value(tok, s, l)
       return JSON.parse(tok) if tok.start_with?('"')
-      return JSON.parse(tok) if tok.start_with?("[", "{") && container?(s)
+      return Bracketed.new(tok, l&.no).parse if tok.start_with?("[", "{") && container?(s)
       return nil if tok == "null" && allows?(s, "null")
       return tok == "true" if %w[true false].include?(tok) && allows?(s, "boolean")
       if tok.match?(NUM) && allows?(s, "integer")
@@ -1644,7 +1664,7 @@ module Tacit
       return tok if allows?(s, "string")
       raise Error, "line #{l&.no}: #{tok.inspect} is not a valid #{types(s).join('|')}"
     rescue JSON::ParserError => e
-      raise Error, "line #{l&.no}: bad inline JSON: #{e.message[0, 60]}"
+      raise Error, "line #{l&.no}: bad quoted string: #{e.message[0, 60]}"
     end
 
     def json_string_length(text, l)

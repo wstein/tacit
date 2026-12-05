@@ -27,6 +27,8 @@ export class FormatConfig {
   readonly profile: "default" | "compact";
   readonly assignmentSeparator: "auto" | "equals";
   readonly keyColon: "omit" | "prefer" | "maps";
+  readonly inlineContainers: "block" | "bracketed";
+  readonly inlineMapSeparator: "space" | "equals";
   readonly schemaKeywordPacking: "block" | "inline";
   readonly packing: "all" | "records";
   readonly lineWidth?: number;
@@ -53,10 +55,12 @@ export class FormatConfig {
     this.config = config;
     this.profile = choice(config, "profile", ["default", "compact"], "default");
     const defaults = config.has("defaults")
-      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections", "packing", "lineWidth", "schemaKeywordPacking"])
+      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections", "packing", "lineWidth", "schemaKeywordPacking", "inlineContainers", "inlineMapSeparator"])
       : new Map<string, Json>();
     this.assignmentSeparator = choice(defaults, "assignmentSeparator", ["auto", "equals"], "auto");
     this.keyColon = choice(defaults, "keyColon", ["omit", "prefer", "maps"], "omit");
+    this.inlineContainers = choice(defaults, "inlineContainers", ["block", "bracketed"], "block");
+    this.inlineMapSeparator = choice(defaults, "inlineMapSeparator", ["space", "equals"], "equals");
     this.schemaKeywordPacking = choice(defaults, "schemaKeywordPacking", ["block", "inline"], "block");
     this.packing = choice(defaults, "packing", ["all", "records"], "all");
     if (defaults.has("lineWidth")) {

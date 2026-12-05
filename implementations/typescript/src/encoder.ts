@@ -1,9 +1,10 @@
+import { printBracketed } from "./bracketed.js";
 import { FormatConfig, type FormatLayout } from "./format-config.js";
 import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { stringifyJson } from "./json.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
-import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, compact, jsonContainer, literal, marker, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, canWrapList, compact, bracketedContainer, literal, marker, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -20,6 +21,7 @@ export interface EncodeOptions {
 }
 
 export interface LayoutConstraints {
+  hasSourceComments?: boolean;
   commentBoundaries?: WeakMap<JsonObject | Json[], Set<string>>;
   printWidth?: number;
 }
@@ -68,6 +70,12 @@ export class Encoder {
     return this.layouts?.get(value) ?? "auto";
   }
 
+  private canBracket(value: Json): boolean {
+    if (!(value instanceof Map || Array.isArray(value))) return true;
+    const layout = this.layout(value);
+    return (layout === "auto" || layout === "inline") && [...value.values()].every(child => this.canBracket(child));
+  }
+
   constructor(
     private readonly resolver: Resolver,
     private readonly options: EncodeOptions,
@@ -92,7 +100,9 @@ export class Encoder {
     } else {
       lines = form.block;
       if ((typeof data === "string" && lines[0]?.startsWith("#")) ||
-          (lines.length === 1 && container(schema) && validJson(lines[0]))) lines = [stringifyJson(data)];
+          (lines.length === 1 && container(schema) && (bracketedContainer(lines[0]) || validJson(lines[0])))) {
+        lines = [printBracketed(data, this.formatConfig?.inlineMapSeparator)];
+      }
     }
     const header = [];
     const reference = this.options.schemaRef;
@@ -103,17 +113,23 @@ export class Encoder {
     return [...header, ...notes, ...lines].join("\n") + "\n";
   }
 
-  private value(v: Json, s: Effective, indent: number, annotate: boolean, pack = false): Form {
+  private value(v: Json, s: Effective, indent: number, annotate: boolean, pack = false, prefixWidth = indent): Form {
     if (v instanceof Map || Array.isArray(v)) {
       const kind = v instanceof Map ? "object" : "array";
       if (!allows(s, kind)) {
         if (!container(s)) throw new TacitError(`${kind} does not match schema type`);
-        return { inline: stringifyJson(v) };
+        return { inline: printBracketed(v, this.formatConfig?.inlineMapSeparator) };
       }
       if (!(v instanceof Map ? v.size : v.length)) {
         const explicit = this.formatConfig
           ? this.formatConfig.emptyCollections === "explicit" : this.compactProfile;
         return !explicit && emptyType(s) === kind ? { block: [] } : { inline: stringifyJson(v) };
+      }
+      if (this.formatConfig?.inlineContainers === "bracketed" &&
+          !this.options.comments && !this.constraints.hasSourceComments) {
+        const inline = printBracketed(v, this.formatConfig.inlineMapSeparator);
+        const width = Math.min(this.constraints.printWidth ?? Infinity, this.formatConfig.lineWidth ?? 100);
+        if ([...inline].length + prefixWidth <= width && this.canBracket(v)) return { inline };
       }
       return { block: v instanceof Map ? this.object(v, s, indent, annotate, pack) : this.array(v, s, indent, annotate) };
     }
@@ -133,7 +149,7 @@ export class Encoder {
     if (typeof value === "string") {
       const quote = !allows(s, "string") || !value || value !== value.trim() || value.startsWith('"') ||
         marker(value) || control.test(value) || (cell && value.includes(this.compactProfile ? " " : "  ")) ||
-        (first && value.startsWith("#")) || literal(value, s) || (jsonContainer(value) && container(s)) ||
+        (first && value.startsWith("#")) || literal(value, s) || (bracketedContainer(value) && container(s)) ||
         (allows(s, "object") && assignmentPairs(value, 2));
       return quote ? JSON.stringify(value) : value;
     }
@@ -163,7 +179,7 @@ export class Encoder {
       const property = this.resolver.property(schema, key);
       let token = keyToken(key);
       if ((indent === 0 && key === "$schema" && !this.resolver.schemaKeyIsData()) ||
-          (index === 0 && (literal(token, schema) || jsonContainer(token)))) token = JSON.stringify(key);
+          (index === 0 && (literal(token, schema) || bracketedContainer(token)))) token = JSON.stringify(key);
       const keyColon = this.formatConfig?.keyColon;
       // "maps": a colon on keys the schema does not declare under "properties"
       const colon = key === "$schema" ? "" : keyColon === "prefer" ? ":"
@@ -224,7 +240,7 @@ export class Encoder {
       }
       const compactValue = this.simpleList(child, property, head) ?? this.simpleMap(child, property, annotate, head);
       const form = compactValue === undefined
-        ? this.value(child, property, indent + 2, annotate)
+        ? this.value(child, property, indent + 2, annotate, false, [...head].length + 1)
         : { inline: compactValue };
       const lines = "inline" in form ? [head + " " + form.inline]
         : child instanceof Map && this.layout(child) !== "block" ? this.objectMemberLines(head, form.block, indent) : [head, ...form.block];
