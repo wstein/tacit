@@ -19,10 +19,16 @@ class Conformance < Minitest::Test
         opts[:format_config] = Tacit::FormatConfig.new(opts.delete(:formatConfig)) if opts.key?(:formatConfig)
         decode_opts = opts.slice(:registry, :draft).merge(exact_numbers: true)
         input = fixture["input"] || fixture.fetch("text")
-        if (diagnostic = fixture["diagnostic"])
+        if fixture.key?("diagnostic")
+          diagnostic = fixture.fetch("diagnostic")
+          assert_kind_of Hash, diagnostic
+          kind = diagnostic.fetch("kind")
+          line = diagnostic.fetch("line")
+          assert_includes %w[syntax type], kind
+          assert(line.is_a?(Integer) && line.positive?, "expected a 1-based diagnostic line")
           error = assert_raises(Tacit::Error) { Tacit.load(input, schema, **decode_opts) }
-          assert_match(/\Aline #{diagnostic["line"]}:/, error.message) if diagnostic.key?("line")
-          assert_equal diagnostic["kind"], error.kind if diagnostic.key?("kind")
+          assert_match(/\Aline #{line}:/, error.message)
+          assert_equal kind, error.kind
           assert_includes(error.message, diagnostic["includes"]) if diagnostic.key?("includes")
           assert(error.message.end_with?(diagnostic["suffix"]), error.message) if diagnostic.key?("suffix")
         else

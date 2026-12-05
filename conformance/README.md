@@ -19,7 +19,8 @@ the bundled lite meta-schema.
   on a success case, assert decode–encode–decode instead.
 - `diagnostic` replaces `value` on error cases, which always have
   `input`. Its `kind` is `syntax` or `type`, and `line` is the 1-based
-  source line. Optional `includes` and `suffix` constrain diagnostic
+  source line. Both fields are required for every port. An empty or
+  incomplete diagnostic fails the suite. Optional `includes` and `suffix` constrain diagnostic
   wording in the Ruby and TypeScript reference implementations.
 
 A reader-only port can check values, error classes and positions and

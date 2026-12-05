@@ -19,13 +19,16 @@ for (const file of files) {
       if (options.formatConfig) options.formatConfig = new FormatConfig(options.formatConfig);
       const input = fixture.get("input") ?? fixture.get("text");
       const diagnostic = fixture.get("diagnostic");
-      if (diagnostic) {
+      if (fixture.has("diagnostic")) {
+        assert.ok(diagnostic instanceof Map);
+        const kind = diagnostic.get("kind");
+        const line = Number(diagnostic.get("line")?.source);
+        assert.ok(kind === "syntax" || kind === "type", "expected a diagnostic kind");
+        assert.ok(Number.isInteger(line) && line > 0, "expected a 1-based diagnostic line");
         assert.throws(() => decode(input, schema, options), error => {
           assert.ok(error instanceof TacitError);
-          if (diagnostic.has("line")) assert.equal(error.line, Number(diagnostic.get("line").source));
-          if (diagnostic.has("kind")) {
-            assert.equal(error.kind, diagnostic.get("kind"));
-          }
+          assert.equal(error.line, line);
+          assert.equal(error.kind, kind);
           if (diagnostic.has("includes")) assert.ok(error.message.includes(diagnostic.get("includes")), error.message);
           if (diagnostic.has("suffix")) assert.ok(error.message.endsWith(diagnostic.get("suffix")), error.message);
           return true;
