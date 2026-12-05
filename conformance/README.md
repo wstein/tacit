@@ -55,3 +55,22 @@ ruby implementations/ruby/test/test_tacit.rb
 ruby implementations/ruby/test/test_formatter.rb
 ruby implementations/ruby/test/test_format_config.rb
 ```
+
+## Generated cross-language round trips
+
+From the repository root, build the TypeScript implementation and run the
+shared generator with Node.js and Ruby on your PATH.
+
+```sh
+npm run build --prefix implementations/typescript
+node conformance/cross-language.mjs
+node conformance/cross-language.mjs 42
+```
+
+The CI run uses two fixed seeds and checks 600 cases. Each implementation
+decodes the other implementation's output and compares the result with
+the generated input, including object key order. The generator covers
+bracketed containers, record tables, and positional fields. It uses
+small integers so that the generated suite can share the same exact
+comparison while the implementations differ in their wider numeric support.
+Failures print the seed, case number, schema, value, and available Tacit output.
