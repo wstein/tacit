@@ -20,5 +20,13 @@
   {"name": "D2 an internal colon can belong to a key", "schema": {"type": "object"}, "input": "xml:lang de\n", "value": {"xml:lang": "de"}},
   {"name": "D2 colons inside values remain literal", "schema": {}, "input": "{url: http://x, t: 12:30}\n", "value": {"url": "http://x", "t": "12:30"}},
   {"name": "D2 typed bare bracket tokens use their item schema", "schema": {"type": "array", "items": {"type": "string"}}, "input": "[12, true, null]\n", "value": ["12", "true", "null"]},
-  {"name": "D2 typed bare bracket tokens use their property schema", "schema": {"type": "object", "properties": {"zip": {"type": "string"}}}, "input": "{\"zip\": 1219}\n", "value": {"zip": "1219"}}
+  {"name": "D2 typed bare bracket tokens use their property schema", "schema": {"type": "object", "properties": {"zip": {"type": "string"}}}, "input": "{\"zip\": 1219}\n", "value": {"zip": "1219"}},
+  {"name": "D3 comma-space splits entries", "schema": {}, "input": "[1, 2]\n", "value": [1, 2]},
+  {"name": "D3 an internal comma remains part of an untyped token", "schema": {}, "input": "[1,2]\n", "value": ["1,2"]},
+  {"name": "D3 an internal comma does not switch the containing list", "schema": {}, "input": "[a,b c]\n", "value": ["a,b", "c"]},
+  {"name": "D3 an internal comma fails integer typing", "schema": {"type": "array", "items": {"type": "integer"}}, "input": "[1,2]\n", "error": "type", "hint": "use `, ` between entries"},
+  {"name": "D3 trailing comma before closing bracket is invalid", "schema": {}, "input": "[a,]\n", "error": "syntax"},
+  {"name": "D3 trailing colon before closing brace is invalid", "schema": {}, "input": "{a:}\n", "error": "syntax"},
+  {"name": "D3 comma within an inline list token stays literal", "schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}}}, "input": "tags a,b c\n", "value": {"tags": ["a,b", "c"]}},
+  {"name": "D3 comma within a positional token stays literal", "schema": {"type": "object", "properties": {"name": {"type": "object", "properties": {"last": {"type": "string"}, "first": {"type": "string"}}, "x-tacit-positional": ["last", "first"]}}}, "input": "name Schmidt,Anna Maria\n", "value": {"name": {"last": "Schmidt,Anna", "first": "Maria"}}}
 ]
