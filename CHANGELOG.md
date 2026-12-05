@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.10.0
+
+This release follows [v0.8.0](#v080). See the
+[Draft 0.10 specification](spec/tacit-0.10.md) and the
+[v0.8.0 to 0.10 migration guide](docs/migration-0.8-to-0.10.md).
 
 ### Breaking changes
 
@@ -12,21 +16,18 @@
 - Bracketed lists and maps use per-container separator modes. A comma
   followed by a space selects comma mode, and a colon followed by a space
   separates map keys and values. Unquoted colon-space is an error in lists.
-
 - In a schema-declared positional prefix, an unquoted comma followed by a
   space now separates values. For example, `name Schmidt, Anna` now reads
   the first position as `Schmidt`. To keep the comma, quote the value as in
   `name "Schmidt," Anna`.
 
-### Changed
-
-- Remove experimental JSON document and container decoding from the
-  unreleased draft. Import JSON with `tacit encode SCHEMA data.json`.
-
 ### Added
 
 - Check native bracketed Tacit containers against their effective
   schemas, including nested properties and items.
+- Trim ASCII edge padding in comma-mode containers while preserving
+  interior spaces. Both decoders give targeted hints for common
+  separator mistakes.
 - Formatting defaults can enable tables and comments generated from schema
   titles and descriptions. Both CLIs support `--no-tables` and
   `--no-comments` to override those defaults.
