@@ -2,12 +2,18 @@ defmodule Tacit.Lexer do
   @moduledoc false
   alias Tacit.Chars
 
+  defmodule Line do
+    @moduledoc false
+    @enforce_keys [:number, :indent, :text]
+    defstruct [:number, :indent, :text]
+  end
+
   def lines(source), do: source |> String.split("\n") |> Enum.with_index(1) |> Enum.map(&line/1)
 
   defp line({raw, number}) do
     stripped = trim_line(raw)
     text = String.trim_leading(stripped, " ")
-    {number, byte_size(stripped) - byte_size(text), text}
+    %Line{number: number, indent: byte_size(stripped) - byte_size(text), text: text}
   end
 
   defp trim_line(""), do: ""

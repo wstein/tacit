@@ -2,27 +2,109 @@ defmodule Tacit.Parser do
   @moduledoc false
 
   alias Tacit.{Chars, Error, JSON, Lexer}
+  alias Tacit.Lexer.Line
 
   @equals_hint "remove the spaces around `=` or use `: `"
 
   defmodule Document do
     @moduledoc false
-    @enforce_keys [:lines]
-    defstruct [:lines]
+    @enforce_keys [:nodes]
+    defstruct [:nodes]
   end
 
-  # Physical line nodes remain uninterpreted until the effective schema
-  # selects an object, list, table, or text block.
-  def document(source), do: %Document{lines: Lexer.lines(source)}
+  defmodule Node do
+    @moduledoc false
+    @enforce_keys [:line]
+    defstruct [:line, children: []]
+  end
 
-  def trivia?({_, _, ""}), do: true
-  def trivia?({_, _, "#" <> _}), do: true
+  def document(source), do: %Document{nodes: source |> Lexer.lines() |> structure()}
+
+  defp structure([]), do: []
+
+  defp structure([line | rest]) do
+    if trivia?(line) do
+      [%Node{line: line} | structure(rest)]
+    else
+      {nested, rest} = Enum.split_while(rest, &(&1.indent > line.indent or trivia?(&1)))
+      # A separator at the end of one node's span can delimit a grouped
+      # record. Keep it as a sibling while preserving physical line order.
+      {trailing, nested} = nested |> Enum.reverse() |> Enum.split_while(&trivia?/1)
+
+      [
+        %Node{line: line, children: structure(Enum.reverse(nested))}
+        | structure(Enum.reverse(trailing, rest))
+      ]
+    end
+  end
+
+  def lines(nodes), do: Enum.flat_map(nodes, fn node -> [node.line | lines(node.children)] end)
+
+  def trivia?(%Node{line: line}), do: trivia?(line)
+  def trivia?(%Line{text: ""}), do: true
+  def trivia?(%Line{text: "#" <> _}), do: true
   def trivia?(_), do: false
 
   def marker?(text), do: text == "-" or String.starts_with?(text, "- ")
 
-  def children(rows, indent) do
-    Enum.split_while(rows, fn {_, spaces, _} = row -> spaces > indent or trivia?(row) end)
+  def marked_record(%Line{} = line, token, nested) do
+    structure([%Line{line | indent: line.indent + 2, text: token} | lines(nested)])
+  end
+
+  def records(nodes, indent) do
+    Stream.unfold(nodes, &next_record(&1, indent, MapSet.new(), []))
+  end
+
+  defp next_record([], _, _, []), do: nil
+  defp next_record([], _, _, current), do: {Enum.reverse(current), []}
+
+  defp next_record([%Node{line: %Line{text: ""}} | tail], indent, keys, current) do
+    rest = Enum.drop_while(tail, &trivia?/1)
+    if current == [], do: next_record(rest, indent, keys, []), else: {Enum.reverse(current), rest}
+  end
+
+  defp next_record([%Node{line: %Line{text: "#" <> _}} | tail], indent, keys, current),
+    do: next_record(tail, indent, keys, current)
+
+  defp next_record(
+         [%Node{line: %Line{number: n, text: text} = line} = node | tail] = all,
+         indent,
+         keys,
+         current
+       ) do
+    require_row!(line, indent)
+
+    names =
+      case assignments(text) do
+        {:ok, pairs} -> Enum.map(pairs, &elem(&1, 0))
+        :spaced -> Error.syntax!(n, @equals_hint)
+        :no -> [elem(key_line(text, n), 0)]
+      end
+
+    names = MapSet.new(names)
+
+    if MapSet.disjoint?(keys, names) do
+      next_record(tail, indent, MapSet.union(keys, names), [node | current])
+    else
+      {Enum.reverse(current), all}
+    end
+  end
+
+  def require_row!(%Line{number: line, indent: spaces, text: text}, indent) do
+    check_tab!(text, line, spaces)
+    if spaces != indent, do: Error.syntax!(line, "unexpected indentation")
+    if marker?(text), do: Error.syntax!(line, "mixed marked and unmarked list")
+  end
+
+  def check_tab!(text, line, indent) do
+    case :binary.match(text, "\t") do
+      {offset, 1} ->
+        column = indent + length(String.codepoints(binary_part(text, 0, offset))) + 1
+        Error.syntax!(line, "Tab is not allowed here. Use a space.", column)
+
+      :nomatch ->
+        :ok
+    end
   end
 
   def key_line(text, n) do

@@ -12,17 +12,17 @@ The [Elixir reference](../implementations/elixir) uses three layers:
 
 | Layer | Responsibility |
 | --- | --- |
-| [Lexer](../implementations/elixir/lib/tacit/lexer.ex) | Identify physical lines, indentation widths, header candidates, quote spans, assignment separators, cell boundaries used by the parser, and bracket tokens. |
-| [Parser](../implementations/elixir/lib/tacit/parser.ex) | Keep source lines in an untyped document, identify structural block boundaries and parse key lines, assignments, cells and inline lists when their form is selected. |
+| [Lexer](../implementations/elixir/lib/tacit/lexer.ex) | Identify physical lines, indentation widths, header candidates, quote spans, assignment separators, quote and bracket boundaries used by the parser, and bracket tokens. |
+| [Parser](../implementations/elixir/lib/tacit/parser.ex) | Build an untyped tree of positioned lines and candidate child blocks, with trivia in source order. Parse key lines, assignments, cells and inline lists when their form is selected. |
 | [Typer](../implementations/elixir/lib/tacit/typer.ex) | Use the effective schema to choose among candidate forms and interpret scalars, aliases, list items, tables and positional fields. It calls the structural parsers when descending into each selected form. |
 
 A physical line node carries its line number, ASCII-space indent and
 trimmed body. Keep blank lines and comments available until the form is
 known. The same bytes may be a comment, a table row or text-block
 content. For an object or array block, its first structural line
-establishes the indent. A child scan consumes deeper lines until it
-reaches the parent level. The recursive reader then checks that
-siblings have the same indent. A compact marker item supplies a
+establishes the indent. The parser groups deeper lines into candidate children until it reaches
+the parent level. The selected structural production checks sibling
+indentation. When a text block is selected, it reads lines in source order. A compact marker item supplies a
 virtual first key line at marker indent plus two. A selected text block
 instead strips its base indent and keeps deeper indentation as data.
 
