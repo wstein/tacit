@@ -54,7 +54,7 @@ module Tacit
                         schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width, has_source_comments: has_source_comments).encode(data)
   end
 
-  def self.load(text, schema, registry: [], draft: nil, exact_numbers: false)
+  def self.load(text, schema = true, registry: [], draft: nil, exact_numbers: false)
     Decoder.new(schema, registry: registry, draft: draft, exact_numbers: exact_numbers).decode(text)
   end
 
@@ -543,6 +543,11 @@ module Tacit
           return unless match
           token = match[0]
           text = rest[token.length..].sub(/\A +/, "")
+        elsif rest.start_with?("[", "{")
+          json = Tacit.json_container_at(rest)
+          return unless json && (json[1] == rest.length || rest[json[1]] == " ")
+          token = rest[0...json[1]]
+          text = rest[json[1]..].sub(/\A +/, "")
         else
           token, _, text = rest.partition(" ")
           return unless simple_list_word?(token)
@@ -613,8 +618,9 @@ module Tacit
       s = resolve(@root)
       kind, x = value(data, s, 0)
       lines =
-        if data.is_a?(String) && data.match?(SCHEMA_HEADER_PREFIX)
-          [JSON.generate(data)] # a literal schema header at the start of a root string must stay data
+        if data.is_a?(String) && (data.match?(SCHEMA_HEADER_PREFIX) ||
+                                  ((@schema_ref.nil? || schema_key_is_data?) && json?(data)))
+          [JSON.generate(data)] # a root string can otherwise look like a JSON document or a schema header
         elsif kind == :inline
           # A raw string at the root could be mistaken for a key line.
           data.is_a?(String) && (container?(s) || x.start_with?("#")) && !x.start_with?('"') ? [JSON.generate(data)] : [x]
@@ -641,7 +647,7 @@ module Tacit
     def pad(ind) = " " * ind
 
     def json?(text)
-      JSON.parse(text)
+      Tacit.parse_json(text)
       true
     rescue JSON::ParserError
       false
@@ -1193,13 +1199,12 @@ module Tacit
     end
 
     def decode(src)
-      @lines = src.split("\n", -1).each_with_index.map do |raw, i|
-        raw = raw.sub(/[ \t\r]+\z/, "")
-        raise Error, "line #{i + 1}: tab in indentation" if raw.match?(/\A *\t/)
-        stripped = raw.lstrip
-        comment = stripped.start_with?("#")
-        Line.new(i + 1, raw.length - stripped.length, stripped.empty? || comment ? nil : stripped, raw, comment)
+      begin
+        return Tacit.parse_json(src, exact_numbers: @exact_numbers)
+      rescue JSON::ParserError
+        # The document may use Tacit syntax instead.
       end
+      @lines = scan_lines(src)
       if @track_layout
         @comments = @lines.select(&:comment).to_h { |line| [line.no, line] }
         @layout_anchors = {}
@@ -1210,7 +1215,7 @@ module Tacit
         @schema_ref = Tacit.schema_ref(header.raw)
         @layout_anchors&.[]=(:header, header)
         # header only: drop it from the data (it stays data where the schema declares it)
-        @lines[header.no - 1] = Line.new(header.no, 0, nil, "", true) unless schema_key_is_data?
+        @lines[@lines.index(header)] = Line.new(header.no, 0, nil, "", true) unless schema_key_is_data?
       end
       lo = 0
       hi = @lines.size
@@ -1221,14 +1226,67 @@ module Tacit
 
       first = @lines[lo]
       @layout_anchors&.[]=([], first)
+      if lo + 1 == hi && only?(s, "array") && only?(item_schema(s), "array")
+        first_cell = Tacit.json_container_at(first.text)
+        return block_value(lo, hi, s, first) if first_cell && first.text[first_cell[1], 2] == "  "
+      end
       if lo + 1 == hi &&
-         (!container?(s) || first.text.start_with?("[", "{") || json?(first.text) || !boolean_value(first.text, s).nil?)
+         ((!container?(s) && !first.text.include?("\n")) || first.text.start_with?("[", "{") ||
+          json?(first.text) || !boolean_value(first.text, s).nil?)
         return inline_value(first.text, s, first)
       end
       block_value(lo, hi, s, first)
     end
 
     private
+
+    def scan_lines(source)
+      lines = []
+      start = 0
+      number = 1
+      while start <= source.length
+        newline = source.index("\n", start)
+        finish = newline || source.length
+        first = source[start...finish]
+        raise Error, "line #{number}: tab in indentation" if first.match?(/\A *\t/)
+        indent = first[/\A */].length
+        comment = first[indent] == "#"
+        finish = json_continuation_end(source, start, finish, indent) if newline && !comment
+        raw = source[start...finish].sub(/[ \t\r]+\z/, "")
+        text = raw[indent..]
+        lines << Line.new(number, indent, text.nil? || text.empty? || comment ? nil : text, raw, comment)
+        number += raw.count("\n") + 1
+        start = finish + 1
+      end
+      lines
+    end
+
+    def json_continuation_end(source, start, finish, indent)
+      cursor = start
+      loop do
+        next_cursor = nil
+        source[cursor...finish].scan(/#{JSON_STRING_TOKEN}|[\[{]/) do
+          match = Regexp.last_match
+          next if match[0].start_with?('"')
+          opening = cursor + match.begin(0)
+          next if opening != start && source[opening - 1] != " " && source[opening - 1] != "="
+          json = Tacit.json_container_at(source, opening)
+          next unless json && json[1] > finish && (source[json[1]].nil? || source[json[1]].match?(/[ \t\r\n\]}]/))
+
+          continuation = source[(finish + 1)...json[1]].split("\n", -1)
+          closing = continuation.pop
+          next if closing[/\A[ \t]*/].length < indent ||
+                  continuation.any? { |raw| !raw.strip.empty? && raw[/\A[ \t]*/].length <= indent }
+
+          next_cursor = json[1]
+          break
+        end
+        return finish unless next_cursor
+
+        cursor = next_cursor
+        finish = source.index("\n", cursor) || source.length
+      end
+    end
 
     def at(key, line)
       return yield unless @layout_anchors
@@ -1312,6 +1370,7 @@ module Tacit
 
     def member_value(tok, lo, hi, s, l, keyed: false)
       if tok
+        raise Error, "line #{l.no}: value and indented block" if tok.include?("\n") && !container?(s)
         if keyed && s["x-tacit-schema-syntax"] == "enum" && !tok.start_with?("[", "{")
           words = simple_list_tokens(tok, l)
           raise Error, "line #{l.no}: expected scalar enum values" unless words && !words.empty?
@@ -1441,7 +1500,7 @@ module Tacit
       tokens
     end
 
-    def simple_list_tokens(text, line)
+    def simple_list_tokens(text, line, allow_json_containers: false)
       words = []
       until text.empty?
         if text.start_with?('"')
@@ -1449,6 +1508,10 @@ module Tacit
           if length < text.length && text[length] != " "
             raise Error, "line #{line.no}: expected space after quoted list item"
           end
+        elsif allow_json_containers && text.start_with?("[", "{")
+          json = Tacit.json_container_at(text)
+          return unless json && (json[1] == text.length || text[json[1]] == " ")
+          length = json[1]
         else
           length = text.index(" ") || text.length
           return unless simple_list_word?(text[0, length])
@@ -1460,7 +1523,7 @@ module Tacit
     end
 
     def decode_simple_map(text, schema, line)
-      words = simple_list_tokens(text, line)
+      words = simple_list_tokens(text, line, allow_json_containers: true)
       if !words || words.empty? || words.length.odd?
         raise Error, "line #{line.no}: expected key-value pairs in inline map"
       end
@@ -1474,10 +1537,11 @@ module Tacit
     def map_pairs(words, line)
       words.each_slice(2).map do |key, token|
         key = bare_map_key(key)
-        unless simple_map_key?(key) && (QUOTED_JSON_STRING.match?(token) || simple_list_word?(token))
+        container = token.start_with?("[", "{") && json?(token)
+        unless simple_map_key?(key) && (QUOTED_JSON_STRING.match?(token) || simple_list_word?(token) || container)
           raise Error, "line #{line.no}: invalid inline map pair"
         end
-        if !token.start_with?('"') && (token.include?("=") || key.include?("="))
+        if !token.start_with?('"') && !container && (token.include?("=") || key.include?("="))
           raise Error, "line #{line.no}: mixed bare and named pairs; use key=value throughout or quote #{token.inspect}"
         end
         [key, token]
@@ -1491,7 +1555,7 @@ module Tacit
       return unless properties.is_a?(Hash) && !line.text.start_with?('"') && !table_header?(line)
       key = bare_map_key(line.text.partition(" ").first)
       return unless properties.key?(key) && wrap_list?(prop_schema(schema, key))
-      words = simple_list_tokens(line.text, line)
+      words = simple_list_tokens(line.text, line, allow_json_containers: true)
       return unless words && words.length >= 4 && words.length.even? && simple_list_word?(words[1])
       return unless words.each_slice(2).all? { |name, _| properties.key?(bare_map_key(name)) }
       map_pairs(words, line)
@@ -1509,7 +1573,7 @@ module Tacit
     # In an assignment value, a subschema can be a bare type name (items=string)
     # or a reference (items=#/$defs/item).
     def schema_shorthand(token, schema)
-      return unless schema["x-tacit-schema-syntax"] == "subschema" && !token.start_with?('"')
+      return unless schema["x-tacit-schema-syntax"] == "subschema" && !token.start_with?('"', "[", "{")
       return { "type" => token } if ALL_TYPES.include?(token) && !literal_for?(token, schema)
       { "$ref" => token } if schema_ref_word?(token)
     end
@@ -1570,13 +1634,16 @@ module Tacit
     # Lines at the block's indent or deeper are content, "#" lines included;
     # shallower comment lines are skipped.
     def block_string(lo, hi, ind)
-      (lo...hi).filter_map do |i|
+      (lo...hi).flat_map do |i|
         l = @lines[i]
-        next nil if l.comment && l.indent < ind
+        next [] if l.comment && l.indent < ind
         @comments&.delete(l.no) if l.comment
-        next "" if l.raw.empty?
+        next [""] if l.raw.empty?
         raise Error, "line #{l.no}: text block dedented" if l.indent < ind
-        l.raw[ind..]
+        l.raw.split("\n", -1).map.with_index do |raw, index|
+          raise Error, "line #{l.no + index}: tab in indentation" if raw.match?(/\A *\t/)
+          raw.sub(/[ \t\r]+\z/, "")[ind..].to_s
+        end
       end.join("\n")
     end
 
@@ -1768,7 +1835,12 @@ module Tacit
           text = text[len..]
           raise Error, "line #{l.no}: need 2 spaces between cells" unless text.empty? || text.start_with?("  ")
         else
-          idx = text.index(/ {2,}/) || text.length
+          json = Tacit.json_container_at(text)
+          idx = if json && (json[1] == text.length || text[json[1], 2] == "  ")
+                  json[1]
+                else
+                  text.index(/ {2,}/) || text.length
+                end
           out << text[0, idx]
           text = text[idx..]
         end

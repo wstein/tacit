@@ -47,6 +47,7 @@ module Tacit
     end
 
     def advance(container = nil)
+      @token_start = @offset
       match = TOKEN.match(@text, @offset)
       if !match && @offset < @text.length
         case @text[@offset]
@@ -79,6 +80,12 @@ module Tacit
     end
 
     def value(parent = nil)
+      if (@token == "[" || @token == "{") &&
+         (json = Tacit.json_container_at(@text, @token_start, exact_numbers: @exact_numbers))
+        result, @offset = json
+        advance(parent)
+        return result
+      end
       case @token
       when "[" then list(parent)
       when "{" then map(parent)

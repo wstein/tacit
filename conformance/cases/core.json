@@ -239,7 +239,7 @@
     "schema": {"$ref":"https://example.test/record#name"},
     "options": {"registry":[{"$id":"https://example.test/record","$defs":{"name":{"$anchor":"name","type":"string"}}}]},
     "value": "42",
-    "text": "42\n"
+    "text": "\"42\"\n"
   },
   {
     "name": "duplicate object key",
@@ -1050,18 +1050,18 @@
     "input": "{a=b c=4}\n"
   },
   {
-    "name": "bracketed parser rejects JSON comma list",
+    "name": "strict JSON lists decode to the same value as Tacit lists",
     "schema": true,
     "input": "[1, 2]\n",
-    "errorLine": 1,
-    "errorMessage": "separate entries with spaces"
+    "value": [1,2],
+    "text": "- 1\n- 2\n"
   },
   {
-    "name": "bracketed parser rejects JSON object",
+    "name": "strict JSON objects decode to the same value as Tacit objects",
     "schema": true,
     "input": "{\"a\": 1}\n",
-    "errorLine": 1,
-    "errorMessage": "separate map keys and values with = or a space"
+    "value": {"a":1},
+    "text": "a 1\n"
   },
   {
     "name": "bracketed parser rejects colon map",
@@ -1507,8 +1507,8 @@
   {
     "name": "an exponent that underflows is not an integer",
     "schema": {"type":"integer"},
-    "input": "1e-400\n",
-    "errorLine": 1
+    "input": "$schema integer.schema.tacit\n1e-400\n",
+    "errorLine": 2
   },
   {
     "name": "table cells quote Unicode edge whitespace",
@@ -1959,5 +1959,134 @@
     "options": {"schemaFormat":true,"tables":true,"comments":true,"formatConfig":{"defaults":{"tables":false,"comments":false}}},
     "value": {"rows":[{"sku":"A","qty":2},{"sku":"B","qty":4}]},
     "text": "# Inventory\nrows\n  # sku: Item code\n  sku  qty\n  A    2\n  B    4\n"
+  },
+  {
+    "name": "standalone JSON accepts tab indentation and preserves number tokens and escapes",
+    "schema": true,
+    "input": "{\n\t\"b\":[-0,1e400,{\"emoji\":\"\\uD83D\\uDE00\",\"path\":\"a\\\\b\"}],\n\t\"a\":true\n}\n",
+    "value": {"b":[-0,1e400,{"emoji":"😀","path":"a\\b"}],"a":true},
+    "text": "b\n  - -0\n  - 1e400\n  -\n    emoji 😀\n    path a\\b\na true\n"
+  },
+  {
+    "name": "standalone JSON accepts a scalar root with whitespace",
+    "schema": true,
+    "input": " \tfalse\r\n",
+    "value": false,
+    "text": "false\n"
+  },
+  {
+    "name": "standalone JSON accepts an exact number scalar",
+    "schema": true,
+    "input": "1e-400\n",
+    "value": 1e-400,
+    "text": "1e-400\n"
+  },
+  {
+    "name": "encoders quote multiline root strings that resemble JSON documents",
+    "schema": {"type":"string"},
+    "input": "\"[\\n1\\n]\"\n",
+    "value": "[\n1\n]",
+    "text": "\"[\\n1\\n]\"\n"
+  },
+  {
+    "name": "embedded JSON maps preserve escapes and leave string fields schema-aware",
+    "schema": {"type":"object","properties":{"zip":{"type":"string"},"note":{"type":"string"},"meta":{"type":"object"}}},
+    "input": "zip 10115\nnote [1, 2]\nmeta {\"a\": [1, 2], \"n\": \"a=b\", \"tab\": \"\\t\"}\n",
+    "value": {"zip":"10115","note":"[1, 2]","meta":{"a":[1,2],"n":"a=b","tab":"\t"}},
+    "text": "zip 10115\nnote [1, 2]\nmeta\n  a\n    - 1\n    - 2\n  n a=b\n  tab \"\\t\"\n"
+  },
+  {
+    "name": "JSON containers can occupy named assignments",
+    "schema": {"type":"object"},
+    "input": "a=[1,  2] b={\"q\": \"a=b\"}\n",
+    "value": {"a":[1,2],"b":{"q":"a=b"}},
+    "text": "a\n  - 1\n  - 2\nb\n  q a=b\n"
+  },
+  {
+    "name": "two JSON containers can span lines in the same assignment sequence",
+    "schema": {"type":"object"},
+    "input": "a=[\n  1,\n  2\n] b={\n  \"q\": \"a=b\"\n}\n",
+    "value": {"a":[1,2],"b":{"q":"a=b"}},
+    "text": "a\n  - 1\n  - 2\nb\n  q a=b\n"
+  },
+  {
+    "name": "literal strings in embedded JSON are not coerced by the schema",
+    "schema": {"type":"object","properties":{"meta":{"type":"object","properties":{"n":{"type":"number"},"b":{"type":"boolean"}}}}},
+    "input": "meta {\"n\":\"12\",\"b\":\"false\"}\n",
+    "value": {"meta":{"n":"12","b":"false"}},
+    "text": "meta\n  n \"12\"\n  b \"false\"\n"
+  },
+  {
+    "name": "multiline JSON data may follow a named key and end before its sibling",
+    "schema": {"type":"object"},
+    "input": "meta {\n\t\"value\": [1, 2]\n}\nnext yes\n",
+    "value": {"meta":{"value":[1,2]},"next":"yes"},
+    "text": "meta\n  value\n    - 1\n    - 2\nnext yes\n"
+  },
+  {
+    "name": "bare inline map values can be JSON containers",
+    "schema": {"type":"object","properties":{"meta":{"type":"object","properties":{"a":{"type":"array"},"b":{"type":"object"}}}}},
+    "input": "meta a [1, 2] b {\"q\":\"a=b\"}\n",
+    "value": {"meta":{"a":[1,2],"b":{"q":"a=b"}}},
+    "text": "meta\n  a\n    1\n    2\n  b\n    q a=b\n"
+  },
+  {
+    "name": "JSON containers may follow markers",
+    "schema": {"type":"array","items":{"type":"object"}},
+    "input": "- {\n  \"key\": \"value\"\n}\n- {\"b\":2}\n",
+    "value": [{"key":"value"},{"b":2}],
+    "text": "key value\n\nb 2\n"
+  },
+  {
+    "name": "JSON containers may occupy table cells containing repeated spaces",
+    "schema": {"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"tags":{"type":"array"}}}},
+    "input": "id  tags\na   [\"x\",  \"y\"]\n",
+    "value": [{"id":"a","tags":["x","y"]}],
+    "text": "id a\ntags\n  x\n  y\n"
+  },
+  {
+    "name": "a one-row array accepts two JSON cells",
+    "schema": {"type":"array","items":{"type":"array","items":{"type":"array"}}},
+    "input": "[1,  2]  [3,  4]\n",
+    "value": [[[1,2],[3,4]]],
+    "text": "-\n  -\n    1\n    2\n  -\n    3\n    4\n"
+  },
+  {
+    "name": "native bracketed Tacit can nest strict JSON containers",
+    "schema": {"type":"array"},
+    "input": "[x {\"q\": [1, 2]} [3, 4]]\n",
+    "value": ["x",{"q":[1,2]},[3,4]],
+    "text": "- x\n-\n  q\n    - 1\n    - 2\n-\n  - 3\n  - 4\n"
+  },
+  {
+    "name": "JSON-shaped content in a Tacit text block preserves indentation",
+    "schema": {"type":"object","properties":{"bio":{"type":"string"}}},
+    "input": "bio\n  Example [\n    1\n  ]\n",
+    "value": {"bio":"Example [\n  1\n]"},
+    "text": "bio\n  Example [\n    1\n  ]\n"
+  },
+  {
+    "name": "JSON document parsing requires full consumption",
+    "schema": true,
+    "input": "[1, 2] garbage\n",
+    "errorLine": 1
+  },
+  {
+    "name": "trailing JSON commas still fail",
+    "schema": true,
+    "input": "[1,]\n",
+    "errorLine": 1
+  },
+  {
+    "name": "duplicate JSON keys still fail",
+    "schema": true,
+    "input": "{\"a\":1,\"a\":2}\n",
+    "errorLine": 1
+  },
+  {
+    "name": "errors retain physical line numbers after embedded JSON",
+    "schema": {"type":"object","properties":{"age":{"type":"integer"}}},
+    "input": "meta {\n  \"a\": 1\n}\nage nope\n",
+    "errorLine": 4
   }
 ]

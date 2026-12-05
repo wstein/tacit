@@ -99,8 +99,9 @@ export class Encoder {
     const schema = this.resolver.resolve(this.resolver.root);
     const form = this.value(data, schema, 0, true);
     let lines: string[];
-    // A literal schema header at the start of a root string must stay data.
-    if (typeof data === "string" && schemaHeaderPrefix(data)) {
+    // A root string can otherwise look like a JSON document or a schema header.
+    if (typeof data === "string" && (schemaHeaderPrefix(data) ||
+        ((this.options.schemaRef === undefined || this.resolver.schemaKeyIsData()) && validJson(data)))) {
       lines = [stringifyJson(data)];
     } else if ("inline" in form) {
       const rawString = typeof data === "string" && !form.inline.startsWith('"');
@@ -156,7 +157,7 @@ export class Encoder {
       ? stringifyJson(item) : this.token(item, {})).join(" ");
   }
 
-  private token(value: Json, s: Effective, cell = false, first = cell): string {
+  token(value: Json, s: Effective, cell = false, first = cell): string {
     if (typeof value === "string") {
       const quote = !allows(s, "string") || !value || edgeWhitespace(value) || value.startsWith('"') ||
         marker(value) || control.test(value) || (cell && value.includes(this.compactProfile ? " " : "  ")) ||
