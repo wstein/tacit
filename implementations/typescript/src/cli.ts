@@ -7,10 +7,10 @@ import { decode, encode, format, loadFormatConfig, parseJson, schemaReference, s
 import { loadReference, loadRegistry, loadSchema } from "./schema-files.js";
 
 const usage = `Usage:
-  tacit encode SCHEMA [DATA.json] [--compact] [--tables] [--markers] [--inline-lists] [--inline-maps] [--list-width N] [--comments] [--header REF]
+  tacit encode SCHEMA [DATA.json] [--compact] [--tables|--no-tables] [--markers] [--inline-lists] [--inline-maps] [--list-width N] [--comments|--no-comments] [--header REF]
   tacit decode SCHEMA [DATA.tacit]
   tacit decode DATA.tacit   # resolve the schema from the document header
-  tacit format SCHEMA [DATA.tacit] [--compact] [--tables] [--markers] [--inline-lists] [--inline-maps] [--list-width N] [--comments] [--header REF]
+  tacit format SCHEMA [DATA.tacit] [--compact] [--tables|--no-tables] [--markers] [--inline-lists] [--inline-maps] [--list-width N] [--comments|--no-comments] [--header REF]
   tacit format DATA.tacit   # resolve the schema from the document header
   tacit encode|format ... [--format-config FILE] [--schema-format] [--positional|--no-positional]
   tacit COMMAND ... [--registry DIR] [--draft DRAFT]`;
@@ -23,6 +23,7 @@ function main(): void {
     options: {
       "help": { type: "boolean", short: "h" },
       "tables": { type: "boolean" },
+      "no-tables": { type: "boolean" },
       "compact": { type: "boolean" },
       "format-config": { type: "string" },
       "schema-format": { type: "boolean" },
@@ -33,6 +34,7 @@ function main(): void {
       "inline-maps": { type: "boolean" },
       "list-width": { type: "string" },
       "comments": { type: "boolean" },
+      "no-comments": { type: "boolean" },
       "header": { type: "string" },
       "registry": { type: "string" },
       "draft": { type: "string" },
@@ -49,14 +51,17 @@ function main(): void {
   if (command === "decode" && (flags["format-config"] !== undefined || flags["schema-format"])) {
     throw new Error("--format-config and --schema-format apply to encode and format");
   }
-  const positionalFlag = parsed.tokens.findLast(token =>
-    token.kind === "option" && (token.name === "positional" || token.name === "no-positional"));
+  const toggle = (name: string) => {
+    const flag = parsed.tokens.findLast(token =>
+      token.kind === "option" && (token.name === name || token.name === `no-${name}`));
+    return flag?.kind === "option" ? flag.name === name : undefined;
+  };
   const rendering = {
     formatConfig: flags["format-config"] === undefined ? undefined : loadFormatConfig(flags["format-config"]),
-    schemaFormat: flags["schema-format"], positional: positionalFlag && positionalFlag.name === "positional",
-    ...options, compact: flags.compact, tables: flags.tables, markers: flags.markers, inlineLists: flags["inline-lists"],
+    schemaFormat: flags["schema-format"], positional: toggle("positional"),
+    ...options, compact: flags.compact, tables: toggle("tables"), markers: flags.markers, inlineLists: flags["inline-lists"],
     inlineMaps: flags["inline-maps"], listWidth: flags["list-width"] === undefined ? undefined : Number(flags["list-width"]),
-    comments: flags.comments, schemaRef: flags.header,
+    comments: toggle("comments"), schemaRef: flags.header,
   };
   if (command === "encode") {
     process.stdout.write(encode(parseJson(read(data)), loadSchema(schema, options), rendering));

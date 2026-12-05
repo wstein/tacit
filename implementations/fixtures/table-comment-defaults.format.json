@@ -1,0 +1,6 @@
+{
+  "defaults": {
+    "tables": true,
+    "comments": true
+  }
+}

@@ -160,6 +160,25 @@ class TestFormatter < Minitest::Test
     assert_equal File.binread(path), positional
   end
 
+  def test_the_last_table_and_comment_cli_flags_override_sidecar_defaults
+    input = '{"points":[{"sku":"A","qty":2},{"sku":"B","qty":4}]}'
+    cli = File.expand_path("../bin/tacit", __dir__)
+    schema = File.expand_path("../../../examples/person.schema.json", __dir__)
+    sidecar = File.expand_path("../../fixtures/table-comment-defaults.format.json", __dir__)
+    args = [RbConfig.ruby, cli, "encode", schema, "-", "--format-config", sidecar]
+    annotated = "# Person\n# A person with contact details, orders, and preferences.\npoints\n  sku  qty\n  A    2\n  B    4\n"
+    grouped = "points\n  sku A\n  qty 2\n\n  sku B\n  qty 4\n"
+    [
+      [[], annotated],
+      [%w[--tables --no-tables --comments --no-comments], grouped],
+      [%w[--no-tables --tables --no-comments --comments], annotated]
+    ].each do |flags, expected|
+      output, error, status = Open3.capture3(*args, *flags, stdin_data: input)
+      assert status.success?, error
+      assert_equal expected, output
+    end
+  end
+
   def test_cli_preserves_comments_and_literal_hashes
     fixture = JSON.parse(File.read(File.join(__dir__, "../../fixtures/format-comments.json")))
     cli = File.expand_path("../bin/tacit", __dir__)
