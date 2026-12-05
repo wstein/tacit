@@ -5,49 +5,17 @@ const bareWord = /^[^\s"\[\]{},:=\x00-\x1f\x7f]+$/;
 
 type Container = "list" | "map";
 
-const flowAmbiguous = /^(?:true|false|null|yes|no|on|off|y|n)$/i;
+const flowMapStart = /^\{ *[A-Za-z_][A-Za-z0-9_-]*: /;
+const flowMapPunctuation = /"(?:[^"\\]|\\.)*"|[,"]/g;
+const flowMapHint = "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON.";
 
-// Recognize only simple flow mappings, without interpreting general YAML.
-function flowRewrite(text: string): string | undefined {
-  if (!text.startsWith("{")) return;
-  const tokens = text.match(/: +| +|[\[\]{},]|[A-Za-z][A-Za-z0-9_-]*|(?:0|[1-9][0-9]*)/g);
-  if (!tokens || tokens.join("") !== text || !tokens.some(token => token.startsWith(":"))) return;
-  const parts = tokens.filter(token => !token.startsWith(" ")).reverse();
-
-  const read = (depth: number): string | undefined => {
-    const token = parts.pop();
-    if (!token || depth > 32) return;
-    if (token !== "{" && token !== "[") {
-      if (/^(?:true|false|null|0|[1-9][0-9]*)$/.test(token)) return token;
-      if (/^[A-Za-z]/.test(token) && !flowAmbiguous.test(token)) return token;
-      return;
-    }
-    const map = token === "{";
-    const end = map ? "}" : "]";
-    if (parts.at(-1) === end) return token + parts.pop();
-    const entries: string[] = [];
-    const keys = new Set<string>();
-    for (;;) {
-      let key = "";
-      if (map) {
-        const name = parts.pop();
-        if (!name || !/^[A-Za-z]/.test(name) ||
-            flowAmbiguous.test(name) ||
-            !parts.pop()?.startsWith(":") || keys.has(name)) return;
-        key = name + "=";
-        keys.add(name);
-      }
-      const child = read(depth + 1);
-      if (child === undefined) return;
-      entries.push(key + child);
-      const separator = parts.pop();
-      if (separator === end) return token + entries.join(" ") + end;
-      if (separator !== ",") return;
-    }
-  };
-
-  const result = read(0);
-  return parts.length === 0 ? result : undefined;
+function looksLikeFlowMap(text: string): boolean {
+  if (!text.endsWith("}") || !flowMapStart.test(text)) return false;
+  for (const [token] of text.matchAll(flowMapPunctuation)) {
+    if (token === ",") return true;
+    if (token === '"') return false;
+  }
+  return false;
 }
 
 export function parseBracketed(text: string): Json {
@@ -57,8 +25,7 @@ export function parseBracketed(text: string): Json {
   let tokenStart = 0;
   const fail = (hint?: string): never => {
     const codePointOffset = [...text.slice(0, offset)].length;
-    const rewrite = hint && flowRewrite(text);
-    const suggestion = rewrite ? `; use ${rewrite}` : "";
+    const suggestion = hint && looksLikeFlowMap(text) ? `. ${flowMapHint}` : "";
     throw new Error(`invalid bracketed Tacit at offset ${codePointOffset} of the bracketed value${hint ? `: ${hint}` : ""}${suggestion}`);
   };
   const advance = (container?: Container) => {

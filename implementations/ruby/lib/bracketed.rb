@@ -42,59 +42,22 @@ module Tacit
 
     private
 
-    # Recognize only simple flow mappings, without interpreting general YAML.
-    def flow_rewrite
-      return unless @text.start_with?("{")
+    FLOW_MAP_START = /\A\{ *[A-Za-z_][A-Za-z0-9_-]*: /
+    FLOW_MAP_PUNCTUATION = /"(?:[^"\\]|\\.)*"|[",]/
+    FLOW_MAP_HINT = "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
 
-      tokens = @text.scan(/: +| +|[\[\]{},]|[A-Za-z][A-Za-z0-9_-]*|(?:0|[1-9][0-9]*)/)
-      return unless tokens.join == @text && tokens.any? { |token| token.start_with?(":") }
+    def looks_like_flow_map?
+      return false unless @text.end_with?("}") && @text.match?(FLOW_MAP_START)
 
-      parts = tokens.reject { |token| token.start_with?(" ") }.reverse
-      result = flow_value(parts, 0)
-      result if parts.empty?
-    end
-
-    FLOW_AMBIGUOUS = /\A(?:true|false|null|yes|no|on|off|y|n)\z/i
-
-    def flow_value(parts, depth)
-      token = parts.pop
-      return unless token && depth <= 32
-
-      unless ["{", "["].include?(token)
-        return token if token.match?(/\A(?:true|false|null|0|[1-9][0-9]*)\z/)
-        return token if token.match?(/\A[A-Za-z]/) && !token.match?(FLOW_AMBIGUOUS)
-
-        return
+      @text.scan(FLOW_MAP_PUNCTUATION) do |token|
+        return true if token == ","
+        return false if token == '"'
       end
-      map = token == "{"
-      closing = map ? "}" : "]"
-      return token + parts.pop if parts.last == closing
-
-      entries = []
-      keys = {}
-      loop do
-        key = ""
-        if map
-          name = parts.pop
-          return unless name&.match?(/\A[A-Za-z]/) && !name.match?(FLOW_AMBIGUOUS) &&
-                        parts.pop&.start_with?(":") && !keys.key?(name)
-
-          key = name + "="
-          keys[name] = true
-        end
-        child = flow_value(parts, depth + 1)
-        return unless child
-
-        entries << key + child
-        separator = parts.pop
-        return token + entries.join(" ") + closing if separator == closing
-        return unless separator == ","
-      end
+      false
     end
 
     def invalid(hint = nil)
-      rewrite = flow_rewrite if hint
-      suggestion = "; use #{rewrite}" if rewrite
+      suggestion = ". #{FLOW_MAP_HINT}" if hint && looks_like_flow_map?
       raise Error, "line #{@line}: invalid bracketed Tacit at offset #{@offset} of the bracketed value#{": #{hint}" if hint}#{suggestion}"
     end
 

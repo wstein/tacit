@@ -1518,14 +1518,14 @@
     "text": "name  score\n\"a\u00a0\"  1\n"
   },
   {
-    "name": "flow-map error suggests an equivalent bracketed Tacit value",
+    "name": "mixed flow map gives a YAML flow hint",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: 1, b: [x], c: string}\n",
     "errorLine": 1,
-    "errorMessageSuffix": "; use {a=1 b=[x] c=string}"
+    "errorMessageSuffix": "This looks like a YAML flow map. Use space-separated key=value pairs or strict JSON."
   },
   {
-    "name": "the suggested flow-map rewrite is valid bracketed Tacit",
+    "name": "native bracketed Tacit remains accepted",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "options": {"formatConfig":{"defaults":{"inlineContainers":"bracketed"}}},
     "value": {"test":{"a":1,"b":["x"],"c":"string"}},
@@ -1533,72 +1533,31 @@
     "text": "{test={a=1 b=[x] c=string}}\n"
   },
   {
-    "name": "nested flow-map error suggests an equivalent bracketed Tacit value",
+    "name": "strict JSON object remains accepted",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
-    "input": "test: {a: [1, {b: true}], c: {}}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "; use {a=[1 {b=true}] c={}}"
+    "options": {"formatConfig":{"defaults":{"inlineContainers":"bracketed"}}},
+    "value": {"test":{"a":1,"b":["x"],"c":"string"}},
+    "input": "test: {\"a\":1,\"b\":[\"x\"],\"c\":\"string\"}\n",
+    "text": "{test={a=1 b=[x] c=string}}\n"
   },
   {
-    "name": "flow-map error omits a rewrite for duplicate keys",
+    "name": "flow map with a quoted comma alone keeps the colon diagnostic",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
-    "input": "test: {a: 1, a: 2}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon"
-  },
-  {
-    "name": "flow-map error omits a rewrite for a URL",
-    "schema": {"type":"object","properties":{"test":{"type":"object"}}},
-    "input": "test: {a: https://example.org}\n",
+    "input": "test: {a: \"say \\\"x,y\\\"\"}\n",
     "errorLine": 1,
     "errorMessageSuffix": "Quote keys and values containing a colon"
   },
   {
-    "name": "flow-map error omits a rewrite for a quoted value",
+    "name": "flow-looking map with trailing text keeps the colon diagnostic",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
-    "input": "test: {a: \"yes\"}\n",
+    "input": "test: {a: x} extra, text\n",
     "errorLine": 1,
     "errorMessageSuffix": "Quote keys and values containing a colon"
   },
   {
-    "name": "flow-map error omits a rewrite for an ambiguous YAML scalar",
+    "name": "colon in a bare URL keeps its existing map diagnostic",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
-    "input": "test: {a: yes}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon"
-  },
-  {
-    "name": "flow-map error omits a rewrite for a comment",
-    "schema": {"type":"object","properties":{"test":{"type":"object"}}},
-    "input": "test: {a: 1, # comment}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon"
-  },
-  {
-    "name": "flow-map error omits a rewrite for a tag",
-    "schema": {"type":"object","properties":{"test":{"type":"object"}}},
-    "input": "test: {a: !str value}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon"
-  },
-  {
-    "name": "flow-map error omits a rewrite for an alias",
-    "schema": {"type":"object","properties":{"test":{"type":"object"}}},
-    "input": "test: {a: *value}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon"
-  },
-  {
-    "name": "flow-map error omits a rewrite for a malformed list",
-    "schema": {"type":"object","properties":{"test":{"type":"object"}}},
-    "input": "test: {a: [x,]}\n",
-    "errorLine": 1,
-    "errorMessageSuffix": "Quote keys and values containing a colon"
-  },
-  {
-    "name": "flow-map error omits a rewrite for unconsumed trailing text",
-    "schema": {"type":"object","properties":{"test":{"type":"object"}}},
-    "input": "test: {a: x} extra\n",
+    "input": "test: {https://example.org/a,b}\n",
     "errorLine": 1,
     "errorMessageSuffix": "Quote keys and values containing a colon"
   },
