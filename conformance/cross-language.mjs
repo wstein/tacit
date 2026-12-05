@@ -115,9 +115,10 @@ function dispatchCases(seed) {
     const events = records.map(({ code, note, amount }) => ({
       code, details: { note }, amount: JSON.rawJSON(amount),
     }));
+    const recordSeparator = index % 2 === 0 ? "\n" : "";
     const recordSource = "events\n" + records.map(({ code, note, amount }) =>
       `  code=${code}\n    details\n      note ${note}\n    amount ${amount}\n`,
-    ).join("\n");
+    ).join(recordSeparator);
     return {
       schema: dispatchSchema,
       recordSource,
