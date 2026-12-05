@@ -92,3 +92,8 @@ assert.match(response.result, /^address 10115 Berlin$/m);
 assert.match(response.result, /^name Anna Schmidt$/m);
 onMessage({ data: { ...positionalRequest, positional: false } });
 assert.match(response.result, /^address$/m);
+
+onMessage({ data: { ...common, id: 14, mode: "decode", schema: "{", input: "name Anna" } });
+assert.equal(response.schemaError, true);
+assert.match(response.error, /^Schema:/);
+assert.equal(response.line, undefined);

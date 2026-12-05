@@ -36,7 +36,7 @@
       <label><input id="playground-comments" type="checkbox" checked aria-describedby="playground-comments-help"> Comments from schema</label>
       <label><input id="playground-validate" type="checkbox" checked aria-describedby="playground-validation-help"> Validate data</label>
     </div>
-    <small id="playground-comments-help">Turning off schema comments keeps comments already in the input.</small>
+    <small id="playground-comments-help" hidden>Turning off schema comments keeps comments already in the input.</small>
     <small id="playground-positional-help" hidden>Positional fields follow the schema. For Person, <code>address</code> uses <code>zip city</code>.</small>
   </div>
 
@@ -69,7 +69,7 @@
     </div>
   </div>
 
-  <details class="playground-schema">
+  <details class="playground-schema" id="playground-schema-panel">
     <summary>Schema</summary>
     <p id="playground-validation-help">Validate data checks supported JSON Schema constraints, including enums, patterns, required fields and bounds. Local JSON Pointer references are supported. This check covers a subset of JSON Schema.</p>
     <p id="playground-schema-help">The playground uses this schema and runs locally in your browser. Tacit schemas use the bundled lite meta-schema. Schema headers do not trigger downloads. Tacit and JSON keep separate drafts. Changing the syntax shows that draft. Pasting a complete JSON schema into the Tacit editor replaces the JSON draft and selects JSON.</p>
@@ -81,7 +81,8 @@
       </select>
     </div>
     <label for="playground-schema">Edit schema</label>
-    <textarea id="playground-schema" aria-describedby="playground-schema-help" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.schema.tacit" }}</textarea>
+    <textarea id="playground-schema" aria-describedby="playground-schema-help playground-schema-error" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.schema.tacit" }}</textarea>
+    <p id="playground-schema-error" class="playground-error" role="status"></p>
     <template id="playground-initial-json"><textarea>{{ readFile "static/examples/person.schema.json" }}</textarea></template>
   </details>
   <noscript><p>Enable JavaScript to run the playground.</p></noscript>

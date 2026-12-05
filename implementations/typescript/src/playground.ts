@@ -4,6 +4,8 @@ import { Resolver } from "./schema.js";
 import { validate, validationCoverage, type ValidationIssue } from "./validate.js";
 import { FormatConfig, decode, encode, format, parseJson, stringifyJson, type Json } from "./codec.js";
 
+export class PlaygroundSchemaError extends Error {}
+
 export interface PlaygroundRequest {
   mode: "format" | "decode" | "encode";
   input: string;
@@ -46,7 +48,7 @@ export function createPlayground(readable: FormatConfig, lite: Json) {
       cached = { text, syntax, schema };
       return schema;
     } catch (error) {
-      throw new Error(`Schema: ${error instanceof Error ? error.message : String(error)}`);
+      throw new PlaygroundSchemaError(`Schema: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
