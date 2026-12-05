@@ -17,7 +17,7 @@
     "name": "a grouped single assignment rejects a duplicate continuation field",
     "schema": {"type":"array","items":{"type":"object","properties":{"code":{"type":"string"}}}},
     "input": "code=D-01\n  code D-02\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "quoted equals keys round trip even without an assignment value",
@@ -29,7 +29,7 @@
     "name": "a bare equals key with a separate value is an error",
     "schema": {"type":"object"},
     "input": "a=b second\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "a typed object list marker can contain a single assignment",
@@ -49,7 +49,7 @@
     "name": "an equals sign in a table key requires quotes",
     "schema": {"type":"array","items":{"type":"object"}},
     "input": "id  a=b\n1   second\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "a quoted equals key in a table header names the data key",
@@ -119,7 +119,7 @@
     "name": "marked reference shorthand rejects a duplicate explicit reference",
     "schema": "meta-light",
     "input": "oneOf\n  - #/$defs/row $ref=meta/core\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "marked subschema heads accept unions and named keywords",
@@ -132,7 +132,7 @@
     "name": "marked subschemas reject misspelled bare keywords",
     "schema": "meta-light",
     "input": "allOf\n  - strng\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "compact marked references use the reference shorthand",
@@ -159,7 +159,7 @@
     "name": "bare dependency lists cannot become unknown subschema pairs",
     "schema": "meta-light",
     "input": "dependencies\n  b a c\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "schema extension keywords can use explicit assignments",
@@ -245,25 +245,25 @@
     "name": "duplicate object key",
     "schema": {"type":"object"},
     "input": "id 1\nid 2\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "mixed array markers",
     "schema": {"type":"array","items":{"type":"string"}},
     "input": "abc\n- def\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "invalid second table row",
     "schema": {"type":"array","items":{"type":"object"}},
     "input": "x  y\n1  2\n3\n",
-    "errorLine": 3
+    "diagnostic": {"line": 3}
   },
   {
     "name": "inline scalar and block conflict",
     "schema": {"type":"object"},
     "input": "id 1\n  child 2\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "inline flat arrays in typed properties",
@@ -417,7 +417,7 @@
       }
     },
     "input": "scores 1 two\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "inline list cannot also have a block",
@@ -448,7 +448,7 @@
       }
     },
     "input": "required id name\n  other\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "inline map under an object or boolean schema",
@@ -491,25 +491,25 @@
     "name": "inline map rejects incomplete pair",
     "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
     "input": "field type integer minimum\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "inline map rejects duplicate key",
     "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
     "input": "field type integer type string\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "inline map rejects an invalid scalar under its property schema",
     "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
     "input": "field type integer minimum many\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "inline map rejects a repeated key in its continuation",
     "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
     "input": "field type integer\n  type string\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "inline arrays with scalar alternatives",
@@ -558,7 +558,7 @@
     "name": "malformed wrapped scalar list reports its source line",
     "schema": {"type": "object", "properties": {"values": {"type": "array", "items": {"type": "integer"}}, "labels": {"type": "array", "items": {"type": "string"}}, "rows": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}}}}},
     "input": "values\n  1 2 nope\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "inline mixed lists preserve numeric types and quoted escapes",
@@ -586,19 +586,19 @@
     "name": "quoted inline list item requires a separating space",
     "schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "mixed": {"type": "array", "items": {"type": ["string", "integer"]}}}},
     "input": "tags \"on call\"dev\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "invalid escape in quoted inline list item",
     "schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "mixed": {"type": "array", "items": {"type": ["string", "integer"]}}}},
     "input": "tags admin \"bad\\q\"\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "unterminated quoted inline list item",
     "schema": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "mixed": {"type": "array", "items": {"type": ["string", "integer"]}}}},
     "input": "tags admin \"on call\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "assignments let an untyped property use an inline map",
@@ -660,13 +660,13 @@
     "name": "duplicate keys in packed assignments are errors",
     "schema": {"type": "object", "properties": {"meta": {}, "typed": {"type": "object", "properties": {"version": {"type": "integer"}}}, "label": {"type": "string"}}},
     "input": "meta\n  version=1 version=2\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "packed assignments cannot also have a child block",
     "schema": {"type": "object", "properties": {"meta": {}, "typed": {"type": "object", "properties": {"version": {"type": "integer"}}}, "label": {"type": "string"}}},
     "input": "meta\n  source=import version=3\n    other 4\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "packed assignments in an array of objects group on repeated keys",
@@ -754,7 +754,7 @@
     "name": "quoted and bare forms of the same assignment key are duplicates",
     "schema": {"type": "object", "properties": {"labels": {"type": "object", "additionalProperties": {"type": "string"}}}},
     "input": "labels en=Hello \"en\"=Hi\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "compact profiles keep data schema headers readable",
@@ -782,25 +782,25 @@
     "name": "inline assignments reject a repeated key in their continuation",
     "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}}}}, "bio": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}},
     "input": "address city=Berlin zip=10115\n  city Bonn\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "continuation uses one consistent object indentation",
     "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}}}}, "bio": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}},
     "input": "address city=Berlin\n    zip 10115\n  geo lat=52.53 lon=13.38\n",
-    "errorLine": 3
+    "diagnostic": {"line": 3}
   },
   {
     "name": "bracketed containers reject child blocks",
     "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}}}}, "bio": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}},
     "input": "address {city=Berlin}\n  zip 10115\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "inline lists still reject child blocks",
     "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}}}}, "bio": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}},
     "input": "tags admin dev\n  on call\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "assignment-looking text block is not promoted",
@@ -829,7 +829,7 @@
     "name": "packed order summaries reject duplicate keys in their continuation",
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "input": "orders\n  id=1 total=5\n    id 2\n",
-    "errorLine": 3
+    "diagnostic": {"line": 3}
   },
   {
     "name": "positional objects can continue with nested named fields",
@@ -871,7 +871,7 @@
     "name": "positional fields reject a duplicate in the continuation",
     "schema": {"type": "object", "properties": {"address": {"type": "object", "properties": {"city": {"type": "string"}, "zip": {"type": "string"}, "geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}, "x-tacit-positional": ["lat", "lon"]}}, "x-tacit-positional": ["zip", "city"]}}},
     "input": "address 10115 Berlin\n  zip 20222\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "named maps with undeclared keys use explicit assignments on positional schemas",
@@ -912,19 +912,19 @@
     "name": "a positional value after a named value is an error",
     "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"},"country":{"type":"string"}},"x-tacit-positional":["zip","city"]}}},
     "input": "address zip=10115 Berlin\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "a named value cannot repeat a positional field",
     "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"},"country":{"type":"string"}},"x-tacit-positional":["zip","city"]}}},
     "input": "address 10115 zip=10116\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "too many positional values are an error",
     "schema": {"type":"object","properties":{"address":{"type":"object","properties":{"zip":{"type":"string"},"city":{"type":"string"},"country":{"type":"string"}},"x-tacit-positional":["zip","city"]}}},
     "input": "address 10115 Berlin Mitte\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "bare map values containing equals signs are quoted",
@@ -937,7 +937,7 @@
     "name": "bare map pairs cannot mix with assignments",
     "schema": {"type":"object","properties":{"meta":{"type":"object","additionalProperties":{"type":"string"}}}},
     "input": "meta source a=b\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "schema type shorthand can be followed by named keywords",
@@ -957,13 +957,13 @@
     "name": "a schema keyword cannot repeat the shorthand type",
     "schema": {"$defs":{"s":{"type":["object","boolean"],"x-tacit-schema-syntax":"subschema","properties":{"type":{"type":["string","array"],"x-tacit-schema-syntax":"type","items":{"type":"string"}},"format":{"type":"string"},"minLength":{"type":"number"},"properties":{"type":"object","additionalProperties":{"$ref":"#/$defs/s"}}}}},"$ref":"#/$defs/s"},
     "input": "properties\n  updated: string type=number\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "an unknown type word before named keywords is an error",
     "schema": {"$defs":{"s":{"type":["object","boolean"],"x-tacit-schema-syntax":"subschema","properties":{"type":{"type":["string","array"],"x-tacit-schema-syntax":"type","items":{"type":"string"}},"format":{"type":"string"},"minLength":{"type":"number"},"properties":{"type":"object","additionalProperties":{"$ref":"#/$defs/s"}}}}},"$ref":"#/$defs/s"},
     "input": "properties\n  updated: strng format=date\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "subschema shorthand accepts a reference",
@@ -1074,25 +1074,25 @@
     "name": "bracketed parser rejects mixed separators",
     "schema": true,
     "input": "{a=b c 4}\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "bracketed parser rejects duplicate keys",
     "schema": true,
     "input": "{a=b a=c}\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "bracketed parser rejects missing value",
     "schema": true,
     "input": "{a=}\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "bracketed parser rejects incomplete list",
     "schema": true,
     "input": "[a b\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "inline scalar lists switch to comma mode and retain multiword items",
@@ -1343,7 +1343,7 @@
       }
     },
     "input": "tags a, , b\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "comma list rejects leading comma",
@@ -1362,7 +1362,7 @@
       }
     },
     "input": "tags , a\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "comma list rejects trailing comma",
@@ -1381,7 +1381,7 @@
       }
     },
     "input": "tags a, b,\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "comma list rejects single trailing comma",
@@ -1400,7 +1400,7 @@
       }
     },
     "input": "tags a,\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "comma list rejects stray text after a quote",
@@ -1419,7 +1419,7 @@
       }
     },
     "input": "tags \"a\" stray, b\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "typed bracketed lists accept comma-space",
@@ -1446,13 +1446,13 @@
     "name": "comma list rejects bare nonbreaking edge space",
     "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
     "input": "tags a\u00a0, b\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "comma list rejects two spaces after the separator",
     "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
     "input": "tags a,  b\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "a quote in a bare word leaves comma-space inside the next quoted word",
@@ -1465,19 +1465,19 @@
     "name": "comma list rejects trailing vertical tab",
     "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
     "input": "tags a, b\u000b\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "comma list rejects trailing form feed",
     "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
     "input": "tags a, b\u000c\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "comma list rejects trailing NUL",
     "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
     "input": "tags a, b\u0000\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "exact numbers retain their source in typed values",
@@ -1496,7 +1496,7 @@
     "name": "an exponent that underflows is not an integer",
     "schema": {"type":"integer"},
     "input": "$schema integer.schema.tacit\n1e-400\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "table cells quote Unicode edge whitespace",
@@ -1524,8 +1524,7 @@
     "name": "a keyed object rejects a colon without following space",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {\"a\":1,\"b\":[\"x\"],\"c\":\"string\"}\n",
-    "errorLine": 1,
-    "errorMessage": "use `a: 1` or `a=1`"
+    "diagnostic": {"line": 1, "includes": "use `a: 1` or `a=1`"}
   },
   {
     "name": "quoted comma does not switch map mode",
@@ -1552,15 +1551,13 @@
     "name": "a valid bracketed map rejects trailing text",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {a: x} extra, text\n",
-    "errorLine": 1,
-    "errorMessage": "at offset 6 of the bracketed value"
+    "diagnostic": {"line": 1, "includes": "at offset 6 of the bracketed value"}
   },
   {
     "name": "a map key with a literal URL colon still requires a value",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {https://example.org/a,b}\n",
-    "errorLine": 1,
-    "errorMessage": "use `a: 1` or `a=1`"
+    "diagnostic": {"line": 1, "includes": "use `a: 1` or `a=1`"}
   },
   {
     "name": "a colon without space in a list URL stays literal",
@@ -1587,15 +1584,13 @@
     "name": "nested bracketed maps use the map-specific colon hint",
     "schema": {"type":"array"},
     "input": "[{a:1}]\n",
-    "errorLine": 1,
-    "errorMessage": "use `a: 1` or `a=1`"
+    "diagnostic": {"line": 1, "includes": "use `a: 1` or `a=1`"}
   },
   {
     "name": "bracketed list diagnostics count Unicode code points",
     "schema": {"type":"array","items":{"type":"string"}},
     "input": "[😀 a: 1]\n",
-    "errorLine": 1,
-    "errorMessage": "at offset 4 of the bracketed value: use `{a: 1}` for a map"
+    "diagnostic": {"line": 1, "includes": "at offset 4 of the bracketed value: use `{a: 1}` for a map"}
   },
   {
     "name": "root string with a literal schema header stays quoted",
@@ -1794,7 +1789,7 @@
     "name": "comma positional values forbid inline named assignments",
     "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
     "input": "name Schmidt, Anna suffix=Jr.\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "comma in a string field stays literal",
@@ -1807,14 +1802,13 @@
     "name": "comma positional mode does not extend keyed subschema shorthand",
     "schema": "meta-light",
     "input": "properties\n  value: string, null\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "comma positional mode reports extra values with a quoting hint",
     "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"},"name,":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
     "input": "name 01067, Dresden, Altstadt\n",
-    "errorLine": 1,
-    "errorMessage": "expected 1 to 2 positional values, found 3; quote a value containing comma-space"
+    "diagnostic": {"line": 1, "includes": "expected 1 to 2 positional values, found 3; quote a value containing comma-space"}
   },
   {
     "name": "automatic positional separators save quotes for a multiword value",
@@ -2008,30 +2002,27 @@
   {
     "name": "a multiline JSON object cannot be interpreted as a Tacit block",
     "input": "{\n  \"a\": 1\n}\n",
-    "errorLine": 1,
-    "errorMessage": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
+    "diagnostic": {"line": 1, "includes": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"}
   },
   {
     "name": "trailing Tacit comments do not hide a multiline JSON document",
     "input": "{\n  \"a\": 1\n}\n\n# trailing note\n",
-    "errorLine": 1,
-    "errorMessage": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
+    "diagnostic": {"line": 1, "includes": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"}
   },
   {
     "name": "a multiline JSON array cannot be interpreted as a Tacit block",
     "input": "[\n  1,\n  2\n]\n",
-    "errorLine": 1,
-    "errorMessage": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
+    "diagnostic": {"line": 1, "includes": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"}
   },
   {
     "name": "standalone JSON does not bypass tab indentation rules",
     "input": "{\n\t\"b\":[-0,1e400,{\"emoji\":\"\\uD83D\\uDE00\",\"path\":\"a\\\\b\"}],\n\t\"a\":true\n}\n",
-    "errorLine": 2
+    "diagnostic": {"line": 2}
   },
   {
     "name": "scalar roots enforce Tacit indentation",
     "input": " \tfalse\r\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "an untyped Tacit root accepts an exact number scalar",
@@ -2064,49 +2055,43 @@
     "name": "multiline JSON cannot appear in named assignments",
     "schema": {"type": "object"},
     "input": "a=[\n  1,\n  2\n  ] b={\n  \"q\": \"a=b\"\n  }\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "literal strings in bracketed maps are rejected by numeric property types",
     "schema": {"type":"object","properties":{"meta":{"type":"object","properties":{"n":{"type":"number"},"b":{"type":"boolean"}}}}},
     "input": "meta {n=\"12\" b=\"false\"}\n",
-    "errorLine": 1,
-    "errorMessage": "\"12\" at /n is not a valid number"
+    "diagnostic": {"line": 1, "includes": "\"12\" at /n is not a valid number"}
   },
   {
     "name": "packed assignments diagnose space after equals",
     "schema": {"type":"object"},
     "input": "a=1 b= 2\n",
-    "errorLine": 1,
-    "errorMessage": "remove the spaces around `=` or use `: `"
+    "diagnostic": {"line": 1, "includes": "remove the spaces around `=` or use `: `"}
   },
   {
     "name": "packed assignments diagnose space before equals",
     "schema": {"type":"object"},
     "input": "a=1 b =2\n",
-    "errorLine": 1,
-    "errorMessage": "remove the spaces around `=` or use `: `"
+    "diagnostic": {"line": 1, "includes": "remove the spaces around `=` or use `: `"}
   },
   {
     "name": "packed assignments diagnose a spaced equals after a quoted key",
     "schema": {"type":"object"},
     "input": "a=1 \"b name\" =2\n",
-    "errorLine": 1,
-    "errorMessage": "remove the spaces around `=` or use `: `"
+    "diagnostic": {"line": 1, "includes": "remove the spaces around `=` or use `: `"}
   },
   {
     "name": "a typed inline object diagnoses space after equals in its first assignment",
     "schema": {"type":"object","properties":{"meta":{"type":"object"}}},
     "input": "meta a= 1\n",
-    "errorLine": 1,
-    "errorMessage": "remove the spaces around `=` or use `: `"
+    "diagnostic": {"line": 1, "includes": "remove the spaces around `=` or use `: `"}
   },
   {
     "name": "a typed inline object diagnoses space before equals in its first assignment",
     "schema": {"type":"object","properties":{"meta":{"type":"object"}}},
     "input": "meta a =1\n",
-    "errorLine": 1,
-    "errorMessage": "remove the spaces around `=` or use `: `"
+    "diagnostic": {"line": 1, "includes": "remove the spaces around `=` or use `: `"}
   },
   {
     "name": "spaced equals stays literal when a member may be a string",
@@ -2124,27 +2109,25 @@
     "name": "an earlier key error is not hidden by a tab in a later text block",
     "schema": {"type":"object","properties":{"text":{"type":"string"}}},
     "input": "=bad key\ntext\n  a\tb\n",
-    "errorLine": 1,
-    "errorMessage": "quote object keys containing ="
+    "diagnostic": {"line": 1, "includes": "quote object keys containing ="}
   },
   {
     "name": "literal tabs also fail in unsupported multiline containers",
     "schema": {"type":"object"},
     "input": "meta {\n\t\"value\": [1, 2]\n  }\nnext yes\n",
-    "errorLine": 2,
-    "errorMessage": "Tab is not allowed here. Use a space."
+    "diagnostic": {"line": 2, "includes": "Tab is not allowed here. Use a space."}
   },
   {
     "name": "JSON cannot supply bare inline map values",
     "schema": {"type": "object", "properties": {"meta": {"type": "object", "properties": {"a": {"type": "array"}, "b": {"type": "object"}}}}},
     "input": "meta a [1, 2] b {\"q\":\"a=b\"}\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "JSON cannot supply marked entries",
     "schema": {"type": "array", "items": {"type": "object"}},
     "input": "- {\n  \"key\": \"value\"\n  }\n- {\"b\":2}\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "comma-mode lists can occupy table cells",
@@ -2178,25 +2161,25 @@
     "name": "JSON document parsing requires full consumption",
     "schema": true,
     "input": "[1, 2] garbage\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "trailing JSON commas still fail",
     "schema": true,
     "input": "[1,]\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "duplicate JSON keys still fail",
     "schema": true,
     "input": "{\"a\":1,\"a\":2}\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "errors point to the line that opens embedded JSON",
     "schema": {"type": "object", "properties": {"age": {"type": "integer"}}},
     "input": "meta {\n  \"a\": 1\n  }\nage nope\n",
-    "errorLine": 1
+    "diagnostic": {"line": 1}
   },
   {
     "name": "a multi-line root string list cannot turn into a JSON number list",
@@ -2344,15 +2327,13 @@
     "name": "a bare map key containing equals is rejected before a JSON list",
     "schema": {"type":"object","properties":{"meta":{"type":"object"}}},
     "input": "meta a=b [1, 2]\n",
-    "errorLine": 1,
-    "errorMessage": "mixed bare and named pairs"
+    "diagnostic": {"line": 1, "includes": "mixed bare and named pairs"}
   },
   {
     "name": "a bare map key containing equals is rejected before a JSON map",
     "schema": {"type":"object","properties":{"meta":{"type":"object"}}},
     "input": "meta a=b {\"q\": 1}\n",
-    "errorLine": 1,
-    "errorMessage": "mixed bare and named pairs"
+    "diagnostic": {"line": 1, "includes": "mixed bare and named pairs"}
   },
   {
     "name": "inline list and map schema defaults are opt-in",
@@ -2456,22 +2437,19 @@
     "name": "an explicit integer schema preserves exact root number checks",
     "schema": {"type":"integer"},
     "input": "1e-400\n",
-    "errorLine": 1,
-    "errorMessage": "is not a valid integer"
+    "diagnostic": {"line": 1, "includes": "is not a valid integer"}
   },
   {
     "name": "native bracketed Tacit checks each integer item",
     "schema": {"type":"object","properties":{"n":{"type":"array","items":{"type":"integer"}}}},
     "input": "n [1 x]\n",
-    "errorLine": 1,
-    "errorMessage": "\"x\" at /1 is not a valid integer"
+    "diagnostic": {"line": 1, "includes": "\"x\" at /1 is not a valid integer"}
   },
   {
     "name": "bracketed arrays do not coerce strings to numbers",
     "schema": {"type":"object","properties":{"n":{"type":"array","items":{"type":"integer"}}}},
     "input": "n [\"x\"]\n",
-    "errorLine": 1,
-    "errorMessage": "\"x\" at /0 is not a valid integer (JSON pointer relative to this container)"
+    "diagnostic": {"line": 1, "includes": "\"x\" at /0 is not a valid integer (JSON pointer relative to this container)"}
   },
   {
     "name": "numeric-looking bracket tokens follow the string item schema",
@@ -2491,21 +2469,19 @@
     "name": "typed roots enforce Tacit indentation rules",
     "schema": {"type": "object", "properties": {"rows": {"type": "array", "items": {"type": "object", "properties": {"x": {"type": "integer"}}}}}},
     "input": "\n{\n\t\"rows\":[{\"x\":1e-400}]\n}\n",
-    "errorLine": 3
+    "diagnostic": {"line": 3}
   },
   {
     "name": "typed bracketed values check the actual container kind",
     "schema": {"type":"object","properties":{"entry":{"type":"array","items":{"type":"integer"}}}},
     "input": "entry {a=1}\n",
-    "errorLine": 1,
-    "errorMessage": "is not a valid array"
+    "diagnostic": {"line": 1, "includes": "is not a valid array"}
   },
   {
     "name": "typed bracketed values use resolved property schemas and escaped pointer segments",
     "schema": {"type":"object","properties":{"data":{"$ref":"#/$defs/row"}},"$defs":{"row":{"type":"object","properties":{"a/b~":{"type":"array","items":{"type":"integer"}}}}}},
     "input": "data {\"a/b~\"=[\"x\"]}\n",
-    "errorLine": 1,
-    "errorMessage": "\"x\" at /a~1b~0/0 is not a valid integer (JSON pointer relative to this container)"
+    "diagnostic": {"line": 1, "includes": "\"x\" at /a~1b~0/0 is not a valid integer (JSON pointer relative to this container)"}
   },
   {
     "name": "typed bracketed lists accept exact integral exponents",

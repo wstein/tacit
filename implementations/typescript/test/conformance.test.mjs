@@ -4,43 +4,40 @@ import test from "node:test";
 import { metaLight } from "../dist/schema-files.js";
 import { decode, encode, parseJson, stringifyJson, TacitError, FormatConfig } from "../dist/index.js";
 
-const path = new URL("../../../conformance/cases/", import.meta.url);
-for (const fixture of parseJson(readFileSync(new URL("core.json", path), "utf8"))) {
-  test(fixture.get("name"), () => {
-    const schema = fixture.get("schema") === "meta-light" ? metaLight() : fixture.get("schema");
-    const options = Object.fromEntries(fixture.get("options") ?? []);
-    if (options.listWidth) options.listWidth = Number(options.listWidth.source);
-    if (options.formatConfig) options.formatConfig = new FormatConfig(options.formatConfig);
-    const input = fixture.get("input") ?? fixture.get("text");
-    if (fixture.has("errorLine")) {
-      assert.throws(() => decode(input, schema, options), error =>
-        error instanceof TacitError && error.line === Number(fixture.get("errorLine").source) &&
-        (!fixture.has("errorMessage") || error.message.includes(fixture.get("errorMessage"))) &&
-        (!fixture.has("errorMessageSuffix") || error.message.endsWith(fixture.get("errorMessageSuffix"))));
-      return;
-    }
-    const value = fixture.get("value");
-    assert.equal(stringifyJson(decode(input, schema, options)), stringifyJson(value));
-    assert.equal(encode(value, schema, options), fixture.get("text"));
-  });
-}
-
 const draftPath = new URL("../../../conformance/draft-0.10/", import.meta.url);
-for (const file of readdirSync(draftPath).filter(name => name.endsWith(".json")).sort()) {
-  for (const fixture of parseJson(readFileSync(new URL(file, draftPath), "utf8"))) {
+const files = [
+  new URL("../../../conformance/cases/core.json", import.meta.url),
+  ...readdirSync(draftPath).filter(name => name.endsWith(".json")).sort().map(name => new URL(name, draftPath)),
+];
+
+for (const file of files) {
+  for (const fixture of parseJson(readFileSync(file, "utf8"))) {
     test(fixture.get("name"), () => {
-      const schema = fixture.get("schema");
-      const input = fixture.get("input");
-      if (fixture.has("error")) {
-        assert.throws(() => decode(input, schema), error =>
-          error instanceof TacitError &&
-          (/ is not a valid /.test(error.message) ? "type" : "syntax") === fixture.get("error") &&
-          (!fixture.has("hint") || error.message.includes(fixture.get("hint"))));
+      const schema = fixture.get("schema") === "meta-light" ? metaLight() : fixture.get("schema");
+      const options = Object.fromEntries(fixture.get("options") ?? []);
+      if (options.listWidth) options.listWidth = Number(options.listWidth.source);
+      if (options.formatConfig) options.formatConfig = new FormatConfig(options.formatConfig);
+      const input = fixture.get("input") ?? fixture.get("text");
+      const diagnostic = fixture.get("diagnostic");
+      if (diagnostic) {
+        assert.throws(() => decode(input, schema, options), error => {
+          assert.ok(error instanceof TacitError);
+          if (diagnostic.has("line")) assert.equal(error.line, Number(diagnostic.get("line").source));
+          if (diagnostic.has("kind")) {
+            assert.equal(/ is not a valid /.test(error.message) ? "type" : "syntax", diagnostic.get("kind"));
+          }
+          if (diagnostic.has("includes")) assert.ok(error.message.includes(diagnostic.get("includes")), error.message);
+          if (diagnostic.has("suffix")) assert.ok(error.message.endsWith(diagnostic.get("suffix")), error.message);
+          return true;
+        });
         return;
       }
-      const decoded = decode(input, schema);
-      assert.equal(stringifyJson(decoded), stringifyJson(fixture.get("value")));
-      assert.equal(stringifyJson(decode(encode(decoded, schema), schema)), stringifyJson(decoded));
+      const value = fixture.get("value");
+      const decoded = decode(input, schema, options);
+      assert.equal(stringifyJson(decoded), stringifyJson(value));
+      const output = encode(value, schema, options);
+      if (fixture.has("text")) assert.equal(output, fixture.get("text"));
+      else assert.equal(stringifyJson(decode(output, schema, options)), stringifyJson(value));
     });
   }
 }

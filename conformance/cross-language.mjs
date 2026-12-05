@@ -230,7 +230,7 @@ for (const [index, fixture] of draftCases.entries()) {
   const name = fixture.get("name");
   const schema = fixture.get("schema");
   const reply = draftReplies[index];
-  if (fixture.has("error")) {
+  if (fixture.has("diagnostic")) {
     assert.equal(typeof reply.get("error"), "string", name);
     assert.throws(() => decode(fixture.get("input"), schema), { message: reply.get("error") }, name);
   } else {
