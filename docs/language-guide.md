@@ -228,6 +228,8 @@ that allows the shown fields, `meta {a=1 b=[x] c=string}` is native Tacit,
 and `meta {"a": 1, "b": ["x"], "c": "string"}` is JSON. The mixed form
 `meta {a: 1, b: [x], c: string}` is invalid: it is neither grammar. JSON can
 appear next to native Tacit, as in `meta source=import flags=[true, false]`.
+See the [container comparison in the migration guide](migration-0.8-to-0.9.md#json-containers-inside-tacit)
+for YAML flow syntax, bracketed Tacit, and strict JSON side by side.
 
 For multiline embedded JSON, put the opening delimiter on the value line.
 Indent every nonblank continuation and the closing delimiter deeper than
