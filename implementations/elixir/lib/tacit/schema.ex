@@ -281,8 +281,8 @@ defmodule Tacit.Schema do
     target = environment.anchors[base <> "#" <> name]
     root_target = environment.anchors[environment.root_base <> "#" <> name]
 
-    if ((dynamic and target) && root_target &&
-          Object.get(target.node, "$dynamicAnchor", nil) == name) and
+    if dynamic and not is_nil(target) and not is_nil(root_target) and
+         Object.get(target.node, "$dynamicAnchor", nil) == name and
          Object.get(root_target.node, "$dynamicAnchor", nil) == name,
        do: root_target,
        else: target

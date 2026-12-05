@@ -9,6 +9,17 @@ defmodule Tacit.SchemaTest do
     assert Tacit.decode!("42\n", schema, registry: registry) == "42"
   end
 
+  test "an external dynamic anchor supplies its type unless the root has an override" do
+    registry = [JSON.decode!(~s({"$id":"https://example.test/record",
+      "$defs":{"name":{"$dynamicAnchor":"name","type":"string"}}}))]
+    schema = JSON.decode!(~s({"$dynamicRef":"https://example.test/record#name"}))
+    assert Tacit.decode!("42\n", schema, registry: registry) == "42"
+
+    with_override = JSON.decode!(~s({"$dynamicRef":"https://example.test/record#name",
+      "$defs":{"name":{"$dynamicAnchor":"name","type":"integer"}}}))
+    assert %Number{source: "42"} = Tacit.decode!("42\n", with_override, registry: registry)
+  end
+
   test "references within a registry entry use that document as their base" do
     schema = JSON.decode!(~s({"$ref":"https://example.test/record"}))
     registry = [JSON.decode!(~s({
