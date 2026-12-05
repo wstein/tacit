@@ -8,7 +8,7 @@ Dec 3, 2026 · @Werner Stein
 
 ## 1 Purpose and terminology
 
-Tacit is a text representation for JSON values. Tacit values use a JSON Schema to supply types, so their text needs little punctuation. Indentation provides grouping and values appear without quotation marks. A Tacit document cannot be read unambiguously without its effective schema. A complete strict JSON document can also be read as JSON without a schema.
+Tacit is a text representation for JSON values. Tacit values use a JSON Schema to supply types, so their text needs little punctuation. Indentation provides grouping and values appear without quotation marks. A Tacit document cannot be read unambiguously without its effective schema.
 
 Tacit uses punctuation only where the text would otherwise be ambiguous. Keys, values and indentation suffice in most cases. The full inventory is:
 
@@ -54,36 +54,10 @@ Goal: For every schema S and every JSON value v that the encoder accepts under S
 
 ### Changes in Draft 0.9
 
-- Add schema-free decoding for a complete strict JSON document. When no
-  schema argument or Tacit `$schema` header is present, complete JSON is
-  interpreted as JSON before trying Tacit syntax.
-- Permit strict JSON object and array values at Tacit value boundaries,
-  including multiline containers. Their leaves are checked against the
-  effective property and item schemas.
-- JSON input (schema-free JSON documents and strict JSON containers inside
-  Tacit) is provisional. A later draft may replace it with a single Tacit
-  syntax and a JSON import tool; see
-  [issue #65](https://github.com/wstein/tacit/issues/65).
-- Keep schema-directed reading for a Tacit document. A schema-bound bare
-  scalar such as `42` remains a Tacit token; under a string schema it is the
-  string `"42"`.
-- Breaking: In positional prefixes, unquoted comma-space selects comma
-  mode. Quote a literal comma, as in `name "Schmidt," Anna`, or use spaces
-  between positions when adding same-line named assignments.
-- When the effective types are `integer|string`, a non-integral bare number
-  such as `1.5` falls through to string. It is an error under `integer`
-  alone and numeric under `integer|number`.
-- Scalar positions whose effective schema allows Boolean and excludes
-  string accept `yes`, `no`, `on`, and `off` as alternatives to `true` and
-  `false`. String positions and bracketed containers keep their existing
-  interpretation.
-- Formatting: Schema and sidecar `defaults` can set `tables`, `comments`,
-  `inlineLists`, `inlineMaps`, `markers`, `positional`, and
-  `positionalSeparator`. Use `booleanStyle` to choose an alternate Boolean
-  spelling and `keyColon: prefer` to emit the schema header as `$schema:`.
-- Formatting: `default` and `compact` are presentation profiles.
-  `x-tacit-positional` declares syntax; positional output is a formatter
-  choice, not a decoding profile.
+- Check the effective types of native bracketed Tacit containers and
+  their descendants.
+- Experimental JSON input was removed before release. Convert JSON data
+  explicitly with `tacit encode SCHEMA data.json`.
 
 <a id="section-1-terminology"></a>
 
@@ -214,7 +188,7 @@ between each key and value or an adjacent = with no spaces around it.
 All pairs in that map MUST use the same style. Nested maps choose their own
 style. Duplicate keys and missing values are errors. Native delimiters
 use spaces or equals signs. Commas and colons belong inside quoted
-strings or a complete JSON container.
+strings.
 
 Inside a bracketed container, bare true, false, null, and JSON numbers
 have their corresponding types, and other bare values are strings.
@@ -225,33 +199,18 @@ other JSON Schema assertions. Map keys are always strings. Use double-quoted str
 with JSON escapes for empty strings or words containing whitespace, control
 characters, quotes, brackets, braces, commas, colons, or equals signs.
 Quote strings such as "42" or "true" to retain their type. The empty
-containers [] and {} remain valid. An individual nested value may also
-be a strict JSON array or object.
-
-In Draft 0.9, complete JSON containers are accepted as values after keys,
-assignments and markers, and in row or table cells. JSON strings and
-numbers inside such a container keep their JSON types, regardless of
-the schema's scalar coercion rules. A field that only permits string
-still reads JSON-looking text as text. Bare Tacit scalar tokens in
-embedded positions continue to follow the schema.
-
-Multiline embedded JSON begins on the value's first line. Every nonblank
-continuation line, including the closing delimiter, must indent deeper
-than the Tacit line that opened the JSON value. The closing delimiter ends
-the JSON value; the next Tacit value can begin at the surrounding
-indentation. Internal spaces, tabs, and line breaks are JSON whitespace.
-Native Tacit syntax and the formatter's selected profile still apply
-around these values.
+containers [] and {} remain valid. Convert JSON documents with
+`tacit encode SCHEMA data.json`. A string-only field can still contain
+bracket-looking text.
 
 | Input at a value boundary | Effective schema | Result |
 | --- | --- | --- |
-| `{"zip":"01219"}` | object, `zip` is string | Object with string postal code |
-| `{"zip":1219}` | object, `zip` is string | Type error at `/zip`; no fallback |
+| `{zip="01219"}` | object, `zip` is string | Object with string postal code |
+| `{zip=1219}` | object, `zip` is string | Type error at `/zip` |
 | `["1.5"]` | array, item is integer | Type error for string item |
-| `[1.5]` | array, item is `integer` or `string` | Type error for numeric item; embedded JSON values are checked without Tacit scalar fallback |
-| `{a: 1, b: [x], c: string}` | object | Invalid; it is neither strict JSON nor native bracketed Tacit |
-| `{a=1 b=[x] c=string}` | object with matching property schemas | Valid native bracketed Tacit map |
-| `{"a": 1, "b": ["x"], "c": "string"}` | object with matching property schemas | Valid strict JSON object |
+| `[1.5]` | array, item is `integer` or `string` | Type error for numeric item |
+| `{a: 1, b: [x], c: string}` | object | Invalid bracketed Tacit |
+| `{a=1 b=[x] c=string}` | object with matching property schemas | Valid bracketed Tacit |
 | Bare `1.5` | `integer` or `string` | Tacit string `"1.5"` |
 
 Block under E, based on the first non-blank line L:
@@ -659,37 +618,17 @@ A key longer than one character that itself ends in : MUST be quoted ("k:" v) to
 
 ## 7 Root, encoder requirements and errors
 
-Root: a document represents a value without a key. With no supplied schema
-or Tacit schema header, a complete JSON document decodes as JSON before
-applying the Tacit rules. Only JSON whitespace may surround a standalone
-JSON value. With a schema, a bare scalar follows the normal Tacit rules.
-For example, 42 reads as a string under a string schema. A complete JSON
-array or object is also accepted where the effective schema allows
-containers. Its contents must pass the effective type check from
+Root: a document represents a value without a key. A bare scalar follows
+the normal Tacit rules. For example, 42 reads as a string under a string
+schema. A bracketed list or map follows the effective type check from
 [Section 4](#section-4). JSON Schema validation is a separate step.
 
-For Tacit, apply the empty-value rule from [Section 4](#section-4)
-to an empty document. A single line representing a quoted string,
-JSON scalar, eligible Boolean alias or bracketed value is read
-inline. If a row schema applies and the first JSON container is
-followed by a two-space cell separator, read the line as a row.
-If E disallows containers, a single line is also read inline.
-Otherwise read the document as a block.
-
-| Schema or header | Complete input | Interpretation |
-| --- | --- | --- |
-| None | `42` | Standalone JSON integer `42` |
-| None | `{"name":"Anna"}` | Standalone JSON object |
-| Root schema is string | `42` | Tacit string `"42"` |
-| Root schema is string | `{"name":"Anna"}` | Tacit string containing the JSON-looking text |
-| Root schema is object; `postal` is string | `{"postal":1219}` | JSON object type error at `/postal` |
-| Tacit `$schema` header selects a string root | `42` in the body | Tacit string `"42"` |
-
-The standalone JSON parser requires the entire input to be one valid JSON
-value. It accepts JSON whitespace, including tabs and trailing line breaks;
-it does not accept a valid JSON prefix followed by other text. A JSON
-object that contains a data property named `$schema` is still JSON. Only a
-Tacit header line selects a schema.
+Apply the empty-value rule from [Section 4](#section-4) to an empty
+document. A single line representing a quoted string, JSON scalar,
+eligible Boolean alias or bracketed value is read inline. If a row
+schema applies and the first bracketed cell is followed by a two-space
+cell separator, read the line as a row. If E disallows containers, a
+single line is also read inline. Otherwise read the document as a block.
 
 $schema header: the first content line of a document MAY be $schema `<ref>`, starting in column 0 with an unquoted key. Comments may precede it. It identifies the document's schema. The reference is raw or a quoted string. Encoders that emit a schema header and generated annotations write the header before those annotations. With `keyColon: prefer`, encoders write the header key as `$schema:`.
 
@@ -706,12 +645,12 @@ name Anna Schmidt
 The encoder MUST:
 
 - Quote a raw string at the root if E allows a container or if the
-  string would otherwise be read as a complete JSON document.
+  string would otherwise be read as a different Tacit scalar.
 - Quote root strings, first list items and first row cells when their bare
   form would make the first content line look like a `$schema` header.
 - Write a root container as bracketed Tacit if its normal representation would be a single line that looks like a bracketed container, JSON scalar or eligible Boolean alias.
   Also use a lossless bracketed form when the root body would decode
-  as a different JSON value. Preserve any schema header and generated
+  as a different value. Preserve any schema header and generated
   annotations before the bracketed body.
 - Write an empty object or array as a bare key only if the empty-value rule yields exactly that type. Otherwise write {} or [].
 - Reject a container whose kind E disallows. Use bracketed output only
