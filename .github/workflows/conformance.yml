@@ -50,6 +50,10 @@ jobs:
   cross-language:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.4', '4.0']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -59,7 +63,7 @@ jobs:
           cache-dependency-path: implementations/typescript/package-lock.json
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.4'
+          ruby-version: ${{ matrix.ruby }}
       - run: npm ci --prefix implementations/typescript
       - run: npm run build --prefix implementations/typescript
       - run: node conformance/cross-language.mjs

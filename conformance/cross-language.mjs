@@ -18,6 +18,7 @@ function generator(seed) {
 
 const words = ["", "plain", "two words", "a  b", "07123", "true", "42", "a=b", "a:b", "a,b", "[x", '"quoted"', "東京", "😀", "line\nbreak", "a\u00a0", "\u00a0b", 'a"b'];
 const keys = ["first", "second", "has space", "a=b", "a:b", "a,b", "😀", "", "2"];
+const numberTokens = ["-0", "1e2", "1e400", "1e-400", "9007199254740993", "-0.000", "0.1234567890123456789", "2.50E+2"];
 const record = {
   type: "object",
   properties: { id: { type: "integer" }, name: { type: "string" }, active: { type: "boolean" } },
@@ -41,14 +42,15 @@ function cases(seed) {
   const integer = () => random(2001) - 1000;
   const list = make => Array.from({ length: random(5) }, make);
   const nested = (depth = 0) => {
-    switch (random(depth >= 3 ? 5 : 7)) {
+    switch (random(depth >= 3 ? 6 : 8)) {
       case 0: return null;
       case 1: return false;
       case 2: return true;
       case 3: return integer();
       case 4: return word();
-      case 5: return list(() => nested(depth + 1));
-      case 6: return Object.fromEntries(list(() => [keys[random(keys.length)], nested(depth + 1)]));
+      case 5: return JSON.rawJSON(numberTokens[random(numberTokens.length)]);
+      case 6: return list(() => nested(depth + 1));
+      case 7: return Object.fromEntries(list(() => [keys[random(keys.length)], nested(depth + 1)]));
     }
   };
 
@@ -99,6 +101,7 @@ for (const seed of seeds) {
     const expected = JSON.stringify(testCase.value);
     try {
       assert.equal(reply.get("error"), undefined);
+      assert.equal(reply.get("text"), testCase.text, "Ruby and TypeScript encoder output");
       assert.equal(stringifyJson(reply.get("value")), expected, "Ruby decoding TypeScript output");
       const schema = parseJson(JSON.stringify(testCase.schema));
       assert.equal(stringifyJson(decode(reply.get("text"), schema)), expected, "TypeScript decoding Ruby output");

@@ -14,15 +14,12 @@ The decoder consumes `input` when present, otherwise `text`. Error cases supply
 decoder assertions and defer exact encoding assertions. The options
 `formatConfig`, `schemaFormat`, `schemaRef`, and `comments` affect the encoder output only.
 
-The fixture loader and decoder comparison must preserve object key order,
-integer versus float, and integer precision. The Ruby and TypeScript runners
-compare serialized results to catch discrepancies that ordinary object equality
-can hide. When adding numbers whose spelling differs across languages, compare
-numeric value and numeric kind explicitly or use a fixture supported by both
-runners' serialization conventions.
+The fixture loader and decoder comparison preserve object key order and
+original numeric tokens. Both runners compare serialized results to catch
+discrepancies ordinary object equality can hide. The Ruby runner enables
+exact numbers, as the Ruby CLI does.
 
-TypeScript retains JSON numeric tokens, while Ruby's native number types can
-round decimals or serialize them differently. For schema keywords such as
+For schema keywords such as
 `patternProperties`, TypeScript uses ECMAScript regular expressions and Ruby
 uses its native regex engine. For example, Ruby treats `^` and `$` as line
 anchors. ECMAScript anchors to the entire input unless multiline mode is
@@ -67,10 +64,9 @@ node conformance/cross-language.mjs
 node conformance/cross-language.mjs 42
 ```
 
-The CI run uses two fixed seeds and checks 600 cases. Each implementation
-decodes the other implementation's output and compares the result with
-the generated input, including object key order. The generator covers
-bracketed containers, record tables, and positional fields. It uses
-small integers so that the generated suite can share the same exact
-comparison while the implementations differ in their wider numeric support.
-Failures print the seed, case number, schema, value, and available Tacit output.
+For each Ruby version in CI, two fixed seeds generate 600 cases. Each
+implementation decodes the other's output and compares it with the original
+input. The encoder output must also match byte for byte. The generator covers
+bracketed containers, record tables, positional fields, and numbers with
+decimal, exponent, signed zero, and large integer spellings. Failures print
+the seed, case number, schema, value, and available Tacit output.
