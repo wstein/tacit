@@ -82,3 +82,17 @@ Source comments and table column annotations are follow-up work.
 The separate formatter fixture suite tests exact output for completed
 option combinations and marks pending combinations with explicit skip
 reasons. The Core suite still checks every fixture's decoding.
+
+Pass `schema_format: true` to opt in to root `x-tacit-format` defaults.
+Pass `format_config:` an ordered object or string-keyed map, such as a
+sidecar read with `Tacit.JSON.decode!/1`. Each sidecar default overrides
+the corresponding schema default. Explicit writer options take
+precedence over both, including `false`.
+
+Supported config defaults are `comments`, `markers`, `tables`,
+`inlineLists`, `inlineMaps`, `inlineContainers`, `inlineMapSeparator`,
+`booleanStyle`, `keyColon` (`omit` or `prefer`), and `listSeparator`
+(`space` or `comma`). They select the layouts currently available in
+the Elixir writer. In particular, table columns are still unaligned and
+the compact profile and path layouts are pending. Unsupported
+configuration settings raise `ArgumentError`.
