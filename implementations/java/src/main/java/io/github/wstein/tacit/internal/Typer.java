@@ -187,8 +187,8 @@ public final class Typer {
       for (int i = 0; i < selected.size(); i++) {
         String token = selected.get(i);
         boolean quoted = token.startsWith("\"");
-        Pair assignment = quoted ? null : assignment(token, line);
-        if (comma && !quoted && token.contains("="))
+        Pair assignment = assignment(token, line);
+        if (comma && (assignment != null || !quoted && token.contains("=")))
           throw syntax(line, "comma positional values cannot use named assignments");
         if (assignment != null) {
           pairs.add(assignment);
