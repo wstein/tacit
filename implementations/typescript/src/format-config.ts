@@ -1,5 +1,5 @@
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
-import { TacitError } from "./syntax.js";
+import { TacitError } from "./errors.js";
 
 // BEGIN GENERATED LAYOUTS
 export type FormatLayout = "auto" | "inline" | "block" | "groups" | "table" | "nested-table" | "markers" | "rows" | "positional" | "named";

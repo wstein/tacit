@@ -1,9 +1,11 @@
 import { printBracketed } from "./bracketed.js";
+import { TacitError } from "./errors.js";
+import { bracketedContainer, controlCharacter, edgeWhitespace, invalidPhysicalControl, marker, openJsonToken, protectedWhitespace, schemaHeaderPrefix, tableHeader } from "./lexer.js";
 import { FormatConfig, type FormatLayout } from "./format-config.js";
 import { displayWidth } from "./display-width.js";
 import { JsonNumber, jsonContainerAt, stringifyJson, type Json, type JsonObject } from "./json.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
-import { assignmentPairs, bareAssignmentKey, bareMapKey, booleanValue, canWrapList, commaListWord, compact, bracketedContainer, edgeWhitespace, literal, marker, openJsonToken, protectedWhitespace, schemaHeaderPrefix, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, booleanValue, canWrapList, commaListWord, compact, literal, schemaRefWord, simpleListSchema, simpleListWord, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -28,12 +30,12 @@ export interface LayoutConstraints {
 type Form = { inline: string } | { block: string[] };
 const pad = (indent: number) => " ".repeat(indent);
 const scalar = (value: Json) => !(value instanceof Map || Array.isArray(value));
-const control = /[\x00-\x1f\x7f]/;
+const renderedControl = new RegExp(invalidPhysicalControl.source, "gu");
 
 export { displayWidth };
 
 export function keyToken(key: string): string {
-  return !key || protectedWhitespace.test(key) || control.test(key) || key.startsWith('"') || key.startsWith("#") || bracketedContainer(key) ||
+  return !key || protectedWhitespace.test(key) || controlCharacter.test(key) || key.startsWith('"') || key.startsWith("#") || bracketedContainer(key) ||
     key === "-" || key.includes("=") || (key.length > 1 && key.endsWith(":")) ? JSON.stringify(key) : key;
 }
 
@@ -46,7 +48,7 @@ function schemaTypeWords(value: Json | undefined): string | undefined {
 function blockString(text: string): string[] | undefined {
   const lines = text.split("\n");
   if (lines.length < 2 || edgeWhitespace(text) || /^ *#/.test(lines.at(-1)!)) return;
-  if (lines.some(line => /[ \t]$|[\x00-\x08\x0b-\x1f\x7f]|^ *\t/.test(line))) return;
+  if (lines.some(line => /[ \t]$|^ *\t/.test(line) || invalidPhysicalControl.test(line))) return;
   return lines;
 }
 
@@ -124,7 +126,7 @@ export class Encoder {
     const reference = this.options.schemaRef;
     if (reference !== undefined && !this.resolver.schemaKeyIsData()) {
       const key = this.formatConfig?.keyColon === "prefer" ? "$schema:" : "$schema";
-      const token = !reference || protectedWhitespace.test(reference) || control.test(reference) || (reference.startsWith('"') || reference.startsWith("#")) ? JSON.stringify(reference) : reference;
+      const token = !reference || protectedWhitespace.test(reference) || controlCharacter.test(reference) || (reference.startsWith('"') || reference.startsWith("#")) ? JSON.stringify(reference) : reference;
       header.push(`${key} ${token}`);
     }
     const preamble = [...header, ...this.notes(schema, 0, true)];
@@ -143,7 +145,7 @@ export class Encoder {
         (body === firstItem || body.startsWith(firstItem + "\n"))) {
       body = stringifyJson(firstItem) + body.slice(firstItem.length);
     }
-    const rendered = ([...preamble, body].join("\n") + "\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g,
+    const rendered = ([...preamble, body].join("\n") + "\n").replace(renderedControl,
       char => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"));
     this.checkUnicode(rendered);
     return rendered;
@@ -224,7 +226,7 @@ export class Encoder {
   token(value: Json, s: Effective, cell = false, _first = cell): string {
     if (typeof value === "string") {
       const quote = !allows(s, "string") || !value || edgeWhitespace(value) || value.startsWith('"') || value.startsWith("=") ||
-        marker(value) || control.test(value) ||
+        marker(value) || controlCharacter.test(value) ||
         (cell && (value.includes(this.compactProfile ? " " : "  ") || /(?:^|[ =])[\[{(]/.test(value))) ||
         (value.startsWith("#") || value.includes(" #")) || literal(value, s) || (bracketedContainer(value) && container(s)) ||
         (allows(s, "object") && assignmentPairs(value, 2));

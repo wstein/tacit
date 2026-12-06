@@ -1,7 +1,8 @@
 import { Decoder, type DocumentLayout } from "./decoder.js";
 import { stringifyJson, type Json, type JsonObject } from "./json.js";
 import type { Resolver } from "./schema.js";
-import { TacitError, type Line } from "./syntax.js";
+import { TacitError } from "./errors.js";
+import { type Line } from "./lexer.js";
 
 const content = (line: Line) => line.raw.slice(line.indent);
 

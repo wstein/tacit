@@ -1,22 +1,11 @@
-import { bomClass, whiteSpaceClass } from "./generated-syntax.js";
+import { TacitError } from "./errors.js";
+import { bracketedContainer, bracketedEnd, controlCharacter, edgeWhitespace, protectedWhitespace, type Line } from "./lexer.js";
 import { JsonNumber, jsonContainerAt, numberPattern, parseJson, quotedLength, type Json } from "./json.js";
-import { bracketedEnd, spacedEqualsHint } from "./bracketed.js";
+import { spacedEqualsHint } from "./bracketed.js";
 import { allows, container, emptyType, type Effective } from "./schema.js";
 
-export class TacitError extends Error {
-  constructor(message: string, readonly line?: number, readonly kind: "syntax" | "type" = "syntax", readonly column?: number) {
-    super(line === undefined ? message : `line ${line}: ${message}`);
-  }
-}
-export const marker = (text: string) => text === "-" || text.startsWith("- ");
 export const compact = (s: Effective) => allows(s, "object") && !allows(s, "string");
-export const bracketedContainer = (text: string) => text.startsWith("[") || text.startsWith("{") || text.startsWith("(");
-const protectedClass = whiteSpaceClass + bomClass;
-export const protectedWhitespace = new RegExp(`[${protectedClass}]`, "u");
-const tableHeading = new RegExp(`^[^${protectedClass}=]+ {2,}[^${protectedClass}]`, "u");
-const edgeSpace = new RegExp(`^[${protectedClass}]|[${protectedClass}]$`, "u");
-export const tableHeader = (text: string) =>
-  !text.startsWith('"') && tableHeading.test(text);
+
 export function booleanValue(text: string, schema: Effective): boolean | undefined {
   if (!allows(schema, "boolean")) return;
   if (text === "true") return true;
@@ -34,7 +23,7 @@ export const literal = (text: string, s: Effective) =>
 export const canWrapList = (item: Effective) => !allows(item, "string") && !container(item);
 
 export const simpleListWord = (text: string) =>
-  text.length > 0 && !text.startsWith('"') && !bracketedContainer(text) && !/[ \x00-\x1f\x7f]/.test(text);
+  text.length > 0 && !text.startsWith('"') && !bracketedContainer(text) && !text.includes(" ") && !controlCharacter.test(text);
 
 export const simpleListSchema = (s: Effective) =>
   allows(s, "array") && !allows(s, "object") && !allows(s, "string");
@@ -77,9 +66,6 @@ const commaListSeparator = /(?<![^ ])"(?:[^"\\]|\\.)*"|, /g;
 
 // Assignments may contain quoted values immediately after the equals sign.
 const positionalCommaSeparator = /(?<![^ =])"(?:[^"\\]|\\.)*"|=(?=[\[{(])|, /g;
-
-export const edgeWhitespace = (text: string) =>
-  edgeSpace.test(text);
 
 export function commaListWord(text: string): boolean {
   return !edgeWhitespace(text) && !text.startsWith(",") && !text.endsWith(",") &&
@@ -258,102 +244,6 @@ export function empty(s: Effective, line: number): Json {
   }
 }
 
-// Only a quote at a token boundary protects comment markers on its line.
-export function lineCommentOffset(line: string): number | undefined {
-  const tokens = /(?<![^ =\[{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|^ *#|(?<= )#(?= )/gm;
-  for (const match of line.matchAll(tokens)) {
-    if (!match[0].startsWith('"') && match[0].endsWith("#")) return match.index + match[0].length - 1;
-  }
-}
-
-export interface Line {
-  number: number;
-  start: number;
-  end: number;
-  indent: number;
-  raw: string;
-  text: string;
-  comment: boolean;
-  inlineComment?: number;
-  commentOwner?: number;
-}
-
-export function openJsonToken(text: string): boolean {
-  for (const match of text.matchAll(/(?:^|[ =])[\[{(]/g)) {
-    const start = match.index + match[0].length - 1;
-    const boundary = text[start] === "(" ? bracketedEnd(text, start) : jsonContainerAt(text, start);
-    if (!boundary) return true;
-  }
-  return false;
-}
-
-const openingDelimiters: Record<string, string> = { "[": "]", "{": "}", "(": ")" };
-
-function multilineContainer(source: string, start: number, end: number):
-  { end: number; text: string } | undefined {
-  const stack: { indent: number; close: string }[] = [];
-  const chunks: string[] = [];
-  const tokens = /(?<![^ =\[\{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|[\[\]{}()]/g;
-  let continued = false;
-  for (;;) {
-    const raw = source.slice(start, end).replace(/\r$/, "");
-    const offset = lineCommentOffset(raw);
-    const line = raw.slice(0, offset).replace(/ +$/, "");
-    const depth = /^[ \t]*/.exec(line)![0].length;
-    const active = stack.at(-1);
-    if (active && line && depth < active.indent + Number(line[depth] !== active.close)) return;
-    if (active && stack.length === 1 && chunks.length === 1 && depth === active.indent &&
-        line.slice(depth).startsWith(active.close + " ") && !line.includes("=")) return;
-    if (line) {
-      for (const match of line.matchAll(tokens)) {
-        const token = match[0];
-        if (token.startsWith('"')) {
-          if (stack.length && (token.length === 1 || !token.endsWith('"'))) return;
-          continue;
-        }
-        const close = openingDelimiters[token];
-        if (close) {
-          if (stack.length || match.index === 0 || /[ =]/.test(line[match.index - 1])) {
-            stack.push({ indent: depth, close });
-          }
-        } else if (stack.length && token !== stack.pop()!.close) {
-          return;
-        }
-      }
-      chunks.push(line.slice(depth));
-    }
-    // Keep logical line breaks until the typer selects container syntax.
-    if (!stack.length) return continued ? { end, text: chunks.join("\n") } : undefined;
-    if (end === source.length) return;
-    continued = true;
-    start = end + 1;
-    const newline = source.indexOf("\n", start);
-    end = newline < 0 ? source.length : newline;
-  }
-}
-
-export function scan(source: string, multilineJson = false, firstLine = 1): Line[] {
-  const lines: Line[] = [];
-  let start = 0;
-  let number = firstLine;
-  while (start <= source.length) {
-    const newline = source.indexOf("\n", start);
-    let end = newline < 0 ? source.length : newline;
-    const first = source.slice(start, end);
-    const indent = /^ */.exec(first)![0].length;
-    const comment = first[indent] === "#";
-    const inlineComment = comment ? undefined : lineCommentOffset(first);
-    const folded = multilineJson && !comment && newline >= 0
-      ? multilineContainer(source, start, end) : undefined;
-    if (folded) end = folded.end;
-    const raw = source.slice(start, end).replace(/[ \r]+$/, "");
-    lines.push({ number, start, end, indent, raw, text: comment ? "" : folded?.text ?? raw.slice(indent, inlineComment).replace(/ +$/, ""), comment, inlineComment });
-    number += raw.split("\n").length;
-    start = end + 1;
-  }
-  return lines;
-}
-
 export function splitKey(line: Line): [string, string | undefined] {
   const { text } = line;
   let key: string;
@@ -377,13 +267,6 @@ export function splitKey(line: Line): [string, string | undefined] {
   if (/^ +=/.test(rest) || /^= +/.test(rest)) throw new TacitError(spacedEqualsHint, line.number);
   if (rest && !rest.startsWith(" ")) throw new TacitError("expected space after key", line.number);
   return [key, rest ? rest.replace(/^ +/, "") : undefined];
-}
-
-export const schemaHeaderPrefix = (text: string) => /^\$schema:? /.test(text);
-
-export function headerLine(lines: Line[]): Line | undefined {
-  const first = lines.find(line => line.text);
-  if (first?.indent === 0 && schemaHeaderPrefix(first.text)) return first;
 }
 
 export function readHeader(line: Line): string {

@@ -6,7 +6,7 @@ import { parseJson } from "../implementations/typescript/dist/json.js";
 import { Resolver } from "../implementations/typescript/dist/schema.js";
 import { metaLight } from "../implementations/typescript/dist/schema-files.js";
 
-import { lineCommentOffset } from "../implementations/typescript/dist/syntax.js";
+import { lineCommentOffset } from "../implementations/typescript/dist/lexer.js";
 
 const { generate } = createRequire(new URL("../spec/grammar/package.json", import.meta.url))("peggy");
 

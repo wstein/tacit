@@ -1,9 +1,11 @@
-import { Arguments, bracketedEnd, parseBracketed, type BracketedValue } from "./bracketed.js";
+import { Arguments, parseBracketed, type BracketedValue } from "./bracketed.js";
+import { TacitError } from "./errors.js";
+import { bracketedContainer, bracketedEnd, firstRawControl, headerLine, lineCommentOffset, marker, scan, tableHeader, type Line, type RawControl } from "./lexer.js";
 import { jsonContainerAt, stringifyJson, type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
-  assignmentPairs, bareMapKey, booleanValue, positionalSplit, canWrapList, compact, empty, headerLine, inline as inlineScalar, bracketedContainer, literal, mapValueToken, marker, readHeader,
-  lineCommentOffset, scan, schemaRefWord, simpleListSchema, inlineListTokens, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
+  assignmentPairs, bareMapKey, booleanValue, positionalSplit, canWrapList, compact, empty, inline as inlineScalar, literal, mapValueToken, readHeader,
+  schemaRefWord, simpleListSchema, inlineListTokens, simpleListTokens, simpleListWord, simpleMapKey, splitKey, validJson,
 } from "./syntax.js";
 
 export interface SourceRange { from: number; to: number }
@@ -18,7 +20,7 @@ export interface DocumentLayout {
 export class Decoder {
   private readonly lines: Line[];
   private path = "";
-  private readonly rawControl?: { raw: string; line: number; offset: number };
+  private readonly rawControl?: RawControl;
   private readonly textBlockLines = new Set<number>();
   private examinedThrough = 0;
   readonly layout?: DocumentLayout;
@@ -29,19 +31,7 @@ export class Decoder {
     trackLayout = false,
     private readonly observeBracketed?: (text: string, line: number) => void,
   ) {
-    const physical = source.split("\n");
-    if (!source.isWellFormed()) {
-      const line = physical.findIndex(raw => !raw.isWellFormed()) + 1;
-      throw new TacitError("unpaired Unicode surrogate", line);
-    }
-    for (const [index, raw] of physical.entries()) {
-      const end = index < physical.length - 1 && raw.endsWith("\r") ? -1 : raw.length;
-      const offset = raw.slice(0, end).search(/[\x00-\x08\x0b-\x1f\x7f]/);
-      if (offset >= 0) {
-        this.rawControl = { raw, line: index + 1, offset };
-        break;
-      }
-    }
+    this.rawControl = firstRawControl(source);
     this.lines = scan(source, true);
     if (trackLayout) {
       const commentOwners = new Map<number, number>();

@@ -1,3 +1,4 @@
+import { openingDelimiters, quotedTokenPattern } from "./lexer.js";
 import { parseJson, stringifyJson, numberPattern, type Json } from "./json.js";
 
 import {
@@ -9,7 +10,7 @@ const reserved = whiteSpaceClass + '"' + bracketReservedClass + controlClass;
 const separator = `[${conditionalSeparatorClass}]`;
 const boundary = String.raw` |[\]})]|$`;
 const tokenPattern = new RegExp(
-  String.raw` +|"(?:[^"\\\x00-\x1f\x7f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"|([${bracketDelimiterClass}]|${separator}(?=${boundary}))|(?:[^${reserved}]|${separator}(?!${boundary}))+`, "uy",
+  String.raw` +|${quotedTokenPattern}|([${bracketDelimiterClass}]|${separator}(?=${boundary}))|(?:[^${reserved}]|${separator}(?!${boundary}))+`, "uy",
 );
 const bareWord = new RegExp(`^[^${reserved}${bomClass}]+$`, "u");
 const whiteSpace = new RegExp(`[${whiteSpaceClass}]`, "u");
@@ -18,7 +19,6 @@ export type BracketedValue = Token | BracketedValue[] | Map<string, BracketedVal
 export class Arguments {
   constructor(readonly entries: { key?: string; value: BracketedValue }[]) {}
 }
-const delimiters = new Map([["[", "]"], ["{", "}"], ["(", ")"]]);
 
 type Token = { start: number; end: number; text: string; punctuation?: string };
 type Part = { token: Token; child?: BracketedValue };
@@ -56,7 +56,7 @@ export function parseBracketed(text: string, source = text): BracketedValue {
     return { start, end: offset, text: match[0], punctuation: match[1] };
   };
   const container = (open: Token): BracketedValue => {
-    const close = delimiters.get(open.text);
+    const close = openingDelimiters.get(open.text);
     const parts: Part[] = [];
     let comma = false;
     let closing: Token;
@@ -67,7 +67,7 @@ export function parseBracketed(text: string, source = text): BracketedValue {
         break;
       }
       if (["]", "}", ")"].includes(token.text)) return fail(undefined, token.start);
-      if (delimiters.has(token.text)) parts.push({ token, child: container(token) });
+      if (openingDelimiters.has(token.text)) parts.push({ token, child: container(token) });
       else {
         parts.push({ token });
         comma ||= token.punctuation === "," && text[token.end] === " ";
@@ -182,30 +182,10 @@ export function parseBracketed(text: string, source = text): BracketedValue {
     return close === "]" ? items : close === ")" ? new Arguments(args) : map;
   };
   const open = next();
-  if (!delimiters.has(open.text)) return fail(undefined, open.start);
+  if (!openingDelimiters.has(open.text)) return fail(undefined, open.start);
   const result = container(open);
   if (offset !== text.length) return fail();
   return result;
-}
-
-/** Find the end of one bracketed token without interpreting its contents. */
-export function bracketedEnd(text: string, start = 0): number | undefined {
-  if (!delimiters.has(text[start])) return;
-  const stack: string[] = [];
-  const tokens = /"(?:[^"\\\x00-\x1f\x7f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"|["[\]{}()\r]/g;
-  tokens.lastIndex = start;
-  for (let match = tokens.exec(text); match; match = tokens.exec(text)) {
-    switch (match[0]) {
-      case "[": stack.push("]"); break;
-      case "{": stack.push("}"); break;
-      case "(": stack.push(")"); break;
-      case "]": case "}": case ")":
-        if (stack.pop() !== match[0]) return;
-        if (!stack.length) return tokens.lastIndex;
-        break;
-      case '"': case "\r": return;
-    }
-  }
 }
 
 const bracketString = (value: string): string => stringifyJson(value).replaceAll("\x7f", "\\u007f");

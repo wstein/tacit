@@ -4,11 +4,12 @@ import { restoreComments } from "./format-comments.js";
 import { Encoder, type EncodeOptions } from "./encoder.js";
 import { type Json } from "./json.js";
 import { Resolver } from "./schema.js";
-import { headerLine, readHeader, scan, schemaHeaderPrefix } from "./syntax.js";
+import { headerLine, scan, schemaHeaderPrefix } from "./lexer.js";
+import { readHeader } from "./syntax.js";
 
 export { JsonNumber, parseJson, stringifyJson, type Json, type JsonObject } from "./json.js";
 export { FormatConfig, type FormatLayout } from "./format-config.js";
-export { TacitError } from "./syntax.js";
+export { TacitError } from "./errors.js";
 export { displayWidth } from "./encoder.js";
 
 export interface SchemaOptions {
