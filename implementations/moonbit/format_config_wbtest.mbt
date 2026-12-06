@@ -9,7 +9,7 @@ test "formatting options reject unknown defaults and invalid pointers" {
   assert_true(
     format_encode(value, schema~, options=invalid_setting)
     is Err(
-      FormatDiagnostic("format config: unsupported defaults key \"inlineLits\"")
+      FormatDiagnostic("format config: unsupported defaults key \"inlineLits\""),
     ),
   )
   let bad_pointer = {
@@ -45,8 +45,8 @@ test "schema-local formatter options report their instance path" {
     format_encode(value, schema~, options~)
     is Err(
       FormatDiagnostic(
-        "format config: positional must be a boolean at data JSON Pointer \"/address\""
-      )
+        "format config: positional must be a boolean at data JSON Pointer \"/address\"",
+      ),
     ),
   )
 }
