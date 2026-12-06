@@ -107,3 +107,4 @@ jobs:
       - run: npm ci --prefix implementations/typescript
       - run: npm run build --prefix implementations/typescript
       - run: node scripts/check-grammar.mjs
+      - run: node scripts/check-d7-grammar.mjs
