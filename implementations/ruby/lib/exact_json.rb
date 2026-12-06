@@ -128,7 +128,7 @@ module Tacit
     def value(depth)
       invalid if depth > 100
       whitespace
-      return JSON.parse(string) if @scanner.peek(1) == '"'
+      return Tacit.parse_json_string(string) if @scanner.peek(1) == '"'
       return object(depth + 1) if @scanner.scan("{")
       return array(depth + 1) if @scanner.scan("[")
       return nil if @scanner.scan("null")
@@ -149,7 +149,7 @@ module Tacit
       result = {}
       return result if consume("}")
       loop do
-        key = JSON.parse(string)
+        key = Tacit.parse_json_string(string)
         invalid if result.key?(key) || !consume(":")
         result[key] = value(depth)
         break unless consume(",")
@@ -171,6 +171,13 @@ module Tacit
   end
 
   private_constant :ExactJson
+
+  def self.parse_json_string(text)
+    value = JSON.parse(text)
+    raise JSON::ParserError, "unpaired Unicode surrogate" if value.is_a?(String) && !value.valid_encoding?
+
+    value
+  end
 
   def self.parse_json(text, exact_numbers: true)
     ExactJson.new(text, exact_numbers: exact_numbers).parse

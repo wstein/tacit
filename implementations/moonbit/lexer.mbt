@@ -61,7 +61,43 @@ fn quote_end(
 }
 
 ///|
+fn surrogate_escape(chars : Array[Char], start : Int32) -> Int32 {
+  if start + 5 >= chars.length() ||
+    chars[start] != '\\' ||
+    chars[start + 1] != 'u' ||
+    (chars[start + 2] != 'd' && chars[start + 2] != 'D') {
+    return 0
+  }
+  match chars[start + 3] {
+    '8' | '9' | 'a' | 'A' | 'b' | 'B' => 1
+    'c' | 'C' | 'd' | 'D' | 'e' | 'E' | 'f' | 'F' => 2
+    _ => 0
+  }
+}
+
+///|
+fn check_surrogate_escapes(text : String, line : Int32) -> Unit raise TacitError {
+  let chars = text.to_array()
+  let mut index = 0
+  while index < chars.length() {
+    if chars[index] != '\\' {
+      index += 1
+      continue
+    }
+    let kind = surrogate_escape(chars, index)
+    if kind == 1 && surrogate_escape(chars, index + 6) == 2 {
+      index += 12
+    } else if kind != 0 {
+      syntax(line, "unpaired Unicode surrogate")
+    } else {
+      index += 2
+    }
+  }
+}
+
+///|
 fn unquote(text : String, line : Int32) -> String raise TacitError {
+  check_surrogate_escapes(text, line)
   let parsed = @json.parse(text) catch {
     _ => raise Diagnostic(Syntax, line, None, "invalid quoted string")
   }

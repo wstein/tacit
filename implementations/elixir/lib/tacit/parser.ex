@@ -119,7 +119,10 @@ defmodule Tacit.Parser do
   def key_line(text, n) do
     case Lexer.quoted_prefix(text) do
       {:ok, key, rest} ->
-        {JSON.decode!(key), after_key(rest, n)}
+        case quoted(key) do
+          {:ok, name} -> {name, after_key(rest, n)}
+          :error -> Error.syntax!(n, "invalid quoted key")
+        end
 
       _ ->
         [key | tail] = String.split(text, " ", parts: 2)
@@ -176,13 +179,13 @@ defmodule Tacit.Parser do
         else
           <<token::binary-size(boundary), tail::binary>> = rest
 
-          key =
-            case quoted(key) do
-              {:ok, name} -> name
-              _ -> key
-            end
+          tail = String.trim_leading(tail, " ")
 
-          assignments(String.trim_leading(tail, " "), [{key, token} | pairs])
+          case quoted(key) do
+            {:ok, name} -> assignments(tail, [{name, token} | pairs])
+            :bare -> assignments(tail, [{key, token} | pairs])
+            :error -> :no
+          end
         end
 
       _ ->

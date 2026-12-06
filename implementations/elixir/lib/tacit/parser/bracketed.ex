@@ -1,6 +1,6 @@
 defmodule Tacit.Parser.Bracketed do
   @moduledoc false
-  alias Tacit.{Chars, Error, JSON, Lexer}
+  alias Tacit.{Chars, Error, Lexer, Parser}
 
   @equals_hint "remove the spaces around `=` or use `: `"
   @list_colon ~s(use `{a: 1}` for a map or quote `"a: 1"`)
@@ -167,7 +167,7 @@ defmodule Tacit.Parser.Bracketed do
     do: invalid(line, "expected a map key before the separator")
 
   defp member([token | rest], comma, line, acc) when is_binary(token) do
-    key = key(token)
+    key = key(token, line)
     if List.keymember?(acc, key, 0), do: invalid(line, "duplicate map key")
 
     case skip(rest) do
@@ -199,7 +199,7 @@ defmodule Tacit.Parser.Bracketed do
       [:equals | values] when is_binary(token) ->
         if rest != skip(rest) or values != skip(values), do: invalid(line, @equals_hint)
         {value, remaining} = entry(values, :arguments, comma, line)
-        {{key(token), value}, remaining, true}
+        {{key(token, line), value}, remaining, true}
 
       [:colon | tail] when is_binary(token) ->
         invalid(line, pair_hint(token, tail, comma, false))
@@ -211,8 +211,12 @@ defmodule Tacit.Parser.Bracketed do
     end
   end
 
-  defp key(token) do
-    if String.starts_with?(token, "\""), do: JSON.decode!(token), else: token
+  defp key(token, line) do
+    case Parser.quoted(token) do
+      {:ok, name} -> name
+      :bare -> token
+      :error -> invalid(line, "invalid quoted key")
+    end
   end
 
   defp entry([{:nested, value, _raw} | rest], _, _, _), do: {value, rest}

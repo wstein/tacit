@@ -142,7 +142,7 @@ export function assignmentPairs(text: string, minimum: number, line?: number, di
     if (text[start] === '"') {
       try {
         separator = start + quotedLength(text, start);
-        key = JSON.parse(text.slice(start, separator)) as string;
+        key = parseJson(text.slice(start, separator)) as string;
       } catch {
         return;
       }
@@ -361,7 +361,7 @@ export function splitKey(line: Line): [string, string | undefined] {
   if (text.startsWith('"')) {
     try {
       const length = quotedLength(text);
-      key = JSON.parse(text.slice(0, length)) as string;
+      key = parseJson(text.slice(0, length)) as string;
       rest = text.slice(length).replace(/^:/, "");
     } catch (error) {
       throw new TacitError(`invalid quoted key: ${(error as Error).message}`, line.number);

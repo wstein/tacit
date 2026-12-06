@@ -28,6 +28,11 @@ export function quotedLength(text: string, start = 0): number {
   throw new SyntaxError("Unterminated string");
 }
 
+function unicodeString(value: string): string {
+  if (!value.isWellFormed()) throw new SyntaxError("unpaired Unicode surrogate");
+  return value;
+}
+
 interface JsonPrefix { value: Json; end: number }
 
 function parseJsonPrefix(text: string, start: number): JsonPrefix {
@@ -42,7 +47,7 @@ function parseJsonPrefix(text: string, start: number): JsonPrefix {
   const fail = (): never => { throw new SyntaxError(`Invalid JSON at offset ${index}`); };
   const string = (): string => {
     const length = quotedLength(text, index);
-    const value = JSON.parse(text.slice(index, index + length)) as string;
+    const value = unicodeString(JSON.parse(text.slice(index, index + length)) as string);
     index += length;
     return value;
   };
@@ -102,9 +107,11 @@ export function jsonContainerAt(text: string, start = 0): JsonPrefix | undefined
 export function stringifyJson(value: Json, indent = 0): string {
   function write(node: Json, level: number): string {
     if (node instanceof JsonNumber) return node.source;
-    if (!(node instanceof Map) && !Array.isArray(node)) return JSON.stringify(node);
+    if (!(node instanceof Map) && !Array.isArray(node)) {
+      return JSON.stringify(typeof node === "string" ? unicodeString(node) : node);
+    }
     const items = node instanceof Map
-      ? [...node].map(([key, child]) => JSON.stringify(key) + (indent ? ": " : ":") + write(child, level + 1))
+      ? [...node].map(([key, child]) => JSON.stringify(unicodeString(key)) + (indent ? ": " : ":") + write(child, level + 1))
       : node.map(child => write(child, level + 1));
     const [open, close] = node instanceof Map ? "{}" : "[]";
     if (!indent || !items.length) return open + items.join(",") + close;
