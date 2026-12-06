@@ -93,6 +93,17 @@ Supported config defaults are `comments`, `markers`, `tables`,
 `inlineLists`, `inlineMaps`, `inlineContainers`, `inlineMapSeparator`,
 `booleanStyle`, `keyColon` (`omit` or `prefer`), and `listSeparator`
 (`space` or `comma`). They select the layouts currently available in
-the Elixir writer. In particular, table columns are still unaligned and
-the compact profile and path layouts are pending. Unsupported
-configuration settings raise `ArgumentError`.
+the Elixir writer. Table columns are still unaligned.
+
+A `paths` object accepts JSON Pointers with `auto`, `inline`, `block`,
+`groups`, `markers`, or `table` layouts. Sidecar entries override schema
+entries at the same pointer. Missing paths and scalar targets have no
+effect. `inline` applies to eligible lists and maps, and `table` still
+requires eligible rows. Positional, named and nested table path layouts
+are pending.
+
+Use `profile: "compact"` for automatic inline layouts and assignment
+packing. `defaults.packing: "records"` limits assignment runs to array
+records. `defaults.lineWidth` counts Unicode code points and guides
+optional layouts and assignment runs. An indivisible value may still
+exceed the width. Unsupported settings raise `ArgumentError`.
