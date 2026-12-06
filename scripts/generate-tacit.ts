@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { elixir, portable, ruby, typescript, type Artifact, type Model, type Renderer } from "./lib/tacit-generation-targets.ts";
 
+import { unicodeWidth, unicodeWidthData } from "./lib/tacit-generation-unicode.ts";
 import { fixtures } from "./lib/tacit-generation-fixtures.ts";
 
 const [mode, ...args] = process.argv.slice(2);
@@ -17,10 +18,11 @@ const model: Model = {
   syntax: JSON.parse(read("spec/syntax-data.json")),
   decisions: JSON.parse(read("conformance/formatter-decisions.json")),
   grammar: read("spec/grammar/tacit.peggy").trimEnd(),
+  unicodeWidth: unicodeWidthData(new URL("data/unicode/17.0.0/", root)),
 };
 const renderers: Renderer[] = args.length
   ? [(await import(pathToFileURL(resolve(args[1])).href)).default]
-  : [portable, fixtures, typescript, ruby, elixir];
+  : [portable, fixtures, typescript, ruby, elixir, unicodeWidth];
 
 function replaceRegion(source: string, artifact: Artifact) {
   const lines = source.split("\n");

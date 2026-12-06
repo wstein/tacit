@@ -1,3 +1,4 @@
+import type { UnicodeWidthData } from "./tacit-generation-unicode.ts";
 import type { Decisions } from "./tacit-generation-fixtures.ts";
 
 export type Setting = {
@@ -27,7 +28,7 @@ export type SyntaxData = {
   schemaForms: string[];
 };
 
-export type Model = { format: FormatOptions; syntax: SyntaxData; decisions: Decisions; grammar: string };
+export type Model = { format: FormatOptions; syntax: SyntaxData; decisions: Decisions; grammar: string; unicodeWidth: UnicodeWidthData };
 export type Artifact = { path: string; text: string; region?: string };
 export type Renderer = (model: Model) => Artifact[];
 
