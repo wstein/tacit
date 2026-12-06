@@ -10,10 +10,21 @@ defmodule Tacit.Writer do
 
     body =
       cond do
-        rows = table_rows(value, schema, 0, options) -> rows
-        is_list(value) and prefer_markers?(schema, options) -> write(value, schema, 0, options)
-        text = bracketed(value, schema, options, "") -> [text]
-        true -> value |> write(schema, 0, options) |> root_layout(value, schema)
+        value == %Object{} and implicit_empty?(value, schema) and
+            not feature(options, :explicit_empty, [options], false) ->
+          [""]
+
+        rows = table_rows(value, schema, 0, options) ->
+          rows
+
+        is_list(value) and prefer_markers?(schema, options) ->
+          write(value, schema, 0, options)
+
+        text = bracketed(value, schema, options, "") ->
+          [text]
+
+        true ->
+          value |> write(schema, 0, options) |> root_layout(value, schema)
       end
 
     Enum.join(schema_header(schema, options) ++ notes(schema, 0, options) ++ body, "\n")
@@ -333,7 +344,7 @@ defmodule Tacit.Writer do
           nonempty_container?(value) ->
             [pad(indent, "-") | write(value, item, indent + 2, options)]
 
-          implicit_empty?(value, item) ->
+          value != %Object{} and implicit_empty?(value, item) ->
             [pad(indent, "-")]
 
           true ->

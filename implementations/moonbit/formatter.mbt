@@ -731,8 +731,7 @@ fn format_marked(
         } else if item is List(values) && !values.is_empty() {
           out.push(pad(indent, "-"))
           out.append(write_format(item, schema, indent + 2, child))
-        } else if (item == Object([]) && schema.allows("object")) ||
-          (
+        } else if (
             item == List([]) &&
             schema.allows("array") &&
             !schema.allows("object")
@@ -937,6 +936,7 @@ fn format_encoded(
   let selected = format_table(value, resolved, 0, state) is Some(_) ||
     format_bracket(value, resolved, "", state) is Some(_)
   let body = match value {
+    Object([]) if resolved.allows("object") && !explicit_empty(state) => [""]
     Text(text) if json_shape(text) || header_like(text) => [quote_text(text)]
     Text(_) => text_block(value, resolved).unwrap_or(lines)
     List(items) if !items.is_empty() &&

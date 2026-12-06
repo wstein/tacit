@@ -542,10 +542,10 @@ allOf
 Encoder choice, using the first matching rule:
 
 1. If the array schema also allows object, use markers so the block is interpreted as an array.
-2. If T(I) = {object} and all items are non-empty objects, use a table when Variant B is active and the objects are eligible. Otherwise, use groups. A flat table requires at least two keys, each writable without quoting, the same ordered keys in every item, and scalar values only. A table with nested fields uses the longest leading sequence of writable scalar keys as columns. Each row must supply a nonempty prefix of those columns in order. At least one row must have remaining fields, which are written as an object block beneath its cells. The encoder quotes string cells containing spaces and separates records with a blank line.
+2. If T(I) = {object} and all items are non-empty objects, use a table when Variant B is active and the objects are eligible. Otherwise, use groups. A flat table requires at least two keys, each writable without quoting, the same ordered keys in every item, and scalar values only. A table with nested fields uses the longest leading sequence of writable scalar keys as columns. Each row must supply a nonempty prefix of those columns in order. At least one row must have remaining fields, which are written as an object block beneath its cells. The encoder quotes string cells containing spaces and separates records with a blank line. When a group starts with a packed assignment line, indent the remaining fields by two additional spaces.
 3. If T(I) = {array}, the inner item schema disallows containers, and every item is a non-empty array of scalars, use rows with aligned columns.
 4. If every item is scalar, use a list.
-5. Otherwise, use markers. A non-empty object under a compact I starts on the marker line.
+5. Otherwise, use markers. A non-empty object under a compact I starts on the marker line. Write an empty object as `- {}`.
 
 This supports arbitrary nesting, with rows at the innermost level and markers at each outer level.
 
@@ -917,7 +917,9 @@ schema. A bracketed list or map follows the effective type check from
 [Section 4](#section-4). JSON Schema validation is a separate step.
 
 Apply the empty-value rule from [Section 4](#section-4) to an empty
-document. A single line representing a quoted string, JSON scalar,
+document. When that rule yields an object and implicit empty collections
+are enabled, write an empty root object as an empty line. A single line
+representing a quoted string, JSON scalar,
 eligible Boolean alias or bracketed value is read inline. If a row
 schema applies and the first bracketed cell is followed by a two-space
 cell separator, read the line as a row. If E disallows containers, a

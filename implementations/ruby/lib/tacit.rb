@@ -1413,6 +1413,8 @@ module Tacit
     def marker_lines(arr, s, ind)
       is = item_schema(s)
       arr.each_with_index.flat_map do |v, i|
+        next ["#{pad(ind)}- {}"] if v.is_a?(Hash) && v.empty?
+
         if @compact && is["x-tacit-schema-syntax"] == "subschema" && v.is_a?(Hash) && v.size == 1 && layout_for(v) != "block"
           ref = v["$ref"]
           if ref.is_a?(String) && !ref.start_with?("#") && simple_list_word?(ref) && schema_ref_word?(ref) && !ref.end_with?(":") &&
@@ -1455,7 +1457,7 @@ module Tacit
         return nil if layout == "markers" || (!%w[groups table nested-table block].include?(layout) && @markers)
         groups = arr.each_with_index.map do |o, i|
           lines = quietly(i.positive?) { object_lines(o, is, ind, pack: true) }
-          if @compact && lines.length > 1 && assignment_pairs(lines.first[ind..], 2)
+          if lines.length > 1 && assignment_pairs(lines.first[ind..], 1)
             continued = [lines.first, *lines.drop(1).map { |line| line.empty? ? line : pad(INDENT) + line }]
             continued.all? { |line| fits?(line) } ? continued : lines
           else

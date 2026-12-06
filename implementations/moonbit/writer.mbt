@@ -572,7 +572,6 @@ fn write_marked(
           out.push(pad(indent, "-"))
           out.append(write_block(item, schema, indent + 2, options))
         }
-      Object([]) if schema.allows("object") => out.push(pad(indent, "-"))
       List([]) if schema.allows("array") && !schema.allows("object") =>
         out.push(pad(indent, "-"))
       Text("") if schema.only("string") => out.push(pad(indent, "-"))
@@ -717,6 +716,7 @@ pub fn encode(
     validate_for_write(value, schema)
     let lines = write_block(value, schema, 0, options)
     let body = match value {
+      Object([]) if schema.allows("object") => [""]
       Text(text) if json_shape(text) || header_like(text) => [quote_text(text)]
       Text(_) => text_block(value, schema).unwrap_or(lines)
       List(items) if !items.is_empty() &&
