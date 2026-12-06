@@ -6,7 +6,11 @@ defmodule Tacit.Writer do
     schema = Schema.root(schema, options)
     validate!(value, schema)
 
-    body = value |> write(schema, 0, options) |> root_layout(value, schema)
+    body =
+      if options[:nested_brackets] and (is_list(value) or is_struct(value, Object)),
+        do: [nested_bracket(value, options)],
+        else: value |> write(schema, 0, options) |> root_layout(value, schema)
+
     Enum.join(schema_header(schema, options) ++ body, "\n") <> "\n"
   end
 
@@ -272,7 +276,49 @@ defmodule Tacit.Writer do
     end)
   end
 
-  defp bracketed(value, schema, options) do
+  defp nested_bracket(list, options) when is_list(list) do
+    separator = if options[:list_separator] == :comma, do: ", ", else: " "
+    "[" <> Enum.map_join(list, separator, &nested_bracket(&1, options)) <> "]"
+  end
+
+  defp nested_bracket(%Object{entries: pairs}, options) do
+    separator =
+      case options[:inline_map_separator] do
+        :space -> " "
+        :equals -> "="
+        nil -> if options[:key_colon] == :prefer, do: ": ", else: "="
+      end
+
+    "{" <>
+      Enum.map_join(pairs, " ", fn {key, value} ->
+        token = if bracket_word?(key), do: key, else: JSON.encode!(key)
+        token <> separator <> nested_bracket(value, options)
+      end) <> "}"
+  end
+
+  defp nested_bracket(value, _) when is_binary(value) do
+    if bracket_word?(value) and not Number.token?(value) and not leading_zero?(value) and
+         value not in ~w(true false null),
+       do: value,
+       else: JSON.encode!(value)
+  end
+
+  defp nested_bracket(value, _), do: JSON.encode!(value)
+
+  defp bracket_word?(text) do
+    text != "" and
+      not Chars.any?(text, &(Chars.space_or_bom?(&1) or Chars.control?(&1) or &1 in ~c([]{}=,:")))
+  end
+
+  defp bracketed(value, schema, opts) when is_list(value) or is_struct(value, Object) do
+    if opts[:nested_brackets],
+      do: nested_bracket(value, opts),
+      else: flat_bracketed(value, schema, opts)
+  end
+
+  defp bracketed(_, _, _), do: nil
+
+  defp flat_bracketed(value, schema, options) do
     if options[:flat_brackets] do
       case value do
         [_ | _] = list ->
