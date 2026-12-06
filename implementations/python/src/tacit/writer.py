@@ -1,6 +1,7 @@
 """Canonical Base layout and Core option precedence."""
 
 from .chars import control, protected_space
+from .errors import type_error
 from .options import EncodeOptions
 from .parser import edge_space, opening
 from .render import (
@@ -17,7 +18,7 @@ from .render import (
 )
 from .schema import Effective, Schema
 from .typer import check_type, literal
-from .value import Value, quote
+from .value import Value, has_surrogate, quote
 
 
 def _comma_word(text: str) -> bool:
@@ -34,10 +35,15 @@ def _comma_word(text: str) -> bool:
 
 def _validate(value: Value, schema: Effective) -> None:
     schema.positions()
-    if not isinstance(value, str):
+    if isinstance(value, str):
+        if has_surrogate(value):
+            raise type_error(1, "unpaired surrogate in string value")
+    else:
         check_type(value, schema, 1)
     if isinstance(value, dict):
         for key, child in value.items():
+            if has_surrogate(key):
+                raise type_error(1, "unpaired surrogate in object key")
             _validate(child, schema.property(key))
     elif isinstance(value, list):
         for child in value:
@@ -75,6 +81,8 @@ class Writer:
                 body = [bracket_form(value, schema, options)]
         reference = options.schema_ref
         if reference is not None and not schema.has_property("$schema"):
+            if has_surrogate(reference):
+                raise type_error(1, "unpaired surrogate in schema reference")
             header = "$schema:" if options.key_colon == "prefer" else "$schema"
             if (
                 not reference

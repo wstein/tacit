@@ -83,3 +83,46 @@ def test_quoted_named_tail_keeps_nested_commas_local():
             "geo  point": [Number("1"), Number("2")],
         }
     }
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        r'"\uD800"',
+        r'a ["\uDC00"]',
+        r'"\uD800" hello',
+        "# comment \ud800",
+    ],
+)
+def test_decode_rejects_unpaired_surrogates(source):
+    with pytest.raises(TacitError) as raised:
+        decode(source)
+    assert (raised.value.kind, raised.value.line) == ("syntax", 1)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "\ud800",
+        {"\udc00": "hello"},
+        ["hello", {"name": "\ud800"}],
+    ],
+)
+def test_encode_rejects_unpaired_surrogates(value):
+    with pytest.raises(TacitError, match="unpaired surrogate") as raised:
+        encode(value)
+    assert raised.value.kind == "type"
+
+
+@pytest.mark.parametrize("source", [r'"\uD800"', r'{"\uDC00":1}', r'["\uD800"]'])
+def test_json_interchange_rejects_unpaired_surrogates(source):
+    with pytest.raises(ValueError, match="unpaired surrogate"):
+        parse_json(source)
+    with pytest.raises(ValueError, match="unpaired surrogate"):
+        stringify_json("\udc00")
+
+
+def test_surrogate_pair_escape_decodes_to_single_unicode_scalar():
+    assert decode(r'"\uD83D\uDE00"') == "😀"
+    assert parse_json(r'"\uD83D\uDE00"') == "😀"
+    assert stringify_json("😀").encode("utf-8") == b'"\xf0\x9f\x98\x80"'
