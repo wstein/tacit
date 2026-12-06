@@ -200,9 +200,12 @@ export class Resolver {
   }
 
   private checkAnnotations(node: JsonObject, path: string[]): void {
-    for (const key of node.keys()) {
+    for (const [key, value] of node) {
       if (key.startsWith("x-tacit-") && !["x-tacit-positional", "x-tacit-schema-syntax", "x-tacit-format"].includes(key)) {
         throw new SchemaError(pointer([...path, key]), "unknown Tacit annotation");
+      }
+      if (key === "x-tacit-schema-syntax" && !schemaForms.includes(value as (typeof schemaForms)[number])) {
+        throw new SchemaError(pointer([...path, key]), "expected a recognized Tacit schema shorthand");
       }
     }
   }

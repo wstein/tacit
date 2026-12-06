@@ -268,6 +268,9 @@ module Tacit
         if key.start_with?("x-tacit-") && !KNOWN_ANNOTATIONS.include?(key)
           raise SchemaError.new(schema_pointer(child_path), "unknown Tacit annotation")
         end
+        if key == "x-tacit-schema-syntax" && !GeneratedSyntax::SCHEMA_FORMS.include?(value)
+          raise SchemaError.new(schema_pointer(child_path), "expected a recognized Tacit schema shorthand")
+        end
         if SCHEMA_MAPS.include?(key) && value.is_a?(Hash)
           value.each { |name, child| check_annotations(child, child_path + [name]) }
         elsif SCHEMA_CHILDREN.include?(key)
