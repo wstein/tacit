@@ -44,6 +44,20 @@ assert.equal(response.id, 4);
 assert.equal(response.error, undefined);
 assert.deepEqual(JSON.parse(response.result), JSON.parse(expected));
 
+assert.match(page, /<option value="address-d7">/);
+const readAddress = (suffix) => readFile(new URL("../site/public/examples/d7/address." + suffix, import.meta.url), "utf8");
+const d7Input = await readAddress("tacit");
+const d7Expected = await readAddress("json");
+for (const schemaSyntax of ["tacit", "json"]) {
+  const schema = await readAddress("schema." + schemaSyntax);
+  onMessage({ data: {
+    ...common, id: 103, mode: "decode", schemaSyntax, schema, input: d7Input, validate: true,
+  } });
+  assert.equal(response.error, undefined, schemaSyntax);
+  assert.deepEqual(JSON.parse(response.result), JSON.parse(d7Expected), schemaSyntax);
+  assert.deepEqual(response.validation.issues, [], schemaSyntax);
+}
+
 const personSchema = await readFile(new URL("../examples/person.schema.tacit", import.meta.url), "utf8");
 const personJson = await readFile(new URL("../examples/person.intro.json", import.meta.url), "utf8");
 for (const [file, preset] of [

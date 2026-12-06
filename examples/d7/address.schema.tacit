@@ -1,0 +1,15 @@
+$schema https://json-schema.org/draft/2020-12/schema
+type object
+additionalProperties false
+required address
+properties
+  address object
+    additionalProperties false
+    x-tacit-positional zip city
+    required zip city
+    properties
+      zip string
+        pattern ^[0-9]{5}$
+      city string
+      country string
+        pattern ^[A-Z]{2}$
