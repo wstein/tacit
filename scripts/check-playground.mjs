@@ -73,6 +73,16 @@ for (const [file, preset] of [
   assert.deepEqual(response, { id: 6, result: example }, file);
 }
 
+const multilinePerson = await readFile(new URL("../examples/readme/person.multiline.tacit", import.meta.url), "utf8");
+const multilinePersonSchema = await readFile(new URL("../examples/readme/person.schema.tacit", import.meta.url), "utf8");
+const multilinePersonJson = await readFile(new URL("../examples/readme/person.json", import.meta.url), "utf8");
+onMessage({ data: {
+  ...common, id: 106, mode: "decode", input: multilinePerson,
+  schema: multilinePersonSchema, schemaSyntax: "tacit",
+} });
+assert.equal(response.error, undefined);
+assert.deepEqual(JSON.parse(response.result), JSON.parse(multilinePersonJson));
+
 assert.match(page, /id="playground-comments"/);
 onMessage({ data: {
   ...common, id: 7, mode: "format", comments: true,
