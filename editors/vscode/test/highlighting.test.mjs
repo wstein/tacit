@@ -32,8 +32,8 @@ const scopes = {
 const cases = [
   ["$schema person.schema.tacit", [["$schema", "header"]]],
   ["  # comment with x=y and \"quotes\"", [["# comment with x=y and \"quotes\"", "comment"]]],
-  ["  $ref #/$defs/line", [["$ref", "key"]]],
-  ["  - #/$defs/line", [["-", "marker"]]],
+  ['  $ref "#/$defs/line" # local', [["$ref", "key"], ['"#/$defs/line"', "string"], ["# local", "comment"]]],
+  ["  - # list item", [["-", "marker"], ["# list item", "comment"]]],
   ["  - 42", [["-", "marker"]]],
   ["zip 10115", [["zip", "key"]]],
   ["straße 5", [["straße", "key"]]],
