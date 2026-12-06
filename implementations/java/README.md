@@ -1,9 +1,8 @@
 # Tacit for Java
 
-Dependency-free Java 21 implementation of Tacit Draft 0.10 Core.
+Dependency-free Java 21 implementation of Tacit Draft 0.10 Core and the full formatter.
 The JPMS module `io.github.wstein.tacit` exports the public API package of
-the same name. The shared corpus at format tag `v0.10.0-rc1` is the
-conformance baseline.
+the same name. The Draft 0.10 shared corpus is the conformance baseline.
 
 ## Usage
 
@@ -14,8 +13,13 @@ Schema schema = Schema.fromValue(Tacit.parseJson("""
     {"type":"object","properties":{"name":{"type":"string"},"score":{"type":"number"}}}
     """));
 Value value = Tacit.decode("name Ada\nscore 1.20e3\n", schema);
-String input = Tacit.writeJson(value); // {"name":"Ada","score":1.20e3}
+String json = Tacit.writeJson(value); // {"name":"Ada","score":1.20e3}
 String output = Tacit.encode(value, schema);
+FormatOptions layout = FormatOptions.builder()
+    .schemaFormat(true)
+    .option("keyColon", new Str("prefer"))
+    .build();
+String formatted = Tacit.format("# score sheet\nname Ada\nscore 1.20e3\n", schema, layout);
 ```
 
 - `Schema.fromValue(value, options)` takes a caller-provided registry,
@@ -33,6 +37,14 @@ String output = Tacit.encode(value, schema);
   `inlineLists` with `listSeparator`, `inlineMaps`, `flatBrackets`,
   `tables` and an optional `schemaRef`. Tables separate cells by exactly
   two spaces. The Core writer also supports lossless fallback layouts.
+- `FormatOptions.builder()` enables widths, packing, positional output, nested
+  brackets, aligned tables, and generated schema comments. Pass a parsed
+  sidecar using `sidecar(value)`, and opt into schema defaults and path
+  annotations using `schemaFormat(true)`. Explicit options override sidecar
+  settings, which override schema defaults. `Tacit.encode(value, schema, layout)`
+  writes a value. `Tacit.format(source, schema, layout)` also preserves schema headers
+  and source comments. If comments cannot be placed without changing the value
+  or their order, formatting returns the original source.
 - `patternProperties` uses Java's regular expression engine for
   schema patterns.
 
@@ -40,17 +52,21 @@ String output = Tacit.encode(value, schema);
 
 Run `mvn -B verify` in this directory. The test suite checks every
 shared fixture for decode values or structured diagnostics, exact
-Core-tier output, and round trips. It also checks the bundled schema
+Core and formatter output bytes, source comments, and round trips. It also checks the bundled schema
 against the Ruby copy and duplicate detection beyond 20,000 keys.
 Compilation treats warnings as errors, and Spotless enforces
 google-java-format.
 
 Run `node scripts/generate-tacit.ts --check` from the repository root
 to verify character sets, format option metadata and the bundled
-meta-light schema. The generated definitions live in the internal
-`Generated` class.
+meta-light schema. The internal `Generated` definitions and `GeneratedWidth`
+tables come from the central generator. Display widths use the bundled
+Unicode 17.0.0 data, licensed under the Unicode Data Files and Software
+License in `src/main/resources/META-INF/LICENSE-unicode`. CI compares Java
+and TypeScript widths for every Unicode scalar and the shared sequence cases.
 
 The lexer preserves physical line locations. The parser recognizes line
 forms and delegates bracketed input to recursive descent. Schema resolution
 and the typer select and interpret each value. The renderer and writer
-implement the Core output contract.
+implement the Core output contract. The full formatter supplies layout policies
+to the writer and uses a separate comment reattachment pass.
