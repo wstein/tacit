@@ -16,6 +16,7 @@ const model: Model = {
   format: JSON.parse(read("spec/format-options.json")),
   syntax: JSON.parse(read("spec/syntax-data.json")),
   decisions: JSON.parse(read("conformance/formatter-decisions.json")),
+  grammar: read("spec/grammar/tacit.peggy").trimEnd(),
 };
 const renderers: Renderer[] = args.length
   ? [(await import(pathToFileURL(resolve(args[1])).href)).default]

@@ -86,9 +86,13 @@ Unicode White_Space character. A non-ASCII whitespace character does
 not split the word into two entries. Use a quoted string to include
 it as data.
 
-For this specification, Unicode White_Space comprises U+0009–U+000D,
-U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028–U+2029,
-U+202F, U+205F and U+3000. U+180E is ordinary data. U+FEFF is also data.
+<!-- BEGIN GENERATED WHITE SPACE PROSE -->
+For this specification, Unicode White_Space comprises U+0009–U+000D, U+0020,
+U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028–U+2029, U+202F, U+205F and
+U+3000.
+<!-- END GENERATED WHITE SPACE PROSE -->
+
+U+180E is ordinary data. U+FEFF is also data.
 For quoting, the writer protects both White_Space and U+FEFF. Quote
 keys and schema references containing either, and quote scalar values
 when either occurs at the first or last code point. A writer also
@@ -1116,7 +1120,7 @@ aliases, and type errors are specified in
 for tables and positional forms is specified in [Section 5](#section-5).
 The PEG itself checks candidate syntax without applying a schema.
 
-<!-- BEGIN TACIT PEG -->
+<!-- BEGIN GENERATED TACIT PEG -->
 ```peg
 // The physical-line lexer inserts these two markers. See the specification.
 Document = Trivia* Header? Node* !.
@@ -1175,10 +1179,10 @@ Escape = "\\" (["\\/bfnrt] / "u" Hex Hex Hex Hex)
 Hex = [0-9a-fA-F]
 RawText = LineChar+
 LineChar = ![\n\uE000\uE001] .
-WhiteSpace = [\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]
+WhiteSpace = [\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028-\u2029\u202F\u205F\u3000]
 Space = " "
 LF = "\n"
 INDENT = "\uE000"
 DEDENT = "\uE001"
 ```
-<!-- END TACIT PEG -->
+<!-- END GENERATED TACIT PEG -->
