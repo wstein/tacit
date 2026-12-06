@@ -199,3 +199,15 @@ jobs:
       - run: moon test --target js
         working-directory: implementations/moonbit
       - run: python3 implementations/moonbit/check_core.py
+      - run: python3 implementations/moonbit/check_core.py --full
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: implementations/typescript/package-lock.json
+      - run: npm ci --prefix implementations/typescript
+      - run: npm run build --prefix implementations/typescript
+      - run: node conformance/check-display-width.mjs
+        env:
+          TACIT_WIDTH_PORT: MoonBit
+          TACIT_WIDTH_DRIVER: '["python3","implementations/moonbit/check_width.py"]'
