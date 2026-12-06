@@ -6,7 +6,8 @@ from itertools import takewhile
 
 from .chars import SCHEMA_TYPES, control
 from .display_width import measure
-from .errors import TacitError
+from .errors import TacitError, type_error
+from .format_comments import decode_layout, restore_comments
 from .format_config import (
     FormatterConfig,
     FormatterOptions,
@@ -26,7 +27,15 @@ from .render import (
     text_block,
 )
 from .schema import Effective, Schema
-from .value import DIGITS, Object, Value, number_token, quote, stringify_json
+from .value import (
+    DIGITS,
+    Object,
+    Value,
+    has_surrogate,
+    number_token,
+    quote,
+    stringify_json,
+)
 from .writer import Writer
 
 _SIMPLE_LAYOUTS = {"auto", "inline"}
@@ -80,6 +89,8 @@ def _annotations(schema: Effective) -> Iterable[str]:
 
 
 def _safe_comment(text: str) -> str:
+    if has_surrogate(text):
+        raise type_error(1, "unpaired surrogate in schema comment")
     return "".join(
         f"\\u{ord(char):04x}" if control(char) and char != "\t" else char
         for char in text
@@ -885,3 +896,20 @@ class Formatter(Writer):
 
 def encode_full(value: Value, schema: Schema, options: FormatterOptions) -> str:
     return Formatter(schema, resolve_config(value, schema.root, options)).encode(value)
+
+
+def format_full(source: str, schema: Schema, options: FormatterOptions) -> str:
+    value, layout = decode_layout(source, schema)
+    if options.schema_ref is None and layout.schema_reference is not None:
+        options = replace(options, schema_ref=layout.schema_reference)
+    config = resolve_config(value, schema.root, options)
+    if not layout.comments:
+        return Formatter(schema, config).encode(value)
+    config = replace(config, source_comments=True, boundaries=layout.boundaries())
+    output = Formatter(schema, config).encode(value)
+    attached = restore_comments(output, value, layout, schema)
+    if attached is not None:
+        return attached
+    if options.on_comment_fallback is not None:
+        options.on_comment_fallback()
+    return source

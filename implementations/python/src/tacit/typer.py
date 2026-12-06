@@ -1,5 +1,10 @@
 """Schema-directed form selection and typing."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from typing import Literal
+
 from .bracketed import BracketParser, Tree
 from .chars import SCHEMA_TYPES, protected_space
 from .errors import TacitError, syntax, type_error
@@ -265,12 +270,53 @@ def _member_atom(text: str, schema: Effective, line: int) -> Value:
     return inline(text, schema, line)
 
 
+AnchorKind = Literal["value", "header", "table_header"]
+Anchor = tuple[AnchorKind, tuple[str, ...]]
+
+
+@dataclass(slots=True)
+class Trace:
+    anchors: dict[Anchor, int] = field(default_factory=dict)
+    comment_owners: dict[int, int] = field(default_factory=dict)
+    header_reference: str | None = None
+
+
 class Typer:
-    def __init__(self, source: str, schema: Schema) -> None:
+    def __init__(self, source: str, schema: Schema, trace: Trace | None = None) -> None:
         self.lines = physical_lines(source)
         self.document = Document(self.lines)
         self.schema = schema
         self.text_lines: set[int] = set()
+        self.trace = trace
+        self.path: tuple[str, ...] = ()
+
+    @contextmanager
+    def _at(self, segment: str | int) -> Iterator[None]:
+        old = self.path
+        if self.trace is not None:
+            self.path = (*old, str(segment))
+        try:
+            yield
+        finally:
+            self.path = old
+
+    def _anchor(self, line: int, kind: AnchorKind = "value") -> None:
+        if self.trace is not None:
+            self.trace.anchors.setdefault((kind, self.path), line)
+
+    def _anchor_fields(self, fields: Object, line: int) -> None:
+        if self.trace is not None:
+            for name in fields:
+                with self._at(name):
+                    self._anchor(line)
+
+    def _fold(self, body: str, start: int, end: int) -> tuple[str, int]:
+        folded, following = self.document.fold(body, start, end)
+        if self.trace is not None and following > start + 1:
+            owner = self.lines[start].number
+            for line in self.lines[start + 1 : following]:
+                self.trace.comment_owners[line.number] = owner
+        return folded, following
 
     def decode(self) -> Value:
         try:
@@ -295,17 +341,22 @@ class Typer:
                 and line.text.startswith(("$schema ", "$schema: "))
             ):
                 _, token = key_line(line.text, line.number)
-                self.schema.select_header(
+                reference = (
                     unquote(token, line.number) if token.startswith('"') else token
                 )
+                self.schema.select_header(reference)
+                self._anchor(line.number, "header")
+                if self.trace is not None:
+                    self.trace.header_reference = reference
                 first = doc.next(first + 1, end)
         if first == end:
             return _empty(schema, 1)
         line = self.lines[first]
+        self._anchor(line.number)
         body = line.text
         following = first + 1
         if opening(body) and schema.container():
-            body, following = doc.fold(body, first, end)
+            body, following = self._fold(body, first, end)
         if doc.next(following, end) == end:
             if (
                 schema.only("array")
@@ -345,6 +396,7 @@ class Typer:
         self, text: str, schema: Effective, first: int, end: int, line: int
     ) -> Value:
         schema.positions()
+        self._anchor(line)
         child = self.document.next(first, end)
         if not text:
             if child == end:
@@ -353,6 +405,8 @@ class Typer:
                 return self.text(first, end)
             return self.block(schema, child, end)
         value = _member_atom(text, schema, line)
+        if isinstance(value, dict) and not opening(text):
+            self._anchor_fields(value, line)
         if child == end:
             return value
         if isinstance(value, dict) and not opening(text):
@@ -383,7 +437,7 @@ class Typer:
                 head = ""
             field = schema.property(head)
             body, following = (
-                doc.fold(body, index, end)
+                self._fold(body, index, end)
                 if field.container() or "=" in body
                 else (body, index + 1)
             )
@@ -392,6 +446,7 @@ class Typer:
             packed = assignments(body, line.number)
             if packed:
                 members = _named(packed, schema, line.number)
+                self._anchor_fields(members, line.number)
                 if child < stop:
                     if not record:
                         raise syntax(line.number, "value and indented block")
@@ -422,6 +477,7 @@ class Typer:
                     atom = _object_atom(body, schema, line.number)
                     if not isinstance(atom, dict):
                         raise type_error(line.number, "expected a record")
+                    self._anchor_fields(atom, line.number)
                     members = (
                         self.object(schema, child, stop, atom, record=True)
                         if child < stop
@@ -430,9 +486,10 @@ class Typer:
                 else:
                     if name in result:
                         raise syntax(line.number, "duplicate key " + name)
-                    members = {
-                        name: self.member(token, slot, following, stop, line.number)
-                    }
+                    with self._at(name):
+                        members = {
+                            name: self.member(token, slot, following, stop, line.number)
+                        }
             for name, value in members.items():
                 if name in result:
                     raise syntax(line.number, "duplicate key " + name)
@@ -492,7 +549,7 @@ class Typer:
         doc = self.document
         indent = self.lines[first].indent
         item = schema.item()
-        result = []
+        result: list[Value] = []
         index = first
         while index < end:
             line = self.lines[index]
@@ -501,28 +558,36 @@ class Typer:
             if item.container() and (
                 marked or not item.only("array") or item.item().container()
             ):
-                body, following = doc.fold(body, index, end)
+                body, following = self._fold(body, index, end)
             if line.indent != indent or marker(body) != marked:
                 raise syntax(line.number, "inconsistent list indentation or marker")
             stop = doc.children(following, end, indent)
-            if marked:
-                result.append(self.marked(body, item, line, following, stop))
-            elif item.only("array"):
-                result.append(
-                    [
-                        inline(cell, item.item(), line.number)
-                        for cell in cells(body, line.number, 2)
-                    ]
-                )
-            elif (
-                not item.allows("string") and not item.container() and not opening(body)
+            if (
+                not marked
+                and not item.allows("string")
+                and not item.container()
+                and not opening(body)
             ):
-                result.extend(
-                    inline(token, item, line.number)
-                    for token in cells(body, line.number)
-                )
+                for token in cells(body, line.number):
+                    with self._at(len(result)):
+                        self._anchor(line.number)
+                        result.append(inline(token, item, line.number))
             else:
-                result.append(self.member(body, item, following, stop, line.number))
+                with self._at(len(result)):
+                    self._anchor(line.number)
+                    if marked:
+                        result.append(self.marked(body, item, line, following, stop))
+                    elif item.only("array"):
+                        result.append(
+                            [
+                                inline(cell, item.item(), line.number)
+                                for cell in cells(body, line.number, 2)
+                            ]
+                        )
+                    else:
+                        result.append(
+                            self.member(body, item, following, stop, line.number)
+                        )
             index = doc.next(stop, end)
         return result
 
@@ -532,6 +597,7 @@ class Typer:
         indent = heading.indent
         result: list[Value] = []
         if table_header(heading.text, heading.number):
+            self._anchor(heading.number, "table_header")
             keys = [
                 unquote(field, heading.number) if field.startswith('"') else field
                 for field in cells(heading.text, heading.number, 2)
@@ -560,11 +626,14 @@ class Typer:
                 ):
                     raise syntax(line.number, "incorrect table row")
                 head = _named(list(zip(keys, fields)), item, line.number)
-                result.append(
-                    self.object(item, child, stop, head, record=True)
-                    if child < stop
-                    else head
-                )
+                with self._at(len(result)):
+                    self._anchor(line.number)
+                    self._anchor_fields(head, line.number)
+                    result.append(
+                        self.object(item, child, stop, head, record=True)
+                        if child < stop
+                        else head
+                    )
                 index = doc.next(stop, end)
             return result
         start = index = first
@@ -580,12 +649,16 @@ class Typer:
             if index > start and (
                 not self.lines[index - 1].text or seen.intersection(names)
             ):
-                result.append(self.object(item, start, index, record=True))
+                with self._at(len(result)):
+                    self._anchor(self.lines[start].number)
+                    result.append(self.object(item, start, index, record=True))
                 start = index
                 seen.clear()
             seen.update(names)
             index = doc.next(doc.children(index + 1, end, indent), end)
-        result.append(self.object(item, start, end, record=True))
+        with self._at(len(result)):
+            self._anchor(self.lines[start].number)
+            result.append(self.object(item, start, end, record=True))
         return result
 
     def block(self, schema: Effective, first: int, end: int) -> Value:
