@@ -58,4 +58,29 @@ defmodule Tacit.FormatConfigTest do
       Tacit.format!("name Ada\n", nil, format_config: %{"paths" => %{"/bad~2key" => "block"}})
     end
   end
+
+  test "malformed local settings report the visited data pointer only with opt-in" do
+    schema = %{
+      "type" => "object",
+      "properties" => %{
+        "a/b" => %{"type" => "string", "x-tacit-format" => %{"positional" => "invalid"}}
+      }
+    }
+
+    assert Tacit.format!("a/b value\n", schema) == "a/b value\n"
+    assert Tacit.format!("other value\n", schema, schema_format: true) == "other value\n"
+
+    for {settings, error} <- [
+          {%{"positional" => "invalid"}, "positional must be a boolean"},
+          {%{"tables" => true}, ~s(unknown nested x-tacit-format key "tables")},
+          {%{"defaults" => %{"positional" => true}, "positionalSeparator" => "comma"},
+           "nested x-tacit-format must use either direct settings or defaults"}
+        ] do
+      schema = put_in(schema, ["properties", "a/b", "x-tacit-format"], settings)
+
+      assert_raise ArgumentError,
+                   ~s(format config: #{error} at data JSON Pointer "/a~1b"),
+                   fn -> Tacit.format!("a/b value\n", schema, schema_format: true) end
+    end
+  end
 end

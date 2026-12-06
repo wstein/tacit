@@ -5,7 +5,7 @@ defmodule Tacit.Writer do
   def encode!(value, schema, options) do
     options = schema |> FormatConfig.resolve!(options) |> resolve_paths(value)
     schema = Schema.root(schema, options)
-    validate!(value, schema)
+    validate!(value, schema, options)
 
     body =
       cond do
@@ -156,7 +156,11 @@ defmodule Tacit.Writer do
   defp compact?(schema),
     do: Schema.allows?(schema, "object") and not Schema.allows?(schema, "string")
 
-  defp validate!(value, schema) do
+  defp validate!(value, schema, options) do
+    if options[:schema_format] == true and options[:path] != nil do
+      FormatConfig.validate_local!(Schema.local_format_nodes(schema), options[:path])
+    end
+
     kind = Schema.kind(value)
 
     if kind != "string" and not Schema.allows?(schema, kind) do
@@ -167,11 +171,17 @@ defmodule Tacit.Writer do
       %Object{entries: entries} ->
         keys = Enum.map(entries, &elem(&1, 0))
         if length(keys) != MapSet.size(MapSet.new(keys)), do: Error.syntax!(1, "duplicate key")
-        Enum.each(entries, fn {key, child} -> validate!(child, Schema.property(schema, key)) end)
+
+        Enum.each(entries, fn {key, child} ->
+          validate!(child, Schema.property(schema, key), descend(options, key))
+        end)
 
       children when is_list(children) ->
         item = Schema.item(schema)
-        Enum.each(children, &validate!(&1, item))
+
+        children
+        |> Enum.with_index()
+        |> Enum.each(fn {child, index} -> validate!(child, item, descend(options, index)) end)
 
       _ ->
         :ok
