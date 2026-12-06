@@ -5,6 +5,7 @@ import { elixir, portable, ruby, typescript, type Artifact, type Model, type Ren
 
 import { unicodeWidth, unicodeWidthData } from "./lib/tacit-generation-unicode.ts";
 import { fixtures } from "./lib/tacit-generation-fixtures.ts";
+import { moonbit } from "./lib/tacit-generation-moonbit.ts";
 
 const [mode, ...args] = process.argv.slice(2);
 if (!["--write", "--check"].includes(mode) || (args.length && (args.length !== 2 || args[0] !== "--target"))) {
@@ -27,7 +28,7 @@ const model: Model = {
 };
 const renderers: Renderer[] = args.length
   ? [(await import(pathToFileURL(resolve(args[1])).href)).default]
-  : [portable, fixtures, typescript, ruby, elixir, unicodeWidth];
+  : [portable, fixtures, typescript, ruby, elixir, moonbit, unicodeWidth];
 
 function replaceRegion(source: string, artifact: Artifact) {
   const lines = source.split("\n");
