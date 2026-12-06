@@ -258,7 +258,7 @@ export class Encoder {
           const type = child.get("type")!;
           const words = Array.isArray(type) && (this.layout(type) === "block" || this.constraints.commentBoundaries?.has(type))
             ? undefined : schemaTypeWords(type);
-          const suffix = schemaTypeName(type) ? type : words;
+          const suffix = type !== "null" && schemaTypeName(type) ? type : words;
           if (suffix && this.fits(head + " " + suffix)) {
             const prefix = head + " " + suffix;
             const named = this.formatConfig?.schemaKeywordPacking === "inline"

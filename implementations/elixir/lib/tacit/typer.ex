@@ -148,8 +148,11 @@ defmodule Tacit.Typer do
         number = %Number{source: text}
 
         cond do
-          text == "null" and Schema.allows?(schema, "null") ->
-            nil
+          text == "null" ->
+            if Schema.allows?(schema, "null"),
+              do: nil,
+              else:
+                Error.type!(line, "null is not allowed by the schema; quote it to write a string")
 
           text in ~w(true false) and Schema.allows?(schema, "boolean") ->
             text == "true"
@@ -347,14 +350,14 @@ defmodule Tacit.Typer do
 
     result =
       cond do
+        Schema.get(schema, "x-tacit-schema-syntax") == "enum" and not bracket?(text) ->
+          Enum.map(cells(text, 1), &scalar(&1, Schema.root(nil), n))
+
         bracket?(text) or literal?(text, schema) ->
           inline(text, schema, n)
 
-        Schema.get(schema, "x-tacit-schema-syntax") == "type" and schema_types(cells(text, 1)) ->
-          schema_types(cells(text, 1))
-
-        Schema.get(schema, "x-tacit-schema-syntax") == "enum" ->
-          Enum.map(cells(text, 1), &scalar(&1, Schema.root(nil), n))
+        Schema.get(schema, "x-tacit-schema-syntax") == "type" and schema_types(cells(text, 1), n) ->
+          schema_types(cells(text, 1), n)
 
         Schema.allows?(schema, "array") and not Schema.container?(Schema.item(schema)) and
           not Schema.allows?(schema, "object") and not Schema.allows?(schema, "string") ->
@@ -401,14 +404,14 @@ defmodule Tacit.Typer do
   defp literal?(text, schema) do
     match?({:ok, _}, quoted(text)) or
       (Number.token?(text) and Schema.allows?(schema, "integer")) or
-      (text == "null" and Schema.allows?(schema, "null")) or
+      text == "null" or
       (text in ~w(true false) and Schema.allows?(schema, "boolean")) or
       (text in ~w(yes no on off) and Schema.allows?(schema, "boolean") and
          not Schema.allows?(schema, "string"))
   end
 
   @schema_types ~w(array boolean integer null number object string)
-  defp schema_types(tokens) do
+  defp schema_types(tokens, line) do
     names =
       Enum.map(tokens, fn token ->
         case quoted(token) do
@@ -418,6 +421,9 @@ defmodule Tacit.Typer do
       end)
 
     if names != [] and Enum.all?(names, &(&1 in @schema_types)) do
+      if "null" in tokens,
+        do: Error.type!(line, "null is not allowed by the schema; quote it to write a string")
+
       case {tokens, names} do
         {["\"" <> _], [_]} -> nil
         {_, [name]} -> name
@@ -454,7 +460,7 @@ defmodule Tacit.Typer do
       end
 
     words = cells(prefix, 1)
-    type = schema_types(words)
+    type = schema_types(words, n)
 
     head =
       cond do

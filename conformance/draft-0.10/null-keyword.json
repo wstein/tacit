@@ -1,0 +1,112 @@
+[
+  {
+    "name": "bare null is a keyword at the root",
+    "schema": {
+      "type": "null"
+    },
+    "value": null,
+    "text": "null\n",
+    "input": "null\n"
+  },
+  {
+    "name": "a string null is quoted at the root",
+    "schema": {
+      "type": "string"
+    },
+    "value": "null",
+    "text": "\"null\"\n",
+    "input": "\"null\"\n"
+  },
+  {
+    "name": "a string schema rejects bare null at the root",
+    "schema": {
+      "type": "string"
+    },
+    "input": "null\n",
+    "diagnostic": {
+      "kind": "type",
+      "line": 1
+    }
+  },
+  {
+    "name": "a string property rejects bare null in a block",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "label null\n",
+    "diagnostic": {
+      "kind": "type",
+      "line": 1
+    }
+  },
+  {
+    "name": "a string property rejects bare null in an assignment",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "label=null\n",
+    "diagnostic": {
+      "kind": "type",
+      "line": 1
+    }
+  },
+  {
+    "name": "a string item rejects bare null in brackets",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "input": "[null]\n",
+    "diagnostic": {
+      "kind": "type",
+      "line": 1
+    }
+  },
+  {
+    "name": "a string item rejects bare null in a wrapped list",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "input": "tags first null\n",
+    "diagnostic": {
+      "kind": "type",
+      "line": 1
+    }
+  },
+  {
+    "name": "null can still be an object key",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "null": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "null value\n",
+    "value": {
+      "null": "value"
+    },
+    "text": "\"null\" value\n"
+  }
+]

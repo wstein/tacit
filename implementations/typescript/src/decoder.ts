@@ -176,7 +176,7 @@ export class Decoder {
     if (!split) return;
     const [words, assignments] = split;
     const text = words.join(" ");
-    const type = schemaTypeName(text) ? text : this.schemaTypeList(text, line);
+    const type = text !== "null" && schemaTypeName(text) ? text : this.schemaTypeList(text, line);
     const ref = words.length === 1 && schemaRefWord(words[0]) ? words[0] : undefined;
     const key = type === undefined ? "$ref" : "type";
     const value = type ?? ref;
@@ -198,6 +198,10 @@ export class Decoder {
         if (!words?.length) throw new TacitError("expected scalar enum values", line.number);
         if (start < end) throw new TacitError("value and indented block", line.number);
         return words.map(word => inlineScalar(word, {}, line.number));
+      }
+      if (token === "null") {
+        if (start < end) throw new TacitError("value and indented block", line.number);
+        return inlineScalar(token, s, line.number);
       }
       if (keyed && s.schemaSyntax === "type") {
         const types = this.schemaTypeList(token, line);

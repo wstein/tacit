@@ -89,7 +89,7 @@ mixed text 42 "42"
 ```
 
 In this list, `42` is an integer and `"42"` is a string. Bare `null` is the
-JSON null value where the schema allows it. `"null"` is the string. A missing
+JSON null value where the schema allows it and a type error otherwise. `"null"` is the string. A missing
 key leaves the property absent, and `[]` and `{}` explicitly represent empty
 collections. See Section 6 of the [specification](../spec/tacit-0.10.md#section-6)
 for the full quoting rules, including leading spaces, a leading

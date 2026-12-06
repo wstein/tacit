@@ -165,7 +165,7 @@ Inline token t under E, using the first matching rule:
 2. If t begins with [ or { and a container is allowed, parse it using the
    bracketed Tacit rules D1–D6. Check the resulting value and its
    descendants against their effective types.
-3. If t is null and null is allowed, read it as null.
+3. If t is bare `null`, read it as JSON null when allowed. Otherwise report a type error. Write `"null"` for the string.
 4. If t is `true` or `false` and boolean is allowed, read it as a Boolean.
    If boolean is allowed and string is disallowed, also read lowercase
    `yes` and `on` as true and `no` and `off` as false. These aliases apply
@@ -729,14 +729,14 @@ Leading or trailing White_Space or U+FEFF           " a"                        
 Begins with "                                       "\"q"                        Everywhere
 Is "-" or begins with "- "                          "- x"                        Everywhere
 Contains a control character (U+0000–U+001F, U+007F) "a\tb"                       Everywhere
-Looks like null and E allows null                   "null"                       Everywhere
+Is the string null                   "null"                       Everywhere
 Is true or false and E allows boolean               "true"                       Everywhere
 Is a number and E allows integer or number          "42"                         Everywhere
 Begins with [ or { and E allows a container         "[x"                         Everywhere
 Contains two consecutive spaces                     "a  b"                       Cells
 ```
 
-The control character rule includes LF and tab. In a field that allows only string, null, 42 and [x remain raw. Quote a potential multiline JSON opener in a keyed string value so it
+The control character rule includes LF and tab. In a field that allows only string, `42` and `[x` may remain raw. The string `"null"` requires quotes. Quote a potential multiline JSON opener in a keyed string value so it
 cannot absorb following lines. In cells, quote text with a bracket or brace
 at a token boundary so it cannot merge adjacent rows as multiline JSON.
 

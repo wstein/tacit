@@ -78,3 +78,9 @@ or reinterpret input:
 
 Use the [language guide](language-guide.md) for Tacit examples and the
 [formatting hints guide](format-config.md) for formatter settings.
+
+## Quote string values spelled null
+
+Bare `null` means JSON null. If the schema disallows null, it is a type
+error. Write `"null"` when the intended value is a string, including a
+JSON Schema type name.

@@ -91,15 +91,14 @@
     "name": "lite meta-schema decodes quoted null as a type name",
     "schema": "meta-light",
     "value": {"properties":{"nick":{"type":["string","null"]}}},
-    "text": "properties\n  nick\n    type\n      string\n      null\n",
+    "text": "properties\n  nick\n    type\n      string\n      \"null\"\n",
     "input": "properties\n  nick\n    type string \"null\"\n"
   },
   {
-    "name": "lite meta-schema decodes bare null as the same type name",
+    "name": "lite meta-schema rejects bare null as a string type name",
     "schema": "meta-light",
-    "value": {"properties":{"nick":{"type":["string","null"]}}},
-    "text": "properties\n  nick\n    type\n      string\n      null\n",
-    "input": "properties\n  nick\n    type string null\n"
+    "input": "properties\n  nick\n    type string null\n",
+    "diagnostic": {"kind":"type","line":3}
   },
   {
     "name": "legacy tuple items can mix marked type, boolean, and reference schemas",
@@ -125,7 +124,7 @@
     "name": "marked subschema heads accept unions and named keywords",
     "schema": "meta-light",
     "value": {"allOf":[{"type":["string","null"]},{"type":"string","minLength":1},{"$ref":"meta/core","description":"x"}]},
-    "text": "allOf\n  - type\n      string\n      null\n  - type string\n    minLength 1\n  - $ref meta/core\n    description x\n",
+    "text": "allOf\n  - type\n      string\n      \"null\"\n  - type string\n    minLength 1\n  - $ref meta/core\n    description x\n",
     "input": "allOf\n  - string \"null\"\n  - string minLength=1\n  - meta/core description=x\n"
   },
   {
@@ -470,7 +469,7 @@
     "schema": {"type": "object", "properties": {"field": {"type": ["object", "boolean"], "properties": {"type": {"type": ["string", "array"], "items": {"type": "string"}}, "minimum": {"type": "number"}, "title": {"type": "string", "description": "Field title"}}}, "label": {"type": ["object", "string"]}}},
     "options": {"inlineMaps": true, "inlineLists": true},
     "value": {"field": {"type": ["string", "null"], "title": "Full name"}},
-    "text": "field\n  type\n    string\n    null\n  title Full name\n"
+    "text": "field\n  type\n    string\n    \"null\"\n  title Full name\n"
   },
   {
     "name": "inline map output keeps child annotations",
@@ -950,7 +949,7 @@
     "name": "schema type lists can be followed by named keywords",
     "schema": {"$defs":{"s":{"type":["object","boolean"],"x-tacit-schema-syntax":"subschema","properties":{"type":{"type":["string","array"],"x-tacit-schema-syntax":"type","items":{"type":"string"}},"format":{"type":"string"},"minLength":{"type":"number"},"properties":{"type":"object","additionalProperties":{"$ref":"#/$defs/s"}}}}},"$ref":"#/$defs/s"},
     "value": {"properties":{"nick":{"type":["string","null"],"minLength":1}}},
-    "text": "properties\n  nick\n    type\n      string\n      null\n    minLength 1\n",
+    "text": "properties\n  nick\n    type\n      string\n      \"null\"\n    minLength 1\n",
     "input": "properties\n  nick string \"null\" minLength=1\n"
   },
   {
@@ -1801,7 +1800,7 @@
   {
     "name": "comma positional mode does not extend keyed subschema shorthand",
     "schema": "meta-light",
-    "input": "properties\n  value: string, null\n",
+    "input": "properties\n  value: string, \"null\"\n",
     "diagnostic": {"kind": "syntax", "line": 2}
   },
   {

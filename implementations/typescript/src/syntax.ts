@@ -23,7 +23,7 @@ export function booleanValue(text: string, schema: Effective): boolean | undefin
 }
 
 export const literal = (text: string, s: Effective) =>
-  (text === "null" && allows(s, "null")) ||
+  text === "null" ||
   (booleanValue(text, s) !== undefined) ||
   (numberPattern.test(text) && allows(s, "integer"));
 
@@ -226,7 +226,10 @@ export function inline(text: string, s: Effective, line: number): Json {
     try { return parseJson(text); }
     catch (error) { throw new TacitError(`invalid quoted string: ${(error as Error).message}`, line); }
   }
-  if (text === "null" && allows(s, "null")) return null;
+  if (text === "null") {
+    if (allows(s, "null")) return null;
+    throw new TacitError("null is not allowed by the schema; quote it to write a string", line, "type");
+  }
   const boolean = booleanValue(text, s);
   if (boolean !== undefined) return boolean;
   if (numberPattern.test(text) && allows(s, "integer")) {

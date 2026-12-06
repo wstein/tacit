@@ -23,7 +23,7 @@
   {"name": "D2 a standalone object line keeps a colon inside its value", "schema": {"type": "object"}, "input": "t: 12:30\n", "value": {"t": "12:30"}},
   {"name": "D2 an internal colon can belong to a key", "schema": {"type": "object"}, "input": "xml:lang de\n", "value": {"xml:lang": "de"}},
   {"name": "D2 colons inside values remain literal", "schema": {}, "input": "{url: http://x, t: 12:30}\n", "value": {"url": "http://x", "t": "12:30"}},
-  {"name": "R2 typed bare bracket tokens use their item schema", "schema": {"type": "array", "items": {"type": "string"}}, "input": "[12, true, null]\n", "value": ["12", "true", "null"]},
+  {"name": "R2 typed bare bracket tokens use their item schema", "schema": {"type": "array", "items": {"type": "string"}}, "input": "[12, true, \"null\"]\n", "value": ["12", "true", "null"]},
   {"name": "R2 typed bare bracket tokens use their property schema", "schema": {"type": "object", "properties": {"zip": {"type": "string"}}}, "input": "{\"zip\": 1219}\n", "value": {"zip": "1219"}},
   {"name": "D3 comma-space splits entries", "schema": {}, "input": "[1, 2]\n", "value": [1, 2]},
   {"name": "D3 an internal comma remains part of an untyped token", "schema": {}, "input": "[1,2]\n", "value": ["1,2"]},

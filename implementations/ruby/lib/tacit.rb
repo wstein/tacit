@@ -630,7 +630,7 @@ module Tacit
     end
 
     def literal_for?(tok, s)
-      (tok == "null" && allows?(s, "null")) ||
+      tok == "null" ||
         !boolean_value(tok, s).nil? ||
         (tok.match?(NUM) && allows?(s, "integer"))
     end
@@ -877,7 +877,7 @@ module Tacit
             if v.is_a?(Hash) && v.keys.first == "type"
               type = v["type"]
               words = schema_type_words(type) unless layout_for(type) == "block"
-              suffix = ALL_TYPES.include?(type) ? type : words
+              suffix = type != "null" && ALL_TYPES.include?(type) ? type : words
               if suffix && fits?("#{head} #{suffix}")
                 flush.call
                 named = schema_assignments(v, ps) if @format_config&.schema_keyword_packing == "inline"
@@ -1269,7 +1269,7 @@ module Tacit
       return true if str.match?(/[\x00-\x1f\x7f]/) # newlines, tabs, control chars
       return true if cell && (str.include?(@compact ? " " : "  ") || str.match?(/(?:\A|[ =])[\[{]/))
       return true if line_start && str.start_with?("#") # would read as a comment line
-      return true if str == "null" && allows?(s, "null")
+      return true if str == "null"
       return true unless boolean_value(str, s).nil?
       return true if str.match?(NUM) && allows?(s, "integer")
       return true if str.start_with?("[", "{") && container?(s)
@@ -1487,7 +1487,7 @@ module Tacit
       words, named = positional_split(token, line)
       return unless words
       text = words.join(" ")
-      type = ALL_TYPES.include?(text) ? text : schema_type_list(text, line)
+      type = text != "null" && ALL_TYPES.include?(text) ? text : schema_type_list(text, line)
       return add_assignments({ "type" => type }, named, schema, line) if type
       if words.length == 1 && schema_ref_word?(words.first)
         return add_assignments({ "$ref" => words.first }, named, schema, line)
@@ -1506,6 +1506,10 @@ module Tacit
           raise Error, "line #{l.no}: expected scalar enum values" unless words && !words.empty?
           raise Error, "line #{l.no}: value and indented block" if hi > lo
           return words.map { |word| inline_value(word, {}, l) }
+        end
+        if tok == "null"
+          raise Error, "line #{l.no}: value and indented block" if hi > lo
+          return inline_value(tok, s, l)
         end
         if keyed && s["x-tacit-schema-syntax"] == "type" && (types = schema_type_list(tok, l))
           raise Error, "line #{l.no}: value and indented block" if hi > lo
@@ -1993,7 +1997,10 @@ module Tacit
         value = Bracketed.new(tok, l&.no).parse
         return check_container(type_bracketed(value, s, l, "", root), s, l&.no, root: root)
       end
-      return nil if tok == "null" && allows?(s, "null")
+      if tok == "null"
+        return nil if allows?(s, "null")
+        raise DataTypeError, "line #{l.no}: null is not allowed by the schema; quote it to write a string"
+      end
       boolean = boolean_value(tok, s)
       return boolean unless boolean.nil?
       if tok.match?(NUM) && allows?(s, "integer")

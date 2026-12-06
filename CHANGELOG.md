@@ -8,6 +8,8 @@ This release follows [v0.8.0](#v080). See the
 
 ### Breaking changes
 
+- Bare `null` is reserved for JSON null. Quote `"null"` to preserve the string, including in string-only fields and schema type lists.
+
 - Bare bracketed values follow the effective schema. Untyped tokens
   retain their JSON literal types.
 - Spaced assignments such as `note = draft` are syntax errors. Write

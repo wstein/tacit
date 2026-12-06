@@ -406,7 +406,7 @@ defmodule Tacit.Writer do
 
   defp literal?(text, schema) do
     (Number.token?(text) and Schema.allows?(schema, "integer")) or
-      (text == "null" and Schema.allows?(schema, "null")) or
+      text == "null" or
       (text in ~w(true false) and Schema.allows?(schema, "boolean"))
   end
 
