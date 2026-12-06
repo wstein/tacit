@@ -988,6 +988,12 @@ pub fn decode(
     ) if line == actual_line &&
       column == actual_column &&
       detail.has_prefix("control character U+") => result
+    (
+      Some(Diagnostic(_, line, Some(column), _)),
+      Err(Diagnostic(Syntax, actual_line, Some(actual_column), detail)),
+    ) if detail == "Tab is not allowed here. Use a space." &&
+      (actual_line < line || (actual_line == line && actual_column < column)) =>
+      result
     (Some(error), _) => Err(error)
     (None, _) => result
   }
