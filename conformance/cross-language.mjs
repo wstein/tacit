@@ -218,7 +218,7 @@ const fixtureFiles = readdirSync(draftPath).filter(name => name.endsWith(".json"
 const draftCases = fixtureFiles.flatMap(file => parseJson(readFileSync(new URL(file, draftPath), "utf8")));
 const draftRuby = spawnSync(process.env.RUBY || "ruby", [fileURLToPath(new URL("./cross-language.rb", import.meta.url))], {
   input: draftCases.map(fixture => stringifyJson(new Map([
-    ["schema", fixture.get("schema")], ["draft_fixture", fixture],
+    ["schema", fixture.get("schema") ?? null], ["draft_fixture", fixture],
   ]))).join("\n") + "\n",
   encoding: "utf8", timeout: 30_000, maxBuffer: 8 * 1024 * 1024,
 });
