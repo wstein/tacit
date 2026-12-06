@@ -63,3 +63,22 @@ code-point position when the decoder knows the exact source location.
 `patternProperties` uses the OTP regular expression engine. JSON Schema
 patterns are specified in terms of ECMA-262, so engine-specific constructs
 may behave differently. See [the corpus notes](../../conformance/README.md).
+
+### Formatter spike
+
+`Tacit.format!(source, schema, options)` decodes and rewrites a document.
+It retains a leading `$schema` reference by default. Supply
+`schema_ref: reference` to replace it, or `schema_ref: nil` to omit it.
+The supplied schema is still the schema used for decoding.
+
+`Tacit.encode!/3` accepts the same `schema_ref:` option when creating a
+document from data. Pass `nested_brackets: true` to request recursive
+bracketed output. In that form, `list_separator: :comma` and
+`inline_map_separator: :space` select separators. Otherwise the bracket
+map separator is `=`, or `: ` with `key_colon: :prefer`.
+`comments: true` emits root and named-field title/description annotations.
+Source comments and table column annotations are follow-up work.
+
+The separate formatter fixture suite tests exact output for completed
+option combinations and marks pending combinations with explicit skip
+reasons. The Core suite still checks every fixture's decoding.
