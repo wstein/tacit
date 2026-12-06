@@ -9,7 +9,10 @@ defmodule Tacit.MixProject do
       description: "Lossless Tacit codec and formatter for Elixir.",
       package: [
         licenses: ["MIT", "CC-BY-4.0", "Unicode-3.0"],
-        links: %{"GitHub" => "https://github.com/wstein/tacit"},
+        links: %{
+          "GitHub" => "https://github.com/wstein/tacit",
+          "Specification" => "https://github.com/wstein/tacit/blob/main/spec/tacit-0.10.md"
+        },
         files: ~w(lib priv mix.exs README.md LICENSE LICENSE-CC-BY-4.0)
       ],
       deps: [{:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false}],
