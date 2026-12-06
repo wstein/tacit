@@ -113,7 +113,8 @@ public final class Formatter implements Writer.Layouts {
 
   @Override
   public List<String> rowCells(List<List<String>> rows, int indent) {
-    return align(rows, indent);
+    List<String> aligned = align(rows, indent);
+    return aligned.stream().allMatch(this::fits) ? aligned : null;
   }
 
   @Override
@@ -448,11 +449,25 @@ public final class Formatter implements Writer.Layouts {
         || (!nested && !writer.options.flatBrackets())
         || !Set.of("auto", "inline").contains(writer.layout())
         || config.descendantLayout(writer.path, Set.of("auto", "inline"))
-        || positionalDescendant(writer, value, schema)) return null;
+        || positionalDescendant(writer, value, schema)
+        || !bracketTypeMatches(value, schema)) return null;
     String result = nested ? nested(value) : writer.flat(value, schema);
     return result != null && points(head + result) <= config.width("lineWidth", 100)
         ? result
         : null;
+  }
+
+  private static boolean bracketTypeMatches(Value value, Resolved schema) {
+    if (!schema.allows(SchemaResolver.kind(value))) return false;
+    return switch (value) {
+      case Obj object ->
+          object.entries().entrySet().stream()
+              .allMatch(
+                  field -> bracketTypeMatches(field.getValue(), schema.child(field.getKey())));
+      case Arr array ->
+          array.values().stream().allMatch(item -> bracketTypeMatches(item, schema.item()));
+      default -> true;
+    };
   }
 
   private String nested(Value value) {
@@ -564,7 +579,7 @@ public final class Formatter implements Writer.Layouts {
   }
 
   private static List<String> align(List<List<String>> rows, int indent) {
-    int[] maxima = new int[rows.getFirst().size()];
+    int[] maxima = new int[rows.stream().mapToInt(List::size).max().orElse(0)];
     var widths = new ArrayList<int[]>();
     for (List<String> row : rows) {
       int[] sizes = row.stream().mapToInt(DisplayWidth::measure).toArray();

@@ -625,9 +625,11 @@ public final class Writer {
           tokens.set(0, Json.quote(str.value()));
         rows.add(tokens);
       }
-      return layouts == null
-          ? rows.stream().map(row -> pad(indent, String.join("  ", row))).toList()
-          : layouts.rowCells(rows, indent);
+      List<String> aligned =
+          layouts == null
+              ? rows.stream().map(row -> pad(indent, String.join("  ", row))).toList()
+              : layouts.rowCells(rows, indent);
+      if (aligned != null) return aligned;
     }
     if (!schema.allows("object")
         && !item.only("object")
