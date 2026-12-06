@@ -189,7 +189,7 @@ def _object_atom(text: str, schema: Effective, line: int) -> Value:
                 raise syntax(
                     line, "comma positional values cannot use named assignments"
                 )
-            pair = assignment(token, line) if not token.startswith('"') else None
+            pair = assignment(token, line)
             if pair is not None:
                 named = True
                 pairs.append(pair)
