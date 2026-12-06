@@ -39,5 +39,13 @@
   {"name": "D7 string-only property accepts bracket-looking text", "schema": {"type": "object", "properties": {"note": {"type": "string"}}}, "input": "note (optional)\n", "value": {"note": "(optional)"}},
   {"name": "D7 bare keyed positional syntax is retained", "schema": {"type": "object", "properties": {"geo": {"type": "object", "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}, "x-tacit-positional": ["lat", "lon"]}}}, "input": "geo: 52.53 13.38\n", "value": {"geo": {"lat": 52.53, "lon": 13.38}}},
   {"name": "D7 arguments work in a packed assignment and a keyed field", "schema": {}, "input": "home=(city=Berlin) active=true\nwork (city=Dresden)\n", "value": {"home": {"city": "Berlin"}, "active": true, "work": {"city": "Dresden"}}},
-  {"name": "D7 explicit map writers escape DEL in keys and values", "schema": {}, "input": "{\"a\\u007fb\": \"c\\u007fd\"}\n", "value": {"a\u007fb": "c\u007fd"}, "writerTier": "formatter", "options": {"formatConfig": {"defaults": {"inlineContainers": "bracketed"}}}, "text": "{\"a\\u007fb\": \"c\\u007fd\"}\n"}
+  {"name": "D7 explicit map writers escape DEL in keys and values", "schema": {}, "input": "{\"a\\u007fb\": \"c\\u007fd\"}\n", "value": {"a\u007fb": "c\u007fd"}, "writerTier": "formatter", "options": {"formatConfig": {"defaults": {"inlineContainers": "bracketed"}}}, "text": "{\"a\\u007fb\": \"c\\u007fd\"}\n"},
+  {"name": "D7 diagnostic source spelling '(zip: 10115)'", "schema": {}, "input": "(zip: 10115)\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `zip=10115`"}},
+  {"name": "D7 diagnostic source spelling '(\"zip code\": 10115)'", "schema": {}, "input": "(\"zip code\": 10115)\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `\"zip code\"=10115`"}},
+  {"name": "D7 diagnostic source spelling '(city: New York, state=NY)'", "schema": {}, "input": "(city: New York, state=NY)\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `city=New York`"}},
+  {"name": "D7 diagnostic source spelling '{zip=10115}'", "schema": {}, "input": "{zip=10115}\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `{zip: 10115}` or `(zip=10115)`"}},
+  {"name": "D7 diagnostic source spelling '(zip: [1 2])'", "schema": {}, "input": "(zip: [1 2])\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `zip=[1 2]`"}},
+  {"name": "D7 diagnostic source spelling '(city: 𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀)'", "schema": {}, "input": "(city: 𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀)\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `city=𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀`"}},
+  {"name": "D7 diagnostic source spelling '(city: 𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀)'", "schema": {}, "input": "(city: 𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀)\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `city=…`"}},
+  {"name": "D7 diagnostic source spelling '(zip:\\n  10115\\n)'", "schema": {}, "input": "(zip:\n  10115\n)\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `zip=…`"}}
 ]
