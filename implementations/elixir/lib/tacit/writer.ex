@@ -16,7 +16,9 @@ defmodule Tacit.Writer do
         true -> value |> write(schema, 0, options) |> root_layout(value, schema)
       end
 
-    Enum.join(schema_header(schema, options) ++ notes(schema, 0, options) ++ body, "\n") <> "\n"
+    Enum.join(schema_header(schema, options) ++ notes(schema, 0, options) ++ body, "\n")
+    |> String.replace(<<127>>, "\\u007f")
+    |> Kernel.<>("\n")
   end
 
   defp schema_header(schema, options) do
@@ -580,7 +582,7 @@ defmodule Tacit.Writer do
           not String.starts_with?(List.last(lines), "#") and
           hd(lines) != "" and List.last(lines) != "" and
           Enum.all?(lines, &(&1 == String.trim_trailing(&1, " "))) and
-          not String.contains?(value, "\r")
+          not Chars.any?(value, &(Chars.control?(&1) and &1 not in [9, 10]))
 
       _ ->
         false

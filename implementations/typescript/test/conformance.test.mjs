@@ -38,6 +38,7 @@ for (const file of files) {
         assert.throws(() => decode(input, schema, options), error => {
           assert.ok(error instanceof TacitError);
           assert.equal(error.line, line);
+          if (diagnostic.has("column")) assert.equal(error.column, Number(diagnostic.get("column").source));
           assert.equal(error.kind, kind);
           if (diagnostic.has("includes")) assert.ok(error.message.includes(diagnostic.get("includes")), error.message);
           if (diagnostic.has("suffix")) assert.ok(error.message.endsWith(diagnostic.get("suffix")), error.message);

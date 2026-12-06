@@ -22,7 +22,26 @@ defmodule Tacit.Typer do
 
   @equals_hint "remove the spaces around `=` or use `: `"
 
-  def decode!(%Parser.Document{nodes: lines}, schema) do
+  def decode!(%Parser.Document{control: nil, nodes: lines}, schema),
+    do: decode_nodes(lines, schema)
+
+  def decode!(%Parser.Document{control: control, nodes: lines}, schema) do
+    diagnostic =
+      try do
+        decode_nodes(lines, schema)
+        control
+      rescue
+        error in Error ->
+          if error.line == control.line and error.column == control.column and
+               String.starts_with?(error.detail, "control character U+"),
+             do: error,
+             else: control
+      end
+
+    raise diagnostic
+  end
+
+  defp decode_nodes(lines, schema) do
     Schema.positional_fields(schema)
 
     lines =
@@ -305,6 +324,8 @@ defmodule Tacit.Typer do
         if source.inline_comment != nil or String.starts_with?(text, "#"),
           do: FormatComments.literal(schema, line)
 
+        content = String.duplicate(" ", spaces) <> (source.literal_text || text)
+        if error = Lexer.first_line_control(content, line, true), do: raise(error)
         [String.duplicate(" ", spaces - indent) <> (source.literal_text || text)]
     end)
     |> Enum.join("\n")

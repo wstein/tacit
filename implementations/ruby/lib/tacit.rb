@@ -30,6 +30,26 @@ module Tacit
   class Error < StandardError
     def kind = "syntax"
   end
+  class TabError < Error
+    attr_reader :column
+
+    def initialize(line, column)
+      @column = column
+      super("line #{line}: Tab is not allowed here. Use a space. Column #{column}.")
+    end
+  end
+
+  class ControlError < Error
+    attr_reader :column
+
+    def initialize(line, column, codepoint, literal:)
+      @column = column
+      hex = "%04X" % codepoint
+      hint = literal ? "" : %(; use an escape such as "\\u#{hex}" in a quoted string)
+      super("line #{line}: control character U+#{hex} is not allowed#{hint}")
+    end
+  end
+
   class SchemaError < Error
     attr_reader :schema_pointer
     def kind = "schema"
@@ -993,7 +1013,7 @@ module Tacit
       if @schema_ref && !schema_key_is_data?
         ref = @schema_ref.to_s
         key = @format_config&.key_colon == "prefer" ? "$schema:" : "$schema"
-        token = ref.empty? || PROTECTED_WHITESPACE.match?(ref) || ref.start_with?('"', '#') ? JSON.generate(ref) : ref
+        token = ref.empty? || PROTECTED_WHITESPACE.match?(ref) || ref.match?(/[\x00-\x1f\x7f]/) || ref.start_with?('"', '#') ? JSON.generate(ref) : ref
         head << "#{key} #{token}"
       end
       preamble = head + notes(s, 0)
@@ -1007,7 +1027,7 @@ module Tacit
           body = checked_bracketed(data, s)
         end
       end
-      (preamble + [body]).join("\n") + "\n"
+      ((preamble + [body]).join("\n") + "\n").gsub("\x7f") { "\\u007f" }
     end
 
     private
@@ -1618,6 +1638,15 @@ module Tacit
     end
 
     def decode(src)
+      control = nil
+      src.each_line.with_index(1) do |raw, line|
+        body = raw.delete_suffix("\r\n").delete_suffix("\n")
+        offset = body.index(/[\x00-\x08\x0b-\x1f\x7f]/)
+        if offset
+          control = [line, offset, raw]
+          break
+        end
+      end
       last_line = nil
       examined_through = 0
       @text_block_lines = {}
@@ -1691,10 +1720,15 @@ module Tacit
       raise
     ensure
       src.each_line.with_index(1) do |raw, line|
-        break if last_line && line > last_line
+        break if (control && line >= control[0]) || (last_line && line > last_line)
         tab = raw.index("\t")
         next unless tab && !@text_block_lines[line] && tab < (Tacit.line_comment_offset(raw) || raw.length)
-        raise Error, "line #{line}: Tab is not allowed here. Use a space. Column #{tab + 1}."
+        raise TabError.new(line, tab + 1)
+      end
+      if control
+        line, offset, raw = control
+        literal = @text_block_lines[line] || offset >= (Tacit.line_comment_offset(raw) || raw.length)
+        raise ControlError.new(line, offset + 1, raw[offset].ord, literal: literal)
       end
     end
 
