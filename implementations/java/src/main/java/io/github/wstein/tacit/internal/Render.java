@@ -64,7 +64,7 @@ final class Render {
         : key;
   }
 
-  private static boolean bareToken(String text) {
+  static boolean bareToken(String text) {
     return text.codePoints()
         .noneMatch(
             c ->

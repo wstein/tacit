@@ -105,8 +105,7 @@ public final class Writer {
                 entry ->
                     scalar(entry.getValue())
                         && keyToken(entry.getKey()).equals(entry.getKey())
-                        && !entry.getKey().contains(",")
-                        && !entry.getKey().contains(":"))) {
+                        && bareToken(entry.getKey()))) {
       var parts = new ArrayList<String>();
       object
           .entries()
@@ -219,7 +218,8 @@ public final class Writer {
     Resolved item = schema.item();
     List<String> keys = new ArrayList<>(SchemaResolver.entries(rows.values().getFirst()).keySet());
     if (keys.size() < 2
-        || keys.stream().anyMatch(key -> !keyToken(key).equals(key) || key.contains(":")))
+        || keys.stream()
+            .anyMatch(key -> !keyToken(key).equals(key) || key.contains(":") || key.contains("\"")))
       return null;
     var lines = new ArrayList<String>();
     lines.add(pad(indent, String.join("  ", keys)));
