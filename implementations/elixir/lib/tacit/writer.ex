@@ -1,8 +1,9 @@
 defmodule Tacit.Writer do
   @moduledoc false
-  alias Tacit.{Chars, Error, JSON, Number, Object, Schema}
+  alias Tacit.{Chars, Error, FormatConfig, JSON, Number, Object, Schema}
 
   def encode!(value, schema, options) do
+    options = FormatConfig.resolve!(schema, options)
     schema = Schema.root(schema, options)
     validate!(value, schema)
 
@@ -322,10 +323,10 @@ defmodule Tacit.Writer do
 
   defp nested_bracket(%Object{entries: pairs}, options) do
     separator =
-      case options[:inline_map_separator] do
-        :space -> " "
-        :equals -> "="
-        nil -> if options[:key_colon] == :prefer, do: ": ", else: "="
+      cond do
+        options[:key_colon] == :prefer -> ": "
+        options[:inline_map_separator] == :space -> " "
+        true -> "="
       end
 
     "{" <>

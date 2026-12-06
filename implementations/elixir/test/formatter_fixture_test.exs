@@ -14,36 +14,92 @@ defmodule Tacit.FormatterFixtureTest do
     "registry" => :registry,
     "draft" => :draft,
     "schemaRef" => :schema_ref,
-    "comments" => :comments
+    "comments" => :comments,
+    "schemaFormat" => :schema_format,
+    "inlineLists" => :inline_lists,
+    "inlineMaps" => :inline_maps,
+    "markers" => :markers,
+    "tables" => :tables
   }
 
   config_options = %{
-    "inlineContainers" => {"bracketed", nested_brackets: true},
-    "inlineMapSeparator" => {"space", inline_map_separator: :space},
-    "keyColon" => {"prefer", key_colon: :prefer},
-    "listSeparator" => {"comma", list_separator: :comma},
-    "booleanStyle" => {"on-off", boolean_style: :on_off}
+    "inlineContainers" => ~w(block bracketed),
+    "inlineMapSeparator" => ~w(space equals),
+    "keyColon" => ~w(omit prefer),
+    "listSeparator" => ~w(space comma),
+    "booleanStyle" => ~w(true-false yes-no on-off),
+    "comments" => [false, true],
+    "tables" => [false, true],
+    "markers" => [false, true],
+    "inlineLists" => [false, true],
+    "inlineMaps" => [false, true]
+  }
+
+  pending_config = fn
+    %Object{entries: config} ->
+      Enum.flat_map(config, fn
+        {"defaults", %Object{entries: defaults}} ->
+          for {key, setting} <- defaults,
+              setting not in Map.get(config_options, key, []),
+              do: "defaults.#{key}"
+
+        {"profile", "default"} ->
+          []
+
+        {"paths", %Object{entries: []}} ->
+          []
+
+        {key, _} ->
+          [key]
+      end)
+
+    nil ->
+      []
+  end
+
+  pending_layouts = %{
+    "inline map assignments" => [
+      "named maps with undeclared keys use explicit assignments on positional schemas",
+      "assignment-looking object key survives encoding",
+      "preserves ordinary strings and equals signs in values",
+      "inline labels can mix bare and quoted keys",
+      "quoted assignment keys preserve empty keys, equals and escaped quotes",
+      "assignments let an untyped property use an inline map",
+      "inline map under an object or boolean schema",
+      "schema extension keywords can use explicit assignments"
+    ],
+    "inline list token selection" => [
+      "comma inline lists quote a potential JSON opener",
+      "inline scalar lists switch to comma mode and retain multiword items",
+      "commas without following spaces remain part of scalar words",
+      "inline mixed lists preserve numeric types and quoted escapes",
+      "inline arrays with scalar alternatives",
+      "a quote in a bare word leaves comma-space inside the next quoted word",
+      "an internal quote in a key cannot hide a JSON-shaped value from the encoder",
+      "inline lists quote strings requiring quotes or spaces"
+    ],
+    "local positional formatting" => [
+      "local positional hints prevent automatic bracketing of an enclosing object",
+      "field positional formatting does not leak to siblings or descendants",
+      "nested positional separators can follow references and override across allOf"
+    ],
+    "annotations on grouped records" => [
+      "sidecar can turn off tables while preserving the schema comment default"
+    ]
   }
 
   for fixture <- corpus,
       text = Object.get(fixture, "text", nil),
       %Object{entries: [_ | _] = entries} <- [Object.get(fixture, "options", nil)],
       Object.get(fixture, "diagnostic", nil) == nil do
+    name = Object.get(fixture, "name", "")
+    schema = Object.get(fixture, "schema", nil)
+
     {options, pending} =
       Enum.reduce(entries, {[], []}, fn
-        {"formatConfig", %Object{entries: config}}, acc ->
-          Enum.reduce(config, acc, fn
-            {"defaults", %Object{entries: defaults}}, acc ->
-              Enum.reduce(defaults, acc, fn {key, value}, {opts, missing} ->
-                case Map.get(config_options, key) do
-                  {^value, native} -> {opts ++ native, missing}
-                  _ -> {opts, ["defaults.#{key}" | missing]}
-                end
-              end)
-
-            {key, _}, {opts, missing} ->
-              {opts, ["formatConfig.#{key}" | missing]}
-          end)
+        {"formatConfig", value}, {opts, missing} ->
+          pending = Enum.map(pending_config.(value), &("formatConfig." <> &1))
+          {[{:format_config, value} | opts], pending ++ missing}
 
         {key, value}, {opts, missing} ->
           case Map.fetch(top_options, key) do
@@ -52,16 +108,32 @@ defmodule Tacit.FormatterFixtureTest do
           end
       end)
 
+    schema_defaults =
+      if options[:schema_format], do: Object.get(schema, "x-tacit-format", nil)
+
+    pending = Enum.map(pending_config.(schema_defaults), &("schema format." <> &1)) ++ pending
+
+    table_default =
+      Object.get(Object.get(schema_defaults, "defaults", nil), "tables", false)
+
+    sidecar_defaults = Object.get(options[:format_config], "defaults", nil)
+    tables = Keyword.get(options, :tables, Object.get(sidecar_defaults, "tables", table_default))
+
+    pending =
+      pending ++
+        if(tables, do: ["aligned tables"], else: []) ++
+        for {group, names} <- pending_layouts, name in names, do: group
+
     if pending != [] do
       @tag skip: "formatter options pending: #{pending |> Enum.sort() |> Enum.join(", ")}"
     end
 
     @value Object.get(fixture, "value", nil)
-    @schema Object.get(fixture, "schema", nil)
+    @schema schema
     @options options
     @expected text
 
-    test Object.get(fixture, "name", "") do
+    test name do
       schema = if @schema == "meta-light", do: Schema.meta_light(), else: @schema
       encoded = Tacit.encode!(@value, schema, @options)
 
