@@ -71,7 +71,7 @@ class TestTacit < Minitest::Test
     meta = Tacit.meta_light
     txt = Tacit.dump(SCHEMA, meta)
     assert_equal SCHEMA, Tacit.load(txt, meta)
-    assert_includes txt, "  nick\n    type\n      string\n      null\n"
+    assert_includes txt, "  nick\n    type\n      string\n      \"null\"\n"
     # the meta-schema light describes itself
     self_txt = Tacit.dump(meta, meta)
     assert_equal meta, Tacit.load(self_txt, Tacit.load(self_txt, meta))
