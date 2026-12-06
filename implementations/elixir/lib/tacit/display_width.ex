@@ -3,13 +3,22 @@ defmodule Tacit.DisplayWidth do
 
   alias Tacit.GeneratedWidth
 
-  def measure(text), do: measure(text, 0, 0, nil, false, false)
+  def measure(text), do: measure(text, 0, 0, nil, false, false, 0)
 
-  defp measure(<<>>, total, _, _, _, _), do: total
+  defp measure(<<>>, total, _, _, _, _, _), do: total
 
-  defp measure(<<point::utf8, rest::binary>>, total, last, base, join_next, regional) do
+  defp measure(
+         <<point::utf8, rest::binary>>,
+         total,
+         last,
+         base,
+         join_next,
+         regional,
+         keycap_state
+       ) do
     indicator = point in 0x1F1E6..0x1F1FF
-    keycap = point == 0x20E3 and (base in [0x23, 0x2A] or base in 0x30..0x39)
+    keycap = point == 0x20E3 and keycap_state > 0
+    keycap_base = point in [0x23, 0x2A] or point in 0x30..0x39
 
     {total, last, base} =
       cond do
@@ -45,7 +54,22 @@ defmodule Tacit.DisplayWidth do
           {total + width, width, point}
       end
 
-    measure(rest, total, last, base, point == 0x200D and base != nil, indicator and not regional)
+    next_keycap =
+      cond do
+        keycap_base -> 1
+        point == 0xFE0F and keycap_state == 1 -> 2
+        true -> 0
+      end
+
+    measure(
+      rest,
+      total,
+      last,
+      base,
+      point == 0x200D and base != nil,
+      indicator and not regional,
+      next_keycap
+    )
   end
 
   defp contains?(ranges, point), do: search(ranges, point, 0, tuple_size(ranges) - 1)

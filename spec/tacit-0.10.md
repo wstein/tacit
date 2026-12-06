@@ -441,19 +441,21 @@ Encoder choice, using the first matching rule:
 
 This supports arbitrary nesting, with rows at the innermost level and markers at each outer level.
 
-Alignment: the encoder aligns table and row columns by display width.
+The encoder aligns table and row columns by display width.
 The decoder relies on the cell separators. The basic widths use
 [Unicode Character Database 17.0.0](../data/unicode/17.0.0/manifest.json)
-and are summed over Unicode code points:
+and are summed over Unicode code points.
 
 - General categories Mn, Me, and Cf have width 0. Middle and final
-  Hangul Jamo in U+1160–U+11FF and U+D7B0–U+D7FF also have width 0.
+  Hangul Jamo in U+1160–U+11FF, U+D7B0–U+D7C6, and U+D7CB–U+D7FB
+  also have width 0.
 - Spacing marks (Mc) have width 1.
 - Emoji_Presentation characters and East Asian Wide or Fullwidth
-  characters have width 2. Other characters, including East Asian
-  Ambiguous and text-presentation emoji, have width 1.
+  characters have width 2. East Asian Ambiguous and other characters
+  have width 1. Text-presentation emoji follow East Asian Width.
+  For example, U+3030 WAVY DASH has width 2.
 
-Apply these adjustments as the code points are read:
+The following adjustments apply as code points are read.
 
 1. U+FE0F (VS16) sets the last visible base character's width to 2.
    U+FE0E (VS15) sets it to 1.
@@ -464,7 +466,7 @@ Apply these adjustments as the code points are read:
    Each pair contributes 2 columns. A remaining unpaired indicator
    also contributes 2.
 4. U+20E3 (keycap) sets the preceding keycap base (a digit, `#`, or
-   `*`) to width 2, including when a variation selector follows the base.
+   `*`) to width 2 when it follows the base directly or after one VS16.
 
 This rule defines Tacit's table alignment. It approximates display
 width and does not apply the full grapheme segmentation rules of

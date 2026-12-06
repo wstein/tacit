@@ -10,10 +10,12 @@ module Tacit
       base = nil
       join_next = false
       regional = false
+      keycap_state = 0
 
       text.each_codepoint do |point|
         indicator = point.between?(0x1f1e6, 0x1f1ff)
-        keycap = point == 0x20e3 && (base == 0x23 || base == 0x2a || base&.between?(0x30, 0x39))
+        keycap = point == 0x20e3 && keycap_state.positive?
+        keycap_base = point == 0x23 || point == 0x2a || point.between?(0x30, 0x39)
 
         if point == 0xfe0e || point == 0xfe0f || keycap
           if last.positive?
@@ -37,6 +39,13 @@ module Tacit
 
         join_next = point == 0x200d && !base.nil?
         regional = indicator && !regional
+        keycap_state = if keycap_base
+          1
+        elsif point == 0xfe0f && keycap_state == 1
+          2
+        else
+          0
+        end
       end
       total
     end
