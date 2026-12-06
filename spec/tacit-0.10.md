@@ -117,7 +117,14 @@ non-ASCII whitespace or U+FEFF as part of the key.
 
 Optional colon: a colon MAY appear immediately after the key. name: Anna is equivalent to name Anna, and address: is equivalent to address. This applies to raw keys (a trailing colon is removed if the key is longer than one character), quoted keys ("pt br": Olá), keys after markers (- type: string), and the header ($schema: …). Colons inside a key (a:b) or value (url http://x.de) are preserved. The encoder omits the colon. Comma followed by an ASCII space may separate entries in [bracketed containers](#section-4-bracketed-containers), [inline scalar lists](#section-5-5), and [positional prefixes](#section-5-8).
 
-Comments: a line whose first character after indentation is # is a comment line. Comments occupy whole lines. In key a # b, the value is a # b. Comments carry no data and have no structural effect. They can occur at any indentation level and neither end blocks nor separate objects. They are included in a block only if a more deeply indented content line follows. Text blocks are the exception ([Section 4](#section-4)). Comments are lost on decoding because JSON has no comments.
+Comments start at an unquoted `#` at the start of a line after indentation
+or immediately after an ASCII space on a syntax line. They extend to the
+physical line ending. The preceding syntax remains active. A URL fragment
+or a `#` in a quoted string remains data. A comment-only line can occur at
+any indentation and neither ends a block nor separates objects. Comment-only
+lines are included in a block only if a more deeply indented content line
+follows. Text blocks preserve their literal content under Section 4.
+Decoding to JSON omits structural comments.
 
 ```tacit
 # Master data
@@ -466,7 +473,7 @@ deep
   -
     4
 allOf
-  - $ref #/$defs/line
+  - $ref "#/$defs/line"
   - properties
       qty
         minimum 0
@@ -829,7 +836,7 @@ The control character rule includes LF and tab. In a field that allows only stri
 cannot absorb following lines. In cells, quote text with a bracket or brace
 at a token boundary so it cannot merge adjacent rows as multiline JSON.
 
-A string that would start a line with # MUST be quoted. This applies to list items, cells and root values. It also applies to keys beginning with #. A value after a key or marker can start with a raw #: note # important or - #tag. A multiline string whose last line begins with # is quoted instead of written as a text block.
+A string that would start a line with # MUST be quoted. This applies to list items, cells and root values. It also applies to keys beginning with #. Quote a value starting with `#` or containing space followed by `#` when emitting it on a syntax line. For example, write `note "# important"` or `- "#tag"`. This applies to reference fragments written after a key or marker. A reference directly after an assignment operator remains an ordinary token, as in `items=#/$defs/row`. A multiline string whose last line begins with # is quoted instead of written as a text block.
 
 Multiline strings SHOULD be written as text blocks if E allows string and no container, the string contains LF but no CR, it has no leading or trailing space, no line ends with a space or tab, and the only control characters present are tabs and LF.
 
@@ -907,7 +914,7 @@ The lite meta-schema accepts schema-valued dependencies and JSON string lists un
 
 The lite meta-schema enables schema shorthand through the x-tacit-schema-syntax annotation. Other meta-schemas may opt in by annotating the equivalent schema nodes.
 
-- With the "subschema" annotation, a keyed subschema can begin with a bare JSON Schema type name. "name string" expands to a subschema whose first keyword is "type": "string". Indented keywords extend that subschema. An indented "type" is a duplicate key. A keyed subschema can also carry a type list on its first line, as in 'nick: string "null"'. The colon is optional. The spelled-out header 'nick type string "null"' also works. The type is the one positional argument of a subschema: named keywords may follow it on the same line as key=value assignments, as in "updated: string format=date minLength=10" or 'nick: string "null" minLength=1'. A bare word after an assignment, a word that is not a type name before an assignment, and an assignment to "type" are errors. A single word that contains #, / or : is a reference instead of a type, because type names never contain these characters: "item: #/$defs/item" expands to {"$ref": "#/$defs/item"}, and named keywords may follow it. The same shorthand applies to an assignment value whose property is a subschema: "tags: array items=string" and "rows: array items=#/$defs/row" give items {"type": "string"} and {"$ref": "#/$defs/row"}. A quoted value stays a string. Any other schema keywords go on indented lines below it. A marked subschema also accepts a type, type union, or reference followed by
+- With the "subschema" annotation, a keyed subschema can begin with a bare JSON Schema type name. "name string" expands to a subschema whose first keyword is "type": "string". Indented keywords extend that subschema. An indented "type" is a duplicate key. A keyed subschema can also carry a type list on its first line, as in 'nick: string "null"'. The colon is optional. The spelled-out header 'nick type string "null"' also works. The type is the one positional argument of a subschema: named keywords may follow it on the same line as key=value assignments, as in "updated: string format=date minLength=10" or 'nick: string "null" minLength=1'. A bare word after an assignment, a word that is not a type name before an assignment, and an assignment to "type" are errors. A single word that contains #, / or : is a reference instead of a type, because type names never contain these characters: "item: $ref=#/$defs/item" sets the same reference using an assignment, and named keywords may follow it. The same shorthand applies to an assignment value whose property is a subschema: "tags: array items=string" and "rows: array items=#/$defs/row" give items {"type": "string"} and {"$ref": "#/$defs/row"}. A quoted value stays a string. Any other schema keywords go on indented lines below it. A marked subschema also accepts a type, type union, or reference followed by
 optional named assignments. Examples include "- string", '- string "null"',
 and "- meta/core description=x". A lone bare word that is neither a type,
 reference nor declared keyword is an error. Explicit keyword and value lines
@@ -937,7 +944,7 @@ properties
   orders
     type array
     items
-      $ref #/$defs/order
+      $ref "#/$defs/order"
 $defs
   order
     type object
@@ -1162,6 +1169,10 @@ described in [Section 2](#section-2). A CRLF line ending can be normalized
 to LF before lexing. The indentation stack starts at zero. A larger
 indent opens a block. A smaller indent closes structural blocks and must
 reach an enclosing indent. Structural lines reject tabs in indentation.
+Before projecting a syntax line into the document grammar, remove any
+end-of-line comment and the space padding before it. Keep full comment
+lines and all text-block content intact for the caller.
+
 Blank lines and comments do not change the stack.
 
 When `- t` supplies the first key line of a compact object item under

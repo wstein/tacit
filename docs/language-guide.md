@@ -132,16 +132,16 @@ boundaries explicit when writing grouped arrays.
 
 ## Comments
 
-A line beginning with `#` after indentation is a comment in a data block.
-A `#` in a key's value or a reference is part of that value. Within a text
-block, a `#` line at the block’s indentation or deeper is literal text when
-followed by more block content.
+An unquoted `#` at the start of a syntax line or immediately after an
+ASCII space starts a comment. A URL fragment or a quoted `#` remains
+data. Text blocks keep their literal content, including a `#` after a
+space.
 
 ```tacit
 # Product translations are keyed by language code.
 labels
   en Hello
-  de Hallo
+  de Hallo # German
 ```
 
 The [product catalog](../examples/catalog/catalog.tacit) shows comments
