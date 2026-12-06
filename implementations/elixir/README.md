@@ -19,29 +19,18 @@ Tacit.encode!(value, schema, key_colon: :prefer)
 # => "name: Anna Schmidt\nage: 34\n"
 ```
 
-The public codec functions are `Tacit.decode!/3` and `Tacit.encode!/3`.
-Both accept a schema and keyword options. Codec errors expose
-`Tacit.Error.kind` (`"syntax"` or `"type"`) and the 1-based
-`Tacit.Error.line` as fields.
+## Public API
+
+`Tacit.decode/3`, `Tacit.encode/3`, and `Tacit.format/3` return
+`{:ok, result}` or `{:error, %Tacit.Error{}}`. The corresponding
+`decode!/3`, `encode!/3`, and `format!/3` raise `Tacit.Error` for codec
+failures. Errors expose `kind` (`"syntax"` or `"type"`), a one-based
+`line`, and an optional one-based Unicode code-point `column`.
 
 `Tacit.Object` retains key order. `Tacit.Number` retains the source lexeme,
 including signed zero, trailing fraction zeroes, and exponents beyond the
-range of a float. Pass the schema to the decoder and encoder as an ordered
-object from `Tacit.JSON.decode!/1` or as a map.
-
-The reader and base writer run every shared fixture from both corpus
-directories. Successful fixtures assert the decoded value and a
-decode–encode–decode round trip. Error fixtures require and assert both the class and line. The Ruby and TypeScript reference runners own exact
-diagnostic text and historical formatter output assertions.
-
-The writer accepts `key_colon: :prefer`, `markers: true`,
-`boolean_style: :yes_no` or `:on_off`, `inline_lists: true`,
-`list_separator: :comma`, `inline_maps: true`, `flat_brackets: true`,
-and `tables: true`. Tables align columns by display width with at least two
-spaces between cells. Unformatted scalar rows retain their two-space separators. Eligible
-tables take precedence over optional markers and flat brackets take
-precedence over inline forms. A layout that cannot preserve a value
-falls back to the base form.
+range of a float. Pass the schema as an ordered object from
+`Tacit.JSON.decode!/1` or as a map.
 
 To read a Tacit schema document, pass `Tacit.Schema.meta_light()` as the
 decoding schema.
@@ -51,21 +40,29 @@ preloaded `registry: [schema, ...]` documents. Pass `draft:` to set the
 fallback draft when a schema omits its own declaration. The library uses
 the registry for URI references without fetching URLs.
 
-The optional formatter features from
-[issue #71](https://github.com/wstein/tacit/issues/71) remain follow-up
-work. Exact writer coverage includes the shared base layout and the Core
-option and precedence examples in the Elixir suite. A fixture can use
-`baseText` with `baseTextReason` when its `text` uses formatter alignment.
+## Writer tiers and conformance
 
-See the [porting guide](../../docs/porting.md) for the lexer, recursive
-parser and schema typer. `Tacit.Error.column` is a one-based Unicode
-code-point position when the decoder knows the exact source location.
+`Tacit.Writer` implements Base and Core. Its tables separate cells with
+exactly two spaces. Eligible tables take precedence over optional markers,
+and flat brackets take precedence over inline forms. If a form cannot
+preserve a value, the writer tries the next applicable form.
+
+`Tacit.Formatter` builds on the Core writer with aligned tables, packing,
+width limits, positional output, nested brackets, configuration and path
+layouts, and comment handling. The public `Tacit.encode!/3` keeps aligned
+output for `tables: true` and existing record packing for
+`inline_maps: true`.
+
+The Elixir suite checks shared decoded values, round trips, diagnostic
+kind and line (plus column when specified), exact Base and Core bytes,
+exact formatter bytes, and a cross-port display width contract. See the
+[porting guide](../../docs/porting.md) for the module map and fixture rules.
 
 `patternProperties` uses the OTP regular expression engine. JSON Schema
 patterns are specified in terms of ECMA-262, so engine-specific constructs
 may behave differently. See [the corpus notes](../../conformance/README.md).
 
-### Formatter
+## Formatter
 
 `Tacit.format!(source, schema, options)` decodes and rewrites a document.
 It retains a leading `$schema` reference by default. Supply
@@ -118,4 +115,5 @@ optional layouts and assignment runs. An indivisible value may still
 exceed the width. Unsupported settings raise `ArgumentError`.
 
 Display-width ranges come from the versioned Unicode Character Database
-used by all ports. See [code generation](../../docs/code-generation.md).
+used by all ports. The source data and Unicode licence are in
+[data/unicode](../../data/unicode). See [code generation](../../docs/code-generation.md).
