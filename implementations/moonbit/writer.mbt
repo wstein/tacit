@@ -451,6 +451,11 @@ fn text_block(value : Value, schema : Resolved) -> Array[String]? {
 }
 
 ///|
+fn table_key(key : String) -> Bool {
+  key_token(key) == key && !key.contains(":") && !key.contains("\"")
+}
+
+///|
 fn table_rows(
   value : Value,
   schema : Resolved,
@@ -465,8 +470,7 @@ fn table_rows(
     return None
   }
   let keys = rows[0].entries().map(pair => pair.0)
-  if keys.length() < 2 ||
-    !keys.all(key => key_token(key) == key && !key.contains(":")) {
+  if keys.length() < 2 || !keys.all(table_key) {
     return None
   }
   let lines = [pad(indent, keys.join("  "))]
