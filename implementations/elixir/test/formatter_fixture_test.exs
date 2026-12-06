@@ -20,7 +20,8 @@ defmodule Tacit.FormatterFixtureTest do
     "inlineMaps" => :inline_maps,
     "markers" => :markers,
     "tables" => :tables,
-    "compact" => :compact
+    "compact" => :compact,
+    "positional" => :positional
   }
 
   config_options = %{
@@ -34,7 +35,9 @@ defmodule Tacit.FormatterFixtureTest do
     "markers" => [false, true],
     "inlineLists" => [false, true],
     "inlineMaps" => [false, true],
-    "packing" => ~w(all records)
+    "packing" => ~w(all records),
+    "positional" => [false, true],
+    "positionalSeparator" => ~w(auto space comma)
   }
 
   pending_config = fn
@@ -50,7 +53,7 @@ defmodule Tacit.FormatterFixtureTest do
 
         {"paths", %Object{entries: entries}} ->
           for {path, layout} <- entries,
-              layout not in ~w(auto inline block groups markers),
+              layout not in ~w(auto inline block groups markers positional named),
               do: "paths.#{path}"
 
         {key, _} ->
@@ -82,11 +85,6 @@ defmodule Tacit.FormatterFixtureTest do
       "a quote in a bare word leaves comma-space inside the next quoted word",
       "an internal quote in a key cannot hide a JSON-shaped value from the encoder",
       "inline lists quote strings requiring quotes or spaces"
-    ],
-    "local positional formatting" => [
-      "local positional hints prevent automatic bracketing of an enclosing object",
-      "field positional formatting does not leak to siblings or descendants",
-      "nested positional separators can follow references and override across allOf"
     ],
     "annotations on grouped records" => [
       "sidecar can turn off tables while preserving the schema comment default"

@@ -322,6 +322,23 @@ defmodule Tacit.Schema do
 
   def header_is_data?(schema), do: declared_property?(schema, "$schema")
 
+  def positional_format(schema, setting) do
+    Enum.find_value(sources(schema), fn location ->
+      case Object.get(location.node, "x-tacit-format", nil) do
+        nil ->
+          nil
+
+        local ->
+          settings = Object.get(local, "defaults", local)
+
+          case Object.get(settings, setting, :absent) do
+            :absent -> nil
+            value -> {:setting, value}
+          end
+      end
+    end)
+  end
+
   def positional_fields(schema) do
     fields = get(schema, "x-tacit-positional")
 
