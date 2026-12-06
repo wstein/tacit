@@ -141,13 +141,48 @@ module Tacit
       ref = schema_ref(text) or raise Error, "#{path}: no $schema line, pass a schema"
       schema = find_schema(ref, File.dirname(path), registry, draft, depth, exact_numbers: exact_numbers)
     end
+    registry = bind_profile_header(schema_ref(text), File.dirname(path), schema, registry, draft, exact_numbers: exact_numbers)
     load(text, schema, registry: registry, draft: draft, exact_numbers: exact_numbers)
+  end
+
+  def self.bind_profile_source(file, schema, registry)
+    return registry unless schema.is_a?(Hash) && schema.key?("x-tacit-profile")
+
+    uri = URI::DEFAULT_PARSER.escape(File.expand_path(file))
+    [["file://#{uri}", schema], *registry]
+  end
+
+  def self.bind_profile_header(reference, dir, schema, registry, draft, exact_numbers: false)
+    return registry unless reference
+
+    selected = find_schema(reference, dir, registry, draft, 0, exact_numbers: exact_numbers)
+    if [schema, selected].any? { |resource| resource.is_a?(Hash) && resource.key?("x-tacit-profile") }
+      local = !reference.match?(/\A[a-z][a-z0-9+.-]*:/i)
+      file = "file://#{URI::DEFAULT_PARSER.escape(File.expand_path(reference, dir))}" if local
+      same_source = file && registry.any? { |entry| entry.is_a?(Array) && entry[0] == file && entry[1].equal?(schema) }
+      selected = schema if same_source || selected == schema
+      return registry + [[reference, selected]]
+    end
+    registry
+  rescue Error, SystemCallError, JSON::ParserError
+    registry # Missing or conflicting profile selections are diagnosed by the reader.
   end
 
   def self.find_schema(ref, dir, registry, draft, depth, exact_numbers: false)
     if ref.match?(/\A[a-z][a-z0-9+.-]*:/i) && !ref.start_with?("file:")
-      doc = registry.find { |d| registry_id(d) == ref.sub(/#\z/, "") }
-      return doc if doc
+      address = ref.sub(/#\z/, "")
+      registry.each do |entry|
+        if entry.is_a?(Array) && entry.size == 2 && entry[0].is_a?(String)
+          if entry[0].sub(/#\z/, "") == address && entry[1].is_a?(String)
+            canonical = registry.find { |resource| registry_id(resource) == entry[1].sub(/#\z/, "") }
+            return canonical if canonical
+          elsif entry[0].sub(/#\z/, "") == address || registry_id(entry[1]) == address
+            return entry[1]
+          end
+        else
+          return entry if registry_id(entry) == address
+        end
+      end
       return meta_light if ref.match?(META_URL)
       raise MissingRegistrySchema, ref
     end
@@ -249,6 +284,8 @@ module Tacit
       @checked_annotations = strict ? {}.compare_by_identity : nil
       ([schema] + registry).each { |document| check_annotations(document, []) } if strict
       @root = schema
+      @profile = schema.is_a?(Hash) && schema.key?("x-tacit-profile")
+      @overlays = {}.compare_by_identity
       @eff = {}.compare_by_identity
       @base = {}.compare_by_identity
       @draft = {}.compare_by_identity
@@ -258,14 +295,121 @@ module Tacit
       @dynamic = {}
       default = draft && detect_draft(draft.to_s)
       raise Error, "unknown draft #{draft.inspect}" if draft && !default
-      index(schema, "", default)
-      @root_base = @base[schema] || ""
-      registry.each { |doc| index(doc, "", default) }
+      retrieval = registry.find do |entry|
+        entry.is_a?(Array) && entry.size == 2 && entry[0].is_a?(String) && entry[1].equal?(schema)
+      end
+      base = retrieval ? retrieval[0] : ""
+      @docs[base] = schema unless base.empty?
+      index(schema, base, default)
+      @root_base = @base[schema] || base
+      registry.each do |entry|
+        if entry.is_a?(Array) && entry.size == 2 && entry[0].is_a?(String)
+          url, doc = entry
+          next if doc.is_a?(String)
+
+          address = join_uri(@root_base, url).sub(/#.*\z/, "")
+          check_annotations(doc, []) if strict
+          index(doc, address, default) unless @base.key?(doc)
+          register_schema(address, @docs.fetch(@base[doc], doc))
+        else
+          index(entry, "", default)
+        end
+      end
+      registry.each do |entry|
+        next unless entry.is_a?(Array) && entry.size == 2 && entry.all?(String)
+
+        name, target = entry.map { |ref| join_uri(@root_base, ref).sub(/#.*\z/, "") }
+        register_schema(name, @docs[target]) if @docs.key?(target)
+      end
+      install_profile(schema) if @profile
     end
 
     SCHEMA_MAPS = %w[properties patternProperties $defs definitions dependentSchemas dependencies].freeze
     SCHEMA_CHILDREN = %w[additionalProperties items prefixItems allOf anyOf oneOf not if then else contains
                          propertyNames unevaluatedItems unevaluatedProperties additionalItems contentSchema].freeze
+
+    def assert_profile_selection(reference)
+      address, fragment = join_uri(@root_base, reference).split("#", 2)
+      selected = @docs[address] if fragment.to_s.empty?
+      selected_profile = selected.is_a?(Hash) && selected.key?("x-tacit-profile")
+      if (@profile || selected_profile) && !@root.equal?(selected)
+        raise SchemaError.new("/$schema", "header and supplied schema must select the same reading profile")
+      end
+    end
+
+    def register_schema(address, node)
+      if @profile && @docs.key?(address) && @docs[address] != node
+        raise SchemaError.new("/allOf/0/$ref", "duplicate schema resource ID #{address}")
+      end
+      @docs[address] ||= node
+    end
+
+    def install_profile(schema)
+      annotation = schema["x-tacit-profile"]
+      allowed = %w[$schema $id id $comment title description allOf x-tacit-profile x-tacit-format]
+      if (key = (schema.keys - allowed).first)
+        raise SchemaError.new(schema_pointer([key]), "a reading profile cannot add schema assertions")
+      end
+      reading = annotation["reading"] if annotation.is_a?(Hash)
+      unless reading.is_a?(Hash) && annotation.size == 1
+        raise SchemaError.new("/x-tacit-profile", "expected a reading overlay map")
+      end
+      branches = schema["allOf"]
+      branch = branches.first if branches.is_a?(Array) && branches.size == 1
+      reference = branch["$ref"] if branch.is_a?(Hash) && branch.size == 1
+      unless reference.is_a?(String) && !reference.empty? && reference.split("#", 2)[1].to_s.empty?
+        raise SchemaError.new("/allOf", "expected one reference to a schema resource root")
+      end
+      address = join_uri(@root_base, reference).split("#", 2).first
+      imported = @docs[address]
+      unless imported.is_a?(Hash)
+        raise SchemaError.new("/allOf/0/$ref", "imported schema resource is missing")
+      end
+      if imported.key?("x-tacit-profile")
+        raise SchemaError.new("/allOf/0/$ref", "cannot import a reading profile")
+      end
+      if @draft[schema] != @draft[imported]
+        raise SchemaError.new("/allOf/0/$ref", "profile and imported schema must use the same draft")
+      end
+      targets = {}
+      profile_targets(imported, [], targets)
+      reading.each do |path, overlay|
+        location = schema_pointer(["x-tacit-profile", "reading", path])
+        target = targets[path]
+        raise SchemaError.new(location, "overlay pointer must select a schema object") unless target
+        unless overlay.is_a?(Hash) && overlay.keys == ["x-tacit-positional"]
+          raise SchemaError.new(location, "expected only x-tacit-positional")
+        end
+        fields = overlay["x-tacit-positional"]
+        if target.key?("x-tacit-positional") && target["x-tacit-positional"] != fields
+          declaration = schema_pointer(@schema_paths[target] + ["x-tacit-positional"])
+          raise SchemaError.new(location, "conflicting positional declaration at #{declaration}")
+        end
+        @overlays[target] = [fields, location + "/x-tacit-positional"]
+      end
+      reading.each_key { |path| positional_fields(resolve(targets[path])) }
+    end
+
+    def profile_targets(node, path, targets)
+      return unless node.is_a?(Hash)
+
+      targets[schema_pointer(path)] = node
+      each_schema_child(node) { |child, segments| profile_targets(child, path + segments, targets) }
+    end
+
+    def each_schema_child(node)
+      node.each do |key, value|
+        if SCHEMA_MAPS.include?(key) && value.is_a?(Hash)
+          value.each { |name, child| yield child, [key, name] }
+        elsif SCHEMA_CHILDREN.include?(key)
+          if value.is_a?(Array)
+            value.each_with_index { |child, index| yield child, [key, index.to_s] }
+          else
+            yield value, [key]
+          end
+        end
+      end
+    end
 
     def check_annotations(node, path)
       return unless node.is_a?(Hash) && !@checked_annotations.key?(node)
@@ -327,7 +471,7 @@ module Tacit
             @anchors["#{base}#{id}"] ||= node # draft-06/07 plain-name fragment
           elsif id.is_a?(String)
             base = join_uri(base, id).sub(/#.*\z/, "")
-            @docs[base] ||= node
+            register_schema(base, node)
           end
           @anchors["#{base}##{node['$anchor']}"] ||= node if node["$anchor"].is_a?(String)
           if node["$dynamicAnchor"].is_a?(String)
@@ -336,7 +480,11 @@ module Tacit
           end
         end
         @base[node] = base
-        node.each { |k, v| index(v, base, draft, path + [k]) unless SKIP_WALK.include?(k) }
+        if @profile
+          each_schema_child(node) { |child, segments| index(child, base, draft, path + segments) }
+        else
+          node.each { |k, v| index(v, base, draft, path + [k]) unless SKIP_WALK.include?(k) }
+        end
       when Array
         node.each_with_index { |v, i| index(v, base, draft, path + [i.to_s]) }
       end
@@ -381,7 +529,12 @@ module Tacit
 
     def effective(s)
       # legacy drafts: $ref replaces the whole schema object
-      return resolve(deref(s["$ref"], s)) if legacy?(s) && s["$ref"].is_a?(String)
+      if legacy?(s) && s["$ref"].is_a?(String)
+        inherited = resolve(deref(s["$ref"], s))
+        return inherited unless @overlays.key?(s)
+
+        return intersect([inherited, {"x-tacit-positional" => @overlays[s]}])
+      end
 
       parts = [own_part(s)]
       parts << resolve(deref(s["$ref"], s)) if s["$ref"].is_a?(String)
@@ -409,6 +562,7 @@ module Tacit
         pointer = schema_pointer(path)
         part["x-tacit-positional"] = [s["x-tacit-positional"], pointer]
       end
+      part["x-tacit-positional"] = @overlays[s] if @overlays.key?(s)
       if @schema_format && !s.equal?(@root) && s.key?("x-tacit-format")
         part.merge!(FormatConfig.local_positional(s["x-tacit-format"]))
       end
@@ -453,7 +607,18 @@ module Tacit
       r.empty? ? nil : r # contradiction: give up on types, stay lossless
     end
 
+    def check_profile_positions(parts)
+      positions = parts.filter_map { |part| part["x-tacit-positional"] }
+      first = positions.first
+      conflict = positions.find { |value, _| value != first[0] }
+      if conflict
+        raise SchemaError.new(conflict[1], "conflicting positional declaration at #{first[1]}")
+      end
+      first
+    end
+
     def intersect(parts)
+      check_profile_positions(parts) if @profile
       out = {}
       parts.each do |p|
         out["type"] = meet(out["type"], p["type"]) if p["type"]
@@ -477,6 +642,11 @@ module Tacit
     # anyOf/oneOf: united types; container keywords only if a single branch allows that shape.
     def union(branches)
       out = {}
+      if @profile
+        objects = branches.select { |branch| allows?(branch, "object") }
+        positions = check_profile_positions(objects)
+        out["x-tacit-positional"] = positions if positions && objects.size == 1
+      end
       typed = branches.map { |b| b["type"] }
       out["type"] = typed.flatten.uniq if typed.none?(&:nil?)
       { "object" => %w[properties patternProperties additionalProperties],
@@ -1396,6 +1566,7 @@ module Tacit
       header = @lines.find(&:text)
       if header && header.indent.zero? && header.text.match?(SCHEMA_HEADER_PREFIX)
         @schema_ref = Tacit.schema_ref(header.raw)
+        assert_profile_selection(@schema_ref)
         @layout_anchors&.[]=(:header, header)
         # header only: drop it from the data (it stays data where the schema declares it)
         @lines[@lines.index(header)] = Line.new(header.no, 0, nil, "", true) unless schema_key_is_data?

@@ -100,6 +100,15 @@ begin
     schema = Tacit.load_schema(schema_path, meta: meta, registry: registry, exact_numbers: true)
     input = file && file != "-" ? File.read(file) : stdin || $stdin.read
   end
+  if !ref || !ref.match?(/\A[a-z][a-z0-9+.-]*:/i)
+    profile_path = ref ? File.expand_path(ref, File.dirname(schema_path)) : schema_path
+    registry = Tacit.bind_profile_source(profile_path, schema, registry)
+  end
+  if cmd != "encode"
+    directory = File.dirname(ref || !file || file == "-" ? schema_path : file)
+    registry = Tacit.bind_profile_header(Tacit.schema_ref(input), directory, schema, registry, draft, exact_numbers: true)
+  end
+  options[:registry] = rendering[:registry] = registry
   case cmd
   when "encode"
     print Tacit.dump(Tacit.parse_json(input), schema, **rendering)

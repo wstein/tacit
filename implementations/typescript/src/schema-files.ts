@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { decode, parseJson, schemaReference, stringifyJson, TacitError, type Json, type SchemaOptions } from "./index.js";
 
 const metaSchemaUrl = /^https?:\/\/json-schema\.org\/(?:draft-0[3467]\/schema|draft\/(?:2019-09|2020-12)\/schema)#?$/;
@@ -94,12 +94,43 @@ export function loadRegistry(directory: string): Json[] {
 export function loadReference(reference: string, document: string, options: SchemaOptions, seen = new Set<string>()): Json {
   if (reference.startsWith("file:")) return loadSchema(fileURLToPath(reference), options, seen);
   if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(reference)) {
-    const found = options.registry?.find(schema => registryId(schema) === normalizeId(reference));
-    if (found !== undefined) return found;
+    for (const entry of options.registry ?? []) {
+      if (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string") {
+        if (normalizeId(entry[0]) === normalizeId(reference) && typeof entry[1] === "string") {
+          const canonical = options.registry?.find(resource => registryId(resource) === normalizeId(entry[1] as string));
+          if (canonical !== undefined) return canonical;
+        } else if (normalizeId(entry[0]) === normalizeId(reference) || registryId(entry[1]) === normalizeId(reference)) return entry[1];
+      } else if (registryId(entry) === normalizeId(reference)) return entry;
+    }
     if (metaSchemaUrl.test(reference)) return metaLight();
     throw new MissingRegistrySchema(reference);
   }
   return loadSchema(resolve(dirname(document), reference), options, seen);
+}
+
+const isProfile = (schema: Json): boolean => schema instanceof Map && schema.has("x-tacit-profile");
+
+/** Resolve a profile header in the document's retrieval context. */
+export function bindProfileSource(file: string, schema: Json, options: SchemaOptions): void {
+  if (isProfile(schema)) options.registry = [[pathToFileURL(resolve(file)).href, schema], ...(options.registry ?? [])];
+}
+
+export function bindProfileHeader(reference: string | undefined, document: string, schema: Json, options: SchemaOptions): void {
+  if (reference === undefined) return;
+  let selected: Json;
+  try { selected = loadReference(reference, document, options); }
+  catch {
+    // The decoder diagnoses unresolved profile selections. Ordinary explicit schemas retain precedence.
+    return;
+  }
+  if (isProfile(schema) || isProfile(selected)) {
+    const source = reference.startsWith("file:") ? pathToFileURL(fileURLToPath(reference)).href :
+      /^[A-Za-z][A-Za-z0-9+.-]*:/.test(reference) ? reference : pathToFileURL(resolve(dirname(document), reference)).href;
+    const sameSource = options.registry?.some(entry => Array.isArray(entry) && entry[0] === source && entry[1] === schema);
+    const sameId = registryId(selected) && registryId(selected) === registryId(schema) && stringifyJson(selected) === stringifyJson(schema);
+    const resource = selected === schema || sameSource || sameId ? schema : selected;
+    options.registry = [...(options.registry ?? []), [reference, resource]];
+  }
 }
 
 export function loadSchema(file: string, options: SchemaOptions, seen = new Set<string>()): Json {

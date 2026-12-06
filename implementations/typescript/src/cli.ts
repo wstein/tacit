@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { decode, encode, format, loadFormatConfig, parseJson, schemaReference, stringifyJson } from "./index.js";
 
-import { loadReference, loadRegistry, loadSchema } from "./schema-files.js";
+import { bindProfileHeader, bindProfileSource, loadReference, loadRegistry, loadSchema } from "./schema-files.js";
 
 const usage = `Usage:
   tacit encode SCHEMA [DATA.json] [--compact] [--tables|--no-tables] [--markers|--no-markers] [--inline-lists|--no-inline-lists] [--inline-maps|--no-inline-maps] [--list-width N] [--comments|--no-comments] [--header REF]
@@ -68,7 +68,10 @@ function main(): void {
     comments: toggle("comments"), schemaRef: flags.header,
   };
   if (command === "encode") {
-    process.stdout.write(encode(parseJson(read(data)), loadSchema(schema, options), rendering));
+    const selected = loadSchema(schema, options);
+    bindProfileSource(schema, selected, options);
+    rendering.registry = options.registry;
+    process.stdout.write(encode(parseJson(read(data)), selected, rendering));
     return;
   }
 
@@ -87,6 +90,10 @@ function main(): void {
   const resolved = ref === undefined
     ? loadSchema(schema, options)
     : loadReference(ref, resolve(schema), options);
+  if (ref === undefined) bindProfileSource(schema, resolved, options);
+  else if (!/^[A-Za-z][A-Za-z0-9+.-]*:/.test(ref)) bindProfileSource(resolve(dirname(schema), ref), resolved, options);
+  bindProfileHeader(schemaReference(text), resolve(ref !== undefined ? schema : data ?? schema), resolved, options);
+  rendering.registry = options.registry;
   if (command === "format") process.stdout.write(format(text, resolved, {
     ...rendering,
     preserveComments: true,

@@ -7,7 +7,16 @@ defmodule Tacit.Schema do
     defstruct [:node, :base, :draft, path: []]
   end
 
-  defstruct [:locations, :documents, :anchors, :root_base, :format_trace, :strict, data_path: []]
+  defstruct [
+    :locations,
+    :documents,
+    :anchors,
+    :root_base,
+    :format_trace,
+    :strict,
+    overlays: nil,
+    data_path: []
+  ]
 
   @types Enum.sort(Tacit.GeneratedSyntax.schema_types())
   @schema_forms Tacit.GeneratedSyntax.schema_forms()
@@ -26,31 +35,68 @@ defmodule Tacit.Schema do
 
   def root(node, options \\ []) do
     draft = draft_version(options[:draft])
-    initial = %Location{base: "tacit-internal://schema/root", draft: draft}
+
+    base =
+      Enum.find_value(Keyword.get(options, :registry, []), "tacit-internal://schema/root", fn
+        [name, value] when is_binary(name) and value == node ->
+          document(uri("tacit-internal://schema/root", name))
+
+        _ ->
+          nil
+      end)
+
+    initial = %Location{base: base, draft: draft}
     root = child(initial, node)
-    {documents, anchors} = index(root, {%{root.base => root}, %{}}, options[:strict])
+    profile? = Object.get(node, "x-tacit-profile", :absent) != :absent
+    {documents, anchors} = index(root, {%{root.base => root}, %{}}, options[:strict], profile?)
 
     {documents, anchors} =
       options
       |> Keyword.get(:registry, [])
       |> Enum.with_index()
       |> Enum.reduce({documents, anchors}, fn {entry, position}, acc ->
-        registry_root =
-          child(%{initial | base: "tacit-internal://schema/registry/#{position}"}, entry)
+        {alias_uri, node} =
+          case entry do
+            [name, value] when is_binary(name) -> {document(uri(root.base, name)), value}
+            _ -> {nil, entry}
+          end
 
-        index(registry_root, acc, options[:strict])
+        base = alias_uri || "tacit-internal://schema/registry/#{position}"
+        registry_root = child(%{initial | base: base}, node)
+        {documents, anchors} = index(registry_root, acc, options[:strict], profile?)
+
+        if alias_uri && not is_binary(node) do
+          canonical = Map.get(documents, registry_root.base, registry_root)
+          {register(documents, alias_uri, canonical, profile?), anchors}
+        else
+          {documents, anchors}
+        end
       end)
 
-    %__MODULE__{
+    documents =
+      Enum.reduce(Keyword.get(options, :registry, []), documents, fn
+        [name, target], result when is_binary(name) and is_binary(target) ->
+          case documents[document(uri(root.base, target))] do
+            nil -> result
+            canonical -> register(result, document(uri(root.base, name)), canonical, profile?)
+          end
+
+        _, result ->
+          result
+      end)
+
+    schema = %__MODULE__{
       locations: [root],
       documents: documents,
       anchors: anchors,
       root_base: root.base,
       strict: options[:strict]
     }
+
+    if profile?, do: install_profile(schema, root), else: schema
   end
 
-  defp index(location, {documents, anchors}, strict) do
+  defp index(location, {documents, anchors}, strict, profile?) do
     if strict, do: check_annotations!(location)
 
     {documents, anchors} =
@@ -64,7 +110,7 @@ defmodule Tacit.Schema do
               {documents, Map.put(anchors, location.base <> "#" <> name, location)}
 
             _ ->
-              {Map.put_new(documents, location.base, location), anchors}
+              {register(documents, location.base, location, profile?), anchors}
           end
       end
 
@@ -77,9 +123,141 @@ defmodule Tacit.Schema do
       end)
 
     Enum.reduce(children(location.node), {documents, anchors}, fn {segments, node}, registry ->
-      index(child(location, node, segments), registry, strict)
+      index(child(location, node, segments), registry, strict, profile?)
     end)
   end
+
+  def profile_selection?(schema) do
+    schema.overlays != nil or
+      Enum.any?(schema.documents, fn {_, location} ->
+        Object.get(location.node, "x-tacit-profile", :absent) != :absent
+      end)
+  end
+
+  def assert_profile_selection!(schema, reference) do
+    address = uri(schema.root_base, reference)
+    fragment = URI.parse(address).fragment
+    selected = if fragment in [nil, ""], do: schema.documents[document(address)]
+
+    selected_profile? =
+      selected && Object.get(selected.node, "x-tacit-profile", :absent) != :absent
+
+    if (schema.overlays != nil || selected_profile?) && List.first(schema.locations) != selected do
+      Tacit.Error.schema!(
+        "/$schema",
+        "header and supplied schema must select the same reading profile"
+      )
+    end
+  end
+
+  defp register(documents, key, location, profile?) do
+    existing = documents[key]
+
+    if profile? && existing && existing.node != location.node do
+      Tacit.Error.schema!("/allOf/0/$ref", "duplicate schema resource ID " <> key)
+    end
+
+    Map.put_new(documents, key, location)
+  end
+
+  defp install_profile(schema, root) do
+    annotation = Object.get(root.node, "x-tacit-profile", nil)
+    allowed = ~w($schema $id id $comment title description allOf x-tacit-profile x-tacit-format)
+
+    Enum.each(object_entries(root.node), fn {key, _} ->
+      unless key in allowed do
+        Tacit.Error.schema!(
+          schema_pointer([key]),
+          "a reading profile cannot add schema assertions"
+        )
+      end
+    end)
+
+    reading = Object.get(annotation, "reading", nil)
+
+    unless object_entries(annotation) |> length() == 1 and object_node?(reading) do
+      Tacit.Error.schema!("/x-tacit-profile", "expected a reading overlay map")
+    end
+
+    reference =
+      case Object.get(root.node, "allOf", nil) do
+        [branch] ->
+          case object_entries(branch) do
+            [{"$ref", ref}] when is_binary(ref) and ref != "" -> ref
+            _ -> nil
+          end
+
+        _ ->
+          nil
+      end
+
+    unless reference && URI.parse(reference).fragment in [nil, ""] do
+      Tacit.Error.schema!("/allOf", "expected one reference to a schema resource root")
+    end
+
+    imported = schema.documents[document(uri(root.base, reference))]
+
+    unless imported && object_node?(imported.node) do
+      Tacit.Error.schema!("/allOf/0/$ref", "imported schema resource is missing")
+    end
+
+    if Object.get(imported.node, "x-tacit-profile", :absent) != :absent do
+      Tacit.Error.schema!("/allOf/0/$ref", "cannot import a reading profile")
+    end
+
+    if imported.draft != root.draft do
+      Tacit.Error.schema!("/allOf/0/$ref", "profile and imported schema must use the same draft")
+    end
+
+    targets = profile_targets(imported, [], %{})
+
+    overlays =
+      Map.new(object_entries(reading), fn {path, overlay} ->
+        pointer = schema_pointer(["x-tacit-profile", "reading", path])
+        target = targets[path]
+
+        unless target do
+          Tacit.Error.schema!(pointer, "overlay pointer must select a schema object")
+        end
+
+        fields =
+          case object_entries(overlay) do
+            [{"x-tacit-positional", value}] -> value
+            _ -> Tacit.Error.schema!(pointer, "expected only x-tacit-positional")
+          end
+
+        existing = Object.get(target.node, "x-tacit-positional", :absent)
+
+        if existing != :absent && existing != fields do
+          declaration = schema_pointer(target.path ++ ["x-tacit-positional"])
+          Tacit.Error.schema!(pointer, "conflicting positional declaration at " <> declaration)
+        end
+
+        {target, {fields, pointer <> "/x-tacit-positional"}}
+      end)
+
+    schema = %{schema | overlays: overlays}
+    Enum.each(overlays, fn {target, _} -> positional_fields(%{schema | locations: [target]}) end)
+    schema
+  end
+
+  defp profile_targets(location, path, targets) do
+    if object_node?(location.node) do
+      Enum.reduce(children(location.node), Map.put(targets, schema_pointer(path), location), fn
+        {segments, node}, result ->
+          profile_targets(child(location, node, segments), path ++ segments, result)
+      end)
+    else
+      targets
+    end
+  end
+
+  defp object_node?(%Object{}), do: true
+  defp object_node?(node), do: is_map(node) and not is_struct(node)
+
+  defp object_entries(%Object{entries: entries}), do: entries
+  defp object_entries(node) when is_map(node) and not is_struct(node), do: Map.to_list(node)
+  defp object_entries(_), do: []
 
   @known_annotations Tacit.GeneratedSyntax.schema_annotations()
 
@@ -429,17 +607,61 @@ defmodule Tacit.Schema do
   end
 
   def positional_fields(schema) do
-    Enum.find_value(sources(schema), fn location ->
-      case Object.get(location.node, "x-tacit-positional", :absent) do
-        :absent ->
-          nil
+    case positional_declaration(schema, MapSet.new()) do
+      nil -> nil
+      {fields, pointer} -> validate_positional!(schema, fields, pointer)
+    end
+  end
 
-        fields ->
-          pointer = schema_pointer(location.path ++ ["x-tacit-positional"])
+  defp positional_declaration(%__MODULE__{overlays: nil} = schema, _) do
+    Enum.find_value(sources(schema), &own_position/1)
+  end
 
-          validate_positional!(schema, fields, pointer)
-      end
-    end)
+  defp positional_declaration(schema, seen) do
+    unless MapSet.member?(seen, schema.locations) do
+      seen = MapSet.put(seen, schema.locations)
+
+      declarations =
+        Enum.flat_map(sources(schema), fn location ->
+          own = schema.overlays[location] || own_position(location)
+
+          branches =
+            for branch <- variant_locations(location),
+                branch_schema = %{schema | locations: [branch]},
+                allows?(branch_schema, "object"),
+                do: positional_declaration(branch_schema, seen)
+
+          common = common_position(branches)
+          branch = if length(branches) == 1, do: common
+          List.wrap(own) ++ List.wrap(branch)
+        end)
+
+      skipped = Enum.map(schema.locations, &schema.overlays[&1])
+      common_position(Enum.reject(declarations ++ skipped, &is_nil/1))
+    end
+  end
+
+  defp own_position(location) do
+    case Object.get(location.node, "x-tacit-positional", :absent) do
+      :absent -> nil
+      fields -> {fields, schema_pointer(location.path ++ ["x-tacit-positional"])}
+    end
+  end
+
+  defp common_position(positions) do
+    case Enum.reject(positions, &is_nil/1) do
+      [] ->
+        nil
+
+      [{fields, pointer} = first | rest] ->
+        case Enum.find(rest, fn {other, _} -> other != fields end) do
+          nil ->
+            if nil not in positions, do: first
+
+          {_, other} ->
+            Tacit.Error.schema!(other, "conflicting positional declaration at " <> pointer)
+        end
+    end
   end
 
   defp validate_positional!(schema, fields, pointer) do

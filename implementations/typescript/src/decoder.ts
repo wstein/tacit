@@ -88,7 +88,7 @@ export class Decoder {
   private document(): Json {
     const head = headerLine(this.lines);
     if (head) {
-      readHeader(head);
+      this.resolver.assertProfileSelection(readHeader(head));
       this.layout?.anchors.set("$header", head);
       if (!this.resolver.schemaKeyIsData()) {
         this.lines[this.lines.indexOf(head)] = { ...head, text: "", raw: "", comment: true };

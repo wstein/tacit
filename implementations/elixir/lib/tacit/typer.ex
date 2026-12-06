@@ -69,6 +69,14 @@ defmodule Tacit.Typer do
          [%Node{line: %Line{number: n, indent: 0, text: text}, children: nested} | rest] = lines,
          schema
        ) do
+    if Lexer.header?(text) and not Schema.header_is_data?(schema) and
+         Schema.profile_selection?(schema) do
+      [_, token] = String.split(text, " ", parts: 2)
+      token = String.trim_leading(token, " ")
+      reference = if String.starts_with?(token, "\""), do: Tacit.JSON.decode!(token), else: token
+      Schema.assert_profile_selection!(schema, reference)
+    end
+
     if Lexer.header?(text) and
          not Schema.header_is_data?(schema) do
       check_tab!(text, n, 0)

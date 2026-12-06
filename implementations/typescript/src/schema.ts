@@ -1,4 +1,4 @@
-import { JsonNumber, type Json, type JsonObject } from "./json.js";
+import { JsonNumber, stringifyJson, type Json, type JsonObject } from "./json.js";
 
 import { schemaAnnotations, schemaForms, schemaTypes } from "./generated-syntax.js";
 
@@ -150,14 +150,99 @@ export class Resolver {
   private readonly effective = new WeakMap<JsonObject, Effective>();
   private readonly resolving = new WeakSet<JsonObject>();
   private readonly rootBase: string;
+  private readonly overlays = new WeakMap<JsonObject, NonNullable<Effective["positional"]>>();
+  private readonly profile: boolean;
 
   constructor(readonly root: Schema, registry: Json[] = [], draft?: string, private readonly localFormat?: LocalFormat, private readonly strict = false) {
+    this.profile = root instanceof Map && root.has("x-tacit-profile");
     const fallback = draftOf(draft);
     if (draft && !fallback) throw new Error(`Unknown draft ${draft}`);
-    this.documents.set(anonymous, root);
-    this.index(root, anonymous, fallback);
-    this.rootBase = root instanceof Map ? this.context.get(root)!.base : anonymous;
-    registry.forEach((doc, index) => this.index(doc, uri(anonymous, `registry/${index}`), fallback));
+    const retrieval = registry.find(entry => Array.isArray(entry) && entry.length === 2 &&
+      typeof entry[0] === "string" && entry[1] === root);
+    const base = retrieval ? uri(anonymous, (retrieval as Json[])[0] as string).split("#")[0] : anonymous;
+    this.documents.set(base, root);
+    this.index(root, base, fallback);
+    this.rootBase = root instanceof Map ? this.context.get(root)!.base : base;
+    registry.forEach((entry, index) => {
+      const [alias, doc] = Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string"
+        ? [uri(this.rootBase, entry[0]).split("#")[0], entry[1]] : [undefined, entry];
+      if (alias && typeof doc === "string") return; // Resolved against canonical resources below.
+      this.index(doc, alias ?? uri(anonymous, `registry/${index}`), fallback);
+      if (alias) {
+        const base = doc instanceof Map ? this.context.get(doc)?.base : undefined;
+        this.register(alias, (base && this.documents.get(base)) || doc);
+      }
+    });
+    for (const entry of registry) {
+      if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== "string" || typeof entry[1] !== "string") continue;
+      const canonical = this.documents.get(uri(this.rootBase, entry[1]).split("#")[0]);
+      if (canonical !== undefined) this.register(uri(this.rootBase, entry[0]).split("#")[0], canonical);
+    }
+    if (this.profile && root instanceof Map) this.installProfile(root);
+  }
+
+  assertProfileSelection(reference: string): void {
+    const [address, fragment] = uri(this.rootBase, reference).split("#", 2);
+    const selected = fragment ? undefined : this.documents.get(address);
+    const selectedProfile = selected instanceof Map && selected.has("x-tacit-profile");
+    if ((this.profile || selectedProfile) && this.root !== selected) {
+      throw new SchemaError("/$schema", "header and supplied schema must select the same reading profile");
+    }
+  }
+
+  private register(address: string, node: Schema): void {
+    const existing = this.documents.get(address);
+    if (this.profile && existing !== undefined && existing !== node &&
+        stringifyJson(existing) !== stringifyJson(node!)) {
+      throw new SchemaError("/allOf/0/$ref", "duplicate schema resource ID " + address);
+    }
+    if (!this.documents.has(address)) this.documents.set(address, node);
+  }
+
+  private installProfile(root: JsonObject): void {
+    const annotation = root.get("x-tacit-profile");
+    const allowed = new Set(["$schema", "$id", "id", "$comment", "title", "description", "allOf", "x-tacit-profile", "x-tacit-format"]);
+    for (const key of root.keys()) {
+      if (!allowed.has(key)) throw new SchemaError(pointer([key]), "a reading profile cannot add schema assertions");
+    }
+    const reading = annotation instanceof Map ? annotation.get("reading") : undefined;
+    if (!(reading instanceof Map) || !(annotation instanceof Map) || annotation.size !== 1) {
+      throw new SchemaError("/x-tacit-profile", "expected a reading overlay map");
+    }
+    const all = root.get("allOf");
+    const branch = Array.isArray(all) && all.length === 1 ? all[0] : undefined;
+    const reference = branch instanceof Map && branch.size === 1 ? branch.get("$ref") : undefined;
+    if (typeof reference !== "string" || !reference || reference.split("#")[1]) {
+      throw new SchemaError("/allOf", "expected one reference to a schema resource root");
+    }
+    const imported = this.target(reference, root, false);
+    if (!(imported instanceof Map)) throw new SchemaError("/allOf/0/$ref", "imported schema resource is missing");
+    if (imported.has("x-tacit-profile")) throw new SchemaError("/allOf/0/$ref", "cannot import a reading profile");
+    if (this.context.get(root)?.draft !== this.context.get(imported)?.draft) {
+      throw new SchemaError("/allOf/0/$ref", "profile and imported schema must use the same draft");
+    }
+    const targets = new Map<string, JsonObject>();
+    const visit = (node: Schema, path: string[]) => {
+      if (!(node instanceof Map)) return;
+      targets.set(pointer(path), node);
+      for (const [child, segments] of schemaChildren(node)) visit(child, [...path, ...segments]);
+    };
+    visit(imported, []);
+    for (const [path, overlay] of reading) {
+      const location = pointer(["x-tacit-profile", "reading", path]);
+      const target = targets.get(path);
+      if (!target) throw new SchemaError(location, "overlay pointer must select a schema object");
+      if (!(overlay instanceof Map) || overlay.size !== 1 || !overlay.has("x-tacit-positional")) {
+        throw new SchemaError(location, "expected only x-tacit-positional");
+      }
+      const value = overlay.get("x-tacit-positional")!;
+      const declaration = pointer([...this.context.get(target)!.path, "x-tacit-positional"]);
+      if (target.has("x-tacit-positional") && stringifyJson(target.get("x-tacit-positional")!) !== stringifyJson(value)) {
+        throw new SchemaError(location, "conflicting positional declaration at " + declaration);
+      }
+      this.overlays.set(target, { value, pointer: location + "/x-tacit-positional" });
+    }
+    for (const path of reading.keys()) this.positional(this.resolve(targets.get(path)));
   }
 
   private index(node: Schema, base: string, draft?: number, path: string[] = []): void {
@@ -171,7 +256,7 @@ export class Resolver {
         if (legacy && id.startsWith("#")) this.anchors.set(base + id, node);
         else {
           base = uri(base, id).split("#")[0];
-          if (!this.documents.has(base)) this.documents.set(base, node);
+          this.register(base, node);
         }
       }
       for (const key of ["$anchor", "$dynamicAnchor"]) {
@@ -266,7 +351,9 @@ export class Resolver {
       if (target === undefined) throw new UnresolvedSchema();
       return this.resolveStrict(target);
     };
-    if (typeof ref === "string" && draft !== undefined && draft <= 7) return follow(ref, false);
+    if (typeof ref === "string" && draft !== undefined && draft <= 7) {
+      return this.mergePositions([follow(ref, false), { positional: this.overlays.get(node) }]);
+    }
     if (typeof ref === "string" && draft === undefined && node.has("$id")) return {};
 
     const own: Effective = { types: declared(node), prefixItems: node.has("prefixItems") };
@@ -287,6 +374,7 @@ export class Resolver {
         pointer: pointer([...path, "x-tacit-positional"]),
       };
     }
+    own.positional = this.overlays.get(node) ?? own.positional;
     if (node !== this.root && this.localFormat && node.has("x-tacit-format")) {
       Object.assign(own, this.localFormat(node.get("x-tacit-format")!));
     }
@@ -294,7 +382,13 @@ export class Resolver {
     for (const key of ["anyOf", "oneOf"] as const) {
       const branches = node.get(key);
       if (!Array.isArray(branches) || !branches.length) continue;
-      const common = union(branches.map(branch => this.resolve(branch)));
+      const variants = branches.map(branch => this.resolve(branch));
+      const common = union(variants);
+      if (this.profile) {
+        const objects = variants.filter(branch => allows(branch, "object"));
+        const positions = this.mergePositions(objects).positional;
+        if (objects.length === 1 && positions) parts.push({ positional: positions });
+      }
       parts.push({ types: common.types });
       own.properties ??= common.properties;
       own.patternProperties ??= common.patternProperties;
@@ -306,6 +400,16 @@ export class Resolver {
     if (typeof dynamic === "string") parts.push(follow(dynamic, true));
     const all = node.get("allOf");
     if (Array.isArray(all)) parts.push(...all.map(branch => this.resolveStrict(branch)));
+    return this.mergePositions(parts);
+  }
+
+  private mergePositions(parts: Effective[]): Effective {
+    if (this.profile) {
+      const positions = parts.flatMap(part => part.positional ? [part.positional] : []);
+      const first = positions[0];
+      const conflict = positions.find(position => stringifyJson(position.value) !== stringifyJson(first.value));
+      if (conflict) throw new SchemaError(conflict.pointer, "conflicting positional declaration at " + first.pointer);
+    }
     return merge(parts);
   }
 
