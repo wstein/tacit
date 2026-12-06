@@ -12,7 +12,8 @@ defmodule Tacit.MixProject do
         links: %{"GitHub" => "https://github.com/wstein/tacit"},
         files: ~w(lib priv mix.exs README.md LICENSE LICENSE-CC-BY-4.0)
       ],
-      deps: []
+      deps: [{:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false}],
+      dialyzer: [plt_local_path: "_build", plt_core_path: "_build"]
     ]
   end
 end

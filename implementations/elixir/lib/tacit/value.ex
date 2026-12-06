@@ -145,9 +145,12 @@ defmodule Tacit.Error do
   def message(error), do: "line #{error.line}: #{error.detail}"
 
   @doc false
+  @spec syntax!(pos_integer(), String.t()) :: no_return()
+  @spec syntax!(pos_integer(), String.t(), pos_integer() | nil) :: no_return()
   def syntax!(line, detail, column \\ nil),
     do: raise(__MODULE__, kind: :syntax, line: line, column: column, detail: detail)
 
   @doc false
+  @spec type!(pos_integer(), String.t()) :: no_return()
   def type!(line, detail), do: raise(__MODULE__, kind: :type, line: line, detail: detail)
 end
