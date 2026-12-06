@@ -78,6 +78,9 @@ jobs:
       - run: node ../../conformance/cross-language.mjs
         env:
           TACIT_CORE_DRIVER: '["python", "implementations/python/tests/cross_language.py"]'
+      - run: node ../../conformance/check-display-width.mjs
+        env:
+          TACIT_WIDTH_DRIVER: '["python", "implementations/python/tests/check_display_width.py"]'
 
   cross-language:
     runs-on: ubuntu-latest
