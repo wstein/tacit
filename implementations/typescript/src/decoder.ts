@@ -30,6 +30,10 @@ export class Decoder {
     private readonly observeBracketed?: (text: string, line: number) => void,
   ) {
     const physical = source.split("\n");
+    if (!source.isWellFormed()) {
+      const line = physical.findIndex(raw => !raw.isWellFormed()) + 1;
+      throw new TacitError("unpaired Unicode surrogate", line);
+    }
     for (const [index, raw] of physical.entries()) {
       const end = index < physical.length - 1 && raw.endsWith("\r") ? -1 : raw.length;
       const offset = raw.slice(0, end).search(/[\x00-\x08\x0b-\x1f\x7f]/);

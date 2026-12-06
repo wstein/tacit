@@ -140,13 +140,15 @@ module Tacit
   end
 
   def self.schema_ref(text)
-    text.each_line do |raw|
+    text.each_line.with_index(1) do |raw, line_number|
       line = raw.sub(/\A +/, "").sub(/[ \r\n]+\z/, "")
       next if line.empty? || line.start_with?("#")
       return nil unless raw.match?(SCHEMA_HEADER_PREFIX)
       raw = raw[0...Tacit.line_comment_offset(raw)]
       v = raw.sub(SCHEMA_HEADER_PREFIX, "").sub(/\A +/, "").sub(/[ \r\n]+\z/, "")
-      return v.start_with?('"') ? JSON.parse(v) : v
+      return v.start_with?('"') ? Tacit.parse_json_string(v) : v
+    rescue JSON::ParserError => error
+      raise Error, "line #{line_number}: invalid quoted string: #{error.message}"
     end
     nil
   end
@@ -896,7 +898,7 @@ module Tacit
             end
             return
           end
-          key = JSON.parse(match[0])
+          key = Tacit.parse_json_string(match[0])
         else
           separator = text.index("=")
           return unless separator
@@ -1840,7 +1842,7 @@ module Tacit
       text = l.text
       if text.start_with?('"')
         len = json_string_length(text, l)
-        key = JSON.parse(text[0, len])
+        key = Tacit.parse_json_string(text[0, len])
         rest = text[len..]
         rest = rest[1..] if rest.start_with?(":") # optional colon: "a b": x
       else
@@ -1853,6 +1855,8 @@ module Tacit
       raise Error, "line #{l.no}: #{Bracketed::SPACED_EQUALS_HINT}" if rest.match?(/\A(?: +=|= +)/)
       raise Error, "line #{l.no}: expected space after key" unless rest.empty? || rest.start_with?(" ")
       [key, rest.empty? ? nil : rest.sub(/\A +/, "")]
+    rescue JSON::ParserError => error
+      raise Error, "line #{l.no}: invalid quoted key: #{error.message}"
     end
 
     def schema_type_list(text, line)
@@ -2343,7 +2347,7 @@ module Tacit
     def table_keys(line)
       cells(line).map do |key|
         if key.start_with?('"')
-          JSON.parse(key)
+          Tacit.parse_json_string(key)
         elsif key.include?("=")
           raise Error, "line #{line.no}: quote object keys containing ="
         else
@@ -2380,7 +2384,7 @@ module Tacit
 
     # ---- scalars
     def inline_value(tok, s, l, root: false, exact_numbers: @exact_numbers)
-      return JSON.parse(tok) if tok.start_with?('"')
+      return Tacit.parse_json_string(tok) if tok.start_with?('"')
       if tok.start_with?("[", "{", "(") && container?(s)
         normalized = tok.tr("\n", " ")
         value = Bracketed.new(normalized, l&.no, tok).parse

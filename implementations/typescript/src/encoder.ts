@@ -98,6 +98,8 @@ export class Encoder {
   }
 
   encode(data: Json): string {
+    this.checkUnicode(data);
+    if (this.options.schemaRef !== undefined) this.checkUnicode(this.options.schemaRef);
     this.layouts = this.formatConfig?.layoutsFor(data);
     const schema = this.resolver.resolve(this.resolver.root);
     if (this.options.schemaFormat) this.checkLocalFormat(data, schema, "");
@@ -138,6 +140,20 @@ export class Encoder {
     }
     return ([...preamble, body].join("\n") + "\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g,
       char => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"));
+  }
+
+  private checkUnicode(value: Json): void {
+    if (typeof value === "string" && !value.isWellFormed()) {
+      throw new TacitError("unpaired Unicode surrogate");
+    }
+    if (Array.isArray(value)) {
+      for (const child of value) this.checkUnicode(child);
+    } else if (value instanceof Map) {
+      for (const [key, child] of value) {
+        this.checkUnicode(key);
+        this.checkUnicode(child);
+      }
+    }
   }
 
   private checkLocalFormat(value: Json, schema: Effective, path: string): void {

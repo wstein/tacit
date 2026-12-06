@@ -185,7 +185,7 @@ module Tacit
             index = next_index + 1
             error.call(SPACED_EQUALS_HINT) if next_index != previous + 1 || space.call
             name = part.token.text
-            key = name.start_with?('"') ? JSON.parse(name) : name
+            key = name.start_with?('"') ? Tacit.parse_json_string(name) : name
             result << [key, entry.call]
             named = true
           else
@@ -196,7 +196,7 @@ module Tacit
         else
           error.call(MISSING_MAP_KEY_HINT) if ["=", ":"].include?(punctuation.call)
           name = word.call
-          key = name.text.start_with?('"') ? JSON.parse(name.text) : name.text
+          key = name.text.start_with?('"') ? Tacit.parse_json_string(name.text) : name.text
           error.call(nil, name) if result.key?(key)
           space.call
           unless punctuation.call == ":"
