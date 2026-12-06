@@ -53,7 +53,7 @@ defmodule Tacit.FormatterFixtureTest do
 
         {"paths", %Object{entries: entries}} ->
           for {path, layout} <- entries,
-              layout not in ~w(auto inline block groups markers positional named),
+              layout not in ~w(auto inline block groups markers positional named table nested-table),
               do: "paths.#{path}"
 
         {key, _} ->
@@ -116,16 +116,7 @@ defmodule Tacit.FormatterFixtureTest do
 
     pending = Enum.map(pending_config.(schema_defaults), &("schema format." <> &1)) ++ pending
 
-    table_default =
-      Object.get(Object.get(schema_defaults, "defaults", nil), "tables", false)
-
-    sidecar_defaults = Object.get(options[:format_config], "defaults", nil)
-    tables = Keyword.get(options, :tables, Object.get(sidecar_defaults, "tables", table_default))
-
-    pending =
-      pending ++
-        if(tables, do: ["aligned tables"], else: []) ++
-        for {group, names} <- pending_layouts, name in names, do: group
+    pending = pending ++ for {group, names} <- pending_layouts, name in names, do: group
 
     if pending != [] do
       @tag skip: "formatter options pending: #{pending |> Enum.sort() |> Enum.join(", ")}"

@@ -37,7 +37,8 @@ diagnostic text and historical formatter output assertions.
 The writer accepts `key_colon: :prefer`, `markers: true`,
 `boolean_style: :yes_no` or `:on_off`, `inline_lists: true`,
 `list_separator: :comma`, `inline_maps: true`, `flat_brackets: true`,
-and `tables: true`. Tables use exactly two spaces between cells. Eligible
+and `tables: true`. Tables align columns by display width with at least two
+spaces between cells. Unformatted scalar rows retain their two-space separators. Eligible
 tables take precedence over optional markers and flat brackets take
 precedence over inline forms. A layout that cannot preserve a value
 falls back to the base form.
@@ -77,7 +78,8 @@ bracketed output. In that form, `list_separator: :comma` and
 `inline_map_separator: :space` select separators. Otherwise the bracket
 map separator is `=`, or `: ` with `key_colon: :prefer`.
 `comments: true` emits root and named-field title/description annotations.
-Source comments and table column annotations are follow-up work.
+Table columns use schema titles and descriptions when comments are enabled.
+Source-comment preservation is follow-up work.
 
 The separate formatter fixture suite tests exact output for completed
 option combinations and marks pending combinations with explicit skip
@@ -91,16 +93,18 @@ precedence over both, including `false`.
 
 Supported config defaults are `comments`, `markers`, `tables`,
 `inlineLists`, `inlineMaps`, `inlineContainers`, `inlineMapSeparator`,
-`booleanStyle`, `keyColon` (`omit` or `prefer`), and `listSeparator`
+`booleanStyle`, `positional`, `positionalSeparator`, `keyColon` (`omit` or `prefer`), and `listSeparator`
 (`space` or `comma`). They select the layouts currently available in
-the Elixir writer. Table columns are still unaligned.
+the Elixir writer. Positional output uses the order in `x-tacit-positional`
+when the leading keys match, with a named fallback for ineligible values.
 
 A `paths` object accepts JSON Pointers with `auto`, `inline`, `block`,
-`groups`, `markers`, or `table` layouts. Sidecar entries override schema
+`groups`, `markers`, `table`, `nested-table`, `positional`, or `named` layouts. Sidecar entries override schema
 entries at the same pointer. Missing paths and scalar targets have no
 effect. `inline` applies to eligible lists and maps, and `table` still
-requires eligible rows. Positional, named and nested table path layouts
-are pending.
+requires eligible rows. Positional separators can be `space`, `comma`,
+or `auto`. With schema formatting enabled, field-level settings can
+override the document defaults.
 
 Use `profile: "compact"` for automatic inline layouts and assignment
 packing. `defaults.packing: "records"` limits assignment runs to array

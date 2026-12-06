@@ -38,13 +38,21 @@ defmodule Tacit.WriterTest do
     )
   end
 
-  test "unaligned tables take precedence over optional markers" do
+  test "aligned tables take precedence over optional markers" do
     schema = JSON.decode!(~s({"type":"array","items":{"type":"object","properties":{
       "sku":{"type":"string"},"qty":{"type":"integer"}
     }}}))
     value = JSON.decode!(~s([{"sku":"X-1","qty":10},{"sku":"Y 2","qty":3}]))
     assert_layout(value, schema, [tables: true, markers: true], "sku  qty\nX-1  10\nY 2  3\n")
     assert_layout(value, schema, [markers: true], "- sku X-1\n  qty 10\n- sku Y 2\n  qty 3\n")
+  end
+
+  test "table padding measures CJK, combining marks, and emoji graphemes" do
+    schema = JSON.decode!(~s({"type":"array","items":{"type":"object","properties":{
+      "n":{"type":"string"},"score":{"type":"integer"}
+    }}}))
+    value = JSON.decode!(~s([{"n":"東京","score":1},{"n":"é","score":2},{"n":"👩‍💻","score":3}]))
+    assert_layout(value, schema, [tables: true], "n     score\n東京  1\né     2\n👩‍💻    3\n")
   end
 
   test "root scalar strings that resemble schema headers stay data" do
@@ -58,7 +66,7 @@ defmodule Tacit.WriterTest do
     assert_layout(["$schema: foo", "next"], list_schema, [], "\"$schema: foo\"\nnext\n")
   end
 
-  test "unaligned tables quote first cells that resemble comments or markers" do
+  test "aligned tables quote first cells that resemble comments or markers" do
     schema = JSON.decode!(~s({"type":"array","items":{"type":"object","properties":{
       "first":{"type":"string"},"second":{"type":"string"}
     }}}))
@@ -72,7 +80,7 @@ defmodule Tacit.WriterTest do
       value,
       schema,
       [tables: true],
-      "first  second\n\"#hidden\"  #data\n\"- marker\"  value\n"
+      "first       second\n\"#hidden\"   #data\n\"- marker\"  value\n"
     )
   end
 
