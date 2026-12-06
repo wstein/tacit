@@ -254,6 +254,11 @@ defmodule Tacit.Typer do
   end
 
   defp object(rows, indent, schema, result, record \\ false) do
+    seen = MapSet.new(result, &elem(&1, 0))
+    object(rows, indent, schema, result, record, seen)
+  end
+
+  defp object(rows, indent, schema, result, record, seen) do
     case Enum.drop_while(rows, &trivia?/1) do
       [] ->
         Enum.reverse(result)
@@ -313,13 +318,13 @@ defmodule Tacit.Typer do
               end
           end
 
-        result =
-          Enum.reduce(pairs, result, fn {key, value}, acc ->
-            if List.keymember?(acc, key, 0), do: Error.syntax!(n, "duplicate key")
-            [{key, value} | acc]
+        {result, seen} =
+          Enum.reduce(pairs, {result, seen}, fn {key, _} = pair, {acc, keys} ->
+            if MapSet.member?(keys, key), do: Error.syntax!(n, "duplicate key")
+            {[pair | acc], MapSet.put(keys, key)}
           end)
 
-        object(rest, indent, schema, result, record)
+        object(rest, indent, schema, result, record, seen)
     end
   end
 
@@ -481,16 +486,14 @@ defmodule Tacit.Typer do
       end
 
     if head do
-      if List.keymember?(pairs, elem(head, 0), 0),
-        do: Error.syntax!(n, "duplicate schema keyword")
-
-      %Object{entries: [head | decode_pairs(pairs, schema, n)]}
+      %Object{entries: [head | decode_pairs(pairs, schema, n, elem(head, 0))]}
     end
   end
 
-  defp decode_pairs(pairs, schema, n) do
-    keys = Enum.map(pairs, &elem(&1, 0))
-    if length(keys) != MapSet.size(MapSet.new(keys)), do: Error.syntax!(n, "duplicate key")
+  defp decode_pairs(pairs, schema, n, head_key \\ nil) do
+    keys = MapSet.new(pairs, &elem(&1, 0))
+    if MapSet.member?(keys, head_key), do: Error.syntax!(n, "duplicate schema keyword")
+    if length(pairs) != MapSet.size(keys), do: Error.syntax!(n, "duplicate key")
 
     Enum.map(pairs, fn {key, token} ->
       property = Schema.property(schema, key)
