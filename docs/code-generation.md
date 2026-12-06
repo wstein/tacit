@@ -38,3 +38,9 @@ node scripts/generate-tacit.ts --write --target ./my-renderer.ts
 Use `--check` with the same renderer in the new port's CI. The built-in
 check mode covers the repository's built-in renderers and shared test
 fixtures.
+
+To compare display width across all three ports, build TypeScript with
+`npm run build --prefix implementations/typescript` and run
+`node conformance/check-display-width.mjs` with Ruby and Elixir on the
+path. The check compares all Unicode scalar values and the shared
+sequence examples.
