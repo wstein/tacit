@@ -7,7 +7,7 @@ from .errors import TacitError as TacitError
 from .format_config import FormatConfig as FormatConfig
 from .format_config import FormatConfigError as FormatConfigError
 from .format_config import FormatterOptions as FormatterOptions
-from .formatter import encode_full
+from .formatter import encode_full, format_full
 from .options import DecodeOptions as DecodeOptions
 from .options import EncodeOptions as EncodeOptions
 from .schema import Schema as Schema
@@ -33,6 +33,7 @@ __all__ = [
     "Value",
     "decode",
     "encode",
+    "format",
     "parse_json",
     "stringify_json",
 ]
@@ -78,3 +79,25 @@ def encode(
     if isinstance(options, FormatterOptions):
         return encode_full(value, resolved, options)
     return Writer(resolved, options).encode(value)
+
+
+_DEFAULT_FORMATTER = FormatterOptions()
+
+
+def format(
+    source: str,
+    schema: Schema | Value = None,
+    options: FormatterOptions = _DEFAULT_FORMATTER,
+) -> str:
+    """Format Tacit while preserving its header and source comments."""
+    resolved = (
+        schema
+        if isinstance(schema, Schema)
+        else Schema.from_value(
+            schema,
+            registry=options.registry,
+            draft=options.draft,
+            strict=options.strict,
+        )
+    )
+    return format_full(source, resolved, options)

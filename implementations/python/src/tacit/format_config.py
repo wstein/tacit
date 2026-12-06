@@ -1,6 +1,6 @@
 """Validation and precedence for Draft 0.10 formatter options."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Literal, cast
@@ -149,6 +149,7 @@ class FormatterOptions(DecodeOptions):
     comments: bool | None = None
     flat_brackets: bool = False
     schema_ref: str | None = None
+    on_comment_fallback: Callable[[], None] | None = None
 
 
 def _defaults() -> dict[str, Setting]:
