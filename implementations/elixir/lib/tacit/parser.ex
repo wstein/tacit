@@ -150,7 +150,7 @@ defmodule Tacit.Parser do
 
   defp after_key(_, n), do: Error.syntax!(n, "expected space after key")
 
-  def comma_mode?(text), do: comma_offsets(text) != []
+  def positional_comma_mode?(text), do: Lexer.comma_offsets(text, true) != []
 
   defp comma_offsets(text), do: Lexer.comma_offsets(text)
 
