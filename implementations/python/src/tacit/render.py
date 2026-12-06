@@ -76,6 +76,8 @@ def key_token(key: str) -> str:
         key in ("", "-", "$schema")
         or (len(key) > 1 and key.endswith(":"))
         or key.startswith(("#", '"', "[", "{", "("))
+        # A quote immediately after an opener starts a quoted token in the reader.
+        or any(opener + '"' in key for opener in OPEN)
         or any(char == "=" or control(char) or protected_space(char) for char in key)
     ):
         return quote(key)

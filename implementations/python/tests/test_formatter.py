@@ -124,6 +124,21 @@ def test_overwide_ragged_matrix_falls_back_to_marked_rows():
     assert decode(narrow, schema) == value
 
 
+@pytest.mark.parametrize("key", ['a("b', 'a["b', 'a{"b'])
+@pytest.mark.parametrize("tables", [False, True])
+def test_keys_with_quote_after_opener_fall_back_to_quoted_key_lines(key, tables):
+    schema = {
+        "type": "array",
+        "items": {"type": "object", "additionalProperties": {"type": "string"}},
+    }
+    value = [{key: "r", "zz": "q"}]
+
+    text = encode(value, schema, FormatterOptions(tables=tables, flat_brackets=True))
+
+    assert text == stringify_json(key) + " r\nzz q\n"
+    assert decode(text, schema) == value
+
+
 def test_core_does_not_dispatch_to_formatter(monkeypatch):
     from tacit import EncodeOptions, formatter
 
