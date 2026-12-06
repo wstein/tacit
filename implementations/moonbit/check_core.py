@@ -81,7 +81,7 @@ def core_expected(case, options):
 TEST_HELPERS = """
 fn run_case(
   name : String, source : String, schema : Value, registry : Array[Value],
-  value : Value, diagnostic : String, line : Int, schema_pointer : String, expected : String?,
+  value : Value, diagnostic : String, line : Int, column : Int?, schema_pointer : String, expected : String?,
   options : WriteOptions, draft : String, strict : Bool
 ) -> Unit {
   let actual = decode(source, schema~, registry~, draft~, strict~)
@@ -89,8 +89,9 @@ fn run_case(
     let kind = match diagnostic { "syntax" => Syntax; "type" => Type; _ => Schema }
     let matches = match actual {
       Err(SchemaDiagnostic(pointer, _)) => kind == Schema && pointer == schema_pointer
-      Err(Diagnostic(actual_kind, actual_line, _, _)) =>
-        actual_kind == kind && kind != Schema && line > 0 && actual_line == line
+      Err(Diagnostic(actual_kind, actual_line, actual_column, _)) =>
+        actual_kind == kind && kind != Schema && line > 0 && actual_line == line &&
+          (column == None || actual_column == column)
       _ => false
     }
     if matches {
@@ -148,6 +149,7 @@ def driver(root, match=None):
                 string(name), string(case.get("input", case.get("text", ""))), schema,
                 "[" + ", ".join(map(moon_value, options.get("registry", []))) + "]",
                 moon_value(case.get("value")), string(diag.get("kind", "")), str(diag.get("line", 0)),
+                "None" if "column" not in diag else f"Some({diag['column']})",
                 string(diag.get("schemaPointer", "")),
                 "None" if target is None else f"Some({string(target)})", writer_options(options),
                 string(options.get("draft", "")), str(options.get("strict", False)).lower(),
@@ -175,9 +177,9 @@ def main():
         work = Path(temp)
         for file in library.glob("*.mbt"):
             shutil.copy(file, work)
-        shutil.copy(library / "moon.mod.json", work)
+        shutil.copy(library / "moon.mod", work)
         package = (library / "moon.pkg").read_text(encoding="utf-8")
-        (work / "moon.pkg").write_text(package + '\noptions("is-main": true)\n', encoding="utf-8")
+        (work / "moon.pkg").write_text(package + '\npkgtype(kind: "executable")\n', encoding="utf-8")
         (work / "driver.mbt").write_text(driver(root, args.match), encoding="utf-8")
         command = ["moon", "run", "--target", "js", "."]
         if args.compiler:

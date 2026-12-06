@@ -131,4 +131,8 @@ jobs:
         with:
           version: latest
       - run: moon version --all
+      - run: moon check --target js
+        working-directory: implementations/moonbit
+      - run: moon fmt --check
+        working-directory: implementations/moonbit
       - run: python3 implementations/moonbit/check_core.py

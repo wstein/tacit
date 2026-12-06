@@ -6,7 +6,8 @@ package dependencies.
 
 - `decode(source, schema=…, registry=…, draft=…, strict=…)` returns a
   `Result[Value, TacitError]`. The registry contains schema values
-  supplied by the caller.
+  supplied by the caller. Reading profiles can import one schema resource
+  and overlay positional fields using schema pointers.
 - `meta_light()` returns the bundled schema used to read Tacit schema
   documents.
 - `encode(value, schema=…, registry=…, options=…)` returns a
@@ -40,6 +41,7 @@ and Python 3, then run from the repository root.
 
 ```sh
 python3 implementations/moonbit/check_core.py
+(cd implementations/moonbit && moon check --target js && moon fmt --check)
 ```
 
 The runner compiles a temporary MoonBit driver from the shared corpus and
