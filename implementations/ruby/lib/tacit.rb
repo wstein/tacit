@@ -568,11 +568,11 @@ module Tacit
 
     # Type names never contain "#", "/" or ":", so such a word is a reference.
     def schema_ref_word?(word)
-      !word.start_with?('"', "[", "{") && word.match?(%r{[#/:]})
+      !word.start_with?('"', "[", "{", "(") && word.match?(%r{[#/:]})
     end
 
     def simple_list_word?(text)
-      !text.empty? && !text.start_with?('"', "[", "{") && !text.match?(/[ \x00-\x1f\x7f]/)
+      !text.empty? && !text.start_with?('"', "[", "{", "(") && !text.match?(/[ \x00-\x1f\x7f]/)
     end
 
     def edge_whitespace?(text)
@@ -638,7 +638,7 @@ module Tacit
           return unless match
           token = match[0]
           text = rest[token.length..].sub(/\A +/, "")
-        elsif rest.start_with?("[", "{")
+        elsif rest.start_with?("[", "{", "(")
           boundary = Bracketed.boundary(rest) || Tacit.json_container_at(rest)&.[](1)
           return unless boundary && (boundary == rest.length || rest[boundary] == " ")
           token = rest[0...boundary]
@@ -724,7 +724,7 @@ module Tacit
         elsif data.is_a?(String) && x.any? { |l| l.start_with?("#") }
           [JSON.generate(data)] # a root text block can't start or end with a "#" line
         elsif x.size == 1 && container?(s) &&
-              (x[0].start_with?("[", "{") || json?(x[0]) || !boolean_value(x[0], s).nil?)
+              (x[0].start_with?("[", "{", "(") || json?(x[0]) || !boolean_value(x[0], s).nil?)
           [checked_bracketed(data, s)]
         else
           x
@@ -808,8 +808,7 @@ module Tacit
     end
 
     def bracketed(value)
-      separator = @format_config&.key_colon == "prefer" ? "colon" : @format_config&.inline_map_separator
-      Bracketed.dump(value, separator, @format_config&.list_separator == "comma")
+      Bracketed.dump(value, @format_config&.list_separator == "comma")
     end
 
     def checked_bracketed(value, schema)
@@ -1306,8 +1305,10 @@ module Tacit
     end
 
     def open_json_token?(text)
-      text.scan(/(?:\A|[ =])([\[{])/) do
-        return true unless Tacit.json_container_at(text, Regexp.last_match.begin(1))
+      text.scan(/(?:\A|[ =])([\[{(])/) do
+        start = Regexp.last_match.begin(1)
+        boundary = text[start] == "(" ? Bracketed.boundary(text, start) : Tacit.json_container_at(text, start)
+        return true unless boundary
       end
       false
     end
@@ -1316,12 +1317,12 @@ module Tacit
       return true unless allows?(s, "string")
       return true if str.empty? || edge_whitespace?(str) || str.start_with?('"', "=") || marker?(str)
       return true if str.match?(/[\x00-\x1f\x7f]/) # newlines, tabs, control chars
-      return true if cell && (str.include?(@compact ? " " : "  ") || str.match?(/(?:\A|[ =])[\[{]/))
+      return true if cell && (str.include?(@compact ? " " : "  ") || str.match?(/(?:\A|[ =])[\[{(]/))
       return true if line_start && str.start_with?("#") # would read as a comment line
       return true if str == "null" && allows?(s, "null")
       return true unless boolean_value(str, s).nil?
       return true if str.match?(NUM) && allows?(s, "integer")
-      return true if str.start_with?("[", "{") && container?(s)
+      return true if str.start_with?("[", "{", "(") && container?(s)
       return true if allows?(s, "object") && assignment_pairs(str, 2)
       false
     end
@@ -1335,7 +1336,7 @@ module Tacit
 
     def key_token(k)
       k = k.to_s
-      quote = k.empty? || (PROTECTED_WHITESPACE.match?(k) || k.match?(/[\x00-\x1f\x7f]/)) || k.start_with?('"', "#", "[", "{") || k == "-" ||
+      quote = k.empty? || (PROTECTED_WHITESPACE.match?(k) || k.match?(/[\x00-\x1f\x7f]/)) || k.start_with?('"', "#", "[", "{", "(") || k == "-" ||
               k.include?("=") || (k.length > 1 && k.end_with?(":")) # "a:" would read as key "a" with the optional colon
       quote ? JSON.generate(k) : k
     end
@@ -1384,7 +1385,7 @@ module Tacit
 
       first = @lines[lo]
       @layout_anchors&.[]=([], first)
-      if hi > lo + 1 && container?(s) && first.text.start_with?("[", "{")
+      if hi > lo + 1 && container?(s) && first.text.start_with?("[", "{", "(")
         last = @lines[hi - 1]
         body = src.lines[(first.no - 1)...(last.no + last.raw.count("\n"))].join[first.indent..]
         json = Tacit.json_container_at(body)
@@ -1398,7 +1399,7 @@ module Tacit
         return block_value(lo, hi, s, first) if first_cell && first.text[first_cell, 2] == "  "
       end
       if lo + 1 == hi &&
-         ((!container?(s) && !first.text.include?("\n")) || first.text.start_with?("[", "{") ||
+         ((!container?(s) && !first.text.include?("\n")) || first.text.start_with?("[", "{", "(") ||
           json?(first.text) || !boolean_value(first.text, s).nil?)
         return inline_value(first.text, s, first, root: true)
       end
@@ -1443,7 +1444,7 @@ module Tacit
       cursor = start
       loop do
         next_cursor = nil
-        source[cursor...finish].scan(/#{JSON_STRING_TOKEN}|[\[{]/) do
+        source[cursor...finish].scan(/#{JSON_STRING_TOKEN}|[\[{(]/) do
           match = Regexp.last_match
           next if match[0].start_with?('"')
           opening = cursor + match.begin(0)
@@ -1526,7 +1527,7 @@ module Tacit
     end
 
     def schema_type_list(text, line)
-      return unless text.include?(" ") && !text.start_with?("[", "{") && !json?(text)
+      return unless text.include?(" ") && !text.start_with?("[", "{", "(") && !json?(text)
       words = simple_list_tokens(text, line)
       return unless words && words.size > 1
       values = words.map { |word| inline_value(word, { "type" => "string" }, line) }
@@ -1552,7 +1553,7 @@ module Tacit
       fields = positional_fields(s) if keyed
       if tok
         raise Error, "line #{l.no}: value and indented block" if tok.include?("\n") && !container?(s)
-        if keyed && s["x-tacit-schema-syntax"] == "enum" && !tok.start_with?("[", "{")
+        if keyed && s["x-tacit-schema-syntax"] == "enum" && !tok.start_with?("[", "{", "(")
           words = simple_list_tokens(tok, l)
           raise Error, "line #{l.no}: expected scalar enum values" unless words && !words.empty?
           raise Error, "line #{l.no}: value and indented block" if hi > lo
@@ -1571,7 +1572,7 @@ module Tacit
           elsif !pairs && s["x-tacit-schema-syntax"] == "subschema"
             map = subschema_head(tok.delete_prefix("type ").sub(/\A +/, ""), s, l)
           end
-          if !map && !pairs && !tok.start_with?("[", "{") && !QUOTED_JSON_STRING.match?(tok)
+          if !map && !pairs && !tok.start_with?("[", "{", "(") && !QUOTED_JSON_STRING.match?(tok)
             prefix = bare_map_key(tok.partition(" ").first)
             if fields && !s["properties"].key?(prefix)
               words, named, comma = positional_split(tok, l, allow_commas: true)
@@ -1593,7 +1594,7 @@ module Tacit
           end
         end
         raise Error, "line #{l.no}: value and indented block" if (lo...hi).any? { |i| @lines[i].text }
-        if keyed && simple_list_schema?(s) && !literal_for?(tok, s) && !tok.start_with?("[", "{")
+        if keyed && simple_list_schema?(s) && !literal_for?(tok, s) && !tok.start_with?("[", "{", "(")
           item = item_schema(s)
           unless container?(item)
             words = inline_list_tokens(tok, l)
@@ -1688,7 +1689,7 @@ module Tacit
           if length < text.length && text[length] != " "
             raise Error, "line #{line.no}: expected space after quoted list item"
           end
-        elsif allow_bracketed_containers && text.start_with?("[", "{")
+        elsif allow_bracketed_containers && text.start_with?("[", "{", "(")
           length = Bracketed.boundary(text) || Tacit.json_container_at(text)&.[](1)
           return unless length && (length == text.length || text[length] == " ")
         else
@@ -1716,7 +1717,7 @@ module Tacit
     def map_pairs(words, line)
       words.each_slice(2).map do |key, token|
         key = bare_map_key(key)
-        container = token.start_with?("[", "{") && json?(token)
+        container = token.start_with?("[", "{", "(") && json?(token)
         unless simple_map_key?(key) && (QUOTED_JSON_STRING.match?(token) || simple_list_word?(token) || container)
           raise Error, "line #{line.no}: invalid inline map pair"
         end
@@ -1752,7 +1753,7 @@ module Tacit
     # In an assignment value, a subschema can be a bare type name (items=string)
     # or a reference (items=#/$defs/item).
     def schema_shorthand(token, schema)
-      return unless schema["x-tacit-schema-syntax"] == "subschema" && !token.start_with?('"', "[", "{")
+      return unless schema["x-tacit-schema-syntax"] == "subschema" && !token.start_with?('"', "[", "{", "(")
       return { "type" => token } if ALL_TYPES.include?(token) && !literal_for?(token, schema)
       { "$ref" => token } if schema_ref_word?(token)
     end
@@ -1889,7 +1890,7 @@ module Tacit
           if shorthand
             child = first_content(i + 1, cend)
             child < cend ? decode_object(child, cend, @lines[child].indent, is, shorthand) : shorthand
-          elsif rest && compact?(is) && !literal_for?(rest, is) && !rest.start_with?("[", "{")
+          elsif rest && compact?(is) && !literal_for?(rest, is) && !rest.start_with?("[", "{", "(")
             # "- key value": the rest of the line is the first member of an object
             @lines[i] = Line.new(l.no, ind + INDENT, rest, " " * (ind + INDENT) + rest)
             decode_object(i, cend, ind + INDENT, is)
@@ -2039,7 +2040,7 @@ module Tacit
     # ---- scalars
     def inline_value(tok, s, l, root: false, exact_numbers: @exact_numbers)
       return JSON.parse(tok) if tok.start_with?('"')
-      if tok.start_with?("[", "{") && container?(s)
+      if tok.start_with?("[", "{", "(") && container?(s)
         value = Bracketed.new(tok, l&.no).parse
         return check_container(type_bracketed(value, s, l, "", root), s, l&.no, root: root)
       end
@@ -2061,6 +2062,23 @@ module Tacit
 
     def type_bracketed(value, schema, line, path, root)
       case value
+      when Bracketed::Arguments
+        fields = positional_fields(schema)
+        position = 0
+        entries = {}
+        value.entries.each do |key, child|
+          if key.nil?
+            key = fields&.[](position)
+            position += 1
+          end
+          if key.nil?
+            detail = fields ? "too many positional arguments" : "positional arguments require x-tacit-positional"
+            raise Error, "line #{line.no}: #{detail}"
+          end
+          raise Error, "line #{line.no}: duplicate argument #{JSON.generate(key)}" if entries.key?(key)
+          entries[key] = child
+        end
+        type_bracketed(entries, schema, line, path, root)
       when Hash
         value.to_h do |key, child|
           pointer = key.gsub("~", "~0").gsub("/", "~1")

@@ -156,8 +156,7 @@ export class Encoder {
 
   private bracketed(value: Json): string {
     const format = this.formatConfig;
-    const separator = format?.keyColon === "prefer" ? "colon" : format?.inlineMapSeparator;
-    return printBracketed(value, separator, format?.listSeparator === "comma");
+    return printBracketed(value, format?.listSeparator === "comma");
   }
 
   private checkedBracketed(value: Json, schema: Effective): string {
@@ -202,7 +201,7 @@ export class Encoder {
     if (typeof value === "string") {
       const quote = !allows(s, "string") || !value || edgeWhitespace(value) || value.startsWith('"') || value.startsWith("=") ||
         marker(value) || control.test(value) ||
-        (cell && (value.includes(this.compactProfile ? " " : "  ") || /(?:^|[ =])[\[{]/.test(value))) ||
+        (cell && (value.includes(this.compactProfile ? " " : "  ") || /(?:^|[ =])[\[{(]/.test(value))) ||
         (first && value.startsWith("#")) || literal(value, s) || (bracketedContainer(value) && container(s)) ||
         (allows(s, "object") && assignmentPairs(value, 2));
       return quote ? JSON.stringify(value) : value;

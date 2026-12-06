@@ -2,8 +2,8 @@
 export const whiteSpaceClass = "\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028-\\u2029\\u202f\\u205f\\u3000";
 export const controlClass = "\\u0000-\\u001f\\u007f";
 export const bomClass = "\\ufeff";
-export const bracketReservedClass = "\\[\\]{}=,:";
-export const bracketDelimiterClass = "\\[\\]{}=";
+export const bracketReservedClass = "\\[\\]{}()=,:";
+export const bracketDelimiterClass = "\\[\\]{}()=";
 export const conditionalSeparatorClass = ",:";
 export const schemaAnnotations = ["x-tacit-positional","x-tacit-schema-syntax","x-tacit-format"] as const;
 export const schemaTypes = ["null","boolean","object","array","number","string","integer"] as const;

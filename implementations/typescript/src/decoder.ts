@@ -1,4 +1,4 @@
-import { bracketedEnd, parseBracketed, type BracketedValue } from "./bracketed.js";
+import { Arguments, bracketedEnd, parseBracketed, type BracketedValue } from "./bracketed.js";
 import { jsonContainerAt, stringifyJson, type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
@@ -120,6 +120,18 @@ export class Decoder {
   }
 
   private typeBracketed(value: BracketedValue, schema: Effective, line: number, path: string, root: boolean): Json {
+    if (value instanceof Arguments) {
+      const fields = this.resolver.positional(schema);
+      const entries = new Map<string, BracketedValue>();
+      let position = 0;
+      for (const arg of value.entries) {
+        const key = arg.key ?? fields?.[position++];
+        if (key === undefined) throw new TacitError(fields ? "too many positional arguments" : "positional arguments require x-tacit-positional", line);
+        if (entries.has(key)) throw new TacitError(`duplicate argument ${JSON.stringify(key)}`, line);
+        entries.set(key, arg.value);
+      }
+      return this.typeBracketed(entries, schema, line, path, root);
+    }
     if (value instanceof Map) {
       return new Map([...value].map(([key, child]) => [
         key,

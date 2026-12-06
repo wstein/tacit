@@ -447,17 +447,10 @@ defmodule Tacit.Formatter do
   end
 
   defp nested_bracket(%Object{entries: pairs}, options) do
-    separator =
-      cond do
-        options[:key_colon] == :prefer -> ": "
-        options[:inline_map_separator] == :space -> " "
-        true -> "="
-      end
-
     "{" <>
-      Enum.map_join(pairs, " ", fn {key, value} ->
-        token = if bracket_word?(key), do: key, else: JSON.encode!(key)
-        token <> separator <> nested_bracket(value, options)
+      Enum.map_join(pairs, ", ", fn {key, value} ->
+        token = if bracket_word?(key), do: key, else: Render.bracket_quote(key)
+        token <> ": " <> nested_bracket(value, options)
       end) <> "}"
   end
 
@@ -465,14 +458,17 @@ defmodule Tacit.Formatter do
     if bracket_word?(value) and not Number.token?(value) and not Render.leading_zero?(value) and
          value not in ~w(true false null),
        do: value,
-       else: JSON.encode!(value)
+       else: Render.bracket_quote(value)
   end
 
   defp nested_bracket(value, _), do: JSON.encode!(value)
 
   defp bracket_word?(text) do
     text != "" and
-      not Chars.any?(text, &(Chars.space_or_bom?(&1) or Chars.control?(&1) or &1 in ~c([]{}=,:")))
+      not Chars.any?(
+        text,
+        &(Chars.space_or_bom?(&1) or Chars.control?(&1) or &1 in ~c|[]{}()=,:"|)
+      )
   end
 
   defp wrap_words(words, indent, width) do

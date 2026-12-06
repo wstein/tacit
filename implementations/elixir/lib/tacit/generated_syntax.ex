@@ -15,7 +15,7 @@ defmodule Tacit.GeneratedSyntax do
                   point == 12288
 
   defguard control(point) when point in 0..31 or point == 127
-  defguard bracket_delimiter(point) when point in [91, 93, 123, 125, 61]
+  defguard bracket_delimiter(point) when point in [91, 93, 123, 125, 40, 41, 61]
   defguard conditional_separator(point) when point in [44, 58]
 
   def bom, do: 65279

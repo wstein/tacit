@@ -117,6 +117,39 @@ defmodule Tacit.Typer do
     end
   end
 
+  defp type_tree({:arguments, arguments}, schema, line) do
+    fields = Schema.positional_fields(schema)
+
+    {entries, _, _} =
+      Enum.reduce(arguments, {[], fields || [], MapSet.new()}, fn {name, value},
+                                                                  {entries, fields_left, seen} ->
+        {key, next_fields} =
+          case {name, fields_left} do
+            {nil, [field | rest]} ->
+              {field, rest}
+
+            {nil, []} ->
+              Error.syntax!(
+                line,
+                if(fields,
+                  do: "too many positional arguments",
+                  else: "positional arguments require x-tacit-positional"
+                )
+              )
+
+            {key, _} ->
+              {key, fields_left}
+          end
+
+        if MapSet.member?(seen, key),
+          do: Error.syntax!(line, "duplicate argument " <> JSON.encode!(key))
+
+        {[{key, value} | entries], next_fields, MapSet.put(seen, key)}
+      end)
+
+    type_tree({:map, Enum.reverse(entries)}, schema, line)
+  end
+
   defp type_tree({:map, entries}, schema, line) do
     require_type!("object", schema, line)
 

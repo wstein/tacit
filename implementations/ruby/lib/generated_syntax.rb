@@ -5,8 +5,8 @@ module Tacit
     WHITE_SPACE = /[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028-\u2029\u202f\u205f\u3000]/u
     PROTECTED_SPACE = /[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028-\u2029\u202f\u205f\u3000\ufeff]/u
     CONTROLS = /[\u0000-\u001f\u007f]/u
-    BRACKET_RESERVED = /[\[\]{}=,:]/u
-    BRACKET_DELIMITERS = /[\[\]{}=]/u
+    BRACKET_RESERVED = /[\[\]{}()=,:]/u
+    BRACKET_DELIMITERS = /[\[\]{}()=]/u
     CONDITIONAL_SEPARATORS = /[,:]/u
     SCHEMA_TYPES = %w[null boolean object array number string integer].freeze
     SCHEMA_ANNOTATIONS = %w[x-tacit-positional x-tacit-schema-syntax x-tacit-format].freeze

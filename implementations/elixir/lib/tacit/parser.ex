@@ -255,6 +255,7 @@ defmodule Tacit.Parser do
 
   def bracket?(<<"[", _::binary>>), do: true
   def bracket?(<<"{", _::binary>>), do: true
+  def bracket?(<<"(", _::binary>>), do: true
   def bracket?(_), do: false
 
   def quoted(<<"\"", _::binary>> = text) do
