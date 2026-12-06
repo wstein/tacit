@@ -35,7 +35,7 @@
     },
     {
       "name": "entity.name.tag.tacit",
-      "match": "(?<![^ \\t\\r\\n{])(?:\"(?:\\\\.|[^\"\\\\\\r\\n])*\"|(?!#|[A-Za-z][A-Za-z0-9+.-]*://|//)[^ \\t\\r\\n\"=\\[\\]{}]+)(?==[^ \\t\\r\\n])"
+      "match": "(?<![^ \\t\\r\\n])(?:\"(?:\\\\.|[^\"\\\\\\r\\n])*\"|(?!#|[A-Za-z][A-Za-z0-9+.-]*://|//)[^ \\t\\r\\n\"=\\[\\]{}()]+)(?==[^ \\t\\r\\n])"
     },
     {
       "match": "^[ \\t]*(\"(?:\\\\.|[^\"\\\\\\r\\n])*\"(?::(?=[ \\t]|$)|(?=[ \\t]+[^ \\t\\r\\n])))",
@@ -46,8 +46,10 @@
       }
     },
     {
-      "name": "string.quoted.double.tacit",
-      "match": "\"(?:\\\\.|[^\"\\\\\\r\\n])*\""
+      "include": "#containers"
+    },
+    {
+      "include": "#quoted"
     },
     {
       "match": "^[ \\t]*([\\p{L}_$][\\p{L}\\p{M}\\p{N}_.$-]*:?)(?=[ \\t]|$)",
@@ -57,5 +59,115 @@
         }
       }
     }
-  ]
+  ],
+  "repository": {
+    "quoted": {
+      "name": "string.quoted.double.tacit",
+      "match": "\"(?:\\\\.|[^\"\\\\\\r\\n])*\""
+    },
+    "containers": {
+      "patterns": [
+        {
+          "begin": "(?<![^ \\t\\r\\n=\\[{(])(\\[)",
+          "end": "(\\])|(?=\r?$)",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.container.tacit"
+            }
+          },
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.container.tacit"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#containers"
+            },
+            {
+              "include": "#quoted"
+            },
+            {
+              "name": "punctuation.separator.sequence.tacit",
+              "match": ",(?= )"
+            }
+          ]
+        },
+        {
+          "begin": "(?<![^ \\t\\r\\n=\\[{(])(\\{)",
+          "end": "(\\})|(?=\r?$)",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.container.tacit"
+            }
+          },
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.container.tacit"
+            }
+          },
+          "patterns": [
+            {
+              "match": "(?<![^ \\t\\r\\n\\[{(])((?:\"(?:\\\\.|[^\"\\\\\\r\\n])*\"|(?!#|[A-Za-z][A-Za-z0-9+.-]*://|//)[^ \\t\\r\\n\"=\\[\\]{}()]+?))(:(?= ))",
+              "captures": {
+                "1": {
+                  "name": "entity.name.tag.tacit"
+                },
+                "2": {
+                  "name": "punctuation.separator.key-value.tacit"
+                }
+              }
+            },
+            {
+              "include": "#containers"
+            },
+            {
+              "include": "#quoted"
+            },
+            {
+              "name": "punctuation.separator.sequence.tacit",
+              "match": ",(?= )"
+            }
+          ]
+        },
+        {
+          "begin": "(?<![^ \\t\\r\\n=\\[{(])(\\()",
+          "end": "(\\))|(?=\r?$)",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.container.tacit"
+            }
+          },
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.container.tacit"
+            }
+          },
+          "patterns": [
+            {
+              "match": "(?<![^ \\t\\r\\n\\[{(])((?:\"(?:\\\\.|[^\"\\\\\\r\\n])*\"|(?!#|[A-Za-z][A-Za-z0-9+.-]*://|//)[^ \\t\\r\\n\"=\\[\\]{}()]+?))(=(?=[^ \\t\\r\\n]))",
+              "captures": {
+                "1": {
+                  "name": "entity.name.tag.tacit"
+                },
+                "2": {
+                  "name": "punctuation.separator.key-value.tacit"
+                }
+              }
+            },
+            {
+              "include": "#containers"
+            },
+            {
+              "include": "#quoted"
+            },
+            {
+              "name": "punctuation.separator.sequence.tacit",
+              "match": ",(?= )"
+            }
+          ]
+        }
+      ]
+    }
+  }
 }

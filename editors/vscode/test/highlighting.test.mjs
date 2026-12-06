@@ -24,6 +24,9 @@ const scopes = {
   "entity.name.tag.tacit": "key",
   "keyword.control.schema.tacit": "header",
   "punctuation.definition.list.tacit": "marker",
+  "punctuation.definition.container.tacit": "bracket",
+  "punctuation.separator.key-value.tacit": "separator",
+  "punctuation.separator.sequence.tacit": "separator",
   "string.quoted.double.tacit": "string",
 };
 const cases = [
@@ -62,14 +65,19 @@ const cases = [
   ["  - qty=2", [["-", "marker"], ["qty", "key"]]],
   ["  - 𐐀rea 5", [["-", "marker"], ["𐐀rea", "key"]]],
   ["  paths /bio=block", [["paths", "key"], ["/bio", "key"]]],
-  ["data [ {a=1} {b=2} ]", [["data", "key"], ["a", "key"], ["b", "key"]]],
-  ["[ {a=1} {b=2} ]", [["a", "key"], ["b", "key"]]],
-  ['data {"pt br"=Olá}', [["data", "key"], ['"pt br"', "key"]]],
+  ["address (10115, Berlin, country=DE)", [["address", "key"], ["(", "bracket"], [",", "separator"], [",", "separator"], ["country", "key"], ["=", "separator"], [")", "bracket"]]],
+  ["data [{a: 1} {b: 2}]", [["data", "key"], ["[", "bracket"], ["{", "bracket"], ["a", "key"], [":", "separator"], ["}", "bracket"], ["{", "bracket"], ["b", "key"], [":", "separator"], ["}", "bracket"], ["]", "bracket"]]],
+  ['data {"pt br": Olá zip: 10115}', [["data", "key"], ["{", "bracket"], ['"pt br"', "key"], [":", "separator"], ["zip", "key"], [":", "separator"], ["}", "bracket"]]],
+  ["{url: https://example.com/?q=test&id=4, city: Berlin}", [["{", "bracket"], ["url", "key"], [":", "separator"], [",", "separator"], ["city", "key"], [":", "separator"], ["}", "bracket"]]],
+  ['(point={lat: 1, lon: 2} label="(Berlin)")', [["(", "bracket"], ["point", "key"], ["=", "separator"], ["{", "bracket"], ["lat", "key"], [":", "separator"], [",", "separator"], ["lon", "key"], [":", "separator"], ["}", "bracket"], ["label", "key"], ["=", "separator"], ['"(Berlin)"', "string"], [")", "bracket"]]],
+  ["url https://example.com/a(b)?q=test&id=4", [["url", "key"]]],
+  ["(url=https://example.com/?q=test&id=4 country=DE)", [["(", "bracket"], ["url", "key"], ["=", "separator"], ["country", "key"], ["=", "separator"], [")", "bracket"]]],
+  ["partial (", [["partial", "key"], ["(", "bracket"]]],
   ["  url https://example.com/?q=test&id=4", [["url", "key"]]],
   ["url=https://example.com/?q=test&id=4", [["url", "key"]]],
   ["  links https://example.com/?q=test&id=4 title=Learn", [["links", "key"], ["title", "key"]]],
   ["  R&D=true ref#id=4 key?flag=on", [["R&D", "key"], ["ref#id", "key"], ["key?flag", "key"]]],
-  ["data {R&D=true ref#id=4}", [["data", "key"], ["R&D", "key"], ["ref#id", "key"]]],
+  ["data (R&D=true ref#id=4)", [["data", "key"], ["(", "bracket"], ["R&D", "key"], ["=", "separator"], ["ref#id", "key"], ["=", "separator"], [")", "bracket"]]],
   ["url //example.com/?q=test&id=4", [["url", "key"]]],
   ["url https://example.com/?q=test&id=4 R&D=true", [["url", "key"], ["R&D", "key"]]],
   ["    größe: 10", [["größe:", "key"]]],
@@ -141,7 +149,7 @@ test("line boundaries do not change spans in either engine", () => {
 
 test("capture scopes are ordered and non-overlapping", () => {
   const multiline = cases.map(([line]) => line).join("\r\n");
-  for (const { pattern, captures } of rules) {
+  for (const { pattern, captures } of rules.root) {
     const scoped = captures.filter(([, style]) => style);
     const exercised = new Set();
     for (const match of multiline.matchAll(new RegExp(pattern))) {

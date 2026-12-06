@@ -52,6 +52,8 @@ pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace
 .language-tacit .tacit-key { color: var(--tacit-key); font-weight: 600; }
 .language-tacit .tacit-header { color: var(--tacit-key); font-weight: 700; }
 .language-tacit .tacit-marker { color: var(--tacit-key); }
+.language-tacit .tacit-bracket,
+.language-tacit .tacit-separator { color: var(--tacit-key); }
 .language-tacit .tacit-comment { color: var(--tacit-comment); font-style: italic; }
 .language-tacit .tacit-string { color: var(--tacit-string); }
 .example pre { margin: 0; padding: 1.1rem 1.2rem; border-radius: 0; background: transparent; }
