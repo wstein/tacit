@@ -107,14 +107,17 @@ defmodule Tacit.Schema do
     schema = if profile?, do: install_profile(schema, root), else: schema
 
     if schema.strict do
-      Enum.reduce(
-        [root | Enum.reverse(registry_roots)],
-        MapSet.new(),
-        &check_references!(&1, schema, &2)
-      )
-    end
+      {schema, _visited} =
+        Enum.reduce(
+          [root | Enum.reverse(registry_roots)],
+          {schema, MapSet.new()},
+          &check_references!/2
+        )
 
-    schema
+      schema
+    else
+      schema
+    end
   end
 
   defp index(location, {documents, anchors}, strict, profile?) do
@@ -428,6 +431,8 @@ defmodule Tacit.Schema do
   defp draft_version(value) when is_integer(value), do: value
   defp draft_version(_), do: nil
 
+  defp uri(base, "#" <> _ = fragment), do: document(base) <> fragment
+
   defp uri(base, reference) do
     base |> URI.merge(reference) |> URI.to_string()
   rescue
@@ -605,36 +610,44 @@ defmodule Tacit.Schema do
     end
   end
 
-  defp check_references!(location, schema, visited) do
+  defp check_references!(location, {schema, visited} = state) do
     if MapSet.member?(visited, location) do
-      visited
+      state
     else
-      visited = MapSet.put(visited, location)
-
-      visited =
-        Enum.reduce(["$ref", "$dynamicRef"], visited, fn keyword, result ->
-          case Object.get(location.node, keyword, nil) do
-            reference when is_binary(reference) ->
-              target = reference_target(schema, location, reference, keyword == "$dynamicRef")
-
-              if String.starts_with?(reference, "#") and
-                   (is_nil(target) or not (object_node?(target.node) or is_boolean(target.node))) do
-                Tacit.Error.schema!(
-                  schema_pointer(location.path ++ [keyword]),
-                  "unresolved local schema reference " <> Tacit.JSON.encode!(reference)
-                )
-              end
-
-              if target, do: check_references!(target, schema, result), else: result
-
-            _ ->
-              result
-          end
+      state =
+        Enum.reduce(["$ref", "$dynamicRef"], {schema, MapSet.put(visited, location)}, fn
+          keyword, state -> check_reference!(location, keyword, state)
         end)
 
-      Enum.reduce(children(location.node), visited, fn {segments, node}, result ->
-        check_references!(child(location, node, segments), schema, result)
+      Enum.reduce(children(location.node), state, fn {segments, node}, result ->
+        check_references!(child(location, node, segments), result)
       end)
+    end
+  end
+
+  defp check_reference!(location, keyword, {schema, visited} = state) do
+    case Object.get(location.node, keyword, nil) do
+      reference when is_binary(reference) ->
+        target = reference_target(schema, location, reference, keyword == "$dynamicRef")
+
+        if String.starts_with?(reference, "#") and
+             (is_nil(target) or not (object_node?(target.node) or is_boolean(target.node))) do
+          Tacit.Error.schema!(
+            schema_pointer(location.path ++ [keyword]),
+            "unresolved local schema reference " <> Tacit.JSON.encode!(reference)
+          )
+        end
+
+        if target && not MapSet.member?(visited, target) do
+          profile? = schema.overlays != nil
+          {documents, anchors} = index(target, {schema.documents, schema.anchors}, true, profile?)
+          check_references!(target, {%{schema | documents: documents, anchors: anchors}, visited})
+        else
+          state
+        end
+
+      _ ->
+        state
     end
   end
 

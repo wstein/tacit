@@ -153,7 +153,7 @@ function pointerChild(node: Schema, key: string): Schema {
 
 export class Resolver {
   private readonly context = new WeakMap<JsonObject, { base: string; draft?: number; path: string[] }>();
-  private readonly referenceContexts = new WeakMap<JsonObject, { path: string[]; base: string }>();
+  private readonly referencePaths = new WeakMap<JsonObject, string[]>();
   private readonly documents = new Map<string, Schema>();
   private readonly anchors = new Map<string, JsonObject>();
   private readonly effective = new WeakMap<JsonObject, Effective>();
@@ -327,16 +327,16 @@ export class Resolver {
     }
   }
 
-  private indexReferencePaths(node: Schema, path: string[], base: string): void {
-    if (!(node instanceof Map) || this.context.has(node) || this.referenceContexts.has(node)) return;
+  private indexReferencePaths(node: Schema, path: string[]): void {
+    if (!(node instanceof Map) || this.context.has(node) || this.referencePaths.has(node)) return;
     if (this.strict) this.checkAnnotations(node, path);
-    this.referenceContexts.set(node, { path, base });
+    this.referencePaths.set(node, path);
     try {
       for (const [child, segments] of schemaChildren(node)) {
-        this.indexReferencePaths(child, [...path, ...segments], base);
+        this.indexReferencePaths(child, [...path, ...segments]);
       }
     } catch (error) {
-      this.referenceContexts.delete(node);
+      this.referencePaths.delete(node);
       throw error;
     }
   }
@@ -355,7 +355,7 @@ export class Resolver {
   private checkReferences(node: Schema, visited: WeakSet<JsonObject>): void {
     if (!(node instanceof Map) || visited.has(node)) return;
     visited.add(node);
-    const path = this.context.get(node)?.path ?? this.referenceContexts.get(node)?.path ?? [];
+    const path = this.context.get(node)?.path ?? this.referencePaths.get(node) ?? [];
     for (const keyword of ["$ref", "$dynamicRef"] as const) {
       const reference = node.get(keyword);
       if (typeof reference !== "string") continue;
@@ -369,8 +369,7 @@ export class Resolver {
   }
 
   private target(reference: string, from: JsonObject, dynamic: boolean): Schema {
-    const base = this.context.get(from)?.base ??
-      (this.strict ? this.referenceContexts.get(from)?.base : undefined) ?? this.rootBase;
+    const base = this.context.get(from)?.base ?? this.rootBase;
     const [document, encoded = ""] = uri(base, reference).split("#", 2);
     let fragment: string;
     try { fragment = decodeURIComponent(encoded); }
@@ -378,11 +377,17 @@ export class Resolver {
     let node = this.documents.get(document);
     if (!fragment) return node;
     if (fragment.startsWith("/")) {
-      const resourcePath = node instanceof Map ? this.context.get(node)?.path ?? [] : [];
+      const resource = node instanceof Map ? this.context.get(node) : undefined;
       const segments = pointerSegments(fragment);
-      node = segments.reduce<Schema>(pointerChild, node);
-      // An explicit pointer may traverse containers outside the schema keyword index.
-      this.indexReferencePaths(node, [...resourcePath, ...segments], document);
+      let context = resource;
+      for (const key of segments) {
+        node = pointerChild(node, key);
+        if (node instanceof Map) context = this.context.get(node) ?? context;
+      }
+      // A pointer can establish a schema-bearing location outside the keyword walk.
+      const path = [...(resource?.path ?? []), ...segments];
+      if (this.strict) this.index(node, context?.base ?? document, context?.draft, path);
+      else this.indexReferencePaths(node, path);
       return node;
     }
     node = this.anchors.get(document + "#" + fragment);
@@ -440,7 +445,7 @@ export class Resolver {
     const syntax = node.get("x-tacit-schema-syntax");
     if (schemaForms.includes(syntax as (typeof schemaForms)[number])) own.schemaSyntax = syntax as (typeof schemaForms)[number];
     if (node.has("x-tacit-positional")) {
-      const path = this.context.get(node)?.path ?? this.referenceContexts.get(node)?.path ?? [];
+      const path = this.context.get(node)?.path ?? this.referencePaths.get(node) ?? [];
       own.positional = {
         value: node.get("x-tacit-positional")!,
         pointer: pointer([...path, "x-tacit-positional"]),
