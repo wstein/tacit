@@ -280,10 +280,13 @@ defmodule Tacit.Typer do
       %Line{number: number, indent: spaces} when spaces < indent ->
         Error.syntax!(number, "text block dedented")
 
-      %Line{indent: spaces, text: text, number: line} ->
+      %Line{indent: spaces, text: text, number: line} = source ->
         FormatComments.anchor(schema, line)
-        if String.starts_with?(text, "#"), do: FormatComments.literal(schema, line)
-        [String.duplicate(" ", spaces - indent) <> text]
+
+        if source.inline_comment != nil or String.starts_with?(text, "#"),
+          do: FormatComments.literal(schema, line)
+
+        [String.duplicate(" ", spaces - indent) <> (source.literal_text || text)]
     end)
     |> Enum.join("\n")
   end

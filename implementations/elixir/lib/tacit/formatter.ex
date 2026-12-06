@@ -198,7 +198,7 @@ defmodule Tacit.Formatter do
 
     if options[:compact] == true and Schema.syntax(schema) == "subschema" and
          layout(options) != "block" and not commented_children?(options) and
-         Render.simple_word?(ref) and
+         Render.simple_word?(ref) and not String.starts_with?(ref, "#") and
          String.contains?(ref, ["#", "/", ":"]) and not String.ends_with?(ref, ":") and
          not String.contains?(ref, "=") and
          notes(Schema.property(schema, "$ref"), 0, options) == [] and
@@ -464,7 +464,7 @@ defmodule Tacit.Formatter do
   defp nested_bracket(value, _), do: JSON.encode!(value)
 
   defp bracket_word?(text) do
-    text != "" and
+    text != "" and not String.starts_with?(text, "#") and
       not Chars.any?(
         text,
         &(Chars.space_or_bom?(&1) or Chars.control?(&1) or &1 in ~c|[]{}()=,:"|)

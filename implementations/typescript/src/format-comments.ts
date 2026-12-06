@@ -15,12 +15,14 @@ function nearestAnchor(path: string, layout: DocumentLayout): Line | undefined {
   }
 }
 
-/** Attach a structural comment to the next value path in source order. */
+/** Attach a trailing comment to its line or a standalone comment to the next value. */
 function* commentAttachments(layout: DocumentLayout) {
   const anchors = [...layout.anchors].sort((a, b) => a[1].start - b[1].start);
   let cursor = 0;
   for (const comment of layout.comments.values()) {
-    while (cursor < anchors.length && anchors[cursor][1].start <= comment.start) cursor++;
+    while (cursor < anchors.length && (comment.inlineComment === undefined
+      ? anchors[cursor][1].start <= comment.start
+      : anchors[cursor][1].number < comment.number)) cursor++;
     yield { comment, path: anchors[cursor]?.[0] };
   }
 }

@@ -251,6 +251,14 @@ export function empty(s: Effective, line: number): Json {
   }
 }
 
+// A quote protects comment markers only until the end of its physical line.
+export function lineCommentOffset(line: string): number | undefined {
+  const tokens = /"(?:[^"\\\r\n]|\\.)*(?:"|$)|(?<![^ ])#/gm;
+  for (const match of line.matchAll(tokens)) {
+    if (match[0] === "#") return match.index;
+  }
+}
+
 export interface Line {
   number: number;
   start: number;
@@ -259,6 +267,7 @@ export interface Line {
   raw: string;
   text: string;
   comment: boolean;
+  inlineComment?: number;
 }
 
 const jsonTokenOpenings = /"(?:[^"\\\x00-\x1f]|\\.)*"|[\[{]/g;
@@ -306,9 +315,10 @@ export function scan(source: string, multilineJson = false, firstLine = 1): Line
     const first = source.slice(start, end);
     const indent = /^ */.exec(first)![0].length;
     const comment = first[indent] === "#";
-    if (multilineJson && !comment && newline >= 0) end = jsonContinuationEnd(source, start, end, indent);
+    const inlineComment = comment ? undefined : lineCommentOffset(first);
+    if (multilineJson && !comment && inlineComment === undefined && newline >= 0) end = jsonContinuationEnd(source, start, end, indent);
     const raw = source.slice(start, end).replace(/[ \r]+$/, "");
-    lines.push({ number, start, end, indent, raw, text: comment ? "" : raw.slice(indent), comment });
+    lines.push({ number, start, end, indent, raw, text: comment ? "" : raw.slice(indent, inlineComment).replace(/ +$/, ""), comment, inlineComment });
     number += raw.split("\n").length;
     start = end + 1;
   }

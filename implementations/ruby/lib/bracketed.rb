@@ -35,12 +35,12 @@ module Tacit
         "[" + value.map { |item| dump(item, comma_lists) }.join(comma_lists ? ", " : " ") + "]"
       when Hash
         entries = value.map do |key, child|
-          name = !key.include?("\uFEFF") && key.match?(/\A#{WORD}\z/) ? key : quote(key)
+          name = !key.start_with?("#") && !key.include?("\uFEFF") && key.match?(/\A#{WORD}\z/) ? key : quote(key)
           name + ": " + dump(child, comma_lists)
         end
         "{" + entries.join(", ") + "}"
       when String
-        !value.include?("\uFEFF") && value.match?(/\A#{WORD}\z/) && !value.match?(NUM) && !value.match?(/\A-?0[0-9]/) &&
+        !value.start_with?("#") && !value.include?("\uFEFF") && value.match?(/\A#{WORD}\z/) && !value.match?(NUM) && !value.match?(/\A-?0[0-9]/) &&
           !%w[true false null].include?(value) ? value : quote(value)
       else
         JSON.generate(value)
