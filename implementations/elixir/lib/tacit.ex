@@ -3,7 +3,19 @@ defmodule Tacit do
 
   alias Tacit.{Formatter, Parser, Schema, Typer, Writer}
 
+  @type value ::
+          nil
+          | boolean()
+          | String.t()
+          | integer()
+          | float()
+          | Tacit.Number.t()
+          | Tacit.Object.t()
+          | [value()]
+  @type schema :: nil | boolean() | Tacit.Object.t() | %{optional(String.t()) => term()}
+
   @doc "Decode Tacit text using the supplied schema."
+  @spec decode!(String.t(), schema(), keyword()) :: value()
   def decode!(source, schema \\ nil, options \\ []) when is_binary(source) do
     Typer.decode!(Parser.document(source), Schema.root(schema, options))
   end
@@ -20,6 +32,7 @@ defmodule Tacit do
         options[:tables] == true or options[:inline_maps] == true
 
   @doc "Encode an ordered JSON value using the lossless base layout."
+  @spec encode!(value(), schema(), keyword()) :: String.t()
   def encode!(value, schema \\ nil, options \\ []) do
     if formatter_options?(options),
       do: Formatter.encode!(value, schema, options),
@@ -27,5 +40,26 @@ defmodule Tacit do
   end
 
   @doc "Decode and format a Tacit document, retaining its schema header and source comments."
+  @spec format!(String.t(), schema(), keyword()) :: String.t()
   defdelegate format!(source, schema \\ nil, options \\ []), to: Formatter
+  @doc "Decode Tacit text and return its value or a diagnostic."
+  @spec decode(String.t(), schema(), keyword()) :: {:ok, value()} | {:error, Tacit.Error.t()}
+  def decode(source, schema \\ nil, options \\ []),
+    do: result(fn -> decode!(source, schema, options) end)
+
+  @doc "Encode a JSON value and return its document or a diagnostic."
+  @spec encode(value(), schema(), keyword()) :: {:ok, String.t()} | {:error, Tacit.Error.t()}
+  def encode(value, schema \\ nil, options \\ []),
+    do: result(fn -> encode!(value, schema, options) end)
+
+  @doc "Format Tacit text and return its document or a diagnostic."
+  @spec format(String.t(), schema(), keyword()) :: {:ok, String.t()} | {:error, Tacit.Error.t()}
+  def format(source, schema \\ nil, options \\ []),
+    do: result(fn -> format!(source, schema, options) end)
+
+  defp result(operation) do
+    {:ok, operation.()}
+  rescue
+    error in Tacit.Error -> {:error, error}
+  end
 end
