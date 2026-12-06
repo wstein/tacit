@@ -193,6 +193,12 @@ for (const path of ["../conformance/cases/", "../conformance/draft-0.10/"]) {
     const data = read(new URL(file, directory));
     const referenceFixtures = parseJson(data);
     for (const [index, fixture] of JSON.parse(data).entries()) {
+      if (fixture.grammar?.startRule === "Document") {
+        const { source, accept } = fixture.grammar;
+        const parse = () => parser.parse(source + "\n");
+        if (accept) assert.doesNotThrow(parse, fixture.name);
+        else assert.throws(parse, parser.SyntaxError, fixture.name);
+      }
       if (!Object.hasOwn(fixture, "value")) continue;
       assert.doesNotThrow(() => parser.parse(tokenizeFixture(fixture)), fixture.name);
       const reference = referenceFixtures[index];

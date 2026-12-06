@@ -13,6 +13,10 @@ available at tag `v0.8.0`. The updated rules are in the
   `[12, true, null]` now reads as `["12","true","null"]`. Untyped items
   retain the JSON literal types. Quote values when their type must
   remain a string.
+- Draft 0.8 accepted raw controls such as U+0001 and U+007F in bare
+  values and comments. Draft 0.10 rejects them, including a lone CR.
+  Use quoted escapes for values and remove raw controls from comments.
+  CRLF line endings and tabs in comments and text blocks remain valid.
 - An unquoted comma followed by a space selects comma mode for its own
   bracket level. `[1, 2]` has two items. `[1,2]` has one literal item when
   untyped and fails under an integer item schema.
