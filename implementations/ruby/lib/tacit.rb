@@ -120,7 +120,10 @@ module Tacit
     text = File.read(path, encoding: "UTF-8")
     return load(text, meta, registry: registry, draft: draft, exact_numbers: exact_numbers) if path.end_with?(".tacit")
 
-    exact_numbers ? parse_json(text) : JSON.parse(text)
+    return parse_json(text) if exact_numbers
+
+    text.scan(/"(?:[^"\\]|\\.)*"/m) { |token| check_json_string_surrogates(token) }
+    JSON.parse(text)
   end
 
   # ------------------------------------------------------- $schema header

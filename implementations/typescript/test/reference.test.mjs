@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { decode, displayWidth, encode, parseJson, stringifyJson, validate } from "../dist/index.js";
+import { decode, displayWidth, encode, parseJson, stringifyJson, TacitError, validate } from "../dist/index.js";
 
 const normalize = text => stringifyJson(parseJson(text));
 const schema = parseJson('{"type":"object","properties":{"$schema":{"type":"string"}}}');
@@ -23,6 +23,21 @@ test("rejects unpaired UTF-16 code units at the codec boundary", () => {
     assert.throws(() => parseJson(JSON.stringify(surrogate)), /unpaired Unicode surrogate/);
   }
   assert.equal(encode("😀", parseJson('{"type":"string"}')), "😀\n");
+});
+
+test("rejects unpaired surrogates in generated schema comments", () => {
+  const titleSchema = new Map([["type", "string"], ["title", "\ud800"]]);
+  const checkError = error => error instanceof TacitError && /unpaired Unicode surrogate/.test(error.message);
+  assert.throws(() => encode("value", titleSchema, { comments: true }), checkError);
+  assert.equal(encode("value", titleSchema), "value\n");
+
+  const tableSchema = parseJson('{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"place":{"type":"string"}}}}');
+  const column = tableSchema.get("items").get("properties").get("name");
+  const rows = parseJson('[{"name":"Anna","place":"Berlin"}]');
+  column.set("description", "Person 😀");
+  assert.match(encode(rows, tableSchema, { comments: true, tables: true }), /^# name: Person 😀\n/);
+  column.set("description", "Person \udc00");
+  assert.throws(() => encode(rows, tableSchema, { comments: true, tables: true }), checkError);
 });
 
 test("uses ECMAScript anchors in patternProperties", () => {

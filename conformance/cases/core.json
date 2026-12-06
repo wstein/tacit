@@ -2631,5 +2631,7 @@
   {"name":"a lone low surrogate is a syntax error in a quoted key","schema":{"type":"object"},"input":"\"\\uDE00\" value\n","diagnostic":{"kind":"syntax","line":1}},
   {"name":"a lone low surrogate is a syntax error within a bracketed value","schema":{"type":"array","items":{"type":"string"}},"input":"[\"\\uDE00\"]\n","diagnostic":{"kind":"syntax","line":1}},
   {"name":"an escaped backslash keeps surrogate-looking text literal","schema":{"type":"string"},"input":"\"\\\\uDE00\"\n","value":"\\uDE00"},
-  {"name":"a lone surrogate is a syntax error within a bracketed key","schema":{"type":"object"},"input":"{\"\\uDE00\": 1}\n","diagnostic":{"kind":"syntax","line":1}}
+  {"name":"a lone surrogate is a syntax error within a bracketed key","schema":{"type":"object"},"input":"{\"\\uDE00\": 1}\n","diagnostic":{"kind":"syntax","line":1}},
+  {"name":"a high surrogate cannot pair with a non-surrogate escape","schema":{"type":"string"},"input":"\"\\uD800\\u0041\"\n","diagnostic":{"kind":"syntax","line":1}},
+  {"name":"two high-surrogate escapes do not form a surrogate pair","schema":{"type":"string"},"input":"\"\\uD800\\uD800\"\n","diagnostic":{"kind":"syntax","line":1}}
 ]
