@@ -251,9 +251,9 @@ export function empty(s: Effective, line: number): Json {
   }
 }
 
-// A quote protects comment markers only until the end of its physical line.
+// Only a quote at a token boundary protects comment markers on its line.
 export function lineCommentOffset(line: string): number | undefined {
-  const tokens = /"(?:[^"\\\r\n]|\\.)*(?:"|$)|(?<![^ ])#/gm;
+  const tokens = /(?<![^ =\[{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|(?<![^ ])#/gm;
   for (const match of line.matchAll(tokens)) {
     if (match[0] === "#") return match.index;
   }
