@@ -88,6 +88,13 @@ defmodule Tacit.WriterTest do
     )
   end
 
+  test "flat brackets keep U+180E as an unquoted data character" do
+    schema = JSON.decode!(~s({"type":"array","items":{"type":"string"}}))
+    value = ["\u180Ex", "x\u180E"]
+
+    assert_layout(value, schema, [flat_brackets: true], "[\u180Ex x\u180E]\n")
+  end
+
   test "flat brackets quote delimiter and quote characters in map keys" do
     value = %Tacit.Object{entries: [{"a]b", "one"}, {"a\"b", "two"}]}
     schema = JSON.decode!(~s({"type":"object","additionalProperties":{"type":"string"}}))
