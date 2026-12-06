@@ -1865,7 +1865,12 @@ module Tacit
       end
       # skip blanks and comments that are not deeper than the key line
       lo += 1 while lo < hi && @lines[lo].text.nil? && (!@lines[lo].comment || @lines[lo].indent <= l.indent)
-      return empty_value(s, l) if hi <= lo || (lo...hi).none? { |i| @lines[i].text || @lines[i].comment }
+      if hi <= lo || (lo...hi).none? { |i| @lines[i].text || @lines[i].comment }
+        if keyed && l.inline_comment && !container?(s)
+          raise Error, "line #{l.no}: value starts a comment; quote it"
+        end
+        return empty_value(s, l)
+      end
       block_value(lo, hi, s, l)
     end
 
@@ -2145,7 +2150,7 @@ module Tacit
             child < cend ? decode_object(child, cend, @lines[child].indent, is, shorthand) : shorthand
           elsif rest && compact?(is) && !literal_for?(rest, is) && !rest.start_with?("[", "{", "(")
             # "- key value": the rest of the line is the first member of an object
-            @lines[i] = Line.new(l.no, ind + INDENT, rest, " " * (ind + INDENT) + rest)
+            @lines[i] = Line.new(l.no, ind + INDENT, rest, " " * (ind + INDENT) + rest, false, l.inline_comment)
             decode_object(i, cend, ind + INDENT, is)
           else
             member_value(rest, i + 1, cend, is, l)
