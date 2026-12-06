@@ -7,9 +7,11 @@ STDIN.each_line do |line|
   schema = request.fetch("schema")
   begin
     if (fixture = request["draft_fixture"])
-      decoded = Tacit.load(fixture.fetch("input"), schema, exact_numbers: true)
-      output = Tacit.dump(decoded, schema)
-      value = Tacit.load(output, schema, exact_numbers: true)
+      settings = fixture.fetch("options", {})
+      options = {registry: settings.fetch("registry", []), draft: settings["draft"], strict: settings["strict"]}
+      decoded = Tacit.load(fixture.fetch("input"), schema, exact_numbers: true, **options)
+      output = Tacit.dump(decoded, schema, **options)
+      value = Tacit.load(output, schema, exact_numbers: true, **options)
       puts JSON.generate({ "value" => decoded, "text" => output, "roundtrip" => value })
       next
     end

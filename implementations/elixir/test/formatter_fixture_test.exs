@@ -22,6 +22,7 @@ defmodule Tacit.FormatterFixtureTest do
     "tables" => :tables,
     "compact" => :compact,
     "positional" => :positional,
+    "strict" => :strict,
     "listWidth" => :list_width
   }
 

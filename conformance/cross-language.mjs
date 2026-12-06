@@ -230,16 +230,18 @@ for (const [index, fixture] of draftCases.entries()) {
   const name = fixture.get("name");
   const schema = fixture.get("schema");
   const reply = draftReplies[index];
+  const settings = fixture.get("options");
+  const options = { registry: settings?.get("registry"), draft: settings?.get("draft"), strict: settings?.get("strict") };
   if (fixture.has("diagnostic")) {
     assert.equal(typeof reply.get("error"), "string", name);
-    assert.throws(() => decode(fixture.get("input"), schema), { message: reply.get("error") }, name);
+    assert.throws(() => decode(fixture.get("input"), schema, options), { message: reply.get("error") }, name);
   } else {
     const expected = stringifyJson(fixture.get("value"));
-    const value = decode(fixture.get("input"), schema);
+    const value = decode(fixture.get("input"), schema, options);
     assert.equal(stringifyJson(value), expected, name);
     assert.equal(stringifyJson(reply.get("value")), expected, name);
     assert.equal(stringifyJson(reply.get("roundtrip")), expected, name);
-    assert.equal(encode(value, schema), reply.get("text"), name);
+    assert.equal(encode(value, schema, options), reply.get("text"), name);
   }
 }
 console.log("Draft 0.10: " + draftCases.length + " shared cases passed in both references");
