@@ -202,40 +202,16 @@ fn FormatState::local_format(
   if !self.schema_format || self.path == "" {
     return overrides
   }
-  let metadata = generated_format_data
   for source in schema.sources {
     if source.node.property("x-tacit-format") is Some(value) {
-      let entries = config_entries(value, "nested x-tacit-format")
-      let settings = if entries is [("defaults", nested)] {
-        config_entries(nested, "nested x-tacit-format defaults")
-      } else {
-        if value.property("defaults") is Some(_) {
-          raise fail_config(
-            "nested x-tacit-format must use either direct settings or defaults",
+      let settings = scoped_format_settings(value) catch {
+        FormatDiagnostic(message) =>
+          raise FormatDiagnostic(
+            message + " at data JSON Pointer " + quote_text(self.path),
           )
-        }
-        entries
+        error => raise error
       }
       for setting in settings {
-        if !metadata.get("local").list().contains(Text(setting.0)) {
-          raise fail_config(
-            "unknown nested x-tacit-format key " +
-            quote_text(setting.0) +
-            " at data JSON Pointer " +
-            quote_text(self.path),
-          )
-        }
-        validate_setting(
-          setting.1,
-          setting.0,
-          metadata.get("settings").get(setting.0),
-        ) catch {
-          FormatDiagnostic(message) =>
-            raise FormatDiagnostic(
-              message + " at data JSON Pointer " + quote_text(self.path),
-            )
-          error => raise error
-        }
         if !overrides.contains(setting.0) {
           overrides[setting.0] = setting.1
         }
@@ -246,7 +222,38 @@ fn FormatState::local_format(
 }
 
 ///|
-fn applicable_path(value : Value, path : String) -> Bool {
+fn scoped_format_settings(
+  value : Value,
+) -> Array[(String, Value)] raise TacitError {
+  let metadata = generated_format_data
+  let entries = config_entries(value, "nested x-tacit-format")
+  let settings = if entries is [("defaults", nested)] {
+    config_entries(nested, "nested x-tacit-format defaults")
+  } else {
+    if value.property("defaults") is Some(_) {
+      raise fail_config(
+        "nested x-tacit-format must use either direct settings or defaults",
+      )
+    }
+    entries
+  }
+  for setting in settings {
+    if !metadata.get("local").list().contains(Text(setting.0)) {
+      raise fail_config(
+        "unknown nested x-tacit-format key " + quote_text(setting.0),
+      )
+    }
+    validate_setting(
+      setting.1,
+      setting.0,
+      metadata.get("settings").get(setting.0),
+    )
+  }
+  settings
+}
+
+///|
+fn format_path_value(value : Value, path : String) -> Value {
   let mut child = value
   if path != "" {
     let segments = path.split("/").map(segment => segment.to_owned()).collect()
@@ -257,7 +264,7 @@ fn applicable_path(value : Value, path : String) -> Bool {
       child = pointer_child(child, key)
     }
   }
-  child is Object(_) || child is List(_)
+  child
 }
 
 ///|
@@ -324,8 +331,11 @@ fn format_state(
   }
   let applicable = {}
   for path, mode in paths {
-    if applicable_path(value, path) {
-      applicable[path] = mode
+    match format_path_value(value, path) {
+      List(_) if mode != "named" && mode != "positional" =>
+        applicable[path] = mode
+      Object(_) => applicable[path] = mode
+      _ => ()
     }
   }
   let writer = WriteOptions::{

@@ -50,3 +50,79 @@ test "schema-local formatter options report their instance path" {
     ),
   )
 }
+
+///|
+test "invalid local formatter defaults are located at their data pointer" {
+  let value = Object([("address", Object([("city", Text("Berlin"))]))])
+  let options = { ..FormatOptions::default(), schema_format: true, }
+  for
+    pair in [
+      (Bool(false), "nested x-tacit-format must be an object"),
+      (
+        Object([("defaults", Bool(false))]),
+        "nested x-tacit-format defaults must be an object",
+      ),
+      (
+        Object([("defaults", Object([])), ("positional", Bool(true))]),
+        "nested x-tacit-format must use either direct settings or defaults",
+      ),
+    ] {
+    let schema = Object([
+      ("type", Text("object")),
+      (
+        "properties",
+        Object([
+          (
+            "address",
+            Object([("type", Text("object")), ("x-tacit-format", pair.0)]),
+          ),
+        ]),
+      ),
+    ])
+    let expected = "format config: " +
+      pair.1 +
+      " at data JSON Pointer \"/address\""
+    assert_true(
+      format_encode(value, schema~, options~) is Err(FormatDiagnostic(message)) &&
+      message == expected,
+    )
+  }
+}
+
+///|
+test "irrelevant positional and named hints leave array layouts automatic" {
+  let schema = Object([
+    ("type", Text("object")),
+    (
+      "properties",
+      Object([
+        (
+          "tags",
+          Object([
+            ("type", Text("array")),
+            ("items", Object([("type", Text("string"))])),
+          ]),
+        ),
+      ]),
+    ),
+  ])
+  let value = Object([("tags", List([Text("admin"), Text("dev")]))])
+  let auto_options = {
+    ..FormatOptions::default(),
+    overrides: Object([("inlineLists", Bool(true))]),
+  }
+  let output = "tags admin dev\n"
+  assert_true(
+    format_encode(value, schema~, options=auto_options) is Ok(text) &&
+    text == output,
+  )
+  for layout in ["named", "positional"] {
+    let options = {
+      ..auto_options,
+      sidecar: Some(Object([("paths", Object([("/tags", Text(layout))]))])),
+    }
+    assert_true(
+      format_encode(value, schema~, options~) is Ok(text) && text == output,
+    )
+  }
+}
