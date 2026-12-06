@@ -37,6 +37,7 @@ export const fixtures: Renderer = ({ decisions }): Artifact[] => {
         name: `Decision table · inline list · ${row.name} · ${separator}`,
         schema,
         options: { inlineLists: true, formatConfig: { defaults: { listSeparator: separator } } },
+        input: "tags\n" + row.items.map(item => `  ${JSON.stringify(item)}\n`).join(""),
         value: { tags: row.items },
         text: `tags ${row[separator === "auto" ? row.auto : separator]}\n`,
       });
@@ -63,6 +64,7 @@ export const fixtures: Renderer = ({ decisions }): Artifact[] => {
               formatConfig: { profile, ...(fromSidecar === null ? {} : { defaults: { inlineLists: fromSidecar } }) },
               ...(explicit === null ? {} : { inlineLists: explicit }),
             },
+            input: precedence.block,
             value: { tags: precedence.items },
             text: expected ? precedence.inline : precedence.block,
           });
