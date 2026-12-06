@@ -72,13 +72,76 @@ same rule as an ordinary scalar: the value becomes Boolean if its
 schema allows Boolean and excludes strings. A quoted alias is a string.
 See [Section 4 and R2](../spec/tacit-0.10.md#section-4).
 
-### Remaining specification differences
+### Root and child blocks
 
-These Elixir cases differ from the current specification and the Ruby
-and TypeScript references. They are open in
-[#71](https://github.com/wstein/tacit/issues/71).
+Read each table top to bottom. “Allows” includes unions. “Only” means the
+effective type set is a singleton. Trivia is ignored when determining
+whether a structural line or child exists.
 
-| Input and effective schema | Observed in Elixir | Spec and other references |
-| --- | --- | --- |
-| `- a=1 b=2` followed by an indented `c 3`, items allow object or string | `array/4` delegates the marker payload to `member/4`. Two assignments select an object and its indented members are accepted. | [§5.4](../spec/tacit-0.10.md#section-5-4) disallows the continuation after a non-compact marker payload. Ruby and TypeScript report `value and indented block`. |
-| `a demo`, with `a` an object declaring one positional field `["x"]` | `positional_or_inline/3` sees a list of positions and binds `demo` to `x`. | [§5.8](../spec/tacit-0.10.md#section-5-8) requires at least two distinct fields to enable the form. Ruby and TypeScript report a type error. |
+| Priority | Candidate and effective schema | Selected form and parser | Specification |
+| --- | --- | --- | --- |
+| Root 1 | Column-zero schema header without a declared data property, then no content | `drop_header/2` consumes the header. `empty/2` chooses object, array, string, or a type error in that order. | [§7](../spec/tacit-0.10.md#section-7), [§4](../spec/tacit-0.10.md#section-4) |
+| Root 2 | One line without children, array of arrays, more than one two-space cell | `unmarked_array/3` reads a row using `cells/2`. This includes a bracketed first cell. | [§7](../spec/tacit-0.10.md#section-7), [§5.3](../spec/tacit-0.10.md#section-5-3) |
+| Root 3 | One line without children, bracket opener, no allowed container, or a root scalar candidate | `inline/4` chooses the bracket parser or scalar typing. Root scalar candidates include complete quotes, JSON numbers, `true`, `false`, `null`, and Boolean aliases when Boolean is allowed and string is disallowed. | [§7](../spec/tacit-0.10.md#section-7), [§4](../spec/tacit-0.10.md#section-4) |
+| Root 4 | Remaining content | `block/2` selects a block. A multiline strict JSON container at the root is rejected with a conversion hint when a container is allowed. | [§7](../spec/tacit-0.10.md#section-7), [D2](../spec/tacit-0.10.md#d2-key-and-value-separators) |
+| Block 1 | String only | `text_block/2` reads physical lines via `Parser.lines/1`, removing their base indentation. | [§4](../spec/tacit-0.10.md#section-4) |
+| Block 2 | Array allowed, and either a marker starts the first line or object is disallowed | `array/4` for markers, otherwise `unmarked_array/3`. | [§4](../spec/tacit-0.10.md#section-4), [§5.4](../spec/tacit-0.10.md#section-5-4) |
+| Block 3 | Object allowed | `object/5` takes complete `assignments/1` before `key_line/2`. Spaced assignments are errors. A grouped record can use the packed bare-pair form and continue a packed line with indented members. | [§4](../spec/tacit-0.10.md#section-4), [§5.6](../spec/tacit-0.10.md#section-5-6) |
+| Block 4 | Other effective type sets | Type error at the first content line. | [§4](../spec/tacit-0.10.md#section-4) |
+
+For an unmarked array, try these item forms in order:
+
+1. **Table.** Object-only items and a first line matching
+   `Lexer.table_header?/1`. Parse the header with two-space `cells/2`.
+   Use two-space cells for flat rows, or one-space tokens and child
+   objects for a table with nested fields. [§5.2](../spec/tacit-0.10.md#section-5-2)
+2. **Grouped objects.** Otherwise, for object-only items, use
+   `Parser.records/2`. A blank separator or repeated key starts a record.
+   [§5.2](../spec/tacit-0.10.md#section-5-2)
+3. **Rows.** Array-only items use `cells/2` with a two-space separator.
+   [§5.3](../spec/tacit-0.10.md#section-5-3)
+4. **Wrapped list.** If the item excludes both containers and strings,
+   use one-space `cells/2` and type every word as an item. A line with
+   a bracket opener is passed to `inline/4` as a single token.
+   [§5.7](../spec/tacit-0.10.md#section-5-7)
+5. **List.** The fallback reads each line as one item via `array/4`
+   without markers. [§5.1](../spec/tacit-0.10.md#section-5-1)
+
+### Keyed members
+
+| Priority | Candidate and effective schema | Selected form and parser | Specification |
+| --- | --- | --- | --- |
+| 1 | No inline token | `empty/2` if no child content exists, otherwise `block/2`. | [§4](../spec/tacit-0.10.md#section-4) |
+| 2 | Bracket opener or literal recognized by `literal?/2` | `inline/4`. Complete quotes and allowed scalar literals take precedence over shorthand. The bracket parser runs only if a container is allowed. | [§4](../spec/tacit-0.10.md#section-4) |
+| 3 | Schema-syntax `type` with recognized names, or `enum` | `cells/2` with one-space separation. Recognized type names become a string or list. Enum cells use untyped scalar decoding. | [§8](../spec/tacit-0.10.md#section-8) |
+| 4 | Array allowed, object and string disallowed, and the item disallows containers | `inline_list/2` picks the separator and parses scalar tokens. Type each token under the item schema. | [§5.5](../spec/tacit-0.10.md#section-5-5) |
+| 5 | Object allowed and complete assignments | `assignments/1` then `decode_pairs/3`. An object/string union requires at least two assignments. Spaced assignments are errors in the object-without-string branch. | [§5.6](../spec/tacit-0.10.md#section-5-6) |
+| 6 | Object allowed and string disallowed, with no assignment form | For schema-syntax `subschema`, try `schema_head/3` for enum, type, or reference shorthand. Then use `positional_or_inline/3`. | [§8](../spec/tacit-0.10.md#section-8), [§5.8](../spec/tacit-0.10.md#section-5-8) |
+| 7 | All remaining inline tokens | Scalar or bracket decoding via `inline/4`. | [§4](../spec/tacit-0.10.md#section-4) |
+
+In step 6, a validated positional declaration applies when the first token
+does not name a declared property. The positional reader uses one-space
+`cells/2` or comma-mode `inline_list/2`, then `assignments/1` for any
+named tail. Otherwise, a token with a space is read with `bare_pairs/3`,
+which uses one-space cells and expects key/value pairs. A lone token
+uses `inline/4`. After selection, only an unbracketed object result can
+take a child block. Child fields continue that object through
+`object/5`, which rejects duplicates. See [§5.6](../spec/tacit-0.10.md#section-5-6)
+and [§5.8](../spec/tacit-0.10.md#section-5-8).
+
+### Marked items
+
+1. A bare `-` uses the child block or the schema's empty form.
+2. For schema-syntax `subschema`, an unbracketed, non-literal payload
+   first tries `schema_head/3`. A shorthand object can take child fields.
+   Otherwise the payload must start with a known keyword or assignments
+   and is parsed as an object.
+3. For an item that allows object and excludes strings, an unbracketed,
+   non-literal payload starts a compact record. `Parser.marked_record/3`
+   supplies the first member at marker indentation +2, and `object/5`
+   reads its continuation at that level.
+4. Other payloads use `inline/4`. Child content is a syntax error.
+
+See [§5.4](../spec/tacit-0.10.md#section-5-4) and
+[§8](../spec/tacit-0.10.md#section-8). The array checks uniform use of
+markers at the selected indentation.
