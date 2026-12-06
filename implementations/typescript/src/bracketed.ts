@@ -31,7 +31,11 @@ export function parseBracketed(text: string): BracketedValue {
     const start = offset;
     pattern.lastIndex = start;
     const match = pattern.exec(text);
-    if (!match) return fail();
+    if (!match) {
+      const hint = text.charCodeAt(start) > 127 && /\p{White_Space}/u.test(text[start])
+        ? "quote words containing Unicode whitespace" : undefined;
+      return fail(hint);
+    }
     offset = pattern.lastIndex;
     return { start, end: offset, text: match[0] };
   };

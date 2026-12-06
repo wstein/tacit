@@ -88,6 +88,17 @@ defmodule Tacit.WriterTest do
     )
   end
 
+  test "tables fall back to key lines for a heading containing NBSP" do
+    schema =
+      JSON.decode!(
+        ~s({"type":"array","items":{"type":"object","additionalProperties":{"type":"string"}}})
+      )
+
+    value = JSON.decode!(~s([{"a\u00A0b":"left","next":"right"}]))
+
+    assert_layout(value, schema, [tables: true], ~s("a\u00A0b" left\nnext right\n))
+  end
+
   test "flat brackets quote protected whitespace inside strings" do
     schema = JSON.decode!(~s({"type":"array","items":{"type":"string"}}))
     value = ["a\uFEFFb", "a\u00A0b"]

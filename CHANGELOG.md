@@ -21,8 +21,7 @@ This release follows [v0.8.0](#v080). See the
   the first position as `Schmidt`. To keep the comma, quote the value as in
   `name "Schmidt," Anna`.
 
-
-### Whitespace compatibility
+### Changed
 
 - Writers quote keys containing Unicode White_Space or U+FEFF and values
   with either at an edge. Bare keys and values still preserve those code

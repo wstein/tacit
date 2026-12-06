@@ -1,6 +1,6 @@
 defmodule Tacit.Parser.Bracketed do
   @moduledoc false
-  alias Tacit.{Error, JSON, Lexer}
+  alias Tacit.{Chars, Error, JSON, Lexer}
 
   @equals_hint "remove the spaces around `=` or use `: `"
   @list_colon ~s(use `{a: 1}` for a map or quote `"a: 1"`)
@@ -53,9 +53,17 @@ defmodule Tacit.Parser.Bracketed do
         end
 
       :error ->
-        invalid(line, "invalid or incomplete token", column)
+        invalid(line, invalid_token_hint(source), column)
     end
   end
+
+  defp invalid_token_hint(<<point::utf8, _::binary>>) when point > 127 do
+    if Chars.space?(point),
+      do: "quote words containing Unicode whitespace",
+      else: "invalid or incomplete token"
+  end
+
+  defp invalid_token_hint(_), do: "invalid or incomplete token"
 
   defp advance(nil, _), do: nil
   defp advance(column, text), do: column + length(String.codepoints(text))
