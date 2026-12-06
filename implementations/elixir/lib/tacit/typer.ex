@@ -1,7 +1,7 @@
 defmodule Tacit.Typer do
   @moduledoc false
 
-  alias Tacit.{Error, JSON, Lexer, Number, Object, Parser, Schema}
+  alias Tacit.{Chars, Error, JSON, Lexer, Number, Object, Parser, Schema}
   alias Tacit.Lexer.Line
   alias Tacit.Parser.{Bracketed, Node}
 
@@ -560,6 +560,9 @@ defmodule Tacit.Typer do
             :bare ->
               if String.contains?(key, "="),
                 do: Error.syntax!(n, "quote object keys containing =")
+
+              if Chars.any?(key, &Chars.space_or_bom?/1),
+                do: Error.syntax!(n, "invalid inline map pair")
 
               String.replace_suffix(key, ":", "")
           end
