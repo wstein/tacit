@@ -133,10 +133,12 @@ defmodule Tacit.Parser do
         if String.ends_with?(key, "=") and rest != "", do: Error.syntax!(n, @equals_hint)
         if String.contains?(key, "="), do: Error.syntax!(n, "quote object keys containing =")
 
-        {if(byte_size(key) > 1, do: String.replace_suffix(key, ":", ""), else: key),
-         after_key(rest, n)}
+        {bare_key(key), after_key(rest, n)}
     end
   end
+
+  def bare_key(key) when byte_size(key) > 1, do: String.replace_suffix(key, ":", "")
+  def bare_key(key), do: key
 
   defp after_key("", _), do: nil
   defp after_key(":", _), do: nil

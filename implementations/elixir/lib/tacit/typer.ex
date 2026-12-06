@@ -618,7 +618,7 @@ defmodule Tacit.Typer do
     keys = positions
 
     cond do
-      keys && not Schema.declared_property?(schema, String.replace_suffix(first, ":", "")) ->
+      keys && not Schema.declared_property?(schema, Parser.bare_key(first)) ->
         %Object{entries: positional(text, keys, schema, n)}
 
       String.contains?(text, " ") ->
@@ -686,7 +686,7 @@ defmodule Tacit.Typer do
               if Chars.any?(key, &Chars.space_or_bom?/1),
                 do: Error.syntax!(n, "invalid inline map pair")
 
-              String.replace_suffix(key, ":", "")
+              Parser.bare_key(key)
           end
 
         if not String.starts_with?(token, "\"") and String.contains?(token, "="),
