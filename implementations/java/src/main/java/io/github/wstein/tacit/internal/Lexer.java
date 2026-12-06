@@ -47,6 +47,15 @@ final class Lexer {
       int end = newline < 0 ? source.length() : newline;
       if (newline >= 0 && end > start && source.charAt(end - 1) == '\r') end--;
       String raw = source.substring(start, end);
+      int surrogate = Json.unpairedSurrogate(raw);
+      if (surrogate >= 0) {
+        throw new TacitException(
+            TacitException.Kind.SYNTAX,
+            number,
+            raw.codePointCount(0, surrogate) + 1,
+            null,
+            "unpaired Unicode surrogate");
+      }
       int indent = 0;
       while (indent < raw.length() && raw.charAt(indent) == ' ') indent++;
       lines.add(new Line(number++, indent, trimEnd(raw.substring(indent)), raw, false));
