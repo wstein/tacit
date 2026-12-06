@@ -79,6 +79,27 @@ Goal: For every schema S and every JSON value v that the encoder accepts under S
 
 A document is UTF-8 text with lines separated by LF. The decoder removes trailing spaces from lines before processing them. An encoder MUST NOT emit meaningful trailing spaces.
 
+
+**Whitespace.** Structural spacing uses U+0020. Only ASCII spaces
+count towards indentation, separate cells and delimit ordinary
+unquoted words. In a bracketed container, a bare word cannot include a
+Unicode White_Space character. A non-ASCII whitespace character does
+not split the word into two entries. Use a quoted string to include
+it as data.
+
+For this specification, Unicode White_Space comprises U+0009–U+000D,
+U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028–U+2029,
+U+202F, U+205F and U+3000. U+180E is ordinary data. U+FEFF is also data.
+For quoting, the writer protects both White_Space and U+FEFF. Quote
+keys and schema references containing either, and quote scalar values
+when either occurs at the first or last code point. A writer also
+quotes U+FEFF anywhere inside a bracketed word. Readers preserve a
+bare U+FEFF in a bracketed word for compatibility. Neither Unicode
+White_Space nor U+FEFF grants padding beyond the ASCII space rules.
+The tab restriction in D4 applies independently. Table detection also
+uses the protected set. An unquoted first heading cell cannot contain
+White_Space or U+FEFF, and the next cell cannot start with either.
+
 - Indentation: the number of leading spaces. Tabs in indentation are an error. The encoder indents by two spaces per level. The decoder accepts any deeper indentation as a child block and requires consistent indentation within each block.
 - Blank line: a line with no characters after trimming. Blank lines at the start and end of the document are ignored.
 - Block of a line at indentation i: all subsequent lines with indentation greater than i. Blank lines belong to the block only if a more deeply indented line follows.
@@ -702,7 +723,7 @@ A string MUST be quoted whenever one of these conditions applies:
 Condition                                           Example                      Where
 E disallows string                                  "abc" in object|boolean      Everywhere
 Empty string                                        ""                           Everywhere
-Leading or trailing space                           " a"                         Everywhere
+Leading or trailing White_Space or U+FEFF           " a"                         Everywhere
 Begins with "                                       "\"q"                        Everywhere
 Is "-" or begins with "- "                          "- x"                        Everywhere
 Contains a control character (U+0000–U+001F, U+007F) "a\tb"                       Everywhere
@@ -1128,7 +1149,7 @@ MultiwordList = ListBare (Space+ ListBare)*
 MultiwordMap = Bare (Space+ Bare)*
 ListBare = Bare !(Space* ":" &"]")
 Bare = (!(Space / Equals / ColonBoundary / CommaBoundary / TrailingPunctuation) BareChar)+
-BareChar = !(Bracket / '"' / [\u0000-\u001f\u007f]) LineChar
+BareChar = !(Bracket / WhiteSpace / '"' / [\u0000-\u001f\u007f]) LineChar
 TrailingPunctuation = [,:] &("]" / "}")
 // Scan only this level. Quoted and nested spans consume their own commas.
 OwnComma = (Quoted / List / Map / !(Bracket / '"' / CommaBoundary) LineChar)* CommaBoundary
@@ -1144,6 +1165,7 @@ Escape = "\\" (["\\/bfnrt] / "u" Hex Hex Hex Hex)
 Hex = [0-9a-fA-F]
 RawText = LineChar+
 LineChar = ![\n\uE000\uE001] .
+WhiteSpace = [\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]
 Space = " "
 LF = "\n"
 INDENT = "\uE000"

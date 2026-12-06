@@ -2,7 +2,7 @@
 
 module Tacit
   class Bracketed
-    WORD = /[^[:space:]"\[\]{},:=\x00-\x1f\x7f]+/
+    WORD = /[^\p{White_Space}"\[\]{},:=\x00-\x1f\x7f]+/
     TOKEN = /\G(?: +|#{JSON_STRING_TOKEN}|[\[\]{}=]|[,:](?= |[\]}]|\z)|(?:#{WORD}|[,:](?! |[\]}]|\z))+)/
 
 
@@ -32,12 +32,12 @@ module Tacit
       when Hash
         glue = { "space" => " ", "colon" => ": " }.fetch(separator, "=")
         entries = value.map do |key, child|
-          name = key.match?(/\A#{WORD}\z/) ? key : JSON.generate(key)
+          name = !key.include?("\uFEFF") && key.match?(/\A#{WORD}\z/) ? key : JSON.generate(key)
           name + glue + dump(child, separator, comma_lists)
         end
         "{" + entries.join(" ") + "}"
       when String
-        value.match?(/\A#{WORD}\z/) && !value.match?(NUM) && !value.match?(/\A-?0[0-9]/) &&
+        !value.include?("\uFEFF") && value.match?(/\A#{WORD}\z/) && !value.match?(NUM) && !value.match?(/\A-?0[0-9]/) &&
           !%w[true false null].include?(value) ? value : JSON.generate(value)
       else
         JSON.generate(value)

@@ -38,7 +38,7 @@ MultiwordList = ListBare (Space+ ListBare)*
 MultiwordMap = Bare (Space+ Bare)*
 ListBare = Bare !(Space* ":" &"]")
 Bare = (!(Space / Equals / ColonBoundary / CommaBoundary / TrailingPunctuation) BareChar)+
-BareChar = !(Bracket / '"' / [\u0000-\u001f\u007f]) LineChar
+BareChar = !(Bracket / WhiteSpace / '"' / [\u0000-\u001f\u007f]) LineChar
 TrailingPunctuation = [,:] &("]" / "}")
 // Scan only this level. Quoted and nested spans consume their own commas.
 OwnComma = (Quoted / List / Map / !(Bracket / '"' / CommaBoundary) LineChar)* CommaBoundary
@@ -54,6 +54,7 @@ Escape = "\\" (["\\/bfnrt] / "u" Hex Hex Hex Hex)
 Hex = [0-9a-fA-F]
 RawText = LineChar+
 LineChar = ![\n\uE000\uE001] .
+WhiteSpace = [\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]
 Space = " "
 LF = "\n"
 INDENT = "\uE000"
