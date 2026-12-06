@@ -26,7 +26,7 @@ Tacit.encode!(value, schema, key_colon: :prefer)
 `{:ok, result}` or `{:error, %Tacit.Error{}}`. The corresponding
 `decode!/3`, `encode!/3`, and `format!/3` raise `Tacit.Error` for codec
 failures. Errors expose `kind` (`:syntax` or `:type`), a one-based
-`line`, and an optional one-based Unicode code-point `column`.
+`line`, and an optional one-based Unicode code-point `column`. Schema errors use `:schema` and carry `schema_pointer`.
 
 `Tacit.Object` retains key order. `Tacit.Number` retains the source lexeme,
 including signed zero, trailing fraction zeroes, and exponents beyond the

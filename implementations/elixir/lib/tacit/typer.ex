@@ -23,6 +23,8 @@ defmodule Tacit.Typer do
   @equals_hint "remove the spaces around `=` or use `: `"
 
   def decode!(%Parser.Document{nodes: lines}, schema) do
+    Schema.positional_fields(schema)
+
     lines =
       lines |> Enum.drop_while(&trivia?/1) |> drop_header(schema) |> Enum.drop_while(&trivia?/1)
 
@@ -346,6 +348,7 @@ defmodule Tacit.Typer do
   end
 
   defp member(nil, rows, schema, n) do
+    Schema.positional_fields(schema)
     FormatComments.anchor(schema, n)
 
     case Enum.drop_while(rows, &trivia?/1) do
@@ -355,6 +358,7 @@ defmodule Tacit.Typer do
   end
 
   defp member(text, rows, schema, n) do
+    positions = Schema.positional_fields(schema)
     FormatComments.anchor(schema, n)
     nested = Enum.drop_while(rows, &trivia?/1)
 
@@ -385,9 +389,9 @@ defmodule Tacit.Typer do
 
             _ when compact? ->
               if Schema.get(schema, "x-tacit-schema-syntax") == "subschema" do
-                schema_head(text, schema, n) || positional_or_inline(text, schema, n)
+                schema_head(text, schema, n) || positional_or_inline(text, schema, n, positions)
               else
-                positional_or_inline(text, schema, n)
+                positional_or_inline(text, schema, n, positions)
               end
 
             _ ->
@@ -510,9 +514,9 @@ defmodule Tacit.Typer do
     end)
   end
 
-  defp positional_or_inline(text, schema, n) do
+  defp positional_or_inline(text, schema, n, positions) do
     [first | _] = cells(text, 1)
-    keys = Schema.positional_fields(schema)
+    keys = positions
 
     cond do
       keys && not Schema.declared_property?(schema, String.replace_suffix(first, ":", "")) ->

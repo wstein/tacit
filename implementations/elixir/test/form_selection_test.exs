@@ -54,7 +54,7 @@ defmodule Tacit.FormSelectionTest do
         ] do
       document = schema(~s({"type":"object","properties":{"a":{"type":"object",#{declaration}}}}))
 
-      assert_raise Error, ~r/line 1: "demo" is not a valid object/, fn ->
+      assert_raise Error, ~r|schema /properties/a/x-tacit-positional:|, fn ->
         Tacit.decode!("a demo\n", document)
       end
     end

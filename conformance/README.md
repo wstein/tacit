@@ -24,7 +24,9 @@ the bundled lite meta-schema.
   and round-trip assertions.
 - `diagnostic` replaces `value` on error cases, which always have
   `input`. Its `kind` is `syntax` or `type`, and `line` is the 1-based
-  source line. Both fields are required for every port. An empty or
+  source line. For schema errors, use `kind: "schema"` and a
+  `schemaPointer` to the failing keyword instead of a source line.
+  Each port must assert the diagnostic kind and its location. An empty or
   incomplete diagnostic fails the suite. Optional `includes` and `suffix`
   constrain wording in the Ruby and TypeScript reference implementations.
   The Elixir runner checks `column` where present as a 1-based Unicode

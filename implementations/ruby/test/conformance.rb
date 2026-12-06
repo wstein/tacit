@@ -29,6 +29,12 @@ class Conformance < Minitest::Test
           diagnostic = fixture.fetch("diagnostic")
           assert_kind_of Hash, diagnostic
           kind = diagnostic.fetch("kind")
+          if kind == "schema"
+            error = assert_raises(Tacit::SchemaError) { Tacit.load(input, schema, **decode_opts) }
+            assert_equal diagnostic.fetch("schemaPointer"), error.schema_pointer
+            assert_includes error.message, diagnostic.fetch("includes")
+            next
+          end
           line = diagnostic.fetch("line")
           assert_includes %w[syntax type], kind
           assert(line.is_a?(Integer) && line.positive?, "expected a 1-based diagnostic line")

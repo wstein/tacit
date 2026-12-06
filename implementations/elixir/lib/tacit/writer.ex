@@ -115,6 +115,7 @@ defmodule Tacit.Writer do
     do: Schema.allows?(schema, "object") and not Schema.allows?(schema, "string")
 
   defp validate!(value, schema, options) do
+    Schema.positional_fields(schema)
     feature(options, :validate_local, [schema, options], :ok)
 
     kind = Schema.kind(value)
