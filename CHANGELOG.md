@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.10.0
+## v0.10.0-rc1
 
 This release follows [v0.8.0](#v080). See the
 [Draft 0.10 specification](spec/tacit-0.10.md) and the
@@ -10,22 +10,26 @@ This release follows [v0.8.0](#v080). See the
 
 - An unquoted `#` surrounded by ASCII spaces starts an end-of-line comment.
   Quote values containing ` # `. Hash-prefixed values such as `#fff` and
-  URL fragments stay data. Text blocks preserve literal hashes.
-
+  URL fragments stay data. Text blocks preserve literal hashes. (#103, #111)
 - Invalid `x-tacit-positional` declarations raise a schema error with a
-  pointer to the annotation.
+  pointer to the annotation. (#91)
 - Bare bracketed values follow the effective schema. Untyped tokens
-  retain their JSON literal types.
+  retain their JSON literal types. (#69)
 - Spaced assignments such as `note = draft` are syntax errors. Write
-  `note "= draft"` to preserve the earlier value.
+  `note "= draft"` to preserve the earlier value. (D2, #69)
 - Literal tabs are syntax errors outside comment and text block content.
+  (D4, #69)
+- Raw C0 controls and DEL are rejected with a line and code-point column.
+  CRLF line endings remain valid. A lone CR is a syntax error. Quote and
+  escape control characters to keep them as data. (#116)
 - Bracketed lists and maps use per-container separator modes. A comma
-  followed by a space selects comma mode, and a colon followed by a space
-  separates map keys and values. Unquoted colon-space is an error in lists.
+  followed by an ASCII space or a line ending selects comma mode. A colon
+  with the same boundary separates map keys and values. Unquoted
+  colon-space is an error in lists. (D1–D3, D6, #69, #104)
 - Brace maps require colon-space pairs. Migrate `{a=1}` or `{a 1}` to
   `{a: 1}`. Parentheses accept adjacent named assignments and
   schema-declared positions. Writers use colon pairs in braces regardless
-  of the legacy `inlineMapSeparator` setting.
+  of the legacy `inlineMapSeparator` setting. (D7, #99)
 - In a schema-declared positional prefix, an unquoted comma followed by a
   space now separates values. For example, `name Schmidt, Anna` now reads
   the first position as `Schmidt`. To keep the comma, quote the value as in
@@ -34,7 +38,15 @@ This release follows [v0.8.0](#v080). See the
 ### Changed
 
 - Opt-in strict schema mode reports unknown reserved Tacit annotations
-  and unrecognized schema shorthand values.
+  and unrecognized schema shorthand values. (#92)
+- Ruby percent-decodes URI fragments before splitting JSON Pointers, so
+  an encoded slash separates path segments. (#113)
+- Strict schema mode checks local references when loading the schema,
+  including references the input never uses. (#114)
+- When an inline comment consumes the entire value of a scalar field, the
+  diagnostic suggests quoting only if the schema allows a string. (#112)
+- Explicit argument and map separator hints show the source key and
+  value when available. Long or multiline values appear as `…`. (#117)
 - Writers quote keys containing Unicode White_Space or U+FEFF and values
   with either at an edge. Bare keys and values still preserve those code
   points where the selected form accepts them. Structural separators use
@@ -47,18 +59,18 @@ This release follows [v0.8.0](#v080). See the
 ### Added
 
 - Imported reading profiles can declare positional fields over a schema
-  resource supplied through the registry. Ruby, TypeScript, and Elixir
-  share the same profile conformance cases.
-
+  resource supplied through the registry. The four readers share profile
+  conformance cases. (#109, #110)
+- A generated Tacit annotation schema, tighter Meta-Light definitions,
+  and an annotation reference document the supported keywords. (#93–#95)
 - Read multiline lists, brace maps and argument lists with balanced closers,
   indented continuations and line-end comments. Each bracket level retains
-  its own separator mode.
-
+  its own separator mode. (D8, #104)
 - Check native bracketed Tacit containers against their effective
   schemas, including nested properties and items.
 - Trim ASCII edge padding in comma-mode containers while preserving
-  interior spaces. Both decoders give targeted hints for common
-  separator mistakes.
+  interior spaces. Targeted diagnostics explain common separator
+  mistakes. (D5, #69)
 - Formatting defaults can enable tables and comments generated from schema
   titles and descriptions. Both CLIs support `--no-tables` and
   `--no-comments` to override those defaults.
@@ -77,6 +89,13 @@ This release follows [v0.8.0](#v080). See the
   `--no-inline-maps` to override those defaults or the compact profile.
 - Use the `markers` formatter default to prefer marked object arrays.
   Both CLIs support `--no-markers` to override the preference.
+
+### For port authors
+
+The [conformance corpus](conformance/) at the `v0.10.0-rc1` tag is the
+contract. Writer tiers are declared by `tier` in
+[`spec/format-options.json`](spec/format-options.json). Every subsequent
+change to the contract comes with a shared fixture and a changelog entry.
 
 ## v0.8.0
 
