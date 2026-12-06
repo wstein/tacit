@@ -320,6 +320,27 @@ defmodule Tacit.Schema do
   def only?(schema, kind), do: types(schema) == [kind]
   def container?(schema), do: allows?(schema, "object") || allows?(schema, "array")
 
+  def positional_fields(schema) do
+    fields = get(schema, "x-tacit-positional")
+
+    if only?(schema, "object") and is_list(fields) and length(fields) >= 2 and
+         length(Enum.uniq(fields)) == length(fields) and
+         Enum.all?(fields, fn key ->
+           is_binary(key) and declared_property?(schema, key) and
+             not container?(property(schema, key))
+         end),
+       do: fields
+  end
+
+  def declared_property?(schema, key) do
+    Enum.any?(structural_sources(schema, "object"), fn source ->
+      source.node
+      |> Object.get("properties", nil)
+      |> Object.get(key, :absent)
+      |> Kernel.!=(:absent)
+    end)
+  end
+
   def property(%__MODULE__{} = schema, key) do
     sources = structural_sources(schema, "object")
 
