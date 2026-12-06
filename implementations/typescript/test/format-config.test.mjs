@@ -115,5 +115,5 @@ test("invalid reused positional hints identify the data path and skip unused sch
   assert.equal(encode(empty, schema, options), encode(empty, schema));
   assert.doesNotThrow(() => encode(data, schema));
   assert.throws(() => encode(data, schema, options), error);
-  assert.throws(() => format('{"a/~"=[{}]}', schema, options), error);
+  assert.throws(() => format('{"a/~": [{}]}', schema, options), error);
 });

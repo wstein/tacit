@@ -155,5 +155,5 @@ test("schema enums can share the subschema header and preserve scalar types", ()
   assert.equal(encode(parseJson(json), meta, { compact: true }), text);
   assert.equal(stringifyJson(decode('properties\n  currency: enum [EUR CHF]\n', meta)),
     '{"properties":{"currency":{"enum":["EUR","CHF"]}}}');
-  assert.equal(stringifyJson(decode('enum [{code=EUR}]\n', meta)), '{"enum":[{"code":"EUR"}]}');
+  assert.equal(stringifyJson(decode('enum [{code: EUR}]\n', meta)), '{"enum":[{"code":"EUR"}]}');
 });

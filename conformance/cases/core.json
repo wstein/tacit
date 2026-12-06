@@ -486,7 +486,7 @@
     "options": {"inlineMaps": true},
     "value": {"field": false, "label": {"a": 1}},
     "text": "field false\nlabel\n  a 1\n",
-    "input": "field false\nlabel {a=1}\n"
+    "input": "field false\nlabel {a: 1}\n"
   },
   {
     "name": "inline map rejects incomplete pair",
@@ -1002,11 +1002,11 @@
     "text": "address \"a=\" Berlin\n"
   },
   {
-    "name": "bracketed formatter defaults to equals with schema hints enabled",
+    "name": "bracketed formatter writes colon pairs with schema hints enabled",
     "schema": {"type":"object","x-tacit-format":{"defaults":{"inlineContainers":"bracketed"}}},
     "options": {"schemaFormat":true},
     "value": {"a":"b","c":4},
-    "text": "{a=b c=4}\n"
+    "text": "{a: b, c: 4}\n"
   },
   {
     "name": "bracketed width includes the object key",
@@ -1044,10 +1044,10 @@
         "code": "00123"
       }
     ],
-    "text": "[a b c 1 2 3 true {code=\"00123\"}]\n"
+    "text": "[a b c 1 2 3 true {code: \"00123\"}]\n"
   },
   {
-    "name": "bracketed maps decode both separator styles",
+    "name": "bracketed maps decode colon pairs in comma and space mode",
     "schema": true,
     "options": {
       "formatConfig": {
@@ -1061,8 +1061,8 @@
       "a": "b",
       "c": 4
     },
-    "text": "{a b c 4}\n",
-    "input": "{a=b c=4}\n"
+    "text": "{a: b, c: 4}\n",
+    "input": "{a: b c: 4}\n"
   },
   {
     "name": "comma-space selects bracketed list mode",
@@ -1086,21 +1086,21 @@
     "text": "a b\nc 4\n"
   },
   {
-    "name": "bracketed parser rejects mixed separators",
+    "name": "brace maps reject an assignment after a colon pair",
     "schema": true,
-    "input": "{a=b c 4}\n",
+    "input": "{a: b c=4}\n",
     "diagnostic": {"kind": "syntax", "line": 1}
   },
   {
     "name": "bracketed parser rejects duplicate keys",
     "schema": true,
-    "input": "{a=b a=c}\n",
+    "input": "{a: b a: c}\n",
     "diagnostic": {"kind": "syntax", "line": 1}
   },
   {
     "name": "bracketed parser rejects missing value",
     "schema": true,
-    "input": "{a=}\n",
+    "input": "{a: }\n",
     "diagnostic": {"kind": "syntax", "line": 1}
   },
   {
@@ -1534,14 +1534,14 @@
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "options": {"formatConfig":{"defaults":{"inlineContainers":"bracketed"}}},
     "value": {"test":{"a":1,"b":["x"],"c":"string"}},
-    "input": "test: {a=1 b=[x] c=string}\n",
-    "text": "{test={a=1 b=[x] c=string}}\n"
+    "input": "test: {a: 1, b: [x], c: string}\n",
+    "text": "{test: {a: 1, b: [x], c: string}}\n"
   },
   {
     "name": "a keyed object rejects a colon without following space",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {\"a\":1,\"b\":[\"x\"],\"c\":\"string\"}\n",
-    "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `a: 1` or `a=1`"}
+    "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `{a: 1}` or `(a=1)`"}
   },
   {
     "name": "quoted comma does not switch map mode",
@@ -1574,7 +1574,7 @@
     "name": "a map key with a literal URL colon still requires a value",
     "schema": {"type":"object","properties":{"test":{"type":"object"}}},
     "input": "test: {https://example.org/a,b}\n",
-    "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `a: 1` or `a=1`"}
+    "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `{a: 1}` or `(a=1)`"}
   },
   {
     "name": "a colon without space in a list URL stays literal",
@@ -1593,7 +1593,7 @@
   {
     "name": "a literal URL colon also works inside nested lists",
     "schema": {"type":"object"},
-    "input": "{links=[{} https://example.org]}\n",
+    "input": "{links: [{} https://example.org]}\n",
     "value": {"links":[{},"https://example.org"]},
     "text": "links\n  -\n  - https://example.org\n"
   },
@@ -1601,7 +1601,7 @@
     "name": "nested bracketed maps use the map-specific colon hint",
     "schema": {"type":"array"},
     "input": "[{a:1}]\n",
-    "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `a: 1` or `a=1`"}
+    "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `{a: 1}` or `(a=1)`"}
   },
   {
     "name": "bracketed list diagnostics count Unicode code points",
@@ -1749,7 +1749,7 @@
     "name": "a singleton root object with an alias-like key uses brackets in a Boolean union",
     "schema": {"type":["boolean","object"],"properties":{"yes":{"type":"array"}}},
     "value": {"yes":[]},
-    "text": "{yes=[]}\n"
+    "text": "{yes: []}\n"
   },
   {
     "name": "an alias-like key can still open a multi-line root object",
@@ -2060,7 +2060,7 @@
   {
     "name": "native bracketed maps preserve escapes and leave string fields schema-aware",
     "schema": {"type":"object","properties":{"zip":{"type":"string"},"note":{"type":"string"},"meta":{"type":"object"}}},
-    "input": "zip 10115\nnote [1, 2]\nmeta {a=[1 2] n=\"a=b\" tab=\"\\t\"}\n",
+    "input": "zip 10115\nnote [1, 2]\nmeta {a: [1 2], n: \"a=b\", tab: \"\\t\"}\n",
     "value": {"zip":"10115","note":"[1, 2]","meta":{"a":[1,2],"n":"a=b","tab":"\t"}},
     "text": "zip 10115\nnote [1, 2]\nmeta\n  a\n    - 1\n    - 2\n  n a=b\n  tab \"\\t\"\n"
   },
@@ -2080,7 +2080,7 @@
   {
     "name": "literal strings in bracketed maps are rejected by numeric property types",
     "schema": {"type":"object","properties":{"meta":{"type":"object","properties":{"n":{"type":"number"},"b":{"type":"boolean"}}}}},
-    "input": "meta {n=\"12\" b=\"false\"}\n",
+    "input": "meta {n: \"12\", b: \"false\"}\n",
     "diagnostic": {"kind": "type", "line": 1, "includes": "\"12\" at /n is not a valid number"}
   },
   {
@@ -2485,7 +2485,7 @@
   {
     "name": "numeric-looking bracket tokens follow the string property schema",
     "schema": {"type":"object","properties":{"zip":{"type":"string"}}},
-    "input": "{zip=10115}\n",
+    "input": "{zip: 10115}\n",
     "value": {"zip":"10115"},
     "text": "zip 10115\n"
   },
@@ -2498,13 +2498,13 @@
   {
     "name": "typed bracketed values check the actual container kind",
     "schema": {"type":"object","properties":{"entry":{"type":"array","items":{"type":"integer"}}}},
-    "input": "entry {a=1}\n",
+    "input": "entry {a: 1}\n",
     "diagnostic": {"kind": "type", "line": 1, "includes": "is not a valid array"}
   },
   {
     "name": "typed bracketed values use resolved property schemas and escaped pointer segments",
     "schema": {"type":"object","properties":{"data":{"$ref":"#/$defs/row"}},"$defs":{"row":{"type":"object","properties":{"a/b~":{"type":"array","items":{"type":"integer"}}}}}},
-    "input": "data {\"a/b~\"=[\"x\"]}\n",
+    "input": "data {\"a/b~\": [\"x\"]}\n",
     "diagnostic": {"kind": "type", "line": 1, "includes": "\"x\" at /a~1b~0/0 is not a valid integer (JSON pointer relative to this container)"}
   },
   {
@@ -2517,7 +2517,7 @@
   {
     "name": "typed bracketed maps check effective types only",
     "schema": {"type":"object","properties":{"n":{"type":"integer","minimum":3}},"required":["missing"],"additionalProperties":false},
-    "input": "{n=1 other=x}\n",
+    "input": "{n: 1, other: x}\n",
     "value": {"n":1,"other":"x"},
     "text": "n 1\nother x\n"
   },
@@ -2596,7 +2596,7 @@
     "schema": {"type":"object","properties":{"one":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"],"x-tacit-format":{"positional":true,"positionalSeparator":"comma"}},"two":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"x-tacit-positional":["a","b"]}},"x-tacit-format":{"defaults":{"inlineContainers":"bracketed"}}},
     "options": {"schemaFormat":true},
     "value": {"one":{"a":"x","b":"y"},"two":{"a":"x","b":"y"}},
-    "text": "one x, y\ntwo {a=x b=y}\n"
+    "text": "one x, y\ntwo {a: x, b: y}\n"
   },
   {
     "name": "bracketed formatter honors comma lists and preferred colons",
@@ -2608,7 +2608,7 @@
   {
     "name": "bracketed container boundaries work in native named assignments",
     "schema": {"type": "object"},
-    "input": "a=[one two] b={x=3}\n",
+    "input": "a=[one two] b={x: 3}\n",
     "value": {"a": ["one", "two"], "b": {"x": 3}},
     "text": "a\n  - one\n  - two\nb\n  x 3\n"
   },

@@ -23,7 +23,7 @@ defmodule Tacit.FormSelectionTest do
   test "a bracket opener selects Tacit syntax when a container is allowed" do
     object = schema(~s({"type":"object"}))
 
-    assert_raise Error, ~r/use `a: 1` or `a=1`/, fn ->
+    assert_raise Error, ~r/use `\{a: 1\}` or `\(a=1\)`/, fn ->
       Tacit.decode!(~s({"a":1}), object)
     end
 
@@ -134,7 +134,7 @@ defmodule Tacit.FormSelectionTest do
     end
 
     assert_raise Error, ~r/value and indented block/, fn ->
-      Tacit.decode!("a {x=1}\n  y 2\n", schema(object))
+      Tacit.decode!("a {x: 1}\n  y 2\n", schema(object))
     end
   end
 

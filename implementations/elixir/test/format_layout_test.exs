@@ -67,7 +67,7 @@ defmodule Tacit.FormatLayoutTest do
     }
 
     data = JSON.decode!(~s({"rows":[[1,2],[3,4]]}))
-    assert Tacit.encode!(data, schema, format_config: config) == "{rows=[[1 2] [3 4]]}\n"
+    assert Tacit.encode!(data, schema, format_config: config) == "{rows: [[1 2] [3 4]]}\n"
 
     val = String.duplicate("x", 101)
     wide = %Tacit.Object{entries: [{"key", val}]}

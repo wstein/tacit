@@ -14,7 +14,7 @@ defmodule Tacit.WriterTest do
       value,
       schema,
       [flat_brackets: true, inline_lists: true, inline_maps: true],
-      "tags [admin dev]\naddress {zip=10115 city=Berlin}\n"
+      "tags [admin dev]\naddress {zip: 10115, city: Berlin}\n"
     )
 
     assert_layout(
@@ -124,7 +124,7 @@ defmodule Tacit.WriterTest do
   test "flat brackets quote delimiter and quote characters in map keys" do
     value = %Tacit.Object{entries: [{"a]b", "one"}, {"a\"b", "two"}]}
     schema = JSON.decode!(~s({"type":"object","additionalProperties":{"type":"string"}}))
-    expected = "{\"a]b\"=one \"a\\\"b\"=two}\n"
+    expected = "{\"a]b\": one, \"a\\\"b\": two}\n"
     assert_layout(value, schema, [flat_brackets: true], expected)
 
     nested_schema = JSON.decode!(~s({"type":"object","properties":{
