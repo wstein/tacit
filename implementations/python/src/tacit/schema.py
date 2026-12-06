@@ -233,6 +233,12 @@ class Schema:
     def meta_light(cls) -> "Schema":
         return cls.from_value(parse_json(META_LIGHT))
 
+    def has_document_format(self) -> bool:
+        return "x-tacit-format" in _mapping(self._root.node)
+
+    def document_format(self) -> Value:
+        return _mapping(self._root.node).get("x-tacit-format")
+
     @property
     def root(self) -> "Effective":
         return self._effective(self._root)
@@ -500,6 +506,12 @@ class Effective:
                 if keyword != "x-tacit-schema-syntax" or value in SCHEMA_FORMS:
                     return value
         return None
+
+    def local_format_nodes(self) -> Iterator[Value]:
+        for source in self.sources:
+            node = _mapping(source.node)
+            if source != self.schema._root and "x-tacit-format" in node:
+                yield node["x-tacit-format"]
 
     def allows(
         self, kind: str, active: frozenset[tuple[str, str]] = frozenset()
