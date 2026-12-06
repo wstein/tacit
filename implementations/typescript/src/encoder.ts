@@ -506,7 +506,7 @@ export class Encoder {
         }
         const groups = data.map((value, index) => {
           const lines = this.object(value, item, indent, annotate && index === 0, true);
-          if (!this.compactProfile || layout === "block" || lines.length < 2 || !assignmentPairs(lines[0].slice(indent), 2)) return lines;
+          if (lines.length < 2 || !assignmentPairs(lines[0].slice(indent), 1)) return lines;
           const continuation = lines.slice(1).map(line => line ? "  " + line : line);
           return continuation.every(line => this.fits(line)) ? [lines[0], ...continuation] : lines;
         });
@@ -537,6 +537,7 @@ export class Encoder {
 
   private markedItems(data: Json[], item: Effective, indent: number, annotate: boolean): string[] {
     return data.flatMap((value, index) => {
+      if (value instanceof Map && value.size === 0) return [pad(indent) + "- {}"];
       if (this.compactProfile && item.schemaSyntax === "subschema" && value instanceof Map && value.size === 1 &&
           this.layout(value) !== "block" && !this.constraints.commentBoundaries?.has(value) &&
           !this.notes(this.resolver.property(item, "$ref"), indent + 2, annotate && index === 0).length) {

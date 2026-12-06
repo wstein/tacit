@@ -54,7 +54,7 @@ defmodule Tacit.Render do
     end
   end
 
-  def scalar(value, schema, _, context) when is_binary(value) do
+  def scalar(value, schema, options, context) when is_binary(value) do
     quote? =
       value == "" or value == "-" or Chars.space_at_edge?(value) or
         String.starts_with?(value, ["\"", "=", "#"]) or String.contains?(value, " #") or
@@ -67,7 +67,8 @@ defmodule Tacit.Render do
         (context == :line and String.starts_with?(value, ["$schema ", "$schema: "])) or
         (Schema.allows?(schema, "object") and Tacit.Parser.packed_assignment?(value)) or
         (context in [:cell, :first_cell] and
-           (String.contains?(value, "  ") or bracket_start_at_boundary?(value))) or
+           (String.contains?(value, if(options[:compact], do: " ", else: "  ")) or
+              bracket_start_at_boundary?(value))) or
         (context == :comma_item and
            (String.starts_with?(value, ",") or String.ends_with?(value, ",") or
               String.contains?(value, [", ", "=", "\""]))) or

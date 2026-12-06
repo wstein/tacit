@@ -59,7 +59,11 @@ class Writer:
         schema = self.schema
         options = self.options
         _validate(value, schema)
-        body = self.block(value, schema, 0)
+        body = (
+            [""]
+            if value == {} and schema.allows("object") and not self.explicit_empty()
+            else self.block(value, schema, 0)
+        )
         if isinstance(value, str):
             if json_shape(value) or header_like(value):
                 body = [quote(value)]
@@ -80,6 +84,9 @@ class Writer:
             if ambiguous:
                 body = [bracket_form(value, schema, options)]
         return "\n".join([*self.header(), *body]) + "\n"
+
+    def explicit_empty(self) -> bool:
+        return False
 
     def header(self) -> list[str]:
         options = self.options
@@ -326,14 +333,8 @@ class Writer:
                     result.append(pad + "-")
                     result.extend(self.block(item, schema, indent + 2))
             elif (
-                (item == {} and schema.allows("object"))
-                or (
-                    item == []
-                    and schema.allows("array")
-                    and not schema.allows("object")
-                )
-                or (item == "" and schema.only("string"))
-            ):
+                item == [] and schema.allows("array") and not schema.allows("object")
+            ) or (item == "" and schema.only("string")):
                 result.append(pad + "-")
             else:
                 result.append(pad + "- " + scalar(item, schema, self.options, "member"))

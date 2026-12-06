@@ -179,7 +179,13 @@ public final class Writer {
   }
 
   private String document(Value value, Resolved schema) {
-    List<String> body = table(value, schema, 0);
+    List<String> body =
+        value instanceof Obj object
+                && object.entries().isEmpty()
+                && schema.allows("object")
+                && (layouts == null || !layouts.emptyCollections())
+            ? List.of("")
+            : table(value, schema, 0);
     if (body == null && !markers(value, schema)) {
       String bracket = brackets(value, schema, "");
       if (bracket != null) body = List.of(bracket);
@@ -568,8 +574,7 @@ public final class Writer {
       } else {
         String bracket = writer.brackets(item, schema, pad(indent, "- "));
         if (bracket != null) out.add(pad(indent, "- " + bracket));
-        else if (item instanceof Obj && schema.allows("object")
-            || item instanceof Arr && schema.allows("array") && !schema.allows("object")
+        else if (item instanceof Arr && schema.allows("array") && !schema.allows("object")
             || item.equals(new Str("")) && schema.only("string")) out.add(pad(indent, "-"));
         else out.add(pad(indent, "- " + emit(item, schema, options, Position.MEMBER)));
       }

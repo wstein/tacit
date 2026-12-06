@@ -185,6 +185,9 @@ class Formatter(Writer):
         first, _, tail = output.partition("\n")
         return "\n".join([first, *notes, tail])
 
+    def explicit_empty(self) -> bool:
+        return self.config.explicit_empty
+
     def _validate_local(self, value: Value, schema: Effective) -> None:
         if not self.config.schema_format:
             return
@@ -704,9 +707,7 @@ class Formatter(Writer):
             elif isinstance(item, (dict, list)) and item:
                 output.extend([pad + "-", *writer.block(item, schema, indent + 2)])
             elif (
-                item == {}
-                and schema.allows("object")
-                or item == []
+                item == []
                 and schema.allows("array")
                 and not schema.allows("object")
                 or item == ""
