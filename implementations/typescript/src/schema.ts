@@ -133,6 +133,7 @@ function pointer(path: string[]): string {
 
 export class Resolver {
   private readonly context = new WeakMap<JsonObject, { base: string; draft?: number; path: string[] }>();
+  private readonly referencePaths = new WeakMap<JsonObject, string[]>();
   private readonly documents = new Map<string, Schema>();
   private readonly anchors = new Map<string, JsonObject>();
   private readonly effective = new WeakMap<JsonObject, Effective>();
@@ -186,9 +187,14 @@ export class Resolver {
     let node = this.documents.get(document);
     if (!fragment) return node;
     if (fragment.startsWith("/")) {
-      for (const segment of fragment.slice(1).split("/")) {
-        const key = segment.replace(/~1/g, "/").replace(/~0/g, "~");
+      const resourcePath = node instanceof Map ? this.context.get(node)?.path ?? [] : [];
+      const segments = fragment.slice(1).split("/").map(segment => segment.replace(/~1/g, "/").replace(/~0/g, "~"));
+      for (const key of segments) {
         node = node instanceof Map ? node.get(key) : Array.isArray(node) && /^(0|[1-9][0-9]*)$/.test(key) ? node[Number(key)] : undefined;
+      }
+      // An explicit pointer may traverse containers outside the schema keyword index.
+      if (node instanceof Map && !this.context.has(node)) {
+        this.referencePaths.set(node, [...resourcePath, ...segments]);
       }
       return node;
     }
@@ -245,9 +251,10 @@ export class Resolver {
     const syntax = node.get("x-tacit-schema-syntax");
     if (schemaForms.includes(syntax as (typeof schemaForms)[number])) own.schemaSyntax = syntax as (typeof schemaForms)[number];
     if (node.has("x-tacit-positional")) {
+      const path = this.context.get(node)?.path ?? this.referencePaths.get(node) ?? [];
       own.positional = {
         value: node.get("x-tacit-positional")!,
-        pointer: pointer([...(this.context.get(node)?.path ?? []), "x-tacit-positional"]),
+        pointer: pointer([...path, "x-tacit-positional"]),
       };
     }
     if (node !== this.root && this.localFormat && node.has("x-tacit-format")) {
