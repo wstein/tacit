@@ -156,6 +156,32 @@ defmodule Tacit.WriterTest do
              Tacit.encode!(value, schema)
   end
 
+  test "formatting a schema data property does not parse it as a header" do
+    schema =
+      JSON.decode!(
+        ~s({"type":"object","properties":{"$schema":{"type":"array","items":{"type":"string"}}}})
+      )
+
+    source = ~s($schema "a b" c\n)
+    assert Tacit.format!(source, schema) == ~s("$schema"\n  a b\n  c\n)
+  end
+
+  test "schema comments take precedence over a bracketed layout" do
+    schema =
+      JSON.decode!(
+        ~s({"type":"object","properties":{"name":{"type":"string","title":"Full name"}}})
+      )
+
+    value = JSON.decode!(~s({"name":"Anna Schmidt"}))
+
+    assert_layout(
+      value,
+      schema,
+      [nested_brackets: true, comments: true],
+      "# Full name\nname Anna Schmidt\n"
+    )
+  end
+
   defp assert_layout(value, schema, options, expected) do
     encoded = Tacit.encode!(value, schema, options)
     assert encoded == expected
