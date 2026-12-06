@@ -124,6 +124,7 @@ export function parseBracketed(text: string): BracketedValue {
         const separator = parts[next]?.token.text;
         if (separator === ":") return error(argumentColonHint);
         if (!name.child && separator === "=") {
+          if (name.token.text === "=") return error("expected an argument key before the separator");
           index = next + 1;
           if (next !== indexBefore + 1 || space()) return error(spacedEqualsHint);
           const key = name.token.text.startsWith('"') ? parseJson(name.token.text) as string : name.token.text;
@@ -145,7 +146,9 @@ export function parseBracketed(text: string): BracketedValue {
           return error(mapValueSpaceHint, { token: name });
         }
         index++;
-        if (!space() || index === parts.length || peek() === ",") return error(missingMapValueHint);
+        const separated = space();
+        if (index === parts.length || peek() === ",") return error(missingMapValueHint);
+        if (!separated) return error(mapColonHint, { token: name });
         map.set(key, entry());
       }
       const last = parts[index - 1]?.token.text;
