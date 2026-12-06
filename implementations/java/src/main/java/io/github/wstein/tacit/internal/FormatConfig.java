@@ -37,7 +37,7 @@ public final class FormatConfig {
     settings = Map.copyOf(values);
     var paths = new LinkedHashMap<>(annotation.layouts);
     paths.putAll(sidecar.layouts);
-    paths.keySet().removeIf(path -> !containerAt(data, path));
+    paths.entrySet().removeIf(path -> !eligibleLayout(data, path.getKey(), path.getValue()));
     layouts = Map.copyOf(paths);
     positionalOverride = options.overrides().get("positional");
     schemaFormat = options.schemaFormat();
@@ -121,7 +121,7 @@ public final class FormatConfig {
     return List.copyOf(parts);
   }
 
-  private static boolean containerAt(Value value, List<String> path) {
+  private static boolean eligibleLayout(Value value, List<String> path, String layout) {
     for (String segment : path) {
       if (value instanceof Obj object) value = object.entries().get(segment);
       else if (value instanceof Arr array) {
@@ -135,7 +135,8 @@ public final class FormatConfig {
         }
       } else return false;
     }
-    return value instanceof Obj || value instanceof Arr;
+    return value instanceof Obj
+        || value instanceof Arr && !layout.equals("positional") && !layout.equals("named");
   }
 
   static Generated.Option setting(String key, Value value) {
