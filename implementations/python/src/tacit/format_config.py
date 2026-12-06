@@ -160,7 +160,7 @@ def _defaults() -> dict[str, Setting]:
     }
 
 
-def _container_at(value: Value, path: Path) -> bool:
+def _layout_applies(value: Value, path: Path, layout: str) -> bool:
     for segment in path:
         if isinstance(value, dict) and segment in value:
             value = value[segment]
@@ -173,7 +173,9 @@ def _container_at(value: Value, path: Path) -> bool:
             value = value[index]
         else:
             return False
-    return isinstance(value, (dict, list))
+    return isinstance(value, dict) or (
+        isinstance(value, list) and layout not in {"named", "positional"}
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -254,7 +256,9 @@ def resolve_config(
             profile = config.profile or profile
             paths.update(config.paths)
     paths = {
-        path: layout for path, layout in paths.items() if _container_at(value, path)
+        path: layout
+        for path, layout in paths.items()
+        if _layout_applies(value, path, layout)
     }
     if options.line_width is not None:
         defaults["lineWidth"] = _setting("lineWidth", options.line_width)

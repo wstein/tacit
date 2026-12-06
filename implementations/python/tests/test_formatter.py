@@ -61,6 +61,20 @@ def test_exact_formatter_output(case):
     assert stringify_json(decode(rendered, schema)) == stringify_json(value)
 
 
+@pytest.mark.parametrize("layout", ["named", "positional"])
+def test_object_only_path_layout_does_not_disable_inline_list(layout):
+    value = {"tags": ["admin", "dev"]}
+    schema = {
+        "type": "object",
+        "properties": {"tags": {"type": "array", "items": {"type": "string"}}},
+    }
+    options = FormatterOptions(
+        inline_lists=True, format_config=FormatConfig({"paths": {"/tags": layout}})
+    )
+
+    assert encode(value, schema, options) == "tags admin dev\n"
+
+
 def test_core_does_not_dispatch_to_formatter(monkeypatch):
     from tacit import EncodeOptions, formatter
 
