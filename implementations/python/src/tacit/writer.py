@@ -83,7 +83,13 @@ class Writer:
             )
             if ambiguous:
                 body = [bracket_form(value, schema, options)]
-        if isinstance(value, list) and body and body[0] in ("[", "{", "("):
+        if (
+            isinstance(value, list)
+            and value
+            and body
+            and body[0] == value[0]
+            and opening(body[0])
+        ):
             body[0] = quote(body[0])
         return "\n".join([*self.header(), *body]) + "\n"
 

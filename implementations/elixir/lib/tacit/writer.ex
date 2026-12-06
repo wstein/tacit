@@ -28,9 +28,11 @@ defmodule Tacit.Writer do
       end
 
     body =
-      case body do
-        [first | rest] when is_list(value) and first in ["[", "{", "("] ->
-          [JSON.encode!(first) | rest]
+      case {value, body} do
+        {[first | _], [first | rest]} ->
+          if String.starts_with?(first, ["[", "{", "("]),
+            do: [JSON.encode!(first) | rest],
+            else: body
 
         _ ->
           body

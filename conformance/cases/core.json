@@ -2697,5 +2697,11 @@
     "options": {"comments": true},
     "value": ["[", "New York"],
     "text": "# Literal characters\n\"[\"\nNew York\n"
+  },
+  {
+    "name": "root scalar list quotes a string beginning with an opener",
+    "schema": {"type": "array", "items": {"type": "string"}},
+    "value": ["[draft", "New York"],
+    "text": "\"[draft\"\nNew York\n"
   }
 ]

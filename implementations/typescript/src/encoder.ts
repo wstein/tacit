@@ -138,8 +138,10 @@ export class Encoder {
         body = this.checkedBracketed(data, schema);
       }
     }
-    if (Array.isArray(data)) {
-      body = body.replace(/^[\[{(](?=\n|$)/, opener => stringifyJson(opener));
+    const firstItem = Array.isArray(data) ? data[0] : undefined;
+    if (typeof firstItem === "string" && bracketedContainer(firstItem) &&
+        (body === firstItem || body.startsWith(firstItem + "\n"))) {
+      body = stringifyJson(firstItem) + body.slice(firstItem.length);
     }
     const rendered = ([...preamble, body].join("\n") + "\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g,
       char => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"));
