@@ -74,7 +74,7 @@ def needs_boundary_quote(text: str, only_unclosed: bool) -> bool:
 def key_token(key: str) -> str:
     if (
         key in ("", "-", "$schema")
-        or key.endswith(":")
+        or (len(key) > 1 and key.endswith(":"))
         or key.startswith(("#", '"', "[", "{", "("))
         or any(char == "=" or control(char) or protected_space(char) for char in key)
     ):

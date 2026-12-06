@@ -104,7 +104,7 @@ def key_line(text: str, line: int) -> tuple[str, str]:
     else:
         end = 0
         while end < len(text) and text[end] != " ":
-            if text[end] == ":" and text[end + 1 : end + 2] in ("", " "):
+            if end > 0 and text[end] == ":" and text[end + 1 : end + 2] in ("", " "):
                 break
             end += 1
         key = text[:end]
