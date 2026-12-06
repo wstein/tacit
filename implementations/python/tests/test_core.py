@@ -67,3 +67,19 @@ def test_twenty_thousand_keys_preserve_order_and_reject_duplicate():
     with pytest.raises(TacitError) as raised:
         decode(source + "k1 duplicate\n")
     assert (raised.value.kind, raised.value.line) == ("syntax", count + 1)
+
+
+def test_quoted_named_tail_keeps_nested_commas_local():
+    schema = parse_json(
+        '{"type":"object","properties":{"address":{"type":"object",'
+        '"x-tacit-positional":["zip","city"],"properties":{"zip":{"type":"string"},'
+        '"city":{"type":"string"},"geo  point":{"type":"array","items":{"type":"integer"}}}}}}'
+    )
+    value = decode('address 10115 "Berlin = Mitte" "geo  point"=[1, 2]\n', schema)
+    assert value == {
+        "address": {
+            "zip": "10115",
+            "city": "Berlin = Mitte",
+            "geo  point": [Number("1"), Number("2")],
+        }
+    }
