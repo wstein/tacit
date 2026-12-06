@@ -2633,5 +2633,7 @@
   {"name":"an escaped backslash keeps surrogate-looking text literal","schema":{"type":"string"},"input":"\"\\\\uDE00\"\n","value":"\\uDE00"},
   {"name":"a lone surrogate is a syntax error within a bracketed key","schema":{"type":"object"},"input":"{\"\\uDE00\": 1}\n","diagnostic":{"kind":"syntax","line":1}},
   {"name":"a high surrogate cannot pair with a non-surrogate escape","schema":{"type":"string"},"input":"\"\\uD800\\u0041\"\n","diagnostic":{"kind":"syntax","line":1}},
-  {"name":"two high-surrogate escapes do not form a surrogate pair","schema":{"type":"string"},"input":"\"\\uD800\\uD800\"\n","diagnostic":{"kind":"syntax","line":1}}
+  {"name":"two high-surrogate escapes do not form a surrogate pair","schema":{"type":"string"},"input":"\"\\uD800\\uD800\"\n","diagnostic":{"kind":"syntax","line":1}},
+  {"name":"a lone surrogate is a syntax error within a quoted named argument key","schema":{"type":"object"},"input":"(\"\\uD800\"=1)\n","diagnostic":{"kind":"syntax","line":1}},
+  {"name":"surrogate-looking escapes in text blocks stay literal","schema":{"type":"object","properties":{"note":{"type":"string"}}},"input":"note\n  This is literal \\uD800\n  and stays text\n","value":{"note":"This is literal \\uD800\nand stays text"}}
 ]
