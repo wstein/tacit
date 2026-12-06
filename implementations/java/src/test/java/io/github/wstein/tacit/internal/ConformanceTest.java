@@ -33,7 +33,8 @@ class ConformanceTest {
         for (Value value : fixtures.values()) {
           var fixture = (Obj) value;
           String name = asString(get(fixture, "name"), "name");
-          tests.add(DynamicTest.dynamicTest(name, () -> verify(fixture)));
+          tests.add(
+              DynamicTest.dynamicTest(name, () -> assertDoesNotThrow(() -> verify(fixture), name)));
         }
       }
     }
