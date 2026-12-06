@@ -10,6 +10,7 @@ defmodule Tacit.Parser.Bracketed do
   @map_spaces "quote values containing spaces or use comma-space between map entries"
   @map_colon_value "quote values containing colon-space or use comma-space between map entries"
   @comma_space "use `, ` between entries."
+  @punctuation %{"," => :comma, ":" => :colon, "=" => :equals}
 
   defdelegate boundary(source), to: Lexer, as: :bracket_boundary
 
@@ -27,7 +28,9 @@ defmodule Tacit.Parser.Bracketed do
     tokens = Enum.reverse(reversed)
 
     comma =
-      Enum.any?(Enum.chunk_every(tokens, 2, 1, :discard), fn [a, b] -> a == "," and space?(b) end)
+      Enum.any?(Enum.chunk_every(tokens, 2, 1, :discard), fn [a, b] ->
+        a == :comma and space?(b)
+      end)
 
     {entries(tokens, kind, comma, line, [], nil), remaining, next_column}
   end
@@ -53,7 +56,8 @@ defmodule Tacit.Parser.Bracketed do
             parts(tail, close, line, after_child, [{:nested, value} | acc])
 
           text ->
-            parts(rest, close, line, next_column, [text | acc])
+            value = if token.type == :punctuation, do: Map.fetch!(@punctuation, text), else: text
+            parts(rest, close, line, next_column, [value | acc])
         end
 
       :error ->
@@ -77,7 +81,7 @@ defmodule Tacit.Parser.Bracketed do
       [] ->
         {kind, Enum.reverse(acc)}
 
-      ["," | _] ->
+      [:comma | _] ->
         invalid(line, "expected an entry before the comma")
 
       tokens ->
@@ -85,7 +89,7 @@ defmodule Tacit.Parser.Bracketed do
           case kind do
             :list ->
               {value, rest} = entry(tokens, kind, comma, line)
-              if match?([":" | _], rest), do: invalid(line, @list_colon)
+              if match?([:colon | _], rest), do: invalid(line, @list_colon)
               {value, rest, nil}
 
             :map ->
@@ -99,10 +103,10 @@ defmodule Tacit.Parser.Bracketed do
           [] ->
             {kind, Enum.reverse([value | acc])}
 
-          [","] ->
+          [:comma] ->
             invalid(line, "remove the trailing comma or add an entry after it")
 
-          ["," | tail] when comma ->
+          [:comma | tail] when comma ->
             case skip(tail) do
               [] -> invalid(line, "remove the trailing comma or add an entry after it")
               next when next != tail -> entries(next, kind, comma, line, [value | acc], mode)
@@ -112,7 +116,7 @@ defmodule Tacit.Parser.Bracketed do
           next when not comma and next != rest ->
             entries(next, kind, comma, line, [value | acc], mode)
 
-          [punctuation | _] when kind == :map and punctuation in [":", "="] ->
+          [punctuation | _] when kind == :map and punctuation in [:colon, :equals] ->
             if not comma and missing_comma?(value), do: invalid(line, @comma_space)
             invalid(line, @map_colon_value)
 
@@ -128,7 +132,7 @@ defmodule Tacit.Parser.Bracketed do
 
   defp missing_comma?(_), do: false
 
-  defp member([separator | _], _, line, _) when separator in [":", "="],
+  defp member([separator | _], _, line, _) when separator in [:colon, :equals],
     do: invalid(line, "expected a map key before the separator")
 
   defp member([token | rest], comma, line, acc) when is_binary(token) do
@@ -136,14 +140,14 @@ defmodule Tacit.Parser.Bracketed do
     if List.keymember?(acc, key, 0), do: invalid(line, "duplicate map key")
 
     case skip(rest) do
-      [":" | tail] ->
+      [:colon | tail] ->
         values = skip(tail)
-        if values == [] or match?(["," | _], values), do: invalid(line, @map_value)
+        if values == [] or match?([:comma | _], values), do: invalid(line, @map_value)
         if values == tail, do: invalid(line, @map_colon)
         {value, remaining} = entry(values, :map, comma, line)
         {{key, value}, remaining, nil}
 
-      ["=" | _] ->
+      [separator | _] when separator in [:equals, ":"] ->
         invalid(line, @map_colon)
 
       _ ->
@@ -155,15 +159,15 @@ defmodule Tacit.Parser.Bracketed do
 
   defp argument([token | rest] = tokens, comma, line, named) do
     case skip(rest) do
-      ["=" | _] when token == "=" ->
+      [:equals | _] when token == :equals ->
         invalid(line, "expected an argument key before the separator")
 
-      ["=" | values] when is_binary(token) ->
+      [:equals | values] when is_binary(token) ->
         if rest != skip(rest) or values != skip(values), do: invalid(line, @equals_hint)
         {value, remaining} = entry(values, :arguments, comma, line)
         {{key(token), value}, remaining, true}
 
-      [":" | _] ->
+      [:colon | _] ->
         invalid(line, @argument_colon)
 
       _ ->
@@ -179,28 +183,27 @@ defmodule Tacit.Parser.Bracketed do
 
   defp entry([{:nested, value} | rest], _, _, _), do: {value, rest}
 
-  defp entry([":" | _], kind, _, line),
+  defp entry([:colon | _], kind, _, line),
     do: invalid(line, if(kind == :list, do: @list_colon, else: @map_value))
 
-  defp entry([token | rest], kind, comma, line)
-       when is_binary(token) and token not in ["=", ","] do
+  defp entry([token | rest], kind, comma, line) when is_binary(token) do
     if comma and not String.starts_with?(token, "\"") do
-      {tail, remaining} = Enum.split_while(rest, &(&1 != ","))
+      {tail, remaining} = Enum.split_while(rest, &(&1 != :comma))
 
       cond do
-        ":" in tail and kind == :list ->
+        :colon in tail and kind == :list ->
           invalid(line, @list_colon)
 
-        ":" in tail and kind == :arguments ->
+        :colon in tail and kind == :arguments ->
           invalid(line, @argument_colon)
 
-        ":" in tail and missing_comma?({nil, {:scalar, token}}) ->
+        :colon in tail and missing_comma?({nil, {:scalar, token}}) ->
           invalid(line, @comma_space)
 
-        ":" in tail ->
+        :colon in tail ->
           invalid(line, @map_colon_value)
 
-        Enum.any?(tail, &(not is_binary(&1) or &1 == "=" or String.starts_with?(&1, "\""))) ->
+        Enum.any?(tail, &(not is_binary(&1) or String.starts_with?(&1, "\""))) ->
           invalid(line, "expected a separator between entries")
 
         true ->
