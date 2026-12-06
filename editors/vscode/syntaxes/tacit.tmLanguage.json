@@ -72,7 +72,7 @@
       "patterns": [
         {
           "begin": "(?<![^ \\t\\r\\n=\\[{(])(\\[)",
-          "end": "(\\])|(?=\r?$)",
+          "end": "(\\])|(?=^[^ \\t\\r\\n\\])}#])",
           "beginCaptures": {
             "1": {
               "name": "punctuation.definition.container.tacit"
@@ -95,13 +95,13 @@
             },
             {
               "name": "punctuation.separator.sequence.tacit",
-              "match": ",(?= )"
+              "match": ",(?= |\\r?$)"
             }
           ]
         },
         {
           "begin": "(?<![^ \\t\\r\\n=\\[{(])(\\{)",
-          "end": "(\\})|(?=\r?$)",
+          "end": "(\\})|(?=^[^ \\t\\r\\n\\])}#])",
           "beginCaptures": {
             "1": {
               "name": "punctuation.definition.container.tacit"
@@ -135,13 +135,13 @@
             },
             {
               "name": "punctuation.separator.sequence.tacit",
-              "match": ",(?= )"
+              "match": ",(?= |\\r?$)"
             }
           ]
         },
         {
           "begin": "(?<![^ \\t\\r\\n=\\[{(])(\\()",
-          "end": "(\\))|(?=\r?$)",
+          "end": "(\\))|(?=^[^ \\t\\r\\n\\])}#])",
           "beginCaptures": {
             "1": {
               "name": "punctuation.definition.container.tacit"
@@ -175,7 +175,7 @@
             },
             {
               "name": "punctuation.separator.sequence.tacit",
-              "match": ",(?= )"
+              "match": ",(?= |\\r?$)"
             }
           ]
         }
@@ -183,7 +183,7 @@
     },
     "inline-comment": {
       "name": "comment.line.number-sign.tacit",
-      "match": "(?<= )#[^\\r\\n]*"
+      "match": "(?:(?<= )|^)#[^\\r\\n]*"
     }
   }
 }
