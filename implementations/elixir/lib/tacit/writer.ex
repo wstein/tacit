@@ -220,8 +220,9 @@ defmodule Tacit.Writer do
       lines = annotations ++ member(name, child, field, indent, descend(options, key))
 
       token =
-        if annotations == [] and render_key(key) == key and scalar?(child),
-          do: key <> "=" <> scalar(child, field, options, :assignment)
+        if annotations == [] and render_key(key) == key and scalar?(child) and
+             not comment_before?(descend(options, key)),
+           do: key <> "=" <> scalar(child, field, options, :assignment)
 
       {token, lines}
     end)
@@ -300,7 +301,8 @@ defmodule Tacit.Writer do
           Enum.all?(list, &scalar?/1) ->
         words = Enum.map(list, &scalar(&1, item, options, :line))
 
-        if options[:list_width] != nil and not Schema.allows?(item, "string") and
+        if options[:list_width] != nil and not commented_children?(options) and
+             not Schema.allows?(item, "string") and
              not Schema.container?(item) and Enum.all?(words, &simple_word?/1),
            do: wrap_words(words, indent, options[:list_width]),
            else: Enum.map(words, &pad(indent, &1))
@@ -379,7 +381,8 @@ defmodule Tacit.Writer do
   defp enum_words(_), do: nil
 
   defp schema_shorthand(value, schema, indent, head, options) do
-    if options[:compact] == true and layout(options) != "block" do
+    if options[:compact] == true and layout(options) != "block" and
+         not commented_children?(options) do
       case {schema_syntax(schema), value} do
         {"subschema", %Object{entries: [{"type", type} | rest]}} ->
           words = if type in @schema_types, do: type, else: type_words(type)
@@ -625,6 +628,27 @@ defmodule Tacit.Writer do
     |> Keyword.drop([:record, :block_current])
   end
 
+  defp comment_before?(options) do
+    case options[:comment_boundaries] do
+      nil -> false
+      paths -> MapSet.member?(paths, Keyword.get(options, :path, []))
+    end
+  end
+
+  defp commented_children?(options) do
+    case options[:comment_boundaries] do
+      nil ->
+        false
+
+      paths ->
+        path = Keyword.get(options, :path, [])
+
+        Enum.any?(paths, fn child ->
+          length(child) == length(path) + 1 and List.starts_with?(child, path)
+        end)
+    end
+  end
+
   defp layout(options), do: Map.get(options[:paths], Keyword.get(options, :path, []), "auto")
 
   defp descendant_layout?(options, compatible) do
@@ -677,6 +701,7 @@ defmodule Tacit.Writer do
     head = pad(indent, name <> " " <> first)
 
     if options[:compact] == true and options[:inline_maps] != false and layout(options) != "block" and
+         not commented_children?(options) and
          rest != [] and Tacit.Parser.packed_assignment?(first) and fits?(head, options),
        do: [head | rest],
        else: [pad(indent, name) | lines]
@@ -722,7 +747,8 @@ defmodule Tacit.Writer do
   end
 
   defp bracketed(value, schema, opts, head) when is_list(value) or is_struct(value, Object) do
-    if (opts[:flat_brackets] == true or nested_brackets?(value, opts)) and
+    if opts[:source_comments] != true and
+         (opts[:flat_brackets] == true or nested_brackets?(value, opts)) and
          opts[:block_current] != true and layout(opts) in ~w(auto inline) and
          not descendant_layout?(opts, ~w(auto inline)) and
          not positional_descendant?(value, schema, opts) do
@@ -911,8 +937,9 @@ defmodule Tacit.Writer do
   defp schema_syntax(schema), do: Schema.get(schema, "x-tacit-schema-syntax")
 
   defp inline_enabled?(options, flag) do
-    layout(options) == "inline" or
-      (layout(options) == "auto" and Keyword.get(options, flag, options[:compact]) == true)
+    not commented_children?(options) and
+      (layout(options) == "inline" or
+         (layout(options) == "auto" and Keyword.get(options, flag, options[:compact]) == true))
   end
 
   defp flat_map?(pairs, schema) do
@@ -966,7 +993,8 @@ defmodule Tacit.Writer do
     list
     |> Enum.with_index()
     |> Enum.any?(fn {_, index} ->
-      layout(descend(options, index)) in ~w(named positional block)
+      row = descend(options, index)
+      layout(row) in ~w(named positional block) or commented_children?(row)
     end)
   end
 

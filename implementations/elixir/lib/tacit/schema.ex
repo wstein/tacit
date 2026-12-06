@@ -7,7 +7,7 @@ defmodule Tacit.Schema do
     defstruct [:node, :base, :draft]
   end
 
-  defstruct [:locations, :documents, :anchors, :root_base]
+  defstruct [:locations, :documents, :anchors, :root_base, :format_trace, data_path: []]
 
   @types ~w(array boolean integer null number object string)
   @dictionaries ~w(properties patternProperties $defs definitions dependentSchemas dependencies)
@@ -364,6 +364,9 @@ defmodule Tacit.Schema do
     end)
   end
 
+  def data_child(%__MODULE__{format_trace: nil} = schema, _), do: schema
+  def data_child(schema, key), do: %{schema | data_path: [key | schema.data_path]}
+
   def property(%__MODULE__{} = schema, key) do
     sources = structural_sources(schema, "object")
 
@@ -380,7 +383,7 @@ defmodule Tacit.Schema do
         candidates -> candidates
       end
 
-    %{schema | locations: children}
+    data_child(%{schema | locations: children}, key)
   end
 
   defp pattern_property(sources, key) do
