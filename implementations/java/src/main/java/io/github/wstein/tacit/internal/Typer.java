@@ -18,11 +18,41 @@ public final class Typer {
   private static final String SCHEMA_SYNTAX = "x-tacit-schema-syntax";
   private final List<Line> lines;
 
-  private Typer(List<Line> lines) {
+  private final FormatComments.Trace trace;
+  private final List<String> path;
+
+  private Typer(List<Line> lines, FormatComments.Trace trace, List<String> path) {
     this.lines = lines;
+    this.trace = trace;
+    this.path = path;
+  }
+
+  private Typer at(Object segment) {
+    if (trace == null) return this;
+    var child = new ArrayList<>(path);
+    child.add(segment.toString());
+    return new Typer(lines, trace, List.copyOf(child));
+  }
+
+  private void anchor(int line) {
+    if (trace != null) trace.anchor("value", path, line);
+  }
+
+  private Span foldTracked(String text, int start, int end) {
+    Span span = fold(text, lines, start, end);
+    if (trace != null) {
+      for (int i = start + 1; i < span.next(); i++) {
+        trace.owners.put(lines.get(i).number(), lines.get(start).number());
+      }
+    }
+    return span;
   }
 
   public static Value decode(String source, Schema schema) {
+    return decode(source, schema, null);
+  }
+
+  static Value decode(String source, Schema schema, FormatComments.Trace trace) {
     var lines = lines(source);
     TacitException control = null;
     for (Line line : lines) {
@@ -30,7 +60,7 @@ public final class Typer {
       if (control != null) break;
     }
     try {
-      Value value = new Typer(lines).document(new SchemaResolver(schema));
+      Value value = new Typer(lines, trace, List.of()).document(new SchemaResolver(schema));
       if (control != null) throw control;
       return value;
     } catch (TacitException error) {
@@ -55,14 +85,19 @@ public final class Typer {
         && Render.headerLike(lines.get(first).body())) {
       Line line = structural(lines.get(first));
       String header = keyValue(line.body(), line.number()).token();
-      resolver.checkHeader(header.startsWith("\"") ? unquote(header, line.number()) : header);
+      String reference = header.startsWith("\"") ? unquote(header, line.number()) : header;
+      resolver.checkHeader(reference);
+      if (trace != null) {
+        trace.reference = reference;
+        trace.anchor("header", path, line.number());
+      }
       first = next(first + 1, last);
     }
     if (first == last) return empty(root, 1);
     Line line = structural(lines.get(first));
     Span span =
         opener(line.body()) && root.containers()
-            ? fold(line.body(), lines, first, last)
+            ? foldTracked(line.body(), first, last)
             : new Span(line.body(), first + 1);
     String body = span.text();
     if (next(span.next(), last) == last) {
@@ -77,6 +112,7 @@ public final class Typer {
           || List.of("true", "false", "null").contains(body)
           || root.booleanAlias(body)
           || !root.containers()) {
+        anchor(line.number());
         return inline(body, root, line.number());
       }
     }
@@ -272,12 +308,14 @@ public final class Typer {
       if (line.body().startsWith("#") && line.indent() < indent) continue;
       TacitException invalid = rawControl(line, true);
       if (invalid != null) throw invalid;
+      if (trace != null) trace.literal.add(line.number());
       content.add(line.raw().substring(Math.min(indent, line.raw().length())));
     }
     return new Str(String.join("\n", content));
   }
 
   private Value member(String text, Resolved schema, int first, int last, int line) {
+    anchor(line);
     schema.positions();
     int child = next(first, last);
     if (text.isEmpty()) {
@@ -310,7 +348,7 @@ public final class Typer {
       Resolved field = schema.child(key);
       Span span =
           field.containers() || line.body().contains("=")
-              ? fold(line.body(), lines, index, last)
+              ? foldTracked(line.body(), index, last)
               : new Span(line.body(), index + 1);
       int stop = children(span.next(), last, indent);
       int child = next(span.next(), stop);
@@ -331,14 +369,17 @@ public final class Typer {
             && !slot.containers()
             && words(span.text(), ' ', 1, number).size() >= 4) {
           var pairs = entries(objectAtom(span.text(), schema, number));
+          pairs.keySet().forEach(name -> at(name).anchor(number));
           if (child < stop) pairs = object(schema, child, stop, pairs, true).entries();
           merge(result, pairs, number);
         } else {
           if (result.containsKey(pair.key())) throw syntax(number, "duplicate key " + pair.key());
-          result.put(pair.key(), member(pair.token(), slot, span.next(), stop, number));
+          result.put(
+              pair.key(), at(pair.key()).member(pair.token(), slot, span.next(), stop, number));
         }
       } else {
         var pairs = named(packed, schema, number).entries();
+        pairs.keySet().forEach(name -> at(name).anchor(number));
         if (child < stop) {
           if (!record) throw syntax(number, "value and indented block");
           pairs = object(schema, child, stop, pairs, true).entries();
@@ -372,7 +413,8 @@ public final class Typer {
       recordLines.add(
           new Line(number, indent, payload, Render.pad(indent, payload), line.inlineComment()));
       recordLines.addAll(lines.subList(first, last));
-      return new Typer(recordLines).object(item, 0, recordLines.size(), Map.of(), true);
+      return new Typer(recordLines, trace, path)
+          .object(item, 0, recordLines.size(), Map.of(), true);
     }
     if (child < last) throw syntax(number, "value and indented block");
     return inline(payload, item, number);
@@ -387,15 +429,18 @@ public final class Typer {
       boolean foldable = marked || !item.only("array") || item.item().containers();
       Span span =
           foldable && item.containers()
-              ? fold(line.body(), lines, index, last)
+              ? foldTracked(line.body(), index, last)
               : new Span(line.body(), index + 1);
       String body = span.text();
       if (line.indent() != indent || marked != marker(body)) {
         throw syntax(line.number(), "inconsistent list indentation or marker");
       }
       int stop = children(span.next(), last, indent);
+      Typer element = at(result.size());
+      element.anchor(line.number());
       if (marked)
-        result.add(markedItem(trimSpaces(body.substring(1)), item, line, span.next(), stop));
+        result.add(
+            element.markedItem(trimSpaces(body.substring(1)), item, line, span.next(), stop));
       else if (item.only("array")) {
         Resolved cell = item.item();
         result.add(
@@ -404,9 +449,11 @@ public final class Typer {
                     .map(token -> inline(token, cell, line.number()))
                     .toList()));
       } else if (!item.allows("string") && !item.containers() && !opener(body)) {
-        for (String token : words(body, ' ', 1, line.number()))
+        for (String token : words(body, ' ', 1, line.number())) {
+          at(result.size()).anchor(line.number());
           result.add(inline(token, item, line.number()));
-      } else result.add(member(body, item, span.next(), stop, line.number()));
+        }
+      } else result.add(element.member(body, item, span.next(), stop, line.number()));
       index = next(stop, last);
     }
     return new Arr(result);
@@ -432,18 +479,23 @@ public final class Typer {
               : packed.stream().map(Pair::key).toList();
       if (index > start
           && (lines.get(index - 1).body().isEmpty() || keys.stream().anyMatch(seen::contains))) {
-        rows.add(object(schema, start, index, Map.of(), true));
+        Typer row = at(rows.size());
+        row.anchor(lines.get(start).number());
+        rows.add(row.object(schema, start, index, Map.of(), true));
         start = index;
         seen.clear();
       }
       seen.addAll(keys);
       index = next(children(index + 1, last, heading.indent()), last);
     }
-    rows.add(object(schema, start, last, Map.of(), true));
+    Typer row = at(rows.size());
+    row.anchor(lines.get(start).number());
+    rows.add(row.object(schema, start, last, Map.of(), true));
     return new Arr(rows);
   }
 
   private Arr table(List<String> columns, Resolved schema, int first, int last, Line heading) {
+    if (trace != null) trace.anchor("table", path, heading.number());
     var rows = new ArrayList<Value>();
     var keys = new ArrayList<String>();
     var seen = new HashSet<String>();
@@ -472,7 +524,10 @@ public final class Typer {
       for (int cell = 0; cell < cells.size(); cell++)
         pairs.add(new Pair(keys.get(cell), cells.get(cell)));
       Obj head = named(pairs, schema, line.number());
-      rows.add(child == stop ? head : object(schema, child, stop, head.entries(), true));
+      Typer row = at(rows.size());
+      row.anchor(line.number());
+      for (Pair pair : pairs) row.at(pair.key()).anchor(line.number());
+      rows.add(child == stop ? head : row.object(schema, child, stop, head.entries(), true));
       index = next(stop, last);
     }
     return new Arr(rows);
