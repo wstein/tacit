@@ -4,6 +4,7 @@ priv struct SourceLine {
   indent : Int32
   body : String
   raw : String
+  inline_comment : Bool
 }
 
 ///|
@@ -89,6 +90,7 @@ fn physical_lines(source : String) -> Array[SourceLine] {
       indent,
       body: slice(chars, indent, end),
       raw: slice(chars, 0, end),
+      inline_comment: false,
     })
   }
   lines
@@ -97,6 +99,11 @@ fn physical_lines(source : String) -> Array[SourceLine] {
 ///|
 /// Strip whole-line comments and inline hashes surrounded by ASCII spaces.
 fn structural(line : SourceLine) -> String raise TacitError {
+  structural_parts(line).0
+}
+
+///|
+fn structural_parts(line : SourceLine) -> (String, Bool) raise TacitError {
   let chars = line.body.to_array()
   let mut i = 0
   let mut quote = false
@@ -113,7 +120,7 @@ fn structural(line : SourceLine) -> String raise TacitError {
     if c == '#' &&
       !quote &&
       (i == 0 || (chars[i - 1] == ' ' && chars.get(i + 1) == Some(' '))) {
-      return trim_spaces(slice(chars, 0, i))
+      return (trim_spaces(slice(chars, 0, i)), i > 0)
     }
     if quote {
       if c == '\\' && i + 1 < chars.length() && !control(chars[i + 1]) {
@@ -127,7 +134,7 @@ fn structural(line : SourceLine) -> String raise TacitError {
     }
     i += 1
   }
-  trim_spaces(line.body)
+  (trim_spaces(line.body), line.inline_comment)
 }
 
 ///|

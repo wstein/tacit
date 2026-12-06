@@ -631,7 +631,7 @@ fn Reader::object(
     if line.indent != indent {
       syntax(line.number, "inconsistent indentation")
     }
-    let body = structural(line)
+    let (body, inline_comment) = structural_parts(line)
     let (key, _) = if starts(body, '"') && body.contains("=") {
       ("", "")
     } else {
@@ -652,6 +652,18 @@ fn Reader::object(
     if packed.is_empty() {
       let (key, text) = key_value(body, line.number)
       let slot = schema.nested(key)
+      if text == "" &&
+        inline_comment &&
+        !slot.allows("object") &&
+        !slot.allows("array") &&
+        self.next(next, stop) == stop {
+        let hint = if slot.allows("string") {
+          "value starts a comment; quote it"
+        } else {
+          "missing value; # starts a comment"
+        }
+        syntax(line.number, hint)
+      }
       if starts(text, '=') {
         syntax(line.number, "remove the spaces around `=` or use `: `")
       }
@@ -730,7 +742,7 @@ fn Reader::array(
   let mut i = first
   while i < last {
     let line = self.lines[i]
-    let body = structural(line)
+    let (body, inline_comment) = structural_parts(line)
     let foldable = marked ||
       (!item.only("array") && (item.allows("array") || item.allows("object"))) ||
       (
@@ -787,6 +799,7 @@ fn Reader::array(
             indent: indent + 2,
             body: payload,
             raw: pad(indent + 2, payload),
+            inline_comment,
           }
           let record_lines = [marked_head, ..self.lines[next:stop]]
           result.push(

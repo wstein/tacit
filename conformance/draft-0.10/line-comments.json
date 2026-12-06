@@ -139,5 +139,149 @@
       "source": "tags [rust #go, two # comment\n]\n",
       "accept": true
     }
+  },
+  {
+    "name": "a comment cannot replace a keyed string value",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "color # red\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1,
+      "includes": "value starts a comment; quote it"
+    }
+  },
+  {
+    "name": "a comment cannot replace a keyed numeric value",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer"
+        }
+      }
+    },
+    "input": "count: # ten\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1,
+      "includes": "missing value; # starts a comment"
+    }
+  },
+  {
+    "name": "quoted and empty scalar values survive inline comments",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "empty": {
+          "type": "string"
+        },
+        "bare": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "color \"# red\" # comment\nempty \"\" # comment\nbare\n",
+    "value": {
+      "color": "# red",
+      "empty": "",
+      "bare": ""
+    }
+  },
+  {
+    "name": "commented key-only containers and untyped values stay valid",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array"
+        },
+        "location": {
+          "type": "object"
+        }
+      }
+    },
+    "input": "tags # comment\nlocation # comment\nextra # untyped\n",
+    "value": {
+      "tags": [],
+      "location": {},
+      "extra": {}
+    }
+  },
+  {
+    "name": "a marked record head retains the comment diagnostic",
+    "schema": {"type": "array", "items": {"type": "object", "properties": {"color": {"type": "string"}}}},
+    "input": "- color # red\n",
+    "diagnostic": {"kind": "syntax", "line": 1, "includes": "value starts a comment; quote it"}
+  },
+  {
+    "name": "an indented comment alone does not supply a scalar value",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "color # red\n  # indented comment\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1,
+      "includes": "value starts a comment; quote it"
+    }
+  },
+  {
+    "name": "a nullable string still gets the quoting hint",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "input": "color # red\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1,
+      "includes": "value starts a comment; quote it"
+    }
+  },
+  {
+    "name": "a boolean field needs a value before its comment",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "boolean"
+        }
+      }
+    },
+    "input": "color # red\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1,
+      "includes": "missing value; # starts a comment"
+    }
+  },
+  {
+    "name": "without a schema a commented key still yields an empty object",
+    "input": "color # red\n",
+    "value": {
+      "color": {}
+    }
   }
 ]
