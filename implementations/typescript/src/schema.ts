@@ -142,6 +142,15 @@ function pointer(path: string[]): string {
   return path.map(segment => "/" + segment.replace(/~/g, "~0").replace(/\//g, "~1")).join("");
 }
 
+function pointerSegments(fragment: string): string[] {
+  return fragment.slice(1).split("/").map(segment => segment.replace(/~1/g, "/").replace(/~0/g, "~"));
+}
+
+function pointerChild(node: Schema, key: string): Schema {
+  return node instanceof Map ? node.get(key)
+    : Array.isArray(node) && /^(0|[1-9][0-9]*)$/.test(key) ? node[Number(key)] : undefined;
+}
+
 export class Resolver {
   private readonly context = new WeakMap<JsonObject, { base: string; draft?: number; path: string[] }>();
   private readonly referencePaths = new WeakMap<JsonObject, string[]>();
@@ -150,6 +159,7 @@ export class Resolver {
   private readonly effective = new WeakMap<JsonObject, Effective>();
   private readonly resolving = new WeakSet<JsonObject>();
   private readonly rootBase: string;
+  private dynamicRootBase: string;
   private readonly overlays = new WeakMap<JsonObject, NonNullable<Effective["positional"]>>();
   private readonly profile: boolean;
 
@@ -163,6 +173,7 @@ export class Resolver {
     this.documents.set(base, root);
     this.index(root, base, fallback);
     this.rootBase = root instanceof Map ? this.context.get(root)!.base : base;
+    this.dynamicRootBase = this.rootBase;
     registry.forEach((entry, index) => {
       const [alias, doc] = Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string"
         ? [uri(this.rootBase, entry[0]).split("#")[0], entry[1]] : [undefined, entry];
@@ -218,16 +229,12 @@ export class Resolver {
     const imported = this.target(reference, root, false);
     if (!(imported instanceof Map)) throw new SchemaError("/allOf/0/$ref", "imported schema resource is missing");
     if (imported.has("x-tacit-profile")) throw new SchemaError("/allOf/0/$ref", "cannot import a reading profile");
-    if (this.context.get(root)?.draft !== this.context.get(imported)?.draft) {
+    const importedContext = this.context.get(imported)!;
+    if (this.context.get(root)?.draft !== importedContext.draft) {
       throw new SchemaError("/allOf/0/$ref", "profile and imported schema must use the same draft");
     }
-    const targets = new Map<string, JsonObject>();
-    const visit = (node: Schema, path: string[]) => {
-      if (!(node instanceof Map)) return;
-      targets.set(pointer(path), node);
-      for (const [child, segments] of schemaChildren(node)) visit(child, [...path, ...segments]);
-    };
-    visit(imported, []);
+    this.dynamicRootBase = importedContext.base;
+    const targets = this.profileTargets(imported, importedContext.path);
     for (const [path, overlay] of reading) {
       const location = pointer(["x-tacit-profile", "reading", path]);
       const target = targets.get(path);
@@ -243,6 +250,51 @@ export class Resolver {
       this.overlays.set(target, { value, pointer: location + "/x-tacit-positional" });
     }
     for (const path of reading.keys()) this.positional(this.resolve(targets.get(path)));
+  }
+
+  private profileTargets(imported: JsonObject, importedPath: string[]): Map<string, JsonObject> {
+    const targets = new Map<string, JsonObject>();
+    const visit = (node: Schema, path: string[]) => {
+      if (!(node instanceof Map)) return;
+      const location = pointer(path);
+      if (targets.has(location)) return;
+      targets.set(location, node);
+      for (const [child, segments] of schemaChildren(node)) visit(child, [...path, ...segments]);
+      for (const keyword of ["$ref", "$dynamicRef"]) {
+        const reference = node.get(keyword);
+        if (typeof reference !== "string") continue;
+        const target = this.profileReference(node, imported, importedPath, reference);
+        if (target) visit(...target);
+      }
+    };
+    visit(imported, []);
+    return targets;
+  }
+
+  private profileReference(source: JsonObject, imported: JsonObject, importedPath: string[],
+                           reference: string): [JsonObject, string[]] | undefined {
+    const [address, encoded = ""] = uri(this.context.get(source)!.base, reference).split("#", 2);
+    let fragment: string;
+    try { fragment = decodeURIComponent(encoded); }
+    catch { return; }
+    if (!fragment.startsWith("/")) return;
+    const document = this.documents.get(address);
+    if (!(document instanceof Map)) return;
+    const documentContext = this.context.get(document)!;
+    const segments = pointerSegments(fragment);
+    const path = [...documentContext.path, ...segments];
+    if (importedPath.some((key, index) => path[index] !== key)) return;
+    const relative = path.slice(importedPath.length);
+
+    let target: Schema = document;
+    let context = documentContext;
+    for (const key of segments) {
+      target = pointerChild(target, key);
+      if (target instanceof Map) context = this.context.get(target) ?? context;
+    }
+    if (!(target instanceof Map) || relative.reduce<Schema>(pointerChild, imported) !== target) return;
+    this.index(target, context.base, context.draft, path);
+    return [target, relative];
   }
 
   private index(node: Schema, base: string, draft?: number, path: string[] = []): void {
@@ -305,17 +357,15 @@ export class Resolver {
     if (!fragment) return node;
     if (fragment.startsWith("/")) {
       const resourcePath = node instanceof Map ? this.context.get(node)?.path ?? [] : [];
-      const segments = fragment.slice(1).split("/").map(segment => segment.replace(/~1/g, "/").replace(/~0/g, "~"));
-      for (const key of segments) {
-        node = node instanceof Map ? node.get(key) : Array.isArray(node) && /^(0|[1-9][0-9]*)$/.test(key) ? node[Number(key)] : undefined;
-      }
+      const segments = pointerSegments(fragment);
+      node = segments.reduce<Schema>(pointerChild, node);
       // An explicit pointer may traverse containers outside the schema keyword index.
       this.indexReferencePaths(node, [...resourcePath, ...segments]);
       return node;
     }
     node = this.anchors.get(document + "#" + fragment);
     if (dynamic && node instanceof Map && node.get("$dynamicAnchor") === fragment) {
-      const outer = this.anchors.get(this.rootBase + "#" + fragment);
+      const outer = this.anchors.get(this.dynamicRootBase + "#" + fragment);
       if (outer?.get("$dynamicAnchor") === fragment) return outer;
     }
     return node;

@@ -302,6 +302,7 @@ module Tacit
       @docs[base] = schema unless base.empty?
       index(schema, base, default)
       @root_base = @base[schema] || base
+      @dynamic_root_base = @root_base
       registry.each do |entry|
         if entry.is_a?(Array) && entry.size == 2 && entry[0].is_a?(String)
           url, doc = entry
@@ -371,8 +372,9 @@ module Tacit
       if @draft[schema] != @draft[imported]
         raise SchemaError.new("/allOf/0/$ref", "profile and imported schema must use the same draft")
       end
+      @dynamic_root_base = @base.fetch(imported)
       targets = {}
-      profile_targets(imported, [], targets)
+      profile_targets(imported, [], targets, imported)
       reading.each do |path, overlay|
         location = schema_pointer(["x-tacit-profile", "reading", path])
         target = targets[path]
@@ -390,11 +392,44 @@ module Tacit
       reading.each_key { |path| positional_fields(resolve(targets[path])) }
     end
 
-    def profile_targets(node, path, targets)
+    def profile_targets(node, path, targets, imported)
       return unless node.is_a?(Hash)
 
-      targets[schema_pointer(path)] = node
-      each_schema_child(node) { |child, segments| profile_targets(child, path + segments, targets) }
+      location = schema_pointer(path)
+      return if targets.key?(location)
+
+      targets[location] = node
+      each_schema_child(node) { |child, segments| profile_targets(child, path + segments, targets, imported) }
+      %w[$ref $dynamicRef].each do |keyword|
+        reference = node[keyword]
+        next unless reference.is_a?(String)
+
+        target, relative = profile_reference(node, imported, reference)
+        profile_targets(target, relative, targets, imported) if target
+      end
+    end
+
+    def profile_reference(source, imported, reference)
+      address, fragment = join_uri(@base.fetch(source), reference).split("#", 2)
+      document = @docs[address]
+      return unless fragment&.start_with?("/") && document.is_a?(Hash)
+
+      segments = pointer_segments(fragment)
+      imported_path = @schema_paths.fetch(imported)
+      path = @schema_paths.fetch(document) + segments
+      return unless path.take(imported_path.length) == imported_path
+
+      relative = path.drop(imported_path.length)
+      context = document
+      target = segments.reduce(document) do |node, key|
+        child = pointer_child(node, key)
+        context = child if @base.key?(child)
+        child
+      end
+      return unless target.is_a?(Hash) && target.equal?(relative.reduce(imported) { |node, key| pointer_child(node, key) })
+
+      index(target, @base.fetch(context), @draft[context], path) unless @base.key?(target)
+      [target, relative]
     end
 
     def each_schema_child(node)
@@ -440,6 +475,18 @@ module Tacit
 
     def schema_pointer(path)
       path.map { |key| "/" + key.gsub("~", "~0").gsub("/", "~1") }.join
+    end
+
+    def pointer_segments(fragment)
+      fragment.split("/", -1).drop(1).map do |key|
+        URI.decode_www_form_component(key.gsub("+", "%2B")).gsub("~1", "/").gsub("~0", "~")
+      end
+    end
+
+    def pointer_child(node, key)
+      if node.is_a?(Hash) then node[key]
+      elsif node.is_a?(Array) && key.match?(/\A\d+\z/) then node[key.to_i]
+      end
     end
 
     # Draft number from a $schema URI (or a name like "draft-07" / "2020-12"):
@@ -507,15 +554,8 @@ module Tacit
       return {} unless doc
       return doc if frag.nil? || frag.empty?
       return @anchors["#{doc_uri}##{frag}"] || {} unless frag.start_with?("/")
-      segments = frag.split("/", -1).drop(1).map do |k|
-        URI.decode_www_form_component(k.gsub("+", "%2B")).gsub("~1", "/").gsub("~0", "~")
-      end
-      target = segments.reduce(doc) do |h, k|
-        if h.is_a?(Hash) && h.key?(k) then h[k]
-        elsif h.is_a?(Array) && k.match?(/\A\d+\z/) && h[k.to_i] then h[k.to_i]
-        else return {}
-        end
-      end
+      segments = pointer_segments(frag)
+      target = segments.reduce(doc) { |node, key| pointer_child(node, key) }
       check_annotations(target, @schema_paths.fetch(doc, []) + segments) if @checked_annotations
       target
     end
@@ -543,7 +583,7 @@ module Tacit
         # $dynamicAnchor); then approximate the dynamic scope by the root resource.
         name = s["$dynamicRef"].split("#", 2)[1].to_s
         target = deref(s["$dynamicRef"], s)
-        outer = @dynamic["#{@root_base}##{name}"]
+        outer = @dynamic["#{@dynamic_root_base}##{name}"]
         target = outer if outer && target.is_a?(Hash) && target["$dynamicAnchor"] == name
         parts << resolve(target)
       end

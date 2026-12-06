@@ -12,6 +12,7 @@ defmodule Tacit.Schema do
     :documents,
     :anchors,
     :root_base,
+    :dynamic_root_base,
     :format_trace,
     :strict,
     overlays: nil,
@@ -90,6 +91,7 @@ defmodule Tacit.Schema do
       documents: documents,
       anchors: anchors,
       root_base: root.base,
+      dynamic_root_base: root.base,
       strict: options[:strict]
     }
 
@@ -209,7 +211,7 @@ defmodule Tacit.Schema do
       Tacit.Error.schema!("/allOf/0/$ref", "profile and imported schema must use the same draft")
     end
 
-    targets = profile_targets(imported, [], %{})
+    targets = profile_targets(imported, [], %{}, imported, schema)
 
     overlays =
       Map.new(object_entries(reading), fn {path, overlay} ->
@@ -236,21 +238,59 @@ defmodule Tacit.Schema do
         {target, {fields, pointer <> "/x-tacit-positional"}}
       end)
 
-    schema = %{schema | overlays: overlays}
+    schema = %{schema | overlays: overlays, dynamic_root_base: imported.base}
     Enum.each(overlays, fn {target, _} -> positional_fields(%{schema | locations: [target]}) end)
     schema
   end
 
-  defp profile_targets(location, path, targets) do
-    if object_node?(location.node) do
-      Enum.reduce(children(location.node), Map.put(targets, schema_pointer(path), location), fn
-        {segments, node}, result ->
-          profile_targets(child(location, node, segments), path ++ segments, result)
+  defp profile_targets(location, path, targets, imported, schema) do
+    pointer = schema_pointer(path)
+
+    if object_node?(location.node) and not Map.has_key?(targets, pointer) do
+      targets =
+        Enum.reduce(children(location.node), Map.put(targets, pointer, location), fn
+          {segments, node}, result ->
+            profile_targets(
+              child(location, node, segments),
+              path ++ segments,
+              result,
+              imported,
+              schema
+            )
+        end)
+
+      Enum.reduce(["$ref", "$dynamicRef"], targets, fn keyword, result ->
+        reference = Object.get(location.node, keyword, nil)
+
+        case profile_reference(schema, imported, location, reference) do
+          {target, relative} -> profile_targets(target, relative, result, imported, schema)
+          nil -> result
+        end
       end)
     else
       targets
     end
   end
+
+  defp profile_reference(schema, imported, source, reference) when is_binary(reference) do
+    address = uri(source.base, reference)
+    fragment = URI.decode(URI.parse(address).fragment || "")
+    depth = length(imported.path)
+
+    with "/" <> path <- fragment,
+         %Location{} = resource <- schema.documents[document(address)],
+         %Location{} = target <- pointer(resource, path),
+         true <- object_node?(target.node) and Enum.take(target.path, depth) == imported.path,
+         relative = Enum.drop(target.path, depth),
+         ^target <- pointer_location(imported, relative) do
+      if schema.strict, do: check_annotation_tree!(target)
+      {target, relative}
+    else
+      _ -> nil
+    end
+  end
+
+  defp profile_reference(_, _, _, _), do: nil
 
   defp object_node?(%Object{}), do: true
   defp object_node?(node), do: is_map(node) and not is_struct(node)
@@ -544,7 +584,7 @@ defmodule Tacit.Schema do
 
   defp anchor(environment, base, name, dynamic) do
     target = environment.anchors[base <> "#" <> name]
-    root_target = environment.anchors[environment.root_base <> "#" <> name]
+    root_target = environment.anchors[environment.dynamic_root_base <> "#" <> name]
 
     if dynamic and not is_nil(target) and not is_nil(root_target) and
          Object.get(target.node, "$dynamicAnchor", nil) == name and
@@ -556,14 +596,20 @@ defmodule Tacit.Schema do
   defp pointer(nil, _), do: nil
 
   defp pointer(root, path) do
-    path
-    |> String.split("/")
-    |> Enum.reduce(root, fn
+    segments =
+      path
+      |> String.split("/")
+      |> Enum.map(&(&1 |> String.replace("~1", "/") |> String.replace("~0", "~")))
+
+    pointer_location(root, segments)
+  end
+
+  defp pointer_location(root, segments) do
+    Enum.reduce(segments, root, fn
       _, nil ->
         nil
 
-      segment, current ->
-        key = segment |> String.replace("~1", "/") |> String.replace("~0", "~")
+      key, current ->
         node = dereference(current.node, key)
         child(current, node, [key])
     end)
