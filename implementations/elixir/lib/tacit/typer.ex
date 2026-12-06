@@ -367,10 +367,10 @@ defmodule Tacit.Typer do
         bracket?(text) or literal?(text, schema) ->
           inline(text, schema, n)
 
-        Schema.get(schema, "x-tacit-schema-syntax") == "type" and schema_types(cells(text, 1)) ->
+        Schema.syntax(schema) == "type" and schema_types(cells(text, 1)) ->
           schema_types(cells(text, 1))
 
-        Schema.get(schema, "x-tacit-schema-syntax") == "enum" ->
+        Schema.syntax(schema) == "enum" ->
           Enum.map(cells(text, 1), &scalar(&1, Schema.root(nil), n))
 
         Schema.allows?(schema, "array") and not Schema.container?(Schema.item(schema)) and
@@ -388,7 +388,7 @@ defmodule Tacit.Typer do
               Error.syntax!(n, @equals_hint)
 
             _ when compact? ->
-              if Schema.get(schema, "x-tacit-schema-syntax") == "subschema" do
+              if Schema.syntax(schema) == "subschema" do
                 schema_head(text, schema, n) || positional_or_inline(text, schema, n, positions)
               else
                 positional_or_inline(text, schema, n, positions)
@@ -503,7 +503,7 @@ defmodule Tacit.Typer do
       property = Schema.property(schema, key)
 
       result =
-        if Schema.get(property, "x-tacit-schema-syntax") == "subschema" and
+        if Schema.syntax(property) == "subschema" and
              not literal?(token, property) do
           schema_head(token, property, n) || inline(token, property, n)
         else
@@ -589,7 +589,7 @@ defmodule Tacit.Typer do
         if not String.starts_with?(token, "\"") and String.contains?(token, "="),
           do: Error.syntax!(n, "quote values containing = in an inline map")
 
-        if Schema.get(schema, "x-tacit-schema-syntax") == "subschema" and
+        if Schema.syntax(schema) == "subschema" and
              Schema.get(Schema.get(schema, "properties"), key, :absent) == :absent,
            do: Error.syntax!(n, "unknown schema keyword")
 
@@ -739,7 +739,7 @@ defmodule Tacit.Typer do
               token = String.replace_prefix(text, "- ", "")
 
               cond do
-                Schema.get(schema, "x-tacit-schema-syntax") == "subschema" and
+                Schema.syntax(schema) == "subschema" and
                   not literal?(token, schema) and not bracket?(token) ->
                   case schema_head(token, schema, n) do
                     %Object{entries: entries} ->

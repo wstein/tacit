@@ -945,6 +945,26 @@ orders
 
 Conformance: an implementation SHOULD pass the language-neutral cases in conformance/cases/core.json and round-trip every schema and valid test instance in the official JSON Schema Test Suite in both variants. The shared cases specify schema, Tacit text, and expected JSON values or error lines. See conformance/README.md for the comparison rules.
 
+<a id="section-8-tacit-schema-annotations"></a>
+
+### Tacit schema annotations
+
+The [annotations schema](tacit-annotations.schema.json) describes the
+supported keyword values for editors.
+
+| Keyword | Purpose | Value | Inheritance | Error behavior |
+| --- | --- | --- | --- | --- |
+| [`x-tacit-positional`](#section-5-8) | Decoding. Declares the order of positional fields. | Array of at least two distinct declared scalar property names. | The first declaration wins in the effective schema. See the order below. | An invalid declaration is a schema error with a pointer to the annotation. |
+| [`x-tacit-schema-syntax`](#section-8) | Decoding. Enables JSON Schema shorthand. | `subschema`, `type`, or `enum`. | The first recognized declaration wins in the effective schema. See the order below. | An unrecognized value is ignored in default mode and reported as a schema error in strict mode. |
+| [`x-tacit-format`](#section-10) | Presentation. Supplies formatter hints when requested. | A document configuration at the root, or local positional settings in a subschema. | Document defaults come from the root annotation. Local settings use the order below, independently per setting. | Invalid settings used by the formatter produce a configuration error. Local errors identify the affected data value. |
+
+The effective annotation order is the schema itself, resolved references,
+then its `allOf` parts. Legacy drafts that replace a schema with its
+`$ref` target ignore its siblings. Annotations on `anyOf` and `oneOf`
+branches apply within the branch and do not propagate to the parent
+as a whole. [Strict schema mode](#section-3-strict-schema-mode) checks unknown
+`x-tacit-*` keyword names.
+
 <a id="section-8-open-questions"></a>
 
 ### Open questions
