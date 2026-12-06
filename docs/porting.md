@@ -32,10 +32,13 @@ scanning consumes escape pairs, so quoted punctuation does not alter
 container boundaries. The recursive parser descends whenever it
 encounters an opening bracket and returns the child tree at its closing
 delimiter. Each level chooses comma or space mode from its own tokens.
-The parser then reads entries and map members, with D3 separator
-boundaries and D2 explicit/implicit map entries. The result is a tree of
-maps, lists and scalar lexemes. The typer checks each shape and applies
+The parser then reads entries using the separator boundaries in D3.
+The result is a tree of maps, lists, ordered arguments and scalar lexemes. The typer checks each shape and applies
 R2 to its leaves under the effective item or property schema.
+D7 selects the container form from the opening delimiter. Parenthesized
+arguments stay ordered until the typer binds positional values through
+the effective schema. Writers use colon pairs for explicit maps and
+preserve the existing bare positional layout where applicable.
 
 [Character predicates](../implementations/elixir/lib/tacit/chars.ex)
 separate ASCII delimiters from the whitespace used for compatibility

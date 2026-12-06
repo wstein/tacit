@@ -18,6 +18,10 @@ This release follows [v0.8.0](#v080). See the
 - Bracketed lists and maps use per-container separator modes. A comma
   followed by a space selects comma mode, and a colon followed by a space
   separates map keys and values. Unquoted colon-space is an error in lists.
+- Brace maps require colon-space pairs. Migrate `{a=1}` or `{a 1}` to
+  `{a: 1}`. Parentheses accept adjacent named assignments and
+  schema-declared positions. Writers use colon pairs in braces regardless
+  of the legacy `inlineMapSeparator` setting.
 - In a schema-declared positional prefix, an unquoted comma followed by a
   space now separates values. For example, `name Schmidt, Anna` now reads
   the first position as `Schmidt`. To keep the comma, quote the value as in

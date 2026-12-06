@@ -78,9 +78,8 @@ The supplied schema is still the schema used for decoding.
 
 `Tacit.encode!/3` accepts the same `schema_ref:` option when creating a
 document from data. Pass `nested_brackets: true` to request recursive
-bracketed output. In that form, `list_separator: :comma` and
-`inline_map_separator: :space` select separators. Otherwise the bracket
-map separator is `=`, or `: ` with `key_colon: :prefer`.
+bracketed output. In that form, `list_separator: :comma` writes comma-separated lists.
+Bracketed maps always use colon pairs.
 `comments: true` emits root and named-field title/description annotations.
 Table columns use schema titles and descriptions when comments are enabled.
 The formatter keeps existing comments with their values, including before

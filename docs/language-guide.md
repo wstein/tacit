@@ -211,14 +211,15 @@ document, and a JSON Schema validator enforces the selected draft's rules.
 ## Bracketed lists and maps
 
 Use `[a b c 1 2 3 true]` for a mixed native Tacit list. Maps accept either
-`{a b c 4}` or `{a=b c=4}`, and each map uses one separator style.
-Nested values are allowed, for example `{tags=[admin "on call"]}`.
+`{a: b, c: 4}` or `{a: b c: 4}`. Named arguments use parentheses, as in
+`(a=b c=4)`.
+Nested values are allowed, for example `{tags: [admin "on call"]}`.
 Comma-space selects comma mode for its own container. `[[1, 2] 3]` has
 an inner comma-mode list and an outer space-mode list. Without a space
 after the comma, `[1,2]` has one literal token. In comma mode, edge
 spaces are padding and interior spaces are kept.
 
-Use `{zip: 10115}` or `{zip=10115}`. Bare bracketed values follow the
+Use `{zip: 10115}` or `(zip=10115)`. Bare bracketed values follow the
 effective schema, so `zip` is a string if its property schema says so.
 Untyped numbers, booleans, and `null` keep their JSON types. Quoted values
 are strings. An unquoted colon-space inside a list is a syntax error.

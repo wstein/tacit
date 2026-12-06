@@ -15,7 +15,12 @@ available at tag `v0.8.0`. The updated rules are in the
   untyped and fails under an integer item schema.
 - In comma mode, spaces at entry edges are padding. Interior spaces are
   preserved. Quote a value to preserve leading or trailing spaces.
-- Use `{a: 1}` or `{a=1}`. `{a:1}` and `{"a":1}` lack a separator.
+- Replace brace forms such as `{a=1}` and `{a 1}` with `{a: 1}` or
+  `(a=1)`. Parentheses also accept schema-declared positions before named
+  arguments. A separating colon needs a space, as in `{"a": 1}`.
+- Quote strings starting with `(` where their schema also allows objects.
+  Writers always use colon pairs in braces. The old `inlineMapSeparator`
+  setting is accepted for compatibility and has no effect.
   A colon followed by a space inside a list entry must be quoted, or
   written as a map.
 - `note = draft` is a syntax error. Use `note "= draft"` to retain the
