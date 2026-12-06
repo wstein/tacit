@@ -59,3 +59,15 @@ def test_shared_fixture(case: Object):
 def test_bundled_lite_schema_is_byte_identical():
     path = ROOT / "implementations/ruby/lib/meta_light.schema.json"
     assert META_LIGHT.encode("utf-8") == path.read_bytes()
+
+
+@pytest.mark.parametrize("line", [": hello\n", ":: hello\n"])
+def test_one_character_colon_key(line: str):
+    value = decode(line)
+    assert value == {":": "hello"}
+    assert encode(value) == ": hello\n"
+
+
+def test_one_character_colon_in_a_bare_inline_map():
+    schema = {"type": "object", "properties": {"outer": {"type": "object"}}}
+    assert decode("outer : hello\n", schema) == {"outer": {":": "hello"}}

@@ -211,7 +211,7 @@ def _object_atom(text: str, schema: Effective, line: int) -> Value:
         else:
             if any(map(protected_space, spelling)) or "=" in spelling:
                 raise syntax(line, "invalid inline map pair")
-            key = spelling.removesuffix(":")
+            key = spelling.removesuffix(":") if len(spelling) > 1 else spelling
         if not token.startswith('"') and "=" in token:
             raise syntax(line, "quote values containing =")
         if shorthand and not schema.has_property(key):
