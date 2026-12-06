@@ -111,7 +111,8 @@ final class Parser {
     if (!quoted) {
       while (end < text.length()
           && text.charAt(end) != ' '
-          && !(text.charAt(end) == ':'
+          && !(end > 0
+              && text.charAt(end) == ':'
               && (end + 1 == text.length() || text.charAt(end + 1) == ' '))) end++;
     }
     String key = quoted ? unquote(text.substring(0, end), line) : text.substring(0, end);

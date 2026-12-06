@@ -170,4 +170,20 @@ class ConformanceTest {
     assertEquals("tags\n  1  2\n", text);
     assertEquals(value, Tacit.decode(text, schema));
   }
+
+  @Test
+  void loneColonIsAKeyInBlockAndInlineForms() {
+    var schema =
+        Schema.fromValue(
+            Tacit.parseJson(
+                """
+        {"type":"object","properties":{"data":{"type":"object","properties":{":":{"type":"string"}}}}}
+        """));
+    var value = Tacit.parseJson("{\":\":\"hello\",\"data\":{\":\":\"nested\"}}");
+    assertEquals(value, Tacit.decode(": hello\ndata : nested\n", schema));
+    assertEquals(value, Tacit.decode(":: hello\ndata\n  :: nested\n", schema));
+    assertEquals(
+        ": hello\ndata : nested\n",
+        Tacit.encode(value, schema, EncodeOptions.builder().inlineMaps(true).build()));
+  }
 }
