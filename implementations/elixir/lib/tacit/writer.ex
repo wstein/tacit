@@ -243,22 +243,26 @@ defmodule Tacit.Writer do
           rowable?(list, item) ->
         cell = Schema.item(item)
 
-        Enum.map(list, fn row ->
-          [first | rest] =
-            row
-            |> Enum.with_index()
-            |> Enum.map(fn {value, index} ->
-              context = if index == 0, do: :first_cell, else: :cell
-              scalar(value, cell, options, context)
-            end)
+        rows =
+          Enum.map(list, fn row ->
+            [first | rest] =
+              row
+              |> Enum.with_index()
+              |> Enum.map(fn {value, index} ->
+                context = if index == 0, do: :first_cell, else: :cell
+                scalar(value, cell, options, context)
+              end)
 
-          first =
-            if String.starts_with?(first <> " ", ["$schema ", "$schema: "]),
-              do: JSON.encode!(hd(row)),
-              else: first
+            first =
+              if String.starts_with?(first <> " ", ["$schema ", "$schema: "]),
+                do: JSON.encode!(hd(row)),
+                else: first
 
-          pad(indent, Enum.join([first | rest], "  "))
-        end)
+            [first | rest]
+          end)
+
+        feature(options, :align_rows, [rows, indent], nil) ||
+          Enum.map(rows, &pad(indent, Enum.join(&1, "  ")))
 
       not Schema.allows?(schema, "object") and not Schema.only?(item, "object") and
           Enum.all?(list, &scalar?/1) ->

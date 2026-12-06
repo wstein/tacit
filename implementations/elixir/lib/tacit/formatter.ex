@@ -59,6 +59,8 @@ defmodule Tacit.Formatter do
   defp layout_feature(:layout, [options]), do: layout(options)
   defp layout_feature(:descend, [options, segment]), do: descend(options, segment)
 
+  defp layout_feature(:align_rows, [rows, indent]), do: align_rows(rows, indent)
+
   defp layout_feature(:table_rows, [value, schema, indent, options]),
     do: table_rows(value, schema, indent, options)
 
