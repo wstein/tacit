@@ -107,8 +107,9 @@ properties
 `x-tacit-format` asks the formatter for comments, positional output, key
 colons and `=` assignments, and for a comma between the parts of the name.
 `x-tacit-positional` declares the field order that the positional values
-fill. The JSON, Tacit and schema files are in
-[examples/readme](examples/readme/).
+fill. See the [JSON](examples/readme/person.json),
+[Tacit](examples/readme/person.tacit) and
+[schema](examples/readme/person.schema.tacit) files.
 
 </details>
 
