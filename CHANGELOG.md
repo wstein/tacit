@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject unpaired Unicode surrogate escapes in quoted keys and values.
+  Valid surrogate pairs still decode to the corresponding Unicode character.
 - Commas inside bracketed named assignments no longer select comma mode
   for the enclosing positional prefix. For example,
   `address 10115 Berlin geo=(52.53, 13.38)` now reads as intended.

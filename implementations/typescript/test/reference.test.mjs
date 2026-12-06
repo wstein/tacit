@@ -14,6 +14,17 @@ test("JSON parsing preserves numeric spellings, digit-key order and own keys", (
   assert.throws(() => parseJson("[1,]"), SyntaxError);
 });
 
+test("rejects unpaired UTF-16 code units at the codec boundary", () => {
+  for (const surrogate of ["\ud800", "\udc00"]) {
+    assert.throws(() => decode("note " + surrogate + "\n"), /line 1: unpaired Unicode surrogate/);
+    assert.throws(() => encode(new Map([[surrogate, "value"]])), /unpaired Unicode surrogate/);
+    assert.throws(() => encode(new Map([["name", surrogate]])), /unpaired Unicode surrogate/);
+    assert.throws(() => stringifyJson(surrogate), /unpaired Unicode surrogate/);
+    assert.throws(() => parseJson(JSON.stringify(surrogate)), /unpaired Unicode surrogate/);
+  }
+  assert.equal(encode("😀", parseJson('{"type":"string"}')), "😀\n");
+});
+
 test("uses ECMAScript anchors in patternProperties", () => {
   const pattern = parseJson('{"type":"object","patternProperties":{"^tag$":{"type":"integer"}}}');
   assert.equal(stringifyJson(decode('tag 42\n"tag\\nextra" hello\n', pattern)), '{"tag":42,"tag\\nextra":"hello"}');

@@ -47,7 +47,10 @@ Equals = "="
 Reserved = Bracket / '"' / WhiteSpace / [\u0000-\u001f\u007f]
 Bracket = "[" / "]" / "{" / "}" / "(" / ")"
 Quoted = '"' (Escape / [^"\\\u0000-\u001f\u007f])* '"'
-Escape = "\\" (["\\/bfnrt] / "u" Hex Hex Hex Hex)
+Escape = "\\" (["\\/bfnrt] / "u" (HighSurrogate "\\u" LowSurrogate / !SurrogatePrefix Hex Hex Hex Hex))
+HighSurrogate = [dD] [89aAbB] Hex Hex
+LowSurrogate = [dD] [c-fC-F] Hex Hex
+SurrogatePrefix = [dD] [89a-fA-F]
 Hex = [0-9a-fA-F]
 
 RawText = LineChar+
