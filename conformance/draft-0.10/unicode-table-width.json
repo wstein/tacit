@@ -1,0 +1,50 @@
+[
+  {
+    "name": "Unicode 17 column alignment in all ports",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "n": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "options": {
+      "tables": true
+    },
+    "input": "term  n\n𗀀  1\n䷀  2\n🖥  3\n🖥️  4\nकि  5\n👨‍👩‍👧  6\n",
+    "value": [
+      {
+        "term": "𗀀",
+        "n": 1
+      },
+      {
+        "term": "䷀",
+        "n": 2
+      },
+      {
+        "term": "🖥",
+        "n": 3
+      },
+      {
+        "term": "🖥️",
+        "n": 4
+      },
+      {
+        "term": "कि",
+        "n": 5
+      },
+      {
+        "term": "👨‍👩‍👧",
+        "n": 6
+      }
+    ],
+    "text": "term  n\n𗀀    1\n䷀    2\n🖥     3\n🖥️    4\nकि    5\n👨‍👩‍👧    6\n"
+  }
+]

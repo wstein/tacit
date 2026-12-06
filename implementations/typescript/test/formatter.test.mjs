@@ -5,6 +5,14 @@ import test from "node:test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decode, format, parseJson, stringifyJson } from "../dist/index.js";
+import { displayWidth } from "../dist/codec.js";
+
+test("shared Unicode display width", () => {
+  const fixtures = new URL("../../../conformance/display-width.json", import.meta.url);
+  for (const { name, text, width } of JSON.parse(readFileSync(fixtures, "utf8"))) {
+    assert.equal(displayWidth(text), width, name);
+  }
+});
 
 const schema = parseJson('{"type":"object","properties":{"address":{"type":"object"},"bio":{"type":"string"}}}');
 const input = '$schema: "person.schema.json"\n# draft\naddress:\n    city: Berlin  \nweight: 1.0\nbio:\n    Intro\n    # literal text\n    End\n';

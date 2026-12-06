@@ -24,6 +24,7 @@ require "uri"
 require_relative "format_config"
 require_relative "generated_syntax"
 require_relative "format_comments"
+require_relative "display_width"
 
 module Tacit
   class Error < StandardError
@@ -208,28 +209,7 @@ module Tacit
     registry
   end
 
-  # ----------------------------------------------------------- text width
-  # Display width in terminal columns, per grapheme cluster (UAX #29),
-  # following UAX #11: East Asian Wide/Fullwidth and emoji = 2, combining
-  # marks and format characters = 0, everything else (incl. Ambiguous) = 1.
-  WIDE = [
-    0x1100..0x115F, 0x231A..0x231B, 0x2329..0x232A, 0x2E80..0x303E, 0x3041..0x33FF,
-    0x3400..0x4DBF, 0x4E00..0x9FFF, 0xA000..0xA4CF, 0xA960..0xA97F, 0xAC00..0xD7A3,
-    0xF900..0xFAFF, 0xFE10..0xFE19, 0xFE30..0xFE6F, 0xFF00..0xFF60, 0xFFE0..0xFFE6,
-    0x1F300..0x1F64F, 0x1F900..0x1F9FF, 0x20000..0x2FFFD, 0x30000..0x3FFFD
-  ].freeze
-  EMOJI = /\p{Emoji_Presentation}|\uFE0F|[\u{1F1E6}-\u{1F1FF}]/
-  ZERO = /\A[\p{Mn}\p{Me}\p{Cf}]+\z/
-
-  def self.width(str)
-    return str.length if str.ascii_only?
-    str.grapheme_clusters.sum do |g|
-      if g.match?(ZERO) then 0
-      elsif g.match?(EMOJI) || WIDE.any? { |r| r.cover?(g.ord) } then 2
-      else 1
-      end
-    end
-  end
+  def self.width(str) = DisplayWidth.measure(str)
 
   # ---------------------------------------------------------------- schema
   #

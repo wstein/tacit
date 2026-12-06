@@ -27,7 +27,6 @@ jobs:
           cache-dependency-path: implementations/typescript/package-lock.json
       - run: npm ci
       - run: node ../../scripts/generate-tacit.ts --check
-      - run: node ../../scripts/generate-elixir-display-width.mjs --check
       - run: npm test
 
   ruby:

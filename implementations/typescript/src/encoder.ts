@@ -1,6 +1,6 @@
 import { printBracketed } from "./bracketed.js";
 import { FormatConfig, type FormatLayout } from "./format-config.js";
-import { eastAsianWidth } from "get-east-asian-width";
+import { displayWidth } from "./display-width.js";
 import { JsonNumber, jsonContainerAt, stringifyJson, type Json, type JsonObject } from "./json.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import { assignmentPairs, bareAssignmentKey, bareMapKey, booleanValue, canWrapList, commaListWord, compact, bracketedContainer, edgeWhitespace, literal, marker, openJsonToken, protectedWhitespace, schemaHeaderPrefix, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
@@ -29,18 +29,8 @@ type Form = { inline: string } | { block: string[] };
 const pad = (indent: number) => " ".repeat(indent);
 const scalar = (value: Json) => !(value instanceof Map || Array.isArray(value));
 const control = /[\x00-\x1f\x7f]/;
-const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-export function displayWidth(text: string): number {
-  let width = 0;
-  for (const { segment } of segmenter.segment(text)) {
-    if (/^[\p{M}\p{Cf}]+$/u.test(segment)) continue;
-    const emoji = /\p{Emoji_Presentation}|\uFE0F|\u20E3/u.test(segment) && !segment.includes("\uFE0E");
-    const base = [...segment].find(char => !/[\p{M}\p{Cf}]/u.test(char));
-    width += emoji ? 2 : base ? eastAsianWidth(base.codePointAt(0)!) : 0;
-  }
-  return width;
-}
+export { displayWidth };
 
 export function keyToken(key: string): string {
   return !key || protectedWhitespace.test(key) || control.test(key) || key.startsWith('"') || key.startsWith("#") || bracketedContainer(key) ||
