@@ -500,14 +500,17 @@ defmodule Tacit.Typer do
 
   defp positional_or_inline(text, schema, n) do
     [first | _] = cells(text, 1)
-    keys = Schema.get(schema, "x-tacit-positional")
-    declared = Schema.get(schema, "properties")
+    keys = Schema.positional_fields(schema)
 
-    if is_list(keys) and
-         Schema.get(declared, String.replace_suffix(first, ":", ""), :absent) == :absent do
-      %Object{entries: positional(text, keys, schema, n)}
-    else
-      %Object{entries: bare_pairs(text, schema, n)}
+    cond do
+      keys && not Schema.declared_property?(schema, String.replace_suffix(first, ":", "")) ->
+        %Object{entries: positional(text, keys, schema, n)}
+
+      String.contains?(text, " ") ->
+        %Object{entries: bare_pairs(text, schema, n)}
+
+      true ->
+        inline(text, schema, n)
     end
   end
 
@@ -741,7 +744,10 @@ defmodule Tacit.Typer do
                   }
 
                 true ->
-                  member(token, nested, schema, n)
+                  if Enum.any?(nested, &(not trivia?(&1))),
+                    do: Error.syntax!(n, "value and indented block")
+
+                  inline(token, schema, n)
               end
 
             true ->
