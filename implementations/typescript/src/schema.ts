@@ -1,6 +1,6 @@
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 
-import { schemaForms, schemaTypes } from "./generated-syntax.js";
+import { schemaAnnotations, schemaForms, schemaTypes } from "./generated-syntax.js";
 
 type Kind = (typeof schemaTypes)[number];
 type Schema = Json | undefined;
@@ -201,7 +201,7 @@ export class Resolver {
 
   private checkAnnotations(node: JsonObject, path: string[]): void {
     for (const [key, value] of node) {
-      if (key.startsWith("x-tacit-") && !["x-tacit-positional", "x-tacit-schema-syntax", "x-tacit-format"].includes(key)) {
+      if (key.startsWith("x-tacit-") && !schemaAnnotations.some(annotation => annotation === key)) {
         throw new SchemaError(pointer([...path, key]), "unknown Tacit annotation");
       }
       if (key === "x-tacit-schema-syntax" && !schemaForms.includes(value as (typeof schemaForms)[number])) {

@@ -1,0 +1,17 @@
+{
+  "x-tacit-positional": {
+    "type": "array",
+    "items": { "type": "string" },
+    "minItems": 2,
+    "uniqueItems": true
+  },
+  "x-tacit-schema-syntax": {
+    "type": "string"
+  },
+  "x-tacit-format": {
+    "anyOf": [
+      { "$ref": "format-config.schema.json" },
+      { "$ref": "format-config.schema.json#/$defs/local" }
+    ]
+  }
+}

@@ -13,9 +13,13 @@ if (!["--write", "--check"].includes(mode) || (args.length && (args.length !== 2
 
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
+const syntax = JSON.parse(read("spec/syntax-data.json")) as Model["syntax"];
+const annotations = JSON.parse(read("spec/tacit-annotations.json"));
+annotations["x-tacit-schema-syntax"].enum = syntax.schemaForms;
 const model: Model = {
+  annotations,
   format: JSON.parse(read("spec/format-options.json")),
-  syntax: JSON.parse(read("spec/syntax-data.json")),
+  syntax,
   decisions: JSON.parse(read("conformance/formatter-decisions.json")),
   grammar: read("spec/grammar/tacit.peggy").trimEnd(),
   unicodeWidth: unicodeWidthData(new URL("data/unicode/17.0.0/", root)),

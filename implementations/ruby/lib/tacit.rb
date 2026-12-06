@@ -257,7 +257,6 @@ module Tacit
     SCHEMA_MAPS = %w[properties patternProperties $defs definitions dependentSchemas dependencies].freeze
     SCHEMA_CHILDREN = %w[additionalProperties items prefixItems allOf anyOf oneOf not if then else contains
                          propertyNames unevaluatedItems unevaluatedProperties additionalItems contentSchema].freeze
-    KNOWN_ANNOTATIONS = %w[x-tacit-positional x-tacit-schema-syntax x-tacit-format].freeze
 
     def check_annotations(node, path)
       return unless node.is_a?(Hash) && !@checked_annotations.key?(node)
@@ -265,7 +264,7 @@ module Tacit
       @checked_annotations[node] = true
       node.each do |key, value|
         child_path = path + [key]
-        if key.start_with?("x-tacit-") && !KNOWN_ANNOTATIONS.include?(key)
+        if key.start_with?("x-tacit-") && !GeneratedSyntax::SCHEMA_ANNOTATIONS.include?(key)
           raise SchemaError.new(schema_pointer(child_path), "unknown Tacit annotation")
         end
         if key == "x-tacit-schema-syntax" && !GeneratedSyntax::SCHEMA_FORMS.include?(value)

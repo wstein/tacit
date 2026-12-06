@@ -20,5 +20,6 @@ defmodule Tacit.GeneratedSyntax do
 
   def bom, do: 65279
   def schema_types, do: ~w(null boolean object array number string integer)
+  def schema_annotations, do: ~w(x-tacit-positional x-tacit-schema-syntax x-tacit-format)
   def schema_forms, do: ~w(subschema type enum)
 end
