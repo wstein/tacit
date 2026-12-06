@@ -172,7 +172,8 @@ fn key_value(text : String, line : Int32) -> (String, String) raise TacitError {
   if end == 0 {
     while end < chars.length() &&
           chars[end] != ' ' &&
-          !(chars[end] == ':' &&
+          !(end > 0 &&
+          chars[end] == ':' &&
           (chars.get(end + 1) == Some(' ') || end + 1 == chars.length())) {
       end += 1
     }

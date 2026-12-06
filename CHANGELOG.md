@@ -5,6 +5,8 @@
 - Commas inside bracketed named assignments no longer select comma mode
   for the enclosing positional prefix. For example,
   `address 10115 Berlin geo=(52.53, 13.38)` now reads as intended.
+- MoonBit preserves a lone `:` as a block key. For example, `: hello`
+  reads as `{":":"hello"}`, as in the other reference readers.
 
 ## v0.10.0-rc1
 
