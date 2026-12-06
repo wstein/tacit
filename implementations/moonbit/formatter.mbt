@@ -856,7 +856,12 @@ fn write_format(
           }
           cells
         })
-        alignment(rows, indent)
+        let lines = alignment(rows, indent)
+        if lines.all(line => state.fits(line)) {
+          lines
+        } else {
+          format_marked(items, item, indent, state)
+        }
       } else {
         format_marked(items, item, indent, state)
       }
