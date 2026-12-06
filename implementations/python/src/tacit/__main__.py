@@ -1,8 +1,12 @@
 """A file-based command-line layer on top of the in-memory codec."""
 
 import argparse
+import re
 import sys
+from collections.abc import Sequence
 from pathlib import Path
+from urllib.parse import unquote as url_unquote
+from urllib.parse import urlsplit
 
 from . import (
     DecodeOptions,
@@ -15,6 +19,16 @@ from . import (
     parse_json,
     stringify_json,
 )
+from .lexer import physical_lines
+from .parser import key_line, unquote
+
+_META_SCHEMA = re.compile(
+    r"https?://json-schema\.org/(?:draft-0[3467]/schema|draft/(?:2019-09|2020-12)/schema)#?"
+)
+
+
+class _MissingSchema(ValueError):
+    pass
 
 
 def _read(path: Path) -> str:
@@ -22,23 +36,105 @@ def _read(path: Path) -> str:
     return path.read_bytes().decode("utf-8")
 
 
-def _schema_value(path: Path) -> Value:
+def _schema_id(value: Value) -> str | None:
+    if not isinstance(value, dict):
+        return None
+    identifier = value.get("$id", value.get("id"))
+    return identifier.removesuffix("#") if isinstance(identifier, str) else None
+
+
+def _header(source: str) -> str | None:
+    for line in physical_lines(source):
+        if line.trivia:
+            continue
+        if not line.indent and line.text.startswith(("$schema ", "$schema: ")):
+            _, token = key_line(line.text, line.number)
+            return unquote(token, line.number) if token.startswith('"') else token
+        break
+    return None
+
+
+def _schema_value(
+    path: Path, registry: Sequence[Value] = (), parents: frozenset[Path] = frozenset()
+) -> Value:
     source = _read(path)
-    return (
-        decode(source, Schema.meta_light())
-        if path.suffix == ".tacit"
-        else parse_json(source)
-    )
+    if path.suffix != ".tacit":
+        return parse_json(source)
+    path = path.resolve()
+    if path in parents:
+        raise ValueError(f"Circular schema header at {path}")
+    reference = _header(source)
+    if reference is None or _META_SCHEMA.fullmatch(reference):
+        return decode(source, Schema.meta_light())
+
+    uri = urlsplit(reference)
+    if not uri.scheme or uri.scheme == "file":
+        target = Path(url_unquote(uri.path))
+        meta_schema = _schema_value(path.parent / target, registry, parents | {path})
+    else:
+        identifier = reference.removesuffix("#")
+        for document in registry:
+            if _schema_id(document) == identifier:
+                meta_schema = document
+                break
+        else:
+            try:
+                candidate = decode(source, Schema.meta_light())
+            except TacitError:
+                candidate = None
+            if _schema_id(candidate) == identifier:
+                return candidate
+            raise _MissingSchema(f"Schema {reference} is absent from the registry")
+    return decode(source, meta_schema, DecodeOptions(registry))
 
 
 def _registry(directories: list[Path]) -> list[Value]:
-    return [
-        _schema_value(path)
-        for directory in directories
-        for path in sorted(directory.rglob("*"))
-        if path.is_file()
-        and (path.name.endswith(".schema.json") or path.name.endswith(".schema.tacit"))
-    ]
+    paths = sorted(
+        {
+            path.resolve()
+            for directory in directories
+            for path in directory.rglob("*")
+            if path.is_file() and path.suffix in {".json", ".tacit"}
+        }
+    )
+    registry: list[Value] = []
+    ids: dict[str, tuple[Path, Value]] = {}
+
+    def add(path: Path, schema: Value) -> None:
+        identifier = _schema_id(schema)
+        if identifier is not None:
+            if identifier in ids:
+                previous, registered = ids[identifier]
+                if stringify_json(registered) != stringify_json(schema):
+                    raise ValueError(
+                        f"Conflicting registry schema {identifier} in {previous} and {path}"
+                    )
+                return
+            ids[identifier] = (path, schema)
+        registry.append(schema)
+
+    for path in paths:
+        if path.suffix == ".json":
+            add(path, _schema_value(path))
+
+    pending = [path for path in paths if path.suffix == ".tacit"]
+    while pending:
+        deferred: list[Path] = []
+        missing: list[str] = []
+        for path in pending:
+            try:
+                add(path, _schema_value(path, registry))
+            except _MissingSchema as error:
+                deferred.append(path)
+                missing.append(f"{path}: {error}")
+        if len(deferred) == len(pending):
+            raise ValueError(
+                "Unresolved registry schema headers:\n"
+                + "\n".join(missing)
+                + "\nURLs are not fetched. Use --registry or a local path."
+            )
+        pending = deferred
+    return registry
 
 
 def main() -> int:
@@ -76,8 +172,8 @@ def main() -> int:
             command.add_argument("--header", dest="schema_ref", nargs="?", const=True)
     args = parser.parse_args()
     try:
-        schema = _schema_value(args.schema)
         registry = _registry(args.registry)
+        schema = _schema_value(args.schema, registry)
         source = _read(args.file)
         if args.command == "decode":
             decoded = decode(
