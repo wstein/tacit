@@ -1,8 +1,8 @@
-# Tacit Core for MoonBit
+# Tacit for MoonBit
 
-This reference port reads Tacit Draft 0.10 and writes the Base and Core
-layouts described in the [porting guide](../../docs/porting.md). It has no
-package dependencies.
+This reference port reads Tacit Draft 0.10 and provides the Base/Core writer
+and full formatter described in the [porting guide](../../docs/porting.md).
+It has no package dependencies.
 
 - `decode(source, schema=…, registry=…, draft=…, strict=…)` returns a
   `Result[Value, TacitError]`. The registry contains schema values
@@ -27,8 +27,20 @@ The writer supports preferred or map-only key colons, Boolean aliases,
 optional markers, inline lists and maps, flat brackets, and tables with
 two spaces between cells. Tables take precedence over markers. Flat
 brackets take precedence over inline lists and maps where applicable.
-The full formatter tiers cover packing, width-based alignment, and
-formatter configuration.
+Use `format_encode(value, schema=…, registry=…, draft=…, options=…)` to
+choose full formatting, or `format(source, schema=…, options=…)` to
+reformat an existing document. Both return `Result[String, TacitError]`.
+The formatter supports packing, positional output, nested bracket forms,
+display-width table alignment and comments. When reformatting, it preserves
+the schema header and source comments and verifies that the output reads
+back to the same value.
+
+Start with `FormatOptions::default()`. Set `schema_format` to read
+`x-tacit-format`, pass `sidecar: Some(config)` for a decoded formatter
+configuration, and pass `overrides` as a Tacit `Object` whose keys are
+the [formatter options](../../docs/format-config.md). Explicit overrides
+take precedence over the sidecar, then over schema defaults. Invalid
+settings return `TacitError::FormatDiagnostic`.
 
 `patternProperties` uses MoonBit's standard-library regex engine.
 Regular expression syntax and behavior can differ across languages,
@@ -41,13 +53,21 @@ and Python 3, then run from the repository root.
 
 ```sh
 python3 implementations/moonbit/check_core.py
+python3 implementations/moonbit/check_core.py --full
 (cd implementations/moonbit && moon check --target js && moon fmt --check)
 ```
 
 The runner compiles a temporary MoonBit driver from the shared corpus and
 tests decoded values, diagnostics, round trips, and Core bytes. The
 bundled lite meta-schema and character classes are generated from the
-same sources as the other ports.
+same sources as the other ports. The full run asserts the exact formatter
+text and checks source-comment preservation and formatter stability.
+
+Run `node conformance/check-display-width.mjs` after building the TypeScript
+reference, with `TACIT_WIDTH_DRIVER='["python3","implementations/moonbit/check_width.py"]'`,
+to compare every Unicode scalar and the shared sequence cases. The
+generated width table uses Unicode 17.0.0 under the
+[Unicode Data License](UNICODE-LICENSE).
 
 The implementation and test runner are distributed under the
 [MIT License](LICENSE).
