@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from .chars import control
 from .errors import TacitError, syntax
+from .value import surrogate
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +75,8 @@ def check_controls(
     for line in lines:
         literal = line.number in text_lines
         for offset, char in enumerate(line.raw):
+            if surrogate(char):
+                raise syntax(line.number, "unpaired surrogate in source", offset + 1)
             if not control(char):
                 continue
             in_comment = line.comment is not None and offset >= line.comment

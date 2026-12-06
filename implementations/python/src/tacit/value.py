@@ -92,8 +92,29 @@ def _invalid_constant(constant: str) -> Value:
     raise ValueError(f"invalid JSON constant {constant}")
 
 
+def surrogate(char: str) -> bool:
+    return 0xD800 <= ord(char) <= 0xDFFF
+
+
+def has_surrogate(text: str) -> bool:
+    return not text.isascii() and any(map(surrogate, text))
+
+
+def _validate_json_strings(value: Value) -> None:
+    if isinstance(value, str):
+        if has_surrogate(value):
+            raise ValueError("unpaired surrogate in JSON string")
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            _validate_json_strings(key)
+            _validate_json_strings(child)
+    elif isinstance(value, list):
+        for child in value:
+            _validate_json_strings(child)
+
+
 def parse_json(source: str) -> Value:
-    return cast(
+    value = cast(
         Value,
         json.loads(
             source,
@@ -103,9 +124,13 @@ def parse_json(source: str) -> Value:
             object_pairs_hook=object_pairs,
         ),
     )
+    _validate_json_strings(value)
+    return value
 
 
 def quote(value: str) -> str:
+    if has_surrogate(value):
+        raise ValueError("unpaired surrogate in JSON string")
     return json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")
 
 
