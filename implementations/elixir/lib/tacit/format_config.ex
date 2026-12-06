@@ -8,10 +8,13 @@ defmodule Tacit.FormatConfig do
     "inlineLists" => :inline_lists,
     "inlineMaps" => :inline_maps,
     "markers" => :markers,
+    "positional" => :positional,
     "tables" => :tables
   }
-  @layouts ~w(auto inline block groups table markers)
+  @layouts ~w(auto inline block groups table markers positional named nested-table)
   @choices %{
+    "positionalSeparator" =>
+      {:positional_separator, %{"space" => :space, "comma" => :comma, "auto" => :auto}},
     "packing" => {:packing, %{"all" => :all, "records" => :records}},
     "booleanStyle" =>
       {:boolean_style, %{"true-false" => :true_false, "yes-no" => :yes_no, "on-off" => :on_off}},
@@ -38,7 +41,9 @@ defmodule Tacit.FormatConfig do
     paths = Map.merge(Keyword.get(defaults, :paths, %{}), Keyword.get(sidecar, :paths, %{}))
 
     defaults
-    |> Keyword.merge(sidecar)
+    |> Keyword.put(:positional_default, Keyword.get(sidecar, :positional, defaults[:positional]))
+    |> Keyword.delete(:positional)
+    |> Keyword.merge(Keyword.delete(sidecar, :positional))
     |> Keyword.merge(options)
     |> Keyword.put(:paths, paths)
     |> Keyword.put(:configured, has_schema_config or Keyword.has_key?(options, :format_config))
