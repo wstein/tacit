@@ -436,10 +436,10 @@ public final class Writer {
     for (String key : keys) {
       Value value = row.get(key);
       String token = emit(value, item.child(key), options, Position.CELL);
-      if (nested
-          && value instanceof Str str
+      if (value instanceof Str str
           && str.value().equals(token)
-          && (token.contains(" ") || token.contains("\"") || boundaryQuote(token, false)))
+          && (((nested || layouts != null && layouts.compact()) && token.contains(" "))
+              || (nested && (token.contains("\"") || boundaryQuote(token, false)))))
         token = Json.quote(token);
       cells.add(token);
     }

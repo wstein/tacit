@@ -101,4 +101,22 @@ class WriterTest {
           expected, Tacit.encode(value, schema, EncodeOptions.builder().tables(true).build()));
     }
   }
+
+  @Test
+  void compactFlatTableQuotesMultiwordFinalCell() {
+    var schema =
+        Schema.fromValue(Tacit.parseJson("{\"type\":\"array\",\"items\":{\"type\":\"object\"}}"));
+    var value = Tacit.parseJson("[{\"id\":1,\"note\":\"gift wrap\"}]");
+    var compact =
+        FormatOptions.builder()
+            .sidecar(Tacit.parseJson("{\"profile\":\"compact\"}"))
+            .option("tables", new Bool(true))
+            .build();
+    var readable = FormatOptions.builder().option("tables", new Bool(true)).build();
+    String text = Tacit.encode(value, schema, compact);
+
+    assertEquals("id  note\n1   \"gift wrap\"\n", text);
+    assertEquals(value, Tacit.decode(text, schema));
+    assertEquals("id  note\n1   gift wrap\n", Tacit.encode(value, schema, readable));
+  }
 }
