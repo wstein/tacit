@@ -68,6 +68,7 @@ const cases = [
   ["address (10115, Berlin, country=DE)", [["address", "key"], ["(", "bracket"], [",", "separator"], [",", "separator"], ["country", "key"], ["=", "separator"], [")", "bracket"]]],
   ["data [{a: 1} {b: 2}]", [["data", "key"], ["[", "bracket"], ["{", "bracket"], ["a", "key"], [":", "separator"], ["}", "bracket"], ["{", "bracket"], ["b", "key"], [":", "separator"], ["}", "bracket"], ["]", "bracket"]]],
   ['data {"pt br": Olá zip: 10115}', [["data", "key"], ["{", "bracket"], ['"pt br"', "key"], [":", "separator"], ["zip", "key"], [":", "separator"], ["}", "bracket"]]],
+  ['{zip : 10115, "city name"  : Berlin}', [["{", "bracket"], ["zip", "key"], [":", "separator"], [",", "separator"], ['"city name"', "key"], [":", "separator"], ["}", "bracket"]]],
   ["{url: https://example.com/?q=test&id=4, city: Berlin}", [["{", "bracket"], ["url", "key"], [":", "separator"], [",", "separator"], ["city", "key"], [":", "separator"], ["}", "bracket"]]],
   ['(point={lat: 1, lon: 2} label="(Berlin)")', [["(", "bracket"], ["point", "key"], ["=", "separator"], ["{", "bracket"], ["lat", "key"], [":", "separator"], [",", "separator"], ["lon", "key"], [":", "separator"], ["}", "bracket"], ["label", "key"], ["=", "separator"], ['"(Berlin)"', "string"], [")", "bracket"]]],
   ["url https://example.com/a(b)?q=test&id=4", [["url", "key"]]],
