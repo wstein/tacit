@@ -1,6 +1,8 @@
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 
-type Kind = "null" | "boolean" | "integer" | "number" | "string" | "object" | "array";
+import { schemaForms, schemaTypes } from "./generated-syntax.js";
+
+type Kind = (typeof schemaTypes)[number];
 type Schema = Json | undefined;
 type LocalFormat = (value: Json) => Pick<Effective, "positionalOutput" | "positionalSeparator" | "localFormatError">;
 export interface Effective {
@@ -16,9 +18,9 @@ export interface Effective {
   positionalOutput?: boolean;
   localFormatError?: string;
   positionalSeparator?: "space" | "auto" | "comma";
-  schemaSyntax?: "subschema" | "type" | "enum";
+  schemaSyntax?: (typeof schemaForms)[number];
 }
-const kinds: Kind[] = ["null", "boolean", "integer", "number", "string", "object", "array"];
+const kinds: readonly Kind[] = schemaTypes;
 export const schemaTypeName = (value: Json): value is Kind => kinds.includes(value as Kind);
 export const allows = (s: Effective, kind: Kind) =>
   !s.types || s.types.has(kind) || (kind === "integer" && s.types.has("number"));
@@ -229,7 +231,7 @@ export class Resolver {
       if (typeof value === "string") own[key] = value;
     }
     const syntax = node.get("x-tacit-schema-syntax");
-    if (syntax === "subschema" || syntax === "type" || syntax === "enum") own.schemaSyntax = syntax;
+    if (schemaForms.includes(syntax as (typeof schemaForms)[number])) own.schemaSyntax = syntax as (typeof schemaForms)[number];
     const positions = node.get("x-tacit-positional");
     if (Array.isArray(positions) && positions.length > 1 && positions.every(value => typeof value === "string") &&
         new Set(positions).size === positions.length) own.positional = positions;

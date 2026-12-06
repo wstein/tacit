@@ -3,32 +3,54 @@ defmodule Tacit.FormatConfig do
 
   alias Tacit.{Number, Object}
 
+  # BEGIN GENERATED OPTION DATA
   @booleans %{
-    "comments" => :comments,
     "inlineLists" => :inline_lists,
     "inlineMaps" => :inline_maps,
     "markers" => :markers,
-    "positional" => :positional,
-    "tables" => :tables
+    "tables" => :tables,
+    "comments" => :comments,
+    "positional" => :positional
   }
-  @layouts ~w(auto inline block groups table markers positional named nested-table)
+  @layouts ~w(auto inline block groups table nested-table markers rows positional named)
+  @profiles ~w(default compact)
+  @local_options ~w(positional positionalSeparator)
+  @maximum_line_width 9_007_199_254_740_991
+  @positional_fallback false
+  @configured_defaults [
+    compact: false,
+    assignment_separator: :auto,
+    packing: :all,
+    boolean_style: :true_false,
+    list_separator: :auto,
+    markers: false,
+    tables: false,
+    comments: false,
+    positional_separator: :space,
+    nested_brackets: false,
+    inline_map_separator: :equals,
+    schema_keyword_packing: :block,
+    key_colon: :omit,
+    empty_collections: true
+  ]
   @choices %{
-    "positionalSeparator" =>
-      {:positional_separator, %{"space" => :space, "comma" => :comma, "auto" => :auto}},
     "assignmentSeparator" => {:assignment_separator, %{"auto" => :auto, "equals" => :equals}},
-    "emptyCollections" =>
-      {:empty_collections, %{"explicit" => true, "implicit-when-safe" => false}},
-    "schemaKeywordPacking" =>
-      {:schema_keyword_packing, %{"block" => :block, "inline" => :inline}},
     "packing" => {:packing, %{"all" => :all, "records" => :records}},
     "booleanStyle" =>
       {:boolean_style, %{"true-false" => :true_false, "yes-no" => :yes_no, "on-off" => :on_off}},
+    "listSeparator" =>
+      {:list_separator, %{"auto" => :auto, "space" => :space, "comma" => :comma}},
+    "positionalSeparator" =>
+      {:positional_separator, %{"auto" => :auto, "space" => :space, "comma" => :comma}},
     "inlineContainers" => {:nested_brackets, %{"block" => false, "bracketed" => true}},
-    "inlineMapSeparator" => {:inline_map_separator, %{"space" => :space, "equals" => :equals}},
+    "inlineMapSeparator" => {:inline_map_separator, %{"equals" => :equals, "space" => :space}},
+    "schemaKeywordPacking" =>
+      {:schema_keyword_packing, %{"block" => :block, "inline" => :inline}},
     "keyColon" => {:key_colon, %{"omit" => :omit, "prefer" => :prefer, "maps" => :maps}},
-    "listSeparator" => {:list_separator, %{"space" => :space, "comma" => :comma, "auto" => :auto}}
+    "emptyCollections" =>
+      {:empty_collections, %{"explicit" => true, "implicit-when-safe" => false}}
   }
-
+  # END GENERATED OPTION DATA
   def resolve!(schema, options) do
     has_schema_config = options[:schema_format] == true and has_key?(schema, "x-tacit-format")
 
@@ -49,13 +71,20 @@ defmodule Tacit.FormatConfig do
 
     paths = Map.merge(Keyword.get(defaults, :paths, %{}), Keyword.get(sidecar, :paths, %{}))
 
-    defaults
-    |> Keyword.put(:positional_default, Keyword.get(sidecar, :positional, defaults[:positional]))
+    configured = has_schema_config or Keyword.has_key?(options, :format_config)
+    default_options = if configured, do: @configured_defaults, else: []
+
+    default_options
+    |> Keyword.merge(defaults)
+    |> Keyword.put(
+      :positional_default,
+      Keyword.get(sidecar, :positional, Keyword.get(defaults, :positional, @positional_fallback))
+    )
     |> Keyword.delete(:positional)
     |> Keyword.merge(Keyword.delete(sidecar, :positional))
     |> Keyword.merge(options)
     |> Keyword.put(:paths, paths)
-    |> Keyword.put(:configured, has_schema_config or Keyword.has_key?(options, :format_config))
+    |> Keyword.put(:configured, configured)
   end
 
   def validate_local!(nodes, path) do
@@ -75,7 +104,7 @@ defmodule Tacit.FormatConfig do
         end
 
       Enum.each(settings, fn
-        {key, _} = setting when key in ~w(positional positionalSeparator) -> default!(setting)
+        {key, _} = setting when key in @local_options -> default!(setting)
         {key, _} -> invalid!("unknown nested x-tacit-format key #{inspect(key)}")
       end)
     end)
@@ -101,11 +130,8 @@ defmodule Tacit.FormatConfig do
       {"defaults", value} ->
         Enum.map(entries!(value, "defaults"), &default!/1)
 
-      {"profile", "default"} ->
-        [compact: false]
-
-      {"profile", "compact"} ->
-        [compact: true]
+      {"profile", value} when value in @profiles ->
+        [compact: value == "compact"]
 
       {"profile", value} ->
         invalid!("unsupported profile #{inspect(value)}")
@@ -154,7 +180,7 @@ defmodule Tacit.FormatConfig do
           integer
       end
 
-    unless is_integer(width) and width > 0 and width <= 9_007_199_254_740_991,
+    unless is_integer(width) and width > 0 and width <= @maximum_line_width,
       do: invalid!("lineWidth must be a positive safe integer")
 
     {:line_width, width}

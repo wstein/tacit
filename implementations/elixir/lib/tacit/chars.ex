@@ -1,16 +1,15 @@
 defmodule Tacit.Chars do
   @moduledoc false
 
+  import Tacit.GeneratedSyntax, only: [control: 1, white_space: 1, bom: 0]
+
   @doc "C0 control characters and DEL."
-  def control?(point), do: point in 0..31 or point == 127
+  def control?(point), do: control(point)
 
   @doc "Unicode White_Space. U+180E is a format character, not whitespace."
-  def space?(point) do
-    point in 9..13 or point in [32, 0x85, 0xA0, 0x1680] or
-      point in 0x2000..0x200A or point in [0x2028, 0x2029, 0x202F, 0x205F, 0x3000]
-  end
+  def space?(point), do: white_space(point)
 
-  def space_or_bom?(point), do: point == 0xFEFF or space?(point)
+  def space_or_bom?(point), do: point == bom() or space?(point)
 
   def any?(<<>>, _), do: false
 

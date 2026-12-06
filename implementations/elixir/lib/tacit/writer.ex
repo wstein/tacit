@@ -362,7 +362,7 @@ defmodule Tacit.Writer do
     end
   end
 
-  @schema_types ~w(array boolean integer null number object string)
+  @schema_types Tacit.GeneratedSyntax.schema_types()
   defp type_words(value) when is_list(value) do
     if length(value) > 1 and Enum.all?(value, &(&1 in @schema_types)) do
       Enum.map_join(value, " ", &if(&1 == "null", do: JSON.encode!(&1), else: &1))
@@ -937,7 +937,10 @@ defmodule Tacit.Writer do
       (is_nil(options[:list_width]) or DisplayWidth.measure(text) <= options[:list_width])
   end
 
-  defp schema_syntax(schema), do: Schema.get(schema, "x-tacit-schema-syntax")
+  defp schema_syntax(schema) do
+    value = Schema.get(schema, "x-tacit-schema-syntax")
+    if value in Tacit.GeneratedSyntax.schema_forms(), do: value
+  end
 
   defp inline_enabled?(options, flag) do
     not commented_children?(options) and

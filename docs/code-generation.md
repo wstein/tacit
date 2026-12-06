@@ -1,0 +1,36 @@
+# Generating Tacit definitions
+
+Node 24 runs the TypeScript generator directly. Run it from the repository root.
+
+```sh
+node scripts/generate-tacit.ts --write
+node scripts/generate-tacit.ts --check
+```
+
+Edit these inputs and regenerate the outputs.
+
+| Input | Generated output |
+| --- | --- |
+| [Formatter options](../spec/format-options.json) | Port-specific option readers and declarations, the [JSON Schema](../spec/format-config.schema.json), and tables in the [formatter guide](format-config.md). |
+| [Syntax data](../spec/syntax-data.json) | Whitespace and control classes, bracket punctuation, and schema type and shorthand names used by the ports. |
+
+The JSON inputs are language-neutral. A port can read them directly or
+generate idiomatic source at build time. To add a renderer, export a
+default function that accepts the shared model and returns artifacts.
+An artifact gives a repository-relative `path` and the generated
+`text`. An optional `region` names a section bounded by
+`BEGIN GENERATED <region>` and `END GENERATED <region>` markers.
+
+```ts
+export default ({ syntax }) => [{
+  path: "implementations/example/generated/schema-types.json",
+  text: JSON.stringify(syntax.schemaTypes),
+}];
+```
+
+```sh
+node scripts/generate-tacit.ts --write --target ./my-renderer.ts
+```
+
+Use `--check` with the same renderer in the new port's CI. The built-in
+check mode covers the repository's built-in renderers.

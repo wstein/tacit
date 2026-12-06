@@ -415,7 +415,7 @@ defmodule Tacit.Typer do
          not Schema.allows?(schema, "string"))
   end
 
-  @schema_types ~w(array boolean integer null number object string)
+  @schema_types Tacit.GeneratedSyntax.schema_types()
   defp schema_types(tokens) do
     names =
       Enum.map(tokens, fn token ->

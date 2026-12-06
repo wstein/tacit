@@ -22,6 +22,7 @@
 require "json"
 require "uri"
 require_relative "format_config"
+require_relative "generated_syntax"
 require_relative "format_comments"
 
 module Tacit
@@ -42,7 +43,7 @@ module Tacit
   end
   private_constant :MissingRegistrySchema, :REGISTRY_HINT
 
-  PROTECTED_WHITESPACE = /[\p{White_Space}\uFEFF]/u
+  PROTECTED_WHITESPACE = GeneratedSyntax::PROTECTED_SPACE
   INDENT = 2
   NUM = /\A-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?\z/
   JSON_STRING_TOKEN = %r{"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}))*"}
@@ -243,7 +244,7 @@ module Tacit
   # represent every value, so round-trips stay lossless.
   module SchemaUtil
     SKIP_WALK = %w[enum const default examples].freeze
-    ALL_TYPES = %w[null boolean object array number string integer].freeze
+    ALL_TYPES = GeneratedSyntax::SCHEMA_TYPES
 
     def init_schema(schema, registry = [], draft = nil)
       @root = schema
@@ -360,7 +361,7 @@ module Tacit
       part = s.slice("properties", "patternProperties", "additionalProperties", "items", "prefixItems")
       %w[title description].each { |k| part[k] = s[k] if s[k].is_a?(String) }
       syntax = s["x-tacit-schema-syntax"]
-      part["x-tacit-schema-syntax"] = syntax if %w[subschema type enum].include?(syntax)
+      part["x-tacit-schema-syntax"] = syntax if GeneratedSyntax::SCHEMA_FORMS.include?(syntax)
       positions = s["x-tacit-positional"]
       if positions.is_a?(Array) && positions.length > 1 && positions.all?(String) && positions.uniq.length == positions.length
         part["x-tacit-positional"] = positions
@@ -528,7 +529,7 @@ module Tacit
     end
 
     def edge_whitespace?(text)
-      text.match?(/\A[\p{White_Space}\uFEFF]|[\p{White_Space}\uFEFF]\z/)
+      text.match?(/\A#{PROTECTED_WHITESPACE}|#{PROTECTED_WHITESPACE}\z/)
     end
 
     def comma_list_word?(text)
@@ -1905,7 +1906,7 @@ module Tacit
 
     # ---- variant B
     def table_header?(l)
-      !l.text.start_with?('"') && l.text.match?(/\A[^\p{White_Space}\uFEFF=]+ {2,}[^\p{White_Space}\uFEFF]/u)
+      !l.text.start_with?('"') && l.text.match?(/\A[^#{PROTECTED_WHITESPACE.source[1...-1]}=]+ {2,}[^#{PROTECTED_WHITESPACE.source[1...-1]}]/u)
     end
 
     def decode_table(lo, hi, ind, is)

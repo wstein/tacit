@@ -1,10 +1,15 @@
 import { JsonNumber, type Json, type JsonObject } from "./json.js";
 import { TacitError } from "./syntax.js";
 
+// BEGIN GENERATED LAYOUTS
 export type FormatLayout = "auto" | "inline" | "block" | "groups" | "table" | "nested-table" | "markers" | "rows" | "positional" | "named";
+const layouts: readonly FormatLayout[] = ["auto","inline","block","groups","table","nested-table","markers","rows","positional","named"];
+const positionalOptions = ["positional","positionalSeparator"];
+const positionalSeparators = ["auto","space","comma"] as const;
+const positionalSeparatorDefault = "space";
+// END GENERATED LAYOUTS
 type Container = Json[] | JsonObject;
 
-const layouts: readonly FormatLayout[] = ["auto", "inline", "block", "groups", "table", "nested-table", "markers", "rows", "positional", "named"];
 
 function object(value: Json | undefined, field: string, keys?: string[]): JsonObject {
   if (!(value instanceof Map)) throw new TacitError(`format config: ${field} must be an object`);
@@ -30,7 +35,7 @@ function booleanOption(value: JsonObject, key: string): boolean | undefined {
   return setting;
 }
 
-const positionalOptions = ["positional", "positionalSeparator"];
+
 
 export function localPositionalFormat(value: Json) {
   // Report errors after the encoder knows which data value uses the schema.
@@ -45,7 +50,7 @@ export function localPositionalFormat(value: Json) {
     return {
       positionalOutput: booleanOption(settings, "positional"),
       positionalSeparator: settings.has("positionalSeparator")
-        ? choice(settings, "positionalSeparator", ["auto", "space", "comma"], "space")
+        ? choice(settings, "positionalSeparator", positionalSeparators, positionalSeparatorDefault)
         : undefined,
     };
   } catch (error) {
@@ -55,24 +60,26 @@ export function localPositionalFormat(value: Json) {
 }
 
 export class FormatConfig {
+  // BEGIN GENERATED OPTIONS TYPES
   readonly profile: "default" | "compact";
   readonly assignmentSeparator: "auto" | "equals";
-  readonly keyColon: "omit" | "prefer" | "maps";
-  readonly inlineContainers: "block" | "bracketed";
+  readonly packing: "all" | "records";
+  readonly lineWidth?: number;
   readonly booleanStyle: "true-false" | "yes-no" | "on-off";
-  readonly positional: boolean;
   readonly inlineLists?: boolean;
   readonly inlineMaps?: boolean;
+  readonly listSeparator: "auto" | "space" | "comma";
   readonly markers: boolean;
   readonly tables: boolean;
   readonly comments: boolean;
+  readonly positional: boolean;
   readonly positionalSeparator: "auto" | "space" | "comma";
-  readonly listSeparator: "auto" | "space" | "comma";
-  readonly inlineMapSeparator: "space" | "equals";
+  readonly inlineContainers: "block" | "bracketed";
+  readonly inlineMapSeparator: "equals" | "space";
   readonly schemaKeywordPacking: "block" | "inline";
-  readonly packing: "all" | "records";
-  readonly lineWidth?: number;
+  readonly keyColon: "omit" | "prefer" | "maps";
   readonly emptyCollections: "explicit" | "implicit-when-safe";
+  // END GENERATED OPTIONS TYPES
   private readonly paths = new Map<string[], FormatLayout>();
 
   private readonly config: JsonObject;
@@ -93,32 +100,34 @@ export class FormatConfig {
   constructor(value: Json) {
     const config = object(value, "root", ["profile", "defaults", "paths"]);
     this.config = config;
-    this.profile = choice(config, "profile", ["default", "compact"], "default");
+    // BEGIN GENERATED OPTION READERS
+    this.profile = choice(config, "profile", ["default","compact"], "default");
     const defaults = config.has("defaults")
-      ? object(config.get("defaults"), "defaults", ["assignmentSeparator", "keyColon", "emptyCollections", "packing", "lineWidth", "schemaKeywordPacking", "inlineContainers", "inlineMapSeparator", "listSeparator", "booleanStyle", "positional", "positionalSeparator", "tables", "comments", "inlineLists", "inlineMaps", "markers"])
+      ? object(config.get("defaults"), "defaults", ["assignmentSeparator","packing","lineWidth","booleanStyle","inlineLists","inlineMaps","listSeparator","markers","tables","comments","positional","positionalSeparator","inlineContainers","inlineMapSeparator","schemaKeywordPacking","keyColon","emptyCollections"])
       : new Map<string, Json>();
-    this.assignmentSeparator = choice(defaults, "assignmentSeparator", ["auto", "equals"], "auto");
-    this.keyColon = choice(defaults, "keyColon", ["omit", "prefer", "maps"], "omit");
-    this.inlineContainers = choice(defaults, "inlineContainers", ["block", "bracketed"], "block");
-    this.booleanStyle = choice(defaults, "booleanStyle", ["true-false", "yes-no", "on-off"], "true-false");
-    this.positional = booleanOption(defaults, "positional") ?? false;
-    this.tables = booleanOption(defaults, "tables") ?? false;
-    this.comments = booleanOption(defaults, "comments") ?? false;
-    this.inlineLists = booleanOption(defaults, "inlineLists");
-    this.inlineMaps = booleanOption(defaults, "inlineMaps");
-    this.markers = booleanOption(defaults, "markers") ?? false;
-    this.positionalSeparator = choice(defaults, "positionalSeparator", ["auto", "space", "comma"], "space");
-    this.listSeparator = choice(defaults, "listSeparator", ["auto", "space", "comma"], "auto");
-    this.inlineMapSeparator = choice(defaults, "inlineMapSeparator", ["space", "equals"], "equals");
-    this.schemaKeywordPacking = choice(defaults, "schemaKeywordPacking", ["block", "inline"], "block");
-    this.packing = choice(defaults, "packing", ["all", "records"], "all");
+    this.assignmentSeparator = choice(defaults, "assignmentSeparator", ["auto","equals"], "auto");
+    this.packing = choice(defaults, "packing", ["all","records"], "all");
     if (defaults.has("lineWidth")) {
       const value = defaults.get("lineWidth");
       const width = value instanceof JsonNumber && /^[1-9]\d*$/.test(value.source) ? Number(value.source) : NaN;
-      if (!Number.isSafeInteger(width) || width < 1) throw new TacitError("format config: lineWidth must be a positive integer");
+      if (!Number.isSafeInteger(width) || width < 1 || width > 9007199254740991) throw new TacitError("format config: lineWidth must be a positive integer");
       this.lineWidth = width;
     }
-    this.emptyCollections = choice(defaults, "emptyCollections", ["explicit", "implicit-when-safe"], "explicit");
+    this.booleanStyle = choice(defaults, "booleanStyle", ["true-false","yes-no","on-off"], "true-false");
+    this.inlineLists = booleanOption(defaults, "inlineLists");
+    this.inlineMaps = booleanOption(defaults, "inlineMaps");
+    this.listSeparator = choice(defaults, "listSeparator", ["auto","space","comma"], "auto");
+    this.markers = booleanOption(defaults, "markers") ?? false;
+    this.tables = booleanOption(defaults, "tables") ?? false;
+    this.comments = booleanOption(defaults, "comments") ?? false;
+    this.positional = booleanOption(defaults, "positional") ?? false;
+    this.positionalSeparator = choice(defaults, "positionalSeparator", ["auto","space","comma"], "space");
+    this.inlineContainers = choice(defaults, "inlineContainers", ["block","bracketed"], "block");
+    this.inlineMapSeparator = choice(defaults, "inlineMapSeparator", ["equals","space"], "equals");
+    this.schemaKeywordPacking = choice(defaults, "schemaKeywordPacking", ["block","inline"], "block");
+    this.keyColon = choice(defaults, "keyColon", ["omit","prefer","maps"], "omit");
+    this.emptyCollections = choice(defaults, "emptyCollections", ["explicit","implicit-when-safe"], "explicit");
+    // END GENERATED OPTION READERS
     if (!config.has("paths")) return;
     for (const [pointer, layout] of object(config.get("paths"), "paths")) {
       if ((pointer !== "" && !pointer.startsWith("/")) || /~(?![01])/.test(pointer)) {
