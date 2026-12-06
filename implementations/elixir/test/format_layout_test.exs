@@ -44,4 +44,33 @@ defmodule Tacit.FormatLayoutTest do
     assert text == "a=x b=y\nc z\n"
     assert Tacit.decode!(text, %{"type" => "object"}) == data
   end
+
+  test "packed array records stay under the array key" do
+    data = JSON.decode!(~s({"xs":[{"a":1,"b":2},{"a":3,"b":4}]}))
+
+    schema = %{
+      "type" => "object",
+      "properties" => %{"xs" => %{"type" => "array", "items" => %{"type" => "object"}}}
+    }
+
+    text = Tacit.encode!(data, schema, compact: true)
+    assert text == "xs\n  a=1 b=2\n\n  a=3 b=4\n"
+    assert Tacit.decode!(text, schema) == data
+  end
+
+  test "brackets respect the default width and can include an inline path" do
+    schema = %{"type" => "object"}
+
+    config = %{
+      "defaults" => %{"inlineContainers" => "bracketed"},
+      "paths" => %{"/rows" => "inline"}
+    }
+
+    data = JSON.decode!(~s({"rows":[[1,2],[3,4]]}))
+    assert Tacit.encode!(data, schema, format_config: config) == "{rows=[[1 2] [3 4]]}\n"
+
+    val = String.duplicate("x", 101)
+    wide = %Tacit.Object{entries: [{"key", val}]}
+    assert Tacit.encode!(wide, schema, format_config: config) == "key " <> val <> "\n"
+  end
 end

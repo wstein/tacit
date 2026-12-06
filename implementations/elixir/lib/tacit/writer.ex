@@ -305,7 +305,10 @@ defmodule Tacit.Writer do
 
       nonempty_container?(value) ->
         lines = write(value, field, indent + 2, Keyword.put(options, :block_current, true))
-        member_block(name, lines, indent, options)
+
+        if is_struct(value, Object),
+          do: member_block(name, lines, indent, options),
+          else: [pad(indent, name) | lines]
 
       implicit_empty?(value, field) ->
         [pad(indent, name)]
@@ -384,11 +387,11 @@ defmodule Tacit.Writer do
 
   defp layout(options), do: Map.get(options[:paths], Keyword.get(options, :path, []), "auto")
 
-  defp descendant_layout?(options) do
+  defp descendant_layout?(options, compatible \\ ["auto"]) do
     path = Keyword.get(options, :path, [])
 
     Enum.any?(options[:paths], fn {target, layout} ->
-      layout != "auto" and target != path and List.starts_with?(target, path)
+      layout not in compatible and target != path and List.starts_with?(target, path)
     end)
   end
 
@@ -478,13 +481,15 @@ defmodule Tacit.Writer do
   end
 
   defp bracketed(value, schema, opts, head) when is_list(value) or is_struct(value, Object) do
-    if opts[:block_current] != true and layout(opts) == "auto" and not descendant_layout?(opts) do
+    if opts[:block_current] != true and layout(opts) in ~w(auto inline) and
+         not descendant_layout?(opts, ~w(auto inline)) do
       text =
         if nested_brackets?(value, opts),
           do: nested_bracket(value, opts),
           else: flat_bracketed(value, schema, opts)
 
-      if text && fits?(head <> text, opts), do: text
+      width = Keyword.get(opts, :line_width, 100)
+      if text && length(String.codepoints(head <> text)) <= width, do: text
     end
   end
 
