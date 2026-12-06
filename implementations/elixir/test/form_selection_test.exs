@@ -157,6 +157,34 @@ defmodule Tacit.FormSelectionTest do
     assert_decodes("k 1\n", ~s({"type":["array","object"]}), ~s({"k":1}))
   end
 
+  test "text blocks are the string fallback after eligible container forms" do
+    source = "note\n  first\n  second\n"
+
+    assert_decodes(
+      source,
+      ~s({"type":"object","properties":{"note":{"type":["string","null"]}}}),
+      ~S({"note":"first\nsecond"})
+    )
+
+    assert_decodes(
+      "note\n  \tfirst\n  second\n",
+      ~s({"type":"object","properties":{"note":{"type":["string","null"]}}}),
+      ~S({"note":"\tfirst\nsecond"})
+    )
+
+    assert_decodes(
+      source,
+      ~s({"type":"object","properties":{"note":{"type":["string","array"],"items":{"type":"string"}}}}),
+      ~s({"note":["first","second"]})
+    )
+
+    assert_decodes(
+      "note\n  first one\n  second two\n",
+      ~s({"type":"object","properties":{"note":{"type":["string","object"]}}}),
+      ~s({"note":{"first":"one","second":"two"}})
+    )
+  end
+
   test "subschema shorthand selects type names, enum tokens and marked references" do
     document = "type string \"null\"\nenum 1 \"1\"\nanyOf\n  - string\n  - #/$defs/x\n"
     actual = Tacit.decode!(document, Tacit.Schema.meta_light())
