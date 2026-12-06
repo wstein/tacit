@@ -657,7 +657,12 @@ fn Reader::object(
         !slot.allows("object") &&
         !slot.allows("array") &&
         self.next(next, stop) == stop {
-        syntax(line.number, "value starts a comment; quote it")
+        let hint = if slot.allows("string") {
+          "value starts a comment; quote it"
+        } else {
+          "missing value; # starts a comment"
+        }
+        syntax(line.number, hint)
       }
       if starts(text, '=') {
         syntax(line.number, "remove the spaces around `=` or use `: `")

@@ -297,7 +297,8 @@ export class Decoder {
     while (start < end && !this.lines[start].text &&
       (!this.lines[start].comment || this.lines[start].indent <= line.indent)) start++;
     if (start === end && keyed && line.inlineComment !== undefined && !container(s)) {
-      throw new TacitError("value starts a comment; quote it", line.number);
+      const hint = allows(s, "string") ? "value starts a comment; quote it" : "missing value; # starts a comment";
+      throw new TacitError(hint, line.number);
     }
     return start === end ? empty(s, line.number) : this.block(start, end, s, line);
   }

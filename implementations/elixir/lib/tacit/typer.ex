@@ -377,8 +377,14 @@ defmodule Tacit.Typer do
                 property = Schema.property(schema, key)
 
                 if is_nil(token) and source.inline_comment != nil and
-                     not Schema.container?(property) and Enum.all?(nested, &trivia?/1),
-                   do: Error.syntax!(n, "value starts a comment; quote it")
+                     not Schema.container?(property) and Enum.all?(nested, &trivia?/1) do
+                  hint =
+                    if Schema.allows?(property, "string"),
+                      do: "value starts a comment; quote it",
+                      else: "missing value; # starts a comment"
+
+                  Error.syntax!(n, hint)
+                end
 
                 [{key, member(token, nested, property, n)}]
               end

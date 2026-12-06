@@ -171,7 +171,7 @@
     "diagnostic": {
       "kind": "syntax",
       "line": 1,
-      "includes": "value starts a comment; quote it"
+      "includes": "missing value; # starts a comment"
     }
   },
   {
@@ -222,5 +222,66 @@
     "schema": {"type": "array", "items": {"type": "object", "properties": {"color": {"type": "string"}}}},
     "input": "- color # red\n",
     "diagnostic": {"kind": "syntax", "line": 1, "includes": "value starts a comment; quote it"}
+  },
+  {
+    "name": "an indented comment alone does not supply a scalar value",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "color # red\n  # indented comment\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1,
+      "includes": "value starts a comment; quote it"
+    }
+  },
+  {
+    "name": "a nullable string still gets the quoting hint",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "input": "color # red\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1,
+      "includes": "value starts a comment; quote it"
+    }
+  },
+  {
+    "name": "a boolean field needs a value before its comment",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "boolean"
+        }
+      }
+    },
+    "input": "color # red\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1,
+      "includes": "missing value; # starts a comment"
+    }
+  },
+  {
+    "name": "without a schema a commented key still yields an empty object",
+    "input": "color # red\n",
+    "value": {
+      "color": {}
+    }
   }
 ]
