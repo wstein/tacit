@@ -264,22 +264,40 @@ defmodule Tacit.Lexer do
     end
   end
 
-  def comma_offsets(text), do: comma_offsets(text, 0, true, [])
+  def comma_offsets(text, positional? \\ false),
+    do: comma_offsets(text, 0, true, positional?, [])
 
-  defp comma_offsets("", _, _, acc), do: Enum.reverse(acc)
+  defp comma_offsets("", _, _, _, acc), do: Enum.reverse(acc)
 
-  defp comma_offsets(<<34, rest::binary>> = text, offset, true, acc) do
+  defp comma_offsets(<<34, rest::binary>> = text, offset, true, positional?, acc) do
     case quoted_prefix(text) do
-      {:ok, token, tail} -> comma_offsets(tail, offset + byte_size(token), false, acc)
-      :error -> comma_offsets(rest, offset + 1, false, acc)
+      {:ok, token, tail} ->
+        comma_offsets(tail, offset + byte_size(token), false, positional?, acc)
+
+      :error ->
+        comma_offsets(rest, offset + 1, false, positional?, acc)
     end
   end
 
-  defp comma_offsets(<<",", " ", rest::binary>>, offset, _, acc),
-    do: comma_offsets(rest, offset + 2, true, [offset | acc])
+  defp comma_offsets(<<?=, opener, _::binary>> = text, offset, _, true, acc)
+       when opener in [?[, ?{, ?(] do
+    <<?=, rest::binary>> = text
 
-  defp comma_offsets(<<byte, rest::binary>>, offset, _, acc),
-    do: comma_offsets(rest, offset + 1, byte in [32, ?=], acc)
+    case bracket_boundary(rest) do
+      nil ->
+        comma_offsets(rest, offset + 1, true, true, acc)
+
+      length ->
+        <<_::binary-size(length), tail::binary>> = rest
+        comma_offsets(tail, offset + length + 1, false, true, acc)
+    end
+  end
+
+  defp comma_offsets(<<",", " ", rest::binary>>, offset, _, positional?, acc),
+    do: comma_offsets(rest, offset + 2, true, positional?, [offset | acc])
+
+  defp comma_offsets(<<byte, rest::binary>>, offset, _, positional?, acc),
+    do: comma_offsets(rest, offset + 1, byte in [32, ?=], positional?, acc)
 
   def table_header?(text) do
     {key, tail} = split_while(text, &(&1 not in [34, ?=] and not Chars.space_or_bom?(&1)))

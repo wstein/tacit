@@ -11,7 +11,7 @@ defmodule Tacit.Typer do
       bracket?: 1,
       cells: 2,
       check_tab!: 3,
-      comma_mode?: 1,
+      positional_comma_mode?: 1,
       inline_list: 2,
       key_line: 2,
       marker?: 1,
@@ -630,7 +630,7 @@ defmodule Tacit.Typer do
   end
 
   defp positional(text, keys, schema, n) do
-    comma? = comma_mode?(text)
+    comma? = positional_comma_mode?(text)
     tokens = if comma?, do: inline_list(text, n), else: cells(text, 1)
 
     {positions, named} =

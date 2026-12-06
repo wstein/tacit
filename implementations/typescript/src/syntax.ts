@@ -76,7 +76,7 @@ export const simpleMapKey = (text: string) =>
 const commaListSeparator = /(?<![^ ])"(?:[^"\\]|\\.)*"|, /g;
 
 // Assignments may contain quoted values immediately after the equals sign.
-const positionalCommaSeparator = /(?<![^ =])"(?:[^"\\]|\\.)*"|, /g;
+const positionalCommaSeparator = /(?<![^ =])"(?:[^"\\]|\\.)*"|=(?=[\[{(])|, /g;
 
 export const edgeWhitespace = (text: string) =>
   edgeSpace.test(text);
@@ -90,7 +90,13 @@ function commaSeparatedTokens(text: string, line: number, positional = false): s
   const kind = positional ? "positional" : "list";
   const tokens: string[] = [];
   let start = 0;
+  let assignmentEnd = 0;
   for (const match of text.matchAll(positional ? positionalCommaSeparator : commaListSeparator)) {
+    if (match.index < assignmentEnd) continue;
+    if (match[0] === "=") {
+      assignmentEnd = bracketedEnd(text, match.index + 1) ?? match.index + 1;
+      continue;
+    }
     if (match[0] !== ", ") continue;
     tokens.push(text.slice(start, match.index));
     start = match.index + 2;

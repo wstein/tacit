@@ -1985,11 +1985,17 @@ module Tacit
 
     def comma_separated_tokens(text, line, positional: false)
       kind = positional ? "positional" : "list"
-      separator = positional ? /(?<![^ =])#{JSON_STRING_TOKEN}|, / : /(?<![^ ])#{JSON_STRING_TOKEN}|, /
+      separator = positional ? /(?<![^ =])#{JSON_STRING_TOKEN}|=(?=[\[{(])|, / : /(?<![^ ])#{JSON_STRING_TOKEN}|, /
       words = []
       start = 0
+      assignment_end = 0
       text.scan(separator) do
         match = Regexp.last_match
+        next if match.begin(0) < assignment_end
+        if match[0] == "="
+          assignment_end = Bracketed.boundary(text, match.end(0)) || match.end(0)
+          next
+        end
         next unless match[0] == ", "
         words << text[start...match.begin(0)]
         start = match.end(0)
