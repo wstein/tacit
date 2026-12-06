@@ -1,0 +1,44 @@
+$schema https://json-schema.org/draft/2020-12/schema
+# Formatting preferences used for the README example.
+x-tacit-format
+  profile compact
+  defaults comments=true positional=true keyColon=prefer assignmentSeparator=equals
+title Person
+type object
+additionalProperties false
+required name age
+properties
+  name object
+    title Full name
+    additionalProperties false
+    x-tacit-positional last first
+    x-tacit-format
+      positionalSeparator comma
+    required last first
+    properties
+      last string
+      first string
+  age integer
+    title Age in years
+    minimum 0
+  email string
+    format email
+  tags array
+    title Roles
+    items string
+  address object
+    title Mailing address
+    additionalProperties false
+    x-tacit-positional zip city
+    required zip city
+    properties
+      zip string
+        pattern ^[0-9]{5}$
+      city string
+      geo object
+        title Coordinates
+        additionalProperties false
+        required lat lon
+        properties
+          lat number
+          lon number
