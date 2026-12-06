@@ -28,7 +28,7 @@ export type SyntaxData = {
   schemaForms: string[];
 };
 
-export type Model = { format: FormatOptions; syntax: SyntaxData; decisions: Decisions; grammar: string; unicodeWidth: UnicodeWidthData };
+export type Model = { annotations: Record<string, unknown>; format: FormatOptions; syntax: SyntaxData; decisions: Decisions; grammar: string; unicodeWidth: UnicodeWidthData };
 export type Artifact = { path: string; text: string; region?: string };
 export type Renderer = (model: Model) => Artifact[];
 
@@ -49,7 +49,7 @@ const bracketChars = (syntax: SyntaxData) => syntax.bracketDelimiters + syntax.c
 const regexpCharacters = (characters: string) =>
   [...characters].map(character => /[\[\]\\^\-]/.test(character) ? "\\" + character : character).join("");
 
-export const typescript: Renderer = ({ format, syntax }) => {
+export const typescript: Renderer = ({ annotations, format, syntax }) => {
   const path = "implementations/typescript/src/format-config.ts";
   const settings = Object.entries(format.settings);
   const readers = [
@@ -97,13 +97,14 @@ export const typescript: Renderer = ({ format, syntax }) => {
       `export const bracketReservedClass = ${json(regexpCharacters(bracketChars(syntax)))};`,
       `export const bracketDelimiterClass = ${json(regexpCharacters(syntax.bracketDelimiters))};`,
       `export const conditionalSeparatorClass = ${json(regexpCharacters(syntax.conditionalSeparators))};`,
+      `export const schemaAnnotations = ${json(Object.keys(annotations))} as const;`,
       `export const schemaTypes = ${json(syntax.schemaTypes)} as const;`,
       `export const schemaForms = ${json(syntax.schemaForms)} as const;`,
     ].join("\n") },
   ];
 };
 
-export const ruby: Renderer = ({ format, syntax }) => {
+export const ruby: Renderer = ({ annotations, format, syntax }) => {
   const path = "implementations/ruby/lib/format_config.rb";
   const settings = Object.entries(format.settings);
   const readers = [
@@ -149,6 +150,7 @@ export const ruby: Renderer = ({ format, syntax }) => {
       `    BRACKET_DELIMITERS = /[${regexpCharacters(syntax.bracketDelimiters)}]/u`,
       `    CONDITIONAL_SEPARATORS = /[${regexpCharacters(syntax.conditionalSeparators)}]/u`,
       `    SCHEMA_TYPES = ${rubyList(syntax.schemaTypes)}.freeze`,
+      `    SCHEMA_ANNOTATIONS = ${rubyList(Object.keys(annotations))}.freeze`,
       `    SCHEMA_FORMS = ${rubyList(syntax.schemaForms)}.freeze`,
       "  end",
       "end",
@@ -156,7 +158,7 @@ export const ruby: Renderer = ({ format, syntax }) => {
   ];
 };
 
-export const elixir: Renderer = ({ format, syntax }) => {
+export const elixir: Renderer = ({ annotations, format, syntax }) => {
   const settings = Object.entries(format.settings);
   const boolean = settings.filter(([, setting]) => setting.type === "boolean");
   const choices = settings.filter(([, setting]) => setting.enum);
@@ -210,13 +212,14 @@ export const elixir: Renderer = ({ format, syntax }) => {
       "",
       `  def bom, do: ${syntax.bom}`,
       `  def schema_types, do: ~w(${words(syntax.schemaTypes)})`,
+      `  def schema_annotations, do: ~w(${words(Object.keys(annotations))})`,
       `  def schema_forms, do: ~w(${words(syntax.schemaForms)})`,
       "end",
     ].join("\n") },
   ];
 };
 
-export const portable: Renderer = ({ format, syntax, grammar }) => {
+export const portable: Renderer = ({ annotations, format, syntax, grammar }) => {
   const whitespaceRule = /^WhiteSpace = .*$/m;
   if (!whitespaceRule.test(grammar)) throw new Error("Missing WhiteSpace rule in tacit.peggy");
   const pegRange = (point: number) => escapeRange(point).replace(/[0-9a-f]+/g, digits => digits.toUpperCase());
@@ -264,6 +267,13 @@ export const portable: Renderer = ({ format, syntax, grammar }) => {
     { path: "spec/tacit-0.10.md", region: "WHITE SPACE PROSE", text: whitespaceParagraph },
     { path: "spec/tacit-0.10.md", region: "TACIT PEG", text: "```peg\n" + generatedGrammar + "\n```" },
     { path: "spec/format-config.schema.json", text: JSON.stringify(schema, null, 2) },
+    { path: "spec/tacit-annotations.schema.json", text: JSON.stringify({
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://raw.githubusercontent.com/wstein/tacit/main/spec/tacit-annotations.schema.json",
+      title: "Tacit schema annotations",
+      type: "object",
+      properties: annotations,
+    }, null, 2) },
     { path: "docs/format-config.md", region: "OPTIONS TABLE", text: [
       "| Default | Values | Behavior |",
       "| --- | --- | --- |",

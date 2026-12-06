@@ -80,7 +80,7 @@ defmodule Tacit.Schema do
     end)
   end
 
-  @known_annotations ~w(x-tacit-positional x-tacit-schema-syntax x-tacit-format)
+  @known_annotations Tacit.GeneratedSyntax.schema_annotations()
 
   defp check_annotations!(location) do
     entries =

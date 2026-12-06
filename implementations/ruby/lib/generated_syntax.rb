@@ -9,6 +9,7 @@ module Tacit
     BRACKET_DELIMITERS = /[\[\]{}=]/u
     CONDITIONAL_SEPARATORS = /[,:]/u
     SCHEMA_TYPES = %w[null boolean object array number string integer].freeze
+    SCHEMA_ANNOTATIONS = %w[x-tacit-positional x-tacit-schema-syntax x-tacit-format].freeze
     SCHEMA_FORMS = %w[subschema type enum].freeze
   end
 end

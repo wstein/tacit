@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/wstein/tacit/main/spec/tacit-annotations.schema.json",
+  "title": "Tacit schema annotations",
+  "type": "object",
+  "properties": {
+    "x-tacit-positional": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 2,
+      "uniqueItems": true
+    },
+    "x-tacit-schema-syntax": {
+      "type": "string",
+      "enum": [
+        "subschema",
+        "type",
+        "enum"
+      ]
+    },
+    "x-tacit-format": {
+      "anyOf": [
+        {
+          "$ref": "format-config.schema.json"
+        },
+        {
+          "$ref": "format-config.schema.json#/$defs/local"
+        }
+      ]
+    }
+  }
+}
