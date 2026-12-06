@@ -631,29 +631,33 @@ defmodule Tacit.Typer do
 
   defp positional(text, keys, schema, n) do
     comma? = positional_comma_mode?(text)
-    tokens = if comma?, do: inline_list(text, n), else: cells(text, 1)
 
     {positions, named} =
-      Enum.split_while(tokens, fn token ->
-        String.starts_with?(token, "\"") or not String.contains?(token, "=")
-      end)
+      if comma? do
+        tokens = inline_list(text, n)
 
-    if comma? and named != [],
-      do: Error.syntax!(n, "comma positional values cannot use named assignments")
+        if Enum.any?(tokens, fn token ->
+             not String.starts_with?(token, "\"") and String.contains?(token, "=")
+           end) do
+          Error.syntax!(n, "comma positional values cannot use named assignments")
+        end
+
+        {tokens, nil}
+      else
+        Parser.positional_tokens(text)
+      end
 
     if positions == [] or length(positions) > length(keys),
       do: Error.syntax!(n, "invalid number of positional values")
 
     pairs =
-      case named do
-        [] ->
-          []
-
-        _ ->
-          case assignments(Enum.join(named, " ")) do
-            {:ok, pairs} -> pairs
-            _ -> Error.syntax!(n, "positional value after a named value")
-          end
+      if named do
+        case assignments(named) do
+          {:ok, pairs} -> pairs
+          _ -> Error.syntax!(n, "positional value after a named value")
+        end
+      else
+        []
       end
 
     decode_pairs(Enum.zip(keys, positions) ++ pairs, schema, n)
