@@ -29,7 +29,9 @@ This release follows [v0.8.0](#v080). See the
 - Brace maps require colon-space pairs. Migrate `{a=1}` or `{a 1}` to
   `{a: 1}`. Parentheses accept adjacent named assignments and
   schema-declared positions. Writers use colon pairs in braces regardless
-  of the legacy `inlineMapSeparator` setting. (D7, #99)
+  of the legacy `inlineMapSeparator` setting. Quote strings that begin
+  with `(` where the schema allows an object, as in `note "(optional)"`.
+  (D7, #99)
 - In a schema-declared positional prefix, an unquoted comma followed by a
   space now separates values. For example, `name Schmidt, Anna` now reads
   the first position as `Schmidt`. To keep the comma, quote the value as in
