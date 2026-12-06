@@ -27,6 +27,15 @@ defmodule Tacit.Writer do
           value |> write(schema, 0, options) |> root_layout(value, schema)
       end
 
+    body =
+      case body do
+        [first | rest] when is_list(value) and first in ["[", "{", "("] ->
+          [JSON.encode!(first) | rest]
+
+        _ ->
+          body
+      end
+
     Enum.join(schema_header(schema, options) ++ notes(schema, 0, options) ++ body, "\n")
     |> String.replace(~r/[\x00-\x08\x0B-\x1F\x7F]/, fn <<point>> ->
       "\\u" <> (point |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(4, "0"))

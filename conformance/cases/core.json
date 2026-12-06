@@ -2671,5 +2671,31 @@
     "options": {"listWidth": 9},
     "value": [[100, 2], [3, 4]],
     "text": "100  2\n3    4\n"
+  },
+  {
+    "name": "root scalar list quotes a lone square opener",
+    "schema": {"type": "array", "items": {"type": "string"}},
+    "value": ["[", "New York"],
+    "text": "\"[\"\nNew York\n"
+  },
+  {
+    "name": "root scalar list quotes a lone brace opener",
+    "schema": {"type": "array", "items": {"type": "string"}},
+    "value": ["{", "New York"],
+    "text": "\"{\"\nNew York\n"
+  },
+  {
+    "name": "root scalar list quotes a lone parenthesis opener",
+    "schema": {"type": "array", "items": {"type": "string"}},
+    "value": ["(", "New York"],
+    "text": "\"(\"\nNew York\n"
+  },
+  {
+    "name": "root scalar list quotes a lone opener after generated comments",
+    "writerTier": "formatter",
+    "schema": {"type": "array", "title": "Literal characters", "items": {"type": "string"}},
+    "options": {"comments": true},
+    "value": ["[", "New York"],
+    "text": "# Literal characters\n\"[\"\nNew York\n"
   }
 ]

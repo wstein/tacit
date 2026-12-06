@@ -83,6 +83,8 @@ class Writer:
             )
             if ambiguous:
                 body = [bracket_form(value, schema, options)]
+        if isinstance(value, list) and body and body[0] in ("[", "{", "("):
+            body[0] = quote(body[0])
         return "\n".join([*self.header(), *body]) + "\n"
 
     def explicit_empty(self) -> bool:

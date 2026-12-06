@@ -727,10 +727,25 @@ pub fn encode(
         ambiguous_root(lines, schema) => [bracket_form(value, schema, options)]
       _ => lines
     }
-    let output = [..write_header(schema, options), ..body]
+    let output = [
+      ..write_header(schema, options),
+      ..quote_root_array_opener(value, body),
+    ]
     Ok(output.join("\n") + "\n")
   } catch {
     failure => Err(failure)
+  }
+}
+
+///|
+fn quote_root_array_opener(
+  value : Value,
+  lines : Array[String],
+) -> Array[String] {
+  if value is List(_) && !lines.is_empty() && ["[", "{", "("].contains(lines[0]) {
+    [quote_text(lines[0]), ..lines[1:]]
+  } else {
+    lines
   }
 }
 
