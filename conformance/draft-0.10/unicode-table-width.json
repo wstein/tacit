@@ -1,6 +1,8 @@
 [
   {
     "name": "Unicode 17 column alignment in all ports",
+    "baseText": "term  n\n𗀀  1\n䷀  2\n🖥  3\n🖥️  4\nकि  5\n👨‍👩‍👧  6\n",
+    "baseTextReason": "Core tables separate cells with exactly two spaces. Display-width alignment is a formatter assertion.",
     "schema": {
       "type": "array",
       "items": {

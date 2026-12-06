@@ -1,9 +1,8 @@
 defmodule Tacit.Writer do
   @moduledoc false
-  alias Tacit.{Chars, DisplayWidth, Error, FormatConfig, JSON, Number, Object, Schema}
+  alias Tacit.{Chars, Error, JSON, Number, Object, Schema}
 
   def encode!(value, schema, options) do
-    options = schema |> FormatConfig.resolve!(options) |> resolve_paths(value)
     schema = Schema.root(schema, options)
     validate!(value, schema, options)
 
@@ -35,40 +34,6 @@ defmodule Tacit.Writer do
     else
       []
     end
-  end
-
-  defp notes(schema, indent, options) do
-    if options[:comments] do
-      ["title", "description"]
-      |> Enum.flat_map(fn key ->
-        case Schema.get(schema, key) do
-          text when is_binary(text) ->
-            text
-            |> String.replace("\r\n", "\n")
-            |> String.replace("\r", "\n")
-            |> String.trim()
-            |> comment_lines(indent)
-
-          _ ->
-            []
-        end
-      end)
-    else
-      []
-    end
-  end
-
-  defp comment_lines("", _), do: []
-
-  defp comment_lines(text, indent) do
-    text
-    |> String.split("\n")
-    |> Enum.map(fn line ->
-      case String.trim_trailing(line) do
-        "" -> pad(indent, "#")
-        content -> pad(indent, "# " <> content)
-      end
-    end)
   end
 
   defp root_layout(lines, value, schema) when is_binary(value) do
@@ -138,12 +103,12 @@ defmodule Tacit.Writer do
 
   defp bracket_form(value, schema), do: scalar(value, schema, [], :bracket_token)
 
-  defp bracket_start_at_boundary?(value) do
+  def bracket_start_at_boundary?(value) do
     String.starts_with?(value, ["[", "{"]) or String.contains?(value, [" [", " {", "=[", "={"])
   end
 
-  defp leading_zero?("-" <> rest), do: leading_unsigned_zero?(rest)
-  defp leading_zero?(value), do: leading_unsigned_zero?(value)
+  def leading_zero?("-" <> rest), do: leading_unsigned_zero?(rest)
+  def leading_zero?(value), do: leading_unsigned_zero?(value)
   defp leading_unsigned_zero?(<<"0", digit, _::binary>>) when digit in ?0..?9, do: true
   defp leading_unsigned_zero?(_), do: false
 
@@ -153,13 +118,11 @@ defmodule Tacit.Writer do
       else: render_key(key)
   end
 
-  defp compact?(schema),
+  def compact?(schema),
     do: Schema.allows?(schema, "object") and not Schema.allows?(schema, "string")
 
   defp validate!(value, schema, options) do
-    if options[:schema_format] == true and options[:path] != nil do
-      FormatConfig.validate_local!(Schema.local_format_nodes(schema), options[:path])
-    end
+    feature(options, :validate_local, [schema, options], :ok)
 
     kind = Schema.kind(value)
 
@@ -188,45 +151,44 @@ defmodule Tacit.Writer do
     end
   end
 
-  defp write_fields(entries, schema, indent, options) do
-    entries
-    |> Enum.map(fn {key, child} ->
-      field = Schema.property(schema, key)
+  def write_fields(entries, schema, indent, options) do
+    fields =
+      Enum.map(entries, fn {key, child} ->
+        field = Schema.property(schema, key)
 
-      name =
-        cond do
-          key == "$schema" and indent == 0 and options[:compact] == true and
-              Schema.header_is_data?(schema) ->
-            key
+        name =
+          cond do
+            key == "$schema" and indent == 0 and options[:compact] == true and
+                Schema.header_is_data?(schema) ->
+              key
 
-          literal?(key, schema) or boolean_alias?(key, schema) ->
-            JSON.encode!(key)
+            literal?(key, schema) or boolean_alias?(key, schema) ->
+              JSON.encode!(key)
 
-          true ->
-            render_key(key)
-        end
+            true ->
+              render_key(key)
+          end
 
-      name =
-        name <>
-          if(
-            key != "$schema" and
-              (options[:key_colon] == :prefer or
-                 (options[:key_colon] == :maps and not Schema.declared_property?(schema, key))),
-            do: ":",
-            else: ""
-          )
+        name =
+          name <>
+            if(
+              key != "$schema" and
+                (options[:key_colon] == :prefer or
+                   (options[:key_colon] == :maps and not Schema.declared_property?(schema, key))),
+              do: ":",
+              else: ""
+            )
 
-      annotations = notes(field, indent, options)
-      lines = annotations ++ member(name, child, field, indent, descend(options, key))
+        annotations = notes(field, indent, options)
+        lines = annotations ++ member(name, child, field, indent, descend(options, key))
 
-      token =
-        if annotations == [] and render_key(key) == key and scalar?(child) and
-             not comment_before?(descend(options, key)),
-           do: key <> "=" <> scalar(child, field, options, :assignment)
+        {key, child, field, annotations, lines}
+      end)
 
-      {token, lines}
-    end)
-    |> pack_fields(indent, options)
+    case options[:formatter] do
+      nil -> Enum.flat_map(fields, &elem(&1, 4))
+      callback -> callback.(:pack_fields, [fields, indent, options])
+    end
   end
 
   defp write(%Object{entries: []}, _, indent, _), do: [pad(indent, "{}")]
@@ -261,17 +223,9 @@ defmodule Tacit.Writer do
         list
         |> Enum.with_index()
         |> Enum.map(fn {row, index} ->
-          row_options = options |> descend(index) |> Keyword.put(:record, true)
-
-          row_options =
-            if index > 0, do: Keyword.put(row_options, :comments, false), else: row_options
-
-          case write(row, item, indent, row_options) do
-            [first | rest] = lines ->
-              if Tacit.Parser.packed_assignment?(String.trim_leading(first, " ")),
-                do: [first | Enum.map(rest, &if(&1 == "", do: "", else: "  " <> &1))],
-                else: lines
-          end
+          row_options = record_options(options, index, true)
+          lines = write(row, item, indent, row_options)
+          feature(row_options, :record_lines, [lines], lines)
         end)
         |> Enum.intersperse([""])
         |> Enum.concat()
@@ -301,11 +255,8 @@ defmodule Tacit.Writer do
           Enum.all?(list, &scalar?/1) ->
         words = Enum.map(list, &scalar(&1, item, options, :line))
 
-        if options[:list_width] != nil and not commented_children?(options) and
-             not Schema.allows?(item, "string") and
-             not Schema.container?(item) and Enum.all?(words, &simple_word?/1),
-           do: wrap_words(words, indent, options[:list_width]),
-           else: Enum.map(words, &pad(indent, &1))
+        feature(options, :wrap, [words, item, indent, options], nil) ||
+          Enum.map(words, &pad(indent, &1))
 
       true ->
         marked(list, item, indent, options)
@@ -325,10 +276,7 @@ defmodule Tacit.Writer do
     head = pad(indent, name <> " ")
 
     cond do
-      lines = schema_shorthand(value, field, indent, head, options) ->
-        lines
-
-      lines = positional_lines(value, field, indent, head, options) ->
+      lines = feature(options, :member, [value, field, indent, head, options], nil) ->
         lines
 
       rows = table_rows(value, field, indent + 2, options) ->
@@ -350,11 +298,14 @@ defmodule Tacit.Writer do
         lines = write(value, field, indent + 2, Keyword.put(options, :block_current, true))
 
         if is_struct(value, Object),
-          do: member_block(name, lines, indent, options),
+          do:
+            feature(options, :member_block, [name, lines, indent, options], [
+              pad(indent, name) | lines
+            ]),
           else: [pad(indent, name) | lines]
 
       implicit_empty?(value, field) and
-          (not container_value?(value) or not explicit_empty?(options)) ->
+          (not container_value?(value) or not feature(options, :explicit_empty, [options], false)) ->
         [pad(indent, name)]
 
       true ->
@@ -362,209 +313,14 @@ defmodule Tacit.Writer do
     end
   end
 
-  @schema_types Tacit.GeneratedSyntax.schema_types()
-  defp type_words(value) when is_list(value) do
-    if length(value) > 1 and Enum.all?(value, &(&1 in @schema_types)) do
-      Enum.map_join(value, " ", &if(&1 == "null", do: JSON.encode!(&1), else: &1))
-    end
-  end
-
-  defp type_words(_), do: nil
-
-  defp enum_words([_ | _] = values) do
-    if Enum.all?(values, &scalar?/1) do
-      untyped = Schema.root(nil)
-      Enum.map_join(values, " ", &map_token(&1, untyped, []))
-    end
-  end
-
-  defp enum_words(_), do: nil
-
-  defp schema_shorthand(value, schema, indent, head, options) do
-    if options[:compact] == true and layout(options) != "block" and
-         not commented_children?(options) do
-      case {schema_syntax(schema), value} do
-        {"subschema", %Object{entries: [{"type", type} | rest]}} ->
-          words = if type in @schema_types, do: type, else: type_words(type)
-
-          if (words && notes(Schema.property(schema, "type"), 0, options) == []) and
-               layout(descend(options, "type")) != "block" and
-               not commented_children?(descend(options, "type")) and fits?(head <> words, options) do
-            suffix =
-              if options[:schema_keyword_packing] == :inline,
-                do: schema_keyword_assignments(rest, schema, options)
-
-            if suffix && fits?(head <> words <> suffix, options),
-              do: [head <> words <> suffix],
-              else: [head <> words | write_fields(rest, schema, indent + 2, options)]
-          end
-
-        {"subschema", %Object{entries: [{"enum", values} | rest]}} ->
-          words = enum_words(values)
-
-          if (words && notes(Schema.property(schema, "enum"), 0, options) == []) and
-               layout(descend(options, "enum")) != "block" and
-               not commented_children?(descend(options, "enum")) and
-               fits?(head <> "enum " <> words, options),
-             do: [head <> "enum " <> words | write_fields(rest, schema, indent + 2, options)]
-
-        {"enum", list} ->
-          words = enum_words(list)
-          if words && fits?(head <> words, options), do: [head <> words]
-
-        {"type", list} ->
-          words = type_words(list)
-          if words && fits?(head <> words, options), do: [head <> words]
-
-        _ ->
-          nil
-      end
-    end
-  end
-
-  defp schema_keyword_assignments(pairs, schema, options) do
-    if Enum.all?(pairs, fn {key, value} ->
-         key != "type" and bare_assignment_key?(key) and scalar?(value) and
-           notes(Schema.property(schema, key), 0, options) == []
-       end) do
-      Enum.map_join(pairs, fn {key, value} ->
-        " " <> key <> "=" <> map_token(value, Schema.property(schema, key), options)
-      end)
-    end
-  end
-
-  defp marked_schema_ref(%Object{entries: [{"$ref", ref}]}, schema, indent, options)
-       when is_binary(ref) do
-    line = pad(indent, "- " <> ref)
-
-    if options[:compact] == true and schema_syntax(schema) == "subschema" and
-         layout(options) != "block" and not commented_children?(options) and simple_word?(ref) and
-         String.contains?(ref, ["#", "/", ":"]) and not String.ends_with?(ref, ":") and
-         not String.contains?(ref, "=") and
-         notes(Schema.property(schema, "$ref"), 0, options) == [] and
-         fits?(line, options),
-       do: line
-  end
-
-  defp marked_schema_ref(_, _, _, _), do: nil
-
-  defp positional_lines(%Object{entries: entries} = value, schema, indent, head, options) do
-    fields = positional_prefix(value, schema, options)
-
-    if fields do
-      {pairs, rest} = Enum.split(entries, length(fields))
-
-      tokens =
-        Enum.with_index(pairs, fn {key, value}, index ->
-          field = Schema.property(schema, key)
-          plain = scalar(value, field, options, :value)
-
-          collision =
-            index == 0 and
-              Schema.declared_property?(schema, String.replace_suffix(plain, ":", ""))
-
-          space = positional_token(value, plain, :space, collision)
-          comma_collision = index == 0 and positional_key_collision?(plain <> ",", schema)
-          comma = positional_token(value, plain, :comma, collision or comma_collision)
-          {space, comma, value}
-        end)
-
-      comma = Enum.map_join(tokens, ", ", &elem(&1, 1))
-      space = Enum.map_join(tokens, " ", &elem(&1, 0))
-
-      auto_comma =
-        Enum.any?(tokens, fn {plain, comma, value} ->
-          is_binary(value) and String.contains?(value, " ") and comma == value and plain != value
-        end) and
-          not Enum.any?(tokens, fn {_, _, value} ->
-            is_binary(value) and String.contains?(value, ", ")
-          end)
-
-      separator =
-        local_positional(schema, "positionalSeparator", options, options[:positional_separator])
-
-      use_comma = separator in [:comma, "comma"] or (separator in [:auto, "auto"] and auto_comma)
-      text = if use_comma and fits?(head <> comma, options), do: comma, else: space
-
-      if not positional_key_collision?(text, schema) and fits?(head <> text, options) do
-        [head <> text | write_fields(rest, schema, indent + 2, options)]
-      end
-    end
-  end
-
-  defp positional_lines(_, _, _, _, _), do: nil
-
-  defp positional_key_collision?(text, schema) do
-    first = text |> String.split(" ", parts: 2) |> hd() |> String.replace_suffix(":", "")
-    Schema.declared_property?(schema, first)
-  end
-
-  defp positional_token(value, token, mode, collision) when is_binary(value) do
-    quote? =
-      collision or String.contains?(token, "=") or bracket_start_at_boundary?(token) or
-        String.starts_with?(token, ",") or String.ends_with?(token, ",") or
-        (mode == :space and String.contains?(token, " ")) or
-        (mode == :comma and String.contains?(token, [", ", "\""]))
-
-    if token == value and quote?, do: JSON.encode!(value), else: token
-  end
-
-  defp positional_token(_, token, _, _), do: token
-
-  defp positional_prefix(%Object{entries: entries}, schema, options) do
-    local = local_positional(schema, "positional", options, options[:positional_default])
-    enabled = Keyword.get(options, :positional, layout(options) == "positional" or local == true)
-
-    with true <- enabled and layout(options) not in ~w(named block),
-         [_ | _] = fields <- Schema.positional_fields(schema),
-         {prefix, _} <- Enum.split(entries, length(fields)),
-         true <- Enum.map(prefix, &elem(&1, 0)) == fields,
-         true <-
-           Enum.all?(prefix, fn {key, value} ->
-             scalar?(value) and notes(Schema.property(schema, key), 0, options) == [] and
-               not comment_before?(descend(options, key))
-           end) do
-      fields
-    else
-      _ -> nil
-    end
-  end
-
-  defp local_positional(schema, key, options, fallback) do
-    case options[:schema_format] == true && Schema.positional_format(schema, key) do
-      {:setting, value} -> value
-      _ -> fallback
-    end
-  end
-
-  defp positional_descendant?(%Object{entries: entries}, schema, options) do
-    Enum.any?(entries, fn {key, value} ->
-      field = Schema.property(schema, key)
-      child = descend(options, key)
-
-      (is_struct(value, Object) and positional_prefix(value, field, child) != nil) or
-        positional_descendant?(value, field, child)
-    end)
-  end
-
-  defp positional_descendant?(values, schema, options) when is_list(values) do
-    values
-    |> Enum.with_index()
-    |> Enum.any?(fn {value, index} ->
-      positional_descendant?(value, Schema.item(schema), descend(options, index))
-    end)
-  end
-
-  defp positional_descendant?(_, _, _), do: false
-
   defp marked(list, item, indent, options) do
     list
     |> Enum.with_index()
     |> Enum.flat_map(fn
       {%Object{entries: [_ | _]} = object, index} ->
-        options = options |> descend(index) |> Keyword.put(:record, true)
+        options = record_options(options, index, false)
 
-        case marked_schema_ref(object, item, indent, options) do
+        case feature(options, :marked_ref, [object, item, indent, options], nil) do
           nil -> marked_object(object, item, indent, options)
           ref -> [ref]
         end
@@ -601,173 +357,22 @@ defmodule Tacit.Writer do
       else: [pad(indent, "-") | lines]
   end
 
-  defp resolve_paths(options, value) do
-    paths = Map.filter(options[:paths], fn {segments, _} -> container_at?(value, segments) end)
-    Keyword.put(options, :paths, paths)
-  end
-
-  defp container_at?(value, []), do: is_list(value) or is_struct(value, Object)
-
-  defp container_at?(%Object{} = value, [key | rest]),
-    do: container_at?(Object.get(value, key, nil), rest)
-
-  defp container_at?(value, [segment | rest]) when is_list(value) do
-    case Integer.parse(segment) do
-      {index, ""} when index >= 0 ->
-        Integer.to_string(index) == segment and container_at?(Enum.at(value, index), rest)
-
-      _ ->
-        false
-    end
-  end
-
-  defp container_at?(_, _), do: false
-
-  defp descend(options, segment) do
-    path = Keyword.get(options, :path, [])
-
-    options
-    |> Keyword.put(:path, path ++ [to_string(segment)])
-    |> Keyword.drop([:record, :block_current])
-  end
-
-  defp comment_before?(options) do
-    case options[:comment_boundaries] do
-      nil -> false
-      paths -> MapSet.member?(paths, Keyword.get(options, :path, []))
-    end
-  end
-
-  defp commented_children?(options) do
-    case options[:comment_boundaries] do
+  defp bracketed(value, schema, options, head) when is_list(value) or is_struct(value, Object) do
+    case options[:formatter] do
       nil ->
-        false
+        if options[:flat_brackets] == true and options[:block_current] != true do
+          text = flat_bracketed(value, schema, options)
+          if text && length(String.codepoints(head <> text)) <= 100, do: text
+        end
 
-      paths ->
-        path = Keyword.get(options, :path, [])
-
-        Enum.any?(paths, fn child ->
-          length(child) == length(path) + 1 and List.starts_with?(child, path)
-        end)
-    end
-  end
-
-  defp layout(options), do: Map.get(options[:paths], Keyword.get(options, :path, []), "auto")
-
-  defp descendant_layout?(options, compatible) do
-    path = Keyword.get(options, :path, [])
-
-    Enum.any?(options[:paths], fn {target, layout} ->
-      layout not in compatible and target != path and List.starts_with?(target, path)
-    end)
-  end
-
-  defp fits?(text, options) do
-    is_nil(options[:line_width]) or length(String.codepoints(text)) <= options[:line_width]
-  end
-
-  defp pack_fields(fields, indent, options) do
-    pack? =
-      (options[:compact] == true or (options[:record] == true and options[:inline_maps] == true)) and
-        layout(options) not in ~w(block named positional) and
-        (options[:packing] != :records or options[:record] == true)
-
-    if pack? do
-      {chunks, pending, _width} =
-        Enum.reduce(fields, {[], [], indent}, fn
-          {nil, ordinary}, {chunks, pending, _} ->
-            {[ordinary, flush_fields(pending, indent) | chunks], [], indent}
-
-          {token, _} = field, {chunks, pending, width} ->
-            size = length(String.codepoints(token))
-            next_width = width + size + if(pending == [], do: 0, else: 1)
-
-            if (pending != [] and options[:line_width]) && next_width > options[:line_width],
-              do: {[flush_fields(pending, indent) | chunks], [field], indent + size},
-              else: {chunks, [field | pending], next_width}
-        end)
-
-      [flush_fields(pending, indent) | chunks] |> Enum.reverse() |> Enum.concat()
-    else
-      Enum.flat_map(fields, &elem(&1, 1))
-    end
-  end
-
-  defp flush_fields([], _), do: []
-  defp flush_fields([{_, ordinary}], _), do: ordinary
-
-  defp flush_fields(fields, indent),
-    do: [pad(indent, Enum.map_join(Enum.reverse(fields), " ", &elem(&1, 0)))]
-
-  defp member_block(name, [first | rest] = lines, indent, options) do
-    first = String.trim_leading(first, " ")
-    head = pad(indent, name <> " " <> first)
-
-    if options[:compact] == true and options[:inline_maps] != false and layout(options) != "block" and
-         not commented_children?(options) and
-         rest != [] and Tacit.Parser.packed_assignment?(first) and fits?(head, options),
-       do: [head | rest],
-       else: [pad(indent, name) | lines]
-  end
-
-  defp nested_brackets?(value, options) do
-    options[:nested_brackets] == true and options[:comments] != true and
-      (is_list(value) or is_struct(value, Object))
-  end
-
-  defp nested_bracket(list, options) when is_list(list) do
-    separator = if options[:list_separator] == :comma, do: ", ", else: " "
-    "[" <> Enum.map_join(list, separator, &nested_bracket(&1, options)) <> "]"
-  end
-
-  defp nested_bracket(%Object{entries: pairs}, options) do
-    separator =
-      cond do
-        options[:key_colon] == :prefer -> ": "
-        options[:inline_map_separator] == :space -> " "
-        true -> "="
-      end
-
-    "{" <>
-      Enum.map_join(pairs, " ", fn {key, value} ->
-        token = if bracket_word?(key), do: key, else: JSON.encode!(key)
-        token <> separator <> nested_bracket(value, options)
-      end) <> "}"
-  end
-
-  defp nested_bracket(value, _) when is_binary(value) do
-    if bracket_word?(value) and not Number.token?(value) and not leading_zero?(value) and
-         value not in ~w(true false null),
-       do: value,
-       else: JSON.encode!(value)
-  end
-
-  defp nested_bracket(value, _), do: JSON.encode!(value)
-
-  defp bracket_word?(text) do
-    text != "" and
-      not Chars.any?(text, &(Chars.space_or_bom?(&1) or Chars.control?(&1) or &1 in ~c([]{}=,:")))
-  end
-
-  defp bracketed(value, schema, opts, head) when is_list(value) or is_struct(value, Object) do
-    if opts[:source_comments] != true and
-         (opts[:flat_brackets] == true or nested_brackets?(value, opts)) and
-         opts[:block_current] != true and layout(opts) in ~w(auto inline) and
-         not descendant_layout?(opts, ~w(auto inline)) and
-         not positional_descendant?(value, schema, opts) do
-      text =
-        if nested_brackets?(value, opts),
-          do: nested_bracket(value, opts),
-          else: flat_bracketed(value, schema, opts)
-
-      width = Keyword.get(opts, :line_width, 100)
-      if text && length(String.codepoints(head <> text)) <= width, do: text
+      callback ->
+        callback.(:brackets, [value, schema, options, head])
     end
   end
 
   defp bracketed(_, _, _, _), do: nil
 
-  defp flat_bracketed(value, schema, options) do
+  def flat_bracketed(value, schema, options) do
     if options[:flat_brackets] do
       case value do
         [_ | _] = list ->
@@ -813,11 +418,12 @@ defmodule Tacit.Writer do
       space = Enum.map_join(words, " ", &inline_word(&1, :space))
 
       cond do
-        comma && list_fits?(head <> comma, options) ->
+        comma && feature(options, :list_fits, [head <> comma, options], true) ->
           comma
 
         (length(words) > 1 or not String.starts_with?(space, "\"")) and
-          not literal?(space, schema) and list_fits?(head <> space, options) ->
+          not literal?(space, schema) and
+            feature(options, :list_fits, [head <> space, options], true) ->
           space
 
         true ->
@@ -829,22 +435,21 @@ defmodule Tacit.Writer do
   defp inline(%Object{entries: [_ | _] = pairs}, schema, options, head) do
     if inline_enabled?(options, :inline_maps) and Schema.allows?(schema, "object") and
          (compact?(schema) or length(pairs) > 1) and
-         (options[:packing] != :records or layout(options) == "inline" or
-            options[:inline_maps] == true) and
+         feature(options, :inline_map_allowed, [options], true) and
          Enum.all?(pairs, fn {key, value} ->
            scalar?(value) and notes(Schema.property(schema, key), 0, options) == []
          end) do
       {first, _} = hd(pairs)
 
       explicit =
-        options[:assignment_separator] == :equals or
-          (options[:compact] == true and options[:configured] != true) or
+        feature(options, :explicit_assignments, [options], false) or
           not compact?(schema) or
           (Schema.positional_fields(schema) != nil and
              not Schema.declared_property?(schema, first)) or
           Enum.any?(pairs, fn {key, _} ->
             not bare_assignment_key?(key) or
-              (schema_syntax(schema) == "subschema" and not Schema.declared_property?(schema, key))
+              (Schema.get(schema, "x-tacit-schema-syntax") == "subschema" and
+                 not Schema.declared_property?(schema, key))
           end)
 
       text =
@@ -864,13 +469,13 @@ defmodule Tacit.Writer do
                 )
         end)
 
-      if fits?(head <> text, options), do: text
+      if feature(options, :fits, [head <> text, options], true), do: text
     end
   end
 
   defp inline(_, _, _, _), do: nil
 
-  defp map_token(value, field, options) do
+  def map_token(value, field, options) do
     token = scalar(value, field, options, :inline_token)
 
     if is_binary(value) and token == value and
@@ -895,7 +500,7 @@ defmodule Tacit.Writer do
 
   defp inline_word({_, token}, _), do: token
 
-  defp simple_word?(text) do
+  def simple_word?(text) do
     text != "" and not String.starts_with?(text, ["\"", "[", "{"]) and
       not String.contains?(text, " ") and not Chars.any?(text, &Chars.control?/1)
   end
@@ -906,7 +511,7 @@ defmodule Tacit.Writer do
       simple_word?(String.replace(text, " ", ""))
   end
 
-  defp bare_assignment_key?(text), do: render_key(text) == text and simple_word?(text)
+  def bare_assignment_key?(text), do: render_key(text) == text and simple_word?(text)
 
   defp open_bracket_token?(text) do
     ~r/(?:^|[ =])(?=[\[{])/u
@@ -917,35 +522,8 @@ defmodule Tacit.Writer do
     end)
   end
 
-  defp wrap_words(words, indent, width) do
-    {lines, pending, _} =
-      Enum.reduce(words, {[], [], indent}, fn word, {lines, pending, used} ->
-        size = DisplayWidth.measure(word)
-        next = used + size + if(pending == [], do: 0, else: 1)
-
-        if pending != [] and next > width,
-          do:
-            {[pad(indent, Enum.join(Enum.reverse(pending), " ")) | lines], [word], indent + size},
-          else: {lines, [word | pending], next}
-      end)
-
-    Enum.reverse([pad(indent, Enum.join(Enum.reverse(pending), " ")) | lines])
-  end
-
-  defp list_fits?(text, options) do
-    fits?(text, options) and
-      (is_nil(options[:list_width]) or DisplayWidth.measure(text) <= options[:list_width])
-  end
-
-  defp schema_syntax(schema) do
-    value = Schema.get(schema, "x-tacit-schema-syntax")
-    if value in Tacit.GeneratedSyntax.schema_forms(), do: value
-  end
-
   defp inline_enabled?(options, flag) do
-    not commented_children?(options) and
-      (layout(options) == "inline" or
-         (layout(options) == "auto" and Keyword.get(options, flag, options[:compact]) == true))
+    feature(options, :inline_enabled, [flag, options], options[flag] == true)
   end
 
   defp flat_map?(pairs, schema) do
@@ -958,8 +536,8 @@ defmodule Tacit.Writer do
   defp bracket_scalar?(value, schema),
     do: scalar?(value) and Schema.allows?(schema, Schema.kind(value))
 
-  defp scalar?(%Object{}), do: false
-  defp scalar?(value), do: not is_list(value)
+  def scalar?(%Object{}), do: false
+  def scalar?(value), do: not is_list(value)
 
   defp prefer_markers?(schema, options) do
     (layout(options) == "markers" or
@@ -967,44 +545,28 @@ defmodule Tacit.Writer do
       Schema.only?(Schema.item(schema), "object")
   end
 
-  defp table_rows([_ | _] = list, schema, indent, options) do
-    item = Schema.item(schema)
-    layout = layout(options)
-
-    requested =
-      layout in ~w(table nested-table) or
-        (layout == "auto" and options[:tables] == true)
-
-    if requested and Schema.only?(schema, "array") and Schema.only?(item, "object") and
-         Enum.all?(list, &nonempty_object?/1) and not row_layout_override?(list, options) do
-      rows =
-        cond do
-          layout != "nested-table" and flat_table?(list) ->
-            flat_table(list, item, indent, options)
-
-          layout != "auto" or options[:markers] != true ->
-            nested_table(list, item, indent, options)
-
-          true ->
-            nil
-        end
-
-      if rows && Enum.all?(rows, &fits?(&1, options)), do: rows
+  defp table_rows(value, schema, indent, options) do
+    case options[:formatter] do
+      nil -> core_table_rows(value, schema, indent, options)
+      callback -> callback.(:table_rows, [value, schema, indent, options])
     end
   end
 
-  defp table_rows(_, _, _, _), do: nil
+  defp core_table_rows([_ | _] = rows, schema, indent, options) do
+    item = Schema.item(schema)
 
-  defp row_layout_override?(list, options) do
-    list
-    |> Enum.with_index()
-    |> Enum.any?(fn {_, index} ->
-      row = descend(options, index)
-      layout(row) in ~w(named positional block) or commented_children?(row)
-    end)
+    if options[:tables] == true and Schema.only?(schema, "array") and
+         Schema.only?(item, "object") and Enum.all?(rows, &nonempty_object?/1) and
+         flat_table?(rows) do
+      rows
+      |> flat_table_cells(item, options)
+      |> Enum.map(&pad(indent, Enum.join(&1, "  ")))
+    end
   end
 
-  defp flat_table?(list) do
+  defp core_table_rows(_, _, _, _), do: nil
+
+  def flat_table?(list) do
     keys = list |> hd() |> Map.fetch!(:entries) |> Enum.map(&elem(&1, 0))
 
     valid_heading?(keys) and
@@ -1014,59 +576,23 @@ defmodule Tacit.Writer do
       end)
   end
 
-  defp valid_heading?(keys) do
+  def valid_heading?(keys) do
     length(keys) > 1 and Enum.all?(keys, &(render_key(&1) == &1)) and
       Tacit.Lexer.table_header?(Enum.join(keys, "  "))
   end
 
-  defp flat_table([%Object{entries: head} | _] = list, item, indent, options) do
+  def flat_table_cells([%Object{entries: head} | _] = list, item, options) do
     keys = Enum.map(head, &elem(&1, 0))
 
-    rows =
-      Enum.map(list, fn %Object{entries: entries} ->
-        table_tokens(entries, item, options, false)
-      end)
-
-    column_notes(keys, item, indent, options) ++ align_rows([keys | rows], indent)
-  end
-
-  defp nested_table(list, item, indent, options) do
-    parts =
-      Enum.map(list, fn %Object{entries: entries} ->
-        Enum.split_while(entries, fn {key, value} -> render_key(key) == key and scalar?(value) end)
-      end)
-
-    keys =
-      parts
-      |> Enum.max_by(fn {prefix, _} -> length(prefix) end)
-      |> elem(0)
-      |> Enum.map(&elem(&1, 0))
-
-    if valid_heading?(keys) and Enum.any?(parts, fn {_, rest} -> rest != [] end) and
-         Enum.all?(parts, fn {prefix, _} ->
-           prefix != [] and Enum.map(prefix, &elem(&1, 0)) == Enum.take(keys, length(prefix))
-         end) do
-      cells = Enum.map(parts, fn {prefix, _} -> table_tokens(prefix, item, options, true) end)
-      [heading | rows] = align_rows([keys | cells], indent)
-
-      lines =
-        Enum.zip(rows, parts)
-        |> Enum.with_index()
-        |> Enum.flat_map(fn {{line, {_, rest}}, index} ->
-          row_options = descend(options, index)
-
-          row_options =
-            if index > 0, do: Keyword.put(row_options, :comments, false), else: row_options
-
-          separator = if index == 0, do: [], else: [""]
-          separator ++ [line | write_fields(rest, item, indent + 2, row_options)]
+    [
+      keys
+      | Enum.map(list, fn %Object{entries: entries} ->
+          table_tokens(entries, item, options, false)
         end)
-
-      column_notes(keys, item, indent, options) ++ [heading | lines]
-    end
+    ]
   end
 
-  defp table_tokens(entries, item, options, nested?) do
+  def table_tokens(entries, item, options, nested?) do
     Enum.with_index(entries, fn {key, value}, index ->
       context = if index == 0, do: :first_cell, else: :cell
       token = scalar(value, Schema.property(item, key), options, context)
@@ -1078,53 +604,7 @@ defmodule Tacit.Writer do
     end)
   end
 
-  defp column_notes(keys, item, indent, options) do
-    if options[:comments] do
-      Enum.flat_map(keys, fn key ->
-        field = Schema.property(item, key)
-
-        annotations =
-          for setting <- ~w(title description),
-              text = Schema.get(field, setting),
-              is_binary(text),
-              text = text |> String.trim() |> String.replace(~r/\s+/u, " "),
-              text != "",
-              do: text
-
-        if annotations == [],
-          do: [],
-          else: [pad(indent, "# " <> key <> ": " <> Enum.join(annotations, " - "))]
-      end)
-    else
-      []
-    end
-  end
-
-  defp align_rows(rows, indent) do
-    measured = Enum.map(rows, fn row -> Enum.map(row, &{&1, DisplayWidth.measure(&1)}) end)
-
-    widths =
-      Enum.reduce(measured, %{}, fn row, widths ->
-        row
-        |> Enum.with_index()
-        |> Enum.reduce(widths, fn {{_, width}, index}, maxima ->
-          Map.update(maxima, index, width, &max(&1, width))
-        end)
-      end)
-
-    Enum.map(measured, fn row ->
-      last = length(row) - 1
-
-      text =
-        Enum.with_index(row, fn {token, width}, index ->
-          if index == last, do: token, else: token <> String.duplicate(" ", widths[index] - width)
-        end)
-
-      pad(indent, Enum.join(text, "  "))
-    end)
-  end
-
-  defp scalar(value, schema, options, _) when is_boolean(value) do
+  def scalar(value, schema, options, _) when is_boolean(value) do
     if Schema.allows?(schema, "string") do
       JSON.encode!(value)
     else
@@ -1136,7 +616,7 @@ defmodule Tacit.Writer do
     end
   end
 
-  defp scalar(value, schema, _, context) when is_binary(value) do
+  def scalar(value, schema, _, context) when is_binary(value) do
     quote? =
       value == "" or value == "-" or Chars.space_at_edge?(value) or
         String.starts_with?(value, ["\"", "="]) or
@@ -1162,7 +642,7 @@ defmodule Tacit.Writer do
     if quote?, do: JSON.encode!(value), else: value
   end
 
-  defp scalar(value, _, _, _), do: JSON.encode!(value)
+  def scalar(value, _, _, _), do: JSON.encode!(value)
 
   defp literal?(text, schema) do
     (Number.token?(text) and Schema.allows?(schema, "integer")) or
@@ -1191,8 +671,8 @@ defmodule Tacit.Writer do
   defp block_line(_, ""), do: ""
   defp block_line(indent, text), do: pad(indent, text)
 
-  defp nonempty_object?(%Object{entries: entries}), do: entries != []
-  defp nonempty_object?(_), do: false
+  def nonempty_object?(%Object{entries: entries}), do: entries != []
+  def nonempty_object?(_), do: false
 
   defp rowable?(list, item) do
     not Schema.container?(Schema.item(item)) and
@@ -1208,22 +688,14 @@ defmodule Tacit.Writer do
     end
   end
 
-  defp explicit_empty?(options) do
-    Keyword.get(
-      options,
-      :empty_collections,
-      options[:compact] == true or options[:configured] == true
-    )
-  end
-
   defp container_value?(value), do: is_list(value) or is_struct(value, Object)
 
   defp nonempty_container?(%Object{entries: entries}), do: entries != []
   defp nonempty_container?(list) when is_list(list), do: list != []
   defp nonempty_container?(_), do: false
-  defp pad(indent, text), do: String.duplicate(" ", indent) <> text
+  def pad(indent, text), do: String.duplicate(" ", indent) <> text
 
-  defp render_key(key) do
+  def render_key(key) do
     if key in ["", "-", "$schema"] or String.starts_with?(key, ["#", "\"", "[", "{"]) or
          String.ends_with?(key, ":") or
          Chars.any?(key, &(Chars.space_or_bom?(&1) or Chars.control?(&1) or &1 == ?=)) do
@@ -1232,4 +704,24 @@ defmodule Tacit.Writer do
       key
     end
   end
+
+  defp feature(options, operation, arguments, fallback) do
+    case options[:formatter] do
+      nil -> fallback
+      callback -> callback.(operation, arguments)
+    end
+  end
+
+  defp notes(schema, indent, options),
+    do: feature(options, :notes, [schema, indent, options], [])
+
+  defp layout(options), do: feature(options, :layout, [options], "auto")
+
+  defp record_options(options, index, grouped?) do
+    child = descend(options, index)
+    feature(child, :record_options, [child, index, grouped?], child)
+  end
+
+  defp descend(options, segment),
+    do: feature(options, :descend, [options, segment], Keyword.delete(options, :block_current))
 end
