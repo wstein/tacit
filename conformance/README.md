@@ -113,10 +113,12 @@ compare current decode and round-trip results with that baseline.
 
 The Reference tests workflow checks seeds 1 and 2 on pull requests and
 pushes to main. Its weekly and manual runs check seeds 1 through 20.
-The generator mutates values in formatter fixtures while keeping their
-schemas and options. TypeScript supplies the expected bytes and must
-round-trip the mutated value before the fixture is passed to the other
-five ports. The generator reports mutations it skips.
+The generator mutates scalar values in formatter fixtures while keeping
+their shapes, schemas, and options. This run covers data layouts. Comment
+and schema-header fixtures continue to run in the shared conformance
+suite. TypeScript supplies the expected bytes. A TypeScript round-trip
+failure aborts with the seed and input. The generator reports mutations
+that the encoder rejected as incompatible with the schema.
 
 To reproduce a failure, build TypeScript and run the affected port with
 the seed from the failed fixture's name. Install the port's usual test
