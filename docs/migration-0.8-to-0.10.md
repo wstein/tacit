@@ -6,11 +6,9 @@ available at tag `v0.8.0`. The updated rules are in the
 
 ## Bracketed values and separators
 
-- An unquoted `#` after an ASCII space starts an end-of-line comment.
-  Quote data such as `note "a # b"` or `$ref "#/$defs/item"`. Use
-  `item: $ref=#/$defs/item` for a keyed reference that used to start
-  with a bare fragment. URL fragments and literal text blocks keep
-  their meaning.
+- An unquoted `#` surrounded by ASCII spaces starts an end-of-line comment.
+  Quote data such as `note "a # b"`. Values such as `#fff`, `#/$defs/item`
+  and URL fragments keep their meaning, as do literal text blocks.
 - Bare bracketed values follow the effective schema. For string items,
   `[12, true, null]` now reads as `["12","true","null"]`. Untyped items
   retain the JSON literal types. Quote values when their type must

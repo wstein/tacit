@@ -118,7 +118,8 @@ non-ASCII whitespace or U+FEFF as part of the key.
 Optional colon: a colon MAY appear immediately after the key. name: Anna is equivalent to name Anna, and address: is equivalent to address. This applies to raw keys (a trailing colon is removed if the key is longer than one character), quoted keys ("pt br": Olá), keys after markers (- type: string), and the header ($schema: …). Colons inside a key (a:b) or value (url http://x.de) are preserved. The encoder omits the colon. Comma followed by an ASCII space may separate entries in [bracketed containers](#section-4-bracketed-containers), [inline scalar lists](#section-5-5), and [positional prefixes](#section-5-8).
 
 Comments start at an unquoted `#` at the start of a line after indentation
-or immediately after an ASCII space on a syntax line. They extend to the
+or when immediately preceded and followed by an ASCII space on a syntax
+line. Tokens such as `#fff` and `#rust` after a key remain data. Comments extend to the
 physical line ending. The preceding syntax remains active. A URL fragment
 or a `#` in a quoted string remains data. A quote can start a quoted token
 at the start of the line or after an ASCII space, `=`, or an opening

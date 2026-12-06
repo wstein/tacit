@@ -140,10 +140,10 @@ shows positional arguments followed by a named value.
 
 ## Comments
 
-An unquoted `#` at the start of a syntax line or immediately after an
-ASCII space starts a comment. A URL fragment or a quoted `#` remains
-data. Text blocks keep their literal content, including a `#` after a
-space.
+A line whose first non-indentation character is `#` is a comment line.
+On a syntax line, an unquoted `#` starts a comment only when it has an
+ASCII space on both sides. Hash-prefixed values, URL fragments, and quoted
+hashes remain data. Text blocks keep their literal content.
 
 ```tacit
 # Product translations are keyed by language code.

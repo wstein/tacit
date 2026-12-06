@@ -112,9 +112,9 @@ module Tacit
   META_URL = %r{\Ahttps?://json-schema\.org/(draft-0[3467]|draft/2019-09|draft/2020-12)/schema#?\z}
 
   def self.line_comment_offset(line)
-    line.scan(/(?<![^ =\[{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|(?<![^ ])#/) do
+    line.scan(/(?<![^ =\[{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|^ *#|(?<= )#(?= )/) do
       token = Regexp.last_match
-      return token.begin(0) if token[0] == "#"
+      return token.end(0) - 1 unless token[0].start_with?('"')
     end
     nil
   end

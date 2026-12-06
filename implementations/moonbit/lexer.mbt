@@ -95,13 +95,11 @@ fn physical_lines(source : String) -> Array[SourceLine] {
 }
 
 ///|
-/// Strip a comment that follows a token boundary. Quoted hashes and fragment
-/// references remain data.
+/// Strip whole-line comments and inline hashes surrounded by ASCII spaces.
 fn structural(line : SourceLine) -> String raise TacitError {
   let chars = line.body.to_array()
   let mut i = 0
   let mut quote = false
-  let mut depth = 0
   while i < chars.length() {
     let c = chars[i]
     if control(c) {
@@ -114,8 +112,7 @@ fn structural(line : SourceLine) -> String raise TacitError {
     }
     if c == '#' &&
       !quote &&
-      (i == 0 || chars[i - 1] == ' ' || depth > 0) &&
-      (i == 0 || chars.get(i + 1) == Some(' ') || i + 1 == chars.length()) {
+      (i == 0 || (chars[i - 1] == ' ' && chars.get(i + 1) == Some(' '))) {
       return trim_spaces(slice(chars, 0, i))
     }
     if quote {
@@ -127,10 +124,6 @@ fn structural(line : SourceLine) -> String raise TacitError {
     } else if c == '"' &&
       (i == 0 || [' ', '=', '[', '{', '('].contains(chars[i - 1])) {
       quote = true
-    } else if c == '[' || c == '{' || c == '(' {
-      depth += 1
-    } else if c == ']' || c == '}' || c == ')' {
-      depth -= 1
     }
     i += 1
   }

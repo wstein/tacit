@@ -104,7 +104,7 @@ defmodule Tacit.Lexer do
     text = String.trim_leading(stripped, " ")
     indent = byte_size(stripped) - byte_size(text)
 
-    case inline_comment_offset(text) do
+    case raw |> String.trim_leading(" ") |> inline_comment_offset() do
       nil ->
         %Line{number: number, indent: indent, text: text}
 
@@ -122,7 +122,7 @@ defmodule Tacit.Lexer do
   defp inline_comment_offset("#" <> _), do: nil
 
   defp inline_comment_offset(text) do
-    tokens = ~r/(?<![^ =\[{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|(?<= )#/
+    tokens = ~r/(?<![^ =\[{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|(?<= )#(?= )/
 
     Enum.find_value(Regex.scan(tokens, text, return: :index), fn [{offset, length}] ->
       if length == 1 and :binary.at(text, offset) == ?#, do: offset
