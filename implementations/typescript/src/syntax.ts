@@ -270,8 +270,6 @@ export interface Line {
   inlineComment?: number;
 }
 
-const jsonTokenOpenings = /"(?:[^"\\\x00-\x1f]|\\.)*"|[\[{]/g;
-
 export function openJsonToken(text: string): boolean {
   for (const match of text.matchAll(/(?:^|[ =])[\[{(]/g)) {
     const start = match.index + match[0].length - 1;
@@ -281,26 +279,46 @@ export function openJsonToken(text: string): boolean {
   return false;
 }
 
-function jsonContinuationEnd(source: string, start: number, end: number, indent: number): number {
-  let cursor = start;
+const openingDelimiters: Record<string, string> = { "[": "]", "{": "}", "(": ")" };
+
+function multilineContainer(source: string, start: number, end: number):
+  { end: number; text: string } | undefined {
+  const stack: { indent: number; close: string }[] = [];
+  const chunks: string[] = [];
+  const tokens = /(?<![^ =\[\{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|[\[\]{}()]/g;
+  let continued = false;
   for (;;) {
-    let next: number | undefined;
-    for (const match of source.slice(cursor, end).matchAll(jsonTokenOpenings)) {
-      if (match[0].startsWith('"')) continue;
-      const opening = cursor + match.index;
-      if (opening !== start && source[opening - 1] !== " " && source[opening - 1] !== "=") continue;
-      const parsed = jsonContainerAt(source, opening);
-      if (!parsed || parsed.end <= end || !/^[ \t\r\n\]}]|^$/.test(source[parsed.end] ?? "")) continue;
-      const continuation = source.slice(end + 1, parsed.end).split("\n");
-      const closing = continuation.pop()!;
-      if (/^[ \t]*/.exec(closing)![0].length <= indent ||
-          continuation.some(line => /[^ \r]/.test(line) && /^[ \t]*/.exec(line)![0].length <= indent)) continue;
-      next = parsed.end;
-      break;
+    const raw = source.slice(start, end).replace(/\r$/, "");
+    const offset = lineCommentOffset(raw);
+    const line = raw.slice(0, offset).replace(/ +$/, "");
+    const depth = /^[ \t]*/.exec(line)![0].length;
+    const active = stack.at(-1);
+    if (active && line && depth < active.indent + Number(line[depth] !== active.close)) return;
+    if (active && chunks.length === 1 && depth === active.indent &&
+        line.slice(depth).startsWith(active.close + " ") && !line.includes("=")) return;
+    if (line) {
+      for (const match of line.matchAll(tokens)) {
+        const token = match[0];
+        if (token.startsWith('"')) {
+          if (stack.length && (token.length === 1 || !token.endsWith('"'))) return;
+          continue;
+        }
+        const close = openingDelimiters[token];
+        if (close) {
+          if (stack.length || match.index === 0 || /[ =]/.test(line[match.index - 1])) {
+            stack.push({ indent: depth, close });
+          }
+        } else if (stack.length && token !== stack.pop()!.close) {
+          return;
+        }
+      }
+      chunks.push(line.slice(depth));
     }
-    if (next === undefined) return end;
-    cursor = next;
-    const newline = source.indexOf("\n", cursor);
+    if (!stack.length) return continued ? { end, text: chunks.join(" ") } : undefined;
+    if (end === source.length) return;
+    continued = true;
+    start = end + 1;
+    const newline = source.indexOf("\n", start);
     end = newline < 0 ? source.length : newline;
   }
 }
@@ -316,9 +334,11 @@ export function scan(source: string, multilineJson = false, firstLine = 1): Line
     const indent = /^ */.exec(first)![0].length;
     const comment = first[indent] === "#";
     const inlineComment = comment ? undefined : lineCommentOffset(first);
-    if (multilineJson && !comment && inlineComment === undefined && newline >= 0) end = jsonContinuationEnd(source, start, end, indent);
+    const folded = multilineJson && !comment && newline >= 0
+      ? multilineContainer(source, start, end) : undefined;
+    if (folded) end = folded.end;
     const raw = source.slice(start, end).replace(/[ \r]+$/, "");
-    lines.push({ number, start, end, indent, raw, text: comment ? "" : raw.slice(indent, inlineComment).replace(/ +$/, ""), comment, inlineComment });
+    lines.push({ number, start, end, indent, raw, text: comment ? "" : folded?.text ?? raw.slice(indent, inlineComment).replace(/ +$/, ""), comment, inlineComment });
     number += raw.split("\n").length;
     start = end + 1;
   }

@@ -18,7 +18,7 @@ defmodule Tacit.Parser do
     defstruct [:line, children: []]
   end
 
-  def document(source), do: %Document{nodes: source |> Lexer.lines() |> structure()}
+  def document(source), do: %Document{nodes: source |> Lexer.logical_lines() |> structure()}
 
   defp structure([]), do: []
 
@@ -90,11 +90,17 @@ defmodule Tacit.Parser do
     end
   end
 
-  def require_row!(%Line{number: line, indent: spaces, text: text}, indent) do
-    check_tab!(text, line, spaces)
+  def require_row!(%Line{number: line, indent: spaces, text: text} = source, indent) do
+    check_tabs!(source)
     if spaces != indent, do: Error.syntax!(line, "unexpected indentation")
     if marker?(text), do: Error.syntax!(line, "mixed marked and unmarked list")
   end
+
+  def check_tabs!(%Line{physical: lines}) when is_list(lines),
+    do: Enum.each(lines, &check_tabs!/1)
+
+  def check_tabs!(%Line{text: text, number: number, indent: indent}),
+    do: check_tab!(text, number, indent)
 
   def check_tab!(text, line, indent) do
     case :binary.match(text, "\t") do

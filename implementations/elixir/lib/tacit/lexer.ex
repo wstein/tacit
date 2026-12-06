@@ -6,10 +6,97 @@ defmodule Tacit.Lexer do
   defmodule Line do
     @moduledoc false
     @enforce_keys [:number, :indent, :text]
-    defstruct [:number, :indent, :text, :inline_comment, :literal_text]
+    defstruct [:number, :indent, :text, :inline_comment, :literal_text, :physical]
   end
 
   def lines(source), do: source |> String.split("\n") |> Enum.with_index(1) |> Enum.map(&line/1)
+
+  @closers %{"[" => "]", "{" => "}", "(" => ")"}
+  @container_tokens ~r/(?<![^ =\[{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|[\[\]{}()]/
+
+  def logical_lines(source), do: source |> lines() |> logical()
+
+  defp logical([]), do: []
+
+  defp logical([head | tail]) do
+    case balance(head.text, head.indent, []) do
+      {:ok, [_ | _] = stack} ->
+        case continuation(tail, stack, [head], [head.text]) do
+          {:ok, rest, physical, text} ->
+            [%{head | text: text, physical: physical} | logical(rest)]
+
+          :incomplete ->
+            [head | logical(tail)]
+        end
+
+      _ ->
+        [head | logical(tail)]
+    end
+  end
+
+  defp continuation([], _, _, _), do: :incomplete
+
+  defp continuation([line | rest], [{opening, close} | _] = stack, physical, chunks) do
+    if line.text == "" or String.starts_with?(line.text, "#") do
+      continuation(rest, stack, [line | physical], chunks)
+    else
+      depth = line.indent + byte_size(line.text) - byte_size(String.trim_leading(line.text, "\t"))
+      text = String.trim_leading(line.text, "\t")
+      minimum = opening + if(String.starts_with?(text, close), do: 0, else: 1)
+
+      cond do
+        depth < minimum ->
+          :incomplete
+
+        match?([_], chunks) and depth == opening and
+          String.starts_with?(text, close <> " ") and not String.contains?(text, "=") ->
+          :incomplete
+
+        true ->
+          case balance(text, depth, stack) do
+            {:ok, []} ->
+              {:ok, rest, Enum.reverse([line | physical]),
+               Enum.reverse([text | chunks]) |> Enum.join(" ")}
+
+            {:ok, stack} ->
+              continuation(rest, stack, [line | physical], [text | chunks])
+
+            :incomplete ->
+              :incomplete
+          end
+      end
+    end
+  end
+
+  defp balance("#" <> _, _, stack), do: {:ok, stack}
+
+  defp balance(text, indent, stack) do
+    Enum.reduce_while(Regex.scan(@container_tokens, text, return: :index), {:ok, stack}, fn
+      [{offset, size}], {:ok, stack} ->
+        token = binary_part(text, offset, size)
+
+        cond do
+          String.starts_with?(token, "\"") ->
+            if stack != [] and (size == 1 or not String.ends_with?(token, "\"")),
+              do: {:halt, :incomplete},
+              else: {:cont, {:ok, stack}}
+
+          Map.has_key?(@closers, token) ->
+            if stack != [] or offset == 0 or :binary.at(text, offset - 1) in [32, ?=],
+              do: {:cont, {:ok, [{indent, Map.fetch!(@closers, token)} | stack]}},
+              else: {:cont, {:ok, stack}}
+
+          stack == [] ->
+            {:cont, {:ok, stack}}
+
+          true ->
+            case stack do
+              [{_, ^token} | rest] -> {:cont, {:ok, rest}}
+              _ -> {:halt, :incomplete}
+            end
+        end
+    end)
+  end
 
   defp line({raw, number}) do
     stripped = trim_line(raw)

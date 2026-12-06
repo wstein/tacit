@@ -32,13 +32,16 @@ defmodule Tacit.Typer do
       [] ->
         empty(schema, 1)
 
-      [%Node{line: %Line{number: n, indent: indent, text: text}, children: []}] = single ->
-        check_tab!(text, n, indent)
+      [%Node{line: %Line{number: n, indent: indent, text: text} = source, children: []}] = single ->
+        Parser.check_tabs!(source)
 
         cond do
           Schema.only?(schema, "array") and Schema.only?(Schema.item(schema), "array") and
               length(cells(text, 2)) > 1 ->
             unmarked_array(single, indent, Schema.item(schema))
+
+          source.physical != nil and not Schema.container?(schema) ->
+            block(single, schema)
 
           bracket?(text) or not Schema.container?(schema) or scalar_root?(text, schema) ->
             inline(text, schema, n, indent + 1)
@@ -54,6 +57,9 @@ defmodule Tacit.Typer do
               line,
               "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
             )
+
+        if bracket?(text) and Schema.container?(schema) and is_nil(Bracketed.boundary(text)),
+          do: Error.syntax!(line, "invalid or unclosed multiline container")
 
         block(content, schema)
     end
@@ -267,6 +273,7 @@ defmodule Tacit.Typer do
   defp text_block(rows, indent, schema) do
     rows
     |> Parser.lines()
+    |> Enum.flat_map(&(&1.physical || [&1]))
     |> Enum.reverse()
     |> Enum.drop_while(&trivia?/1)
     |> Enum.reverse()
@@ -301,8 +308,11 @@ defmodule Tacit.Typer do
       [] ->
         Enum.reverse(result)
 
-      [%Node{line: %Line{number: n, indent: spaces, text: text}, children: nested} | rest] ->
-        check_tab!(text, n, spaces)
+      [
+        %Node{line: %Line{number: n, indent: spaces, text: text} = source, children: nested}
+        | rest
+      ] ->
+        Parser.check_tabs!(source)
         if spaces != indent, do: Error.syntax!(n, "unexpected indentation")
         if marker?(text), do: Error.syntax!(n, "list item in object")
 
@@ -636,6 +646,23 @@ defmodule Tacit.Typer do
   end
 
   defp unmarked_array([%Node{line: %Line{text: first}} | _] = rows, indent, item) do
+    scalar_lines =
+      not Schema.container?(item) or
+        (Schema.only?(item, "array") and not Schema.container?(Schema.item(item)))
+
+    rows =
+      if scalar_lines do
+        Enum.flat_map(rows, fn
+          %Node{line: %Line{physical: lines}, children: []} when is_list(lines) ->
+            Enum.map(lines, &%Node{line: &1})
+
+          row ->
+            [row]
+        end)
+      else
+        rows
+      end
+
     cond do
       Schema.only?(item, "object") and Lexer.table_header?(first) ->
         table(rows, indent, item)
@@ -759,7 +786,7 @@ defmodule Tacit.Typer do
         []
 
       [%Node{line: %Line{number: n, indent: spaces, text: text} = line, children: nested} | rest] ->
-        check_tab!(text, n, spaces)
+        Parser.check_tabs!(line)
         if spaces != indent, do: Error.syntax!(n, "unexpected indentation")
         if marker?(text) != marked, do: Error.syntax!(n, "mixed marked and unmarked list")
 

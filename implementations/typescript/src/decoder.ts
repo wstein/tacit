@@ -30,7 +30,7 @@ export class Decoder {
     this.lines = scan(source, true);
     if (trackLayout) {
       this.layout = {
-        comments: new Map(this.lines.flatMap(line => {
+        comments: new Map(scan(source).flatMap(line => {
           if (line.comment) return [[line.number, line]];
           if (line.inlineComment === undefined) return [];
           return [[line.number, {
@@ -101,6 +101,10 @@ export class Decoder {
         throw new TacitError("JSON input is not supported; convert with `tacit encode SCHEMA data.json`", line.number);
       }
     }
+    if (end > first + 1 && container(s) && bracketedContainer(line.text) && !bracketedEnd(line.text)) {
+      throw new TacitError("invalid or unclosed multiline container", line.number);
+    }
+    if (!container(s) && line.raw.includes("\n")) return this.block(first, end, s, line);
     if (end === first + 1 && only(s, "array") && only(this.resolver.item(s), "array")) {
       const firstCell = bracketedEnd(line.text) ?? jsonContainerAt(line.text)?.end;
       if (firstCell !== undefined && line.text.startsWith("  ", firstCell)) {
@@ -338,9 +342,9 @@ export class Decoder {
         if (line.comment && line.indent < indent) return [];
         if (!line.raw) return [""];
         if (line.indent < indent) throw new TacitError("text block dedented", line.number);
-        this.layout?.comments.delete(line.number);
         return line.raw.split("\n").map((raw, index) => {
           this.textBlockLines.add(line.number + index);
+          this.layout?.comments.delete(line.number + index);
           return raw.replace(/[ \r]+$/, "").slice(indent);
         });
       }).join("\n");

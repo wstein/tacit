@@ -1380,7 +1380,7 @@ module Tacit
       @lines = scan_lines(src)
       if @track_layout
         @comments = {}
-        @lines.each do |line|
+        scan_lines(src, multiline_json: false).each do |line|
           @comments[line.no] = line if line.comment
           if line.inline_comment
             @comments[line.no] = Line.new(line.no, line.indent, nil, line.raw[line.inline_comment..], true, line.inline_comment)
@@ -1411,6 +1411,10 @@ module Tacit
           raise Error, "line #{first.no}: JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
         end
       end
+      if hi > lo + 1 && container?(s) && first.text.start_with?("[", "{", "(") && !Bracketed.boundary(first.text)
+        raise Error, "line #{first.no}: invalid or unclosed multiline container"
+      end
+      return block_value(lo, hi, s, first) if !container?(s) && first.raw.include?("\n")
       if lo + 1 == hi && only?(s, "array") && only?(item_schema(s), "array")
         first_cell = Bracketed.boundary(first.text) || Tacit.json_container_at(first.text)&.[](1)
         return block_value(lo, hi, s, first) if first_cell && first.text[first_cell, 2] == "  "
@@ -1448,9 +1452,10 @@ module Tacit
         indent = first[/\A */].length
         comment = first[indent] == "#"
         inline_comment = comment ? nil : Tacit.line_comment_offset(first)
-        finish = json_continuation_end(source, start, finish, indent) if multiline_json && newline && !comment && !inline_comment
+        folded = multiline_json && newline && !comment ? multiline_container(source, start, finish) : nil
+        finish = folded[0] if folded
         raw = source[start...finish].sub(/[ \r]+\z/, "")
-        text = raw[indent...inline_comment]&.sub(/ +\z/, "")
+        text = folded ? folded[1] : raw[indent...inline_comment]&.sub(/ +\z/, "")
         lines << Line.new(number, indent, text.nil? || text.empty? || comment ? nil : text, raw, comment, inline_comment)
         number += raw.count("\n") + 1
         start = finish + 1
@@ -1458,30 +1463,42 @@ module Tacit
       lines
     end
 
-    def json_continuation_end(source, start, finish, indent)
-      cursor = start
+    def multiline_container(source, start, finish)
+      stack = []
+      chunks = []
+      continued = false
+
       loop do
-        next_cursor = nil
-        source[cursor...finish].scan(/#{JSON_STRING_TOKEN}|[\[{(]/) do
-          match = Regexp.last_match
-          next if match[0].start_with?('"')
-          opening = cursor + match.begin(0)
-          next if opening != start && source[opening - 1] != " " && source[opening - 1] != "="
-          json = Tacit.json_container_at(source, opening)
-          next unless json && json[1] > finish && (source[json[1]].nil? || source[json[1]].match?(/[ \t\r\n\]}]/))
-
-          continuation = source[(finish + 1)...json[1]].split("\n", -1)
-          closing = continuation.pop
-          next if closing[/\A[ \t]*/].length <= indent ||
-                  continuation.any? { |raw| raw.match?(/[^ \r]/) && raw[/\A[ \t]*/].length <= indent }
-
-          next_cursor = json[1]
-          break
+        raw = source[start...finish].sub(/\r\z/, "")
+        line = raw[0...Tacit.line_comment_offset(raw)].sub(/ +\z/, "")
+        depth = line[/\A[ \t]*/].length
+        active = stack.last
+        if active && !line.empty? && depth < active[0] + (line[depth] == active[1] ? 0 : 1)
+          return
         end
-        return finish unless next_cursor
 
-        cursor = next_cursor
-        finish = source.index("\n", cursor) || source.length
+        return if active && chunks.length == 1 && depth == active[0] &&
+          line[depth..].start_with?(active[1] + " ") && !line.include?("=")
+
+        line.scan(/(?<![^ =\[{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|[\[\]{}()]/) do
+          match = Regexp.last_match
+          token = match[0]
+          if token.start_with?('"')
+            return if !stack.empty? && (token.length == 1 || !token.end_with?('"'))
+          elsif (close = Bracketed::DELIMITERS[token])
+            index = match.begin(0)
+            stack << [depth, close] if !stack.empty? || index.zero? || [" ", "="].include?(line[index - 1])
+          elsif !stack.empty? && token != stack.pop[1]
+            return
+          end
+        end
+        chunks << line[depth..] unless line.empty?
+
+        return continued ? [finish, chunks.join(" ")] : nil if stack.empty?
+        return if finish == source.length
+        continued = true
+        start = finish + 1
+        finish = source.index("\n", start) || source.length
       end
     end
 
