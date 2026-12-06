@@ -5,6 +5,29 @@
     "minItems": 2,
     "uniqueItems": true
   },
+  "x-tacit-profile": {
+    "type": "object",
+    "required": ["reading"],
+    "additionalProperties": false,
+    "properties": {
+      "reading": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "required": ["x-tacit-positional"],
+          "additionalProperties": false,
+          "properties": {
+            "x-tacit-positional": {
+              "type": "array",
+              "items": { "type": "string" },
+              "minItems": 2,
+              "uniqueItems": true
+            }
+          }
+        }
+      }
+    }
+  },
   "x-tacit-schema-syntax": {
     "type": "string"
   },

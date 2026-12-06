@@ -5,6 +5,6 @@ export const bomClass = "\\ufeff";
 export const bracketReservedClass = "\\[\\]{}()=,:";
 export const bracketDelimiterClass = "\\[\\]{}()=";
 export const conditionalSeparatorClass = ",:";
-export const schemaAnnotations = ["x-tacit-positional","x-tacit-schema-syntax","x-tacit-format"] as const;
+export const schemaAnnotations = ["x-tacit-positional","x-tacit-profile","x-tacit-schema-syntax","x-tacit-format"] as const;
 export const schemaTypes = ["null","boolean","object","array","number","string","integer"] as const;
 export const schemaForms = ["subschema","type","enum"] as const;

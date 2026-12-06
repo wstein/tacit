@@ -54,6 +54,7 @@
 
         "type": { "x-tacit-schema-syntax": "type", "type": ["string", "array"], "items": { "type": ["string", "object"] } },
         "x-tacit-positional": null,
+        "x-tacit-profile": null,
         "x-tacit-schema-syntax": null,
         "x-tacit-format": null,
         "const": {},
