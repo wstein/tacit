@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/profiles/person",
+  "allOf": [
+    {
+      "$ref": "../schemas/person"
+    }
+  ],
+  "x-tacit-profile": {
+    "reading": {
+      "/$defs/address": {
+        "x-tacit-positional": [
+          "zip",
+          "city"
+        ]
+      }
+    }
+  }
+}

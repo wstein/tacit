@@ -303,6 +303,26 @@ Quote a value containing a literal comma-space, as in
 `name Schmidt, "Anna, Marie"`. Use an indented continuation for any named
 fields that follow comma-separated positions.
 
+## Imported reading profiles
+
+A profile can add positional fields to a JSON Schema from a local
+registry. In the [address example](../examples/imported-profile/person.tacit),
+`address 10115 Berlin` decodes to
+`{"address":{"zip":"10115","city":"Berlin"}}`. The overlay lives in
+[`person.profile.json`](../examples/imported-profile/person.profile.json)
+and refers to `/$defs/address` in the imported schema.
+
+Run from the repository root with either reference CLI installed.
+
+```sh
+tacit decode --registry examples/imported-profile/registry examples/imported-profile/person.tacit
+```
+
+The same profile reads both named and positional output. With library
+calls, supply the profile schema and the imported resources in the
+`registry` option. Registry entries may also pair a retrieval URI with a
+schema or pair an alias with the URI of a registered resource.
+
 ## Example formats
 
 The same person data and JSON Schema are available side by side.

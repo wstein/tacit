@@ -1009,6 +1009,7 @@ supported keyword values for editors.
 | Keyword | Purpose | Value | Inheritance | Error behavior |
 | --- | --- | --- | --- | --- |
 | [`x-tacit-positional`](#section-5-8) | Decoding. Declares the order of positional fields. | Array of at least two distinct declared scalar property names. | The first declaration wins in the effective schema. See the order below. | An invalid declaration is a schema error with a pointer to the annotation. |
+| [`x-tacit-profile`](#reading-profiles) | Decoding. Adds positional declarations to a registry schema. | A reading overlay map keyed by schema pointers. | Applies in the selected profile, resolving references in their original resources. | Invalid imports, overlay pointers and conflicting declarations are schema errors. |
 | [`x-tacit-schema-syntax`](#section-8) | Decoding. Enables JSON Schema shorthand. | `subschema`, `type`, or `enum`. | The first recognized declaration wins in the effective schema. See the order below. | An unrecognized value is ignored in default mode and reported as a schema error in strict mode. |
 | [`x-tacit-format`](#section-10) | Presentation. Supplies formatter hints when requested. | A document configuration at the root, or local positional settings in a subschema. | Document defaults come from the root annotation. Local settings use the order below, independently per setting. | Invalid settings used by the formatter produce a configuration error. Local errors identify the affected data value. |
 
@@ -1018,6 +1019,34 @@ then its `allOf` parts. Legacy drafts that replace a schema with its
 branches apply within the branch and do not propagate to the parent
 as a whole. [Strict schema mode](#section-3-strict-schema-mode) checks unknown
 `x-tacit-*` keyword names.
+
+<a id="reading-profiles"></a>
+
+#### Imported reading profiles
+
+A reading profile wraps one schema resource with a single
+`allOf: [{ "$ref": "…" }]` and an `x-tacit-profile.reading` object.
+The import identifies a resource root in the caller's registry. Resolve
+relative imports using the wrapper's retrieval URI and declared ID under
+its dialect. The wrapper and imported schema use the same dialect. Imports
+never fetch the network and cannot import another profile. References
+inside the imported schema retain their original resolution context.
+
+Each member of `reading` maps an RFC 6901 schema pointer to an object
+containing only `x-tacit-positional`. The pointer is relative to the
+imported resource root, including when that resource has an embedded ID
+or a registry alias. The empty pointer selects that root. Pointer
+traversal follows the physical schema and cannot traverse a reference.
+Each target must be a schema object, and the positional names must be
+valid in its effective schema.
+
+The overlay applies to every use of its target within this profile and
+does not modify the registry. Declarations on the same target or on
+schemas that apply together must agree. If several alternatives can
+supply incompatible positional orders, the reader reports a schema
+error unless it can select the alternative before interpreting positions.
+When a header and a supplied schema select a profile, both selections
+must identify the same resource. An alias of that profile agrees.
 
 <a id="section-8-open-questions"></a>
 

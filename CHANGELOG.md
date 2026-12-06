@@ -46,6 +46,10 @@ This release follows [v0.8.0](#v080). See the
 
 ### Added
 
+- Imported reading profiles can declare positional fields over a schema
+  resource supplied through the registry. Ruby, TypeScript, and Elixir
+  share the same profile conformance cases.
+
 - Read multiline lists, brace maps and argument lists with balanced closers,
   indented continuations and line-end comments. Each bracket level retains
   its own separator mode.
