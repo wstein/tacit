@@ -1,8 +1,8 @@
-# Tacit Core for Python
+# Tacit for Python
 
 This Python 3.11+ port targets the shared corpus at Tacit Draft 0.10
 `v0.10.0-rc1`. Its standard-library runtime reads schema-directed Tacit and
-writes Base and Core layouts.
+writes Base, Core, and full formatter layouts.
 
 ```py
 from tacit import DecodeOptions, Number, decode, encode
@@ -42,9 +42,49 @@ The CLI reads JSON and Tacit schemas. Pass `--registry DIR` to supply
 `*.schema.json` or `*.schema.tacit` files, and `--draft D` for schemas that
 omit a draft. The library takes resource values in memory.
 
+## Full formatter
+
+Use `FormatterOptions` to opt in to full layouts when encoding.
+Existing calls with `EncodeOptions` retain the Core layout and its
+two-space tables. `format` always uses the full formatter.
+
+```py
+from tacit import FormatConfig, FormatterOptions, format
+
+options = FormatterOptions(
+    schema_format=True,
+    format_config=FormatConfig(
+        {"defaults": {"lineWidth": 80}, "paths": {"/tags": "inline"}}
+    ),
+    positional=False,
+)
+text = format(
+    "tags:\n  admin\n  dev\n",
+    {"properties": {"tags": {"type": "array", "items": {"type": "string"}}}},
+    options,
+)
+assert text == "tags admin dev\n"
+```
+
+The precedence is explicit options, then the selected sidecar, then
+the schema's opt-in `x-tacit-format` annotation. Per-path layouts
+and local positional annotations apply to their targeted values.
+`lineWidth` counts code points. List wrapping and table alignment use generated display-width data.
+
+```sh
+tacit-py format SCHEMA FILE --schema-format --format-config STYLE.json
+tacit-py format FILE_WITH_SCHEMA_HEADER --format-config STYLE.json
+tacit-py encode SCHEMA DATA.json --format-config STYLE.json
+```
+
+The formatter retains the schema header and source comments. An
+inline comment may move immediately above the value it describes.
+If reattaching comments would alter the decoded value or comment
+order, `format` returns the original text. The CLI warns on stderr.
+
 Run `python -m pip install -e '.[dev]'`, `ruff check`, `ruff format
 --check`, `mypy --strict src`, and `pytest` from this directory. The shared
 tests assert every decoded value and diagnostic, round-trip every success
-case, and compare exact bytes for applicable Base and Core fixtures.
+case, and compare exact bytes for applicable Base, Core, and full formatter fixtures.
 `patternProperties` uses Python's regular expression engine, whose
 syntax differs from JavaScript's for some patterns.
