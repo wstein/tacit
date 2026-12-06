@@ -203,12 +203,10 @@ defmodule Tacit.Typer do
   end
 
   defp block([%Node{line: %Line{number: n, indent: indent, text: text}} | _] = rows, schema) do
-    unless Schema.only?(schema, "string"), do: check_tab!(text, n, indent)
+    if Schema.container?(schema) or not Schema.allows?(schema, "string"),
+      do: check_tab!(text, n, indent)
 
     cond do
-      Schema.only?(schema, "string") ->
-        text_block(rows, indent)
-
       Schema.allows?(schema, "array") and
           (marker?(text) or not Schema.allows?(schema, "object")) ->
         item = Schema.item(schema)
@@ -219,6 +217,9 @@ defmodule Tacit.Typer do
 
       Schema.allows?(schema, "object") ->
         %Object{entries: object(rows, indent, schema, [])}
+
+      Schema.allows?(schema, "string") ->
+        text_block(rows, indent)
 
       true ->
         Error.type!(n, "block is not a valid " <> Enum.join(Schema.types(schema), "|"))
