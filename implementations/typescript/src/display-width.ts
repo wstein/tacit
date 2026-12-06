@@ -1,4 +1,4 @@
-import { emoji, pictographic, spacing, wide, zero } from "./generated-width.js";
+import { emoji, emojiCharacter, modifier, modifierBase, pictographic, spacing, wide, zero } from "./generated-width.js";
 
 type Ranges = readonly (readonly [number, number])[];
 
@@ -22,6 +22,7 @@ export function displayWidth(text: string): number {
   let joinNext = false;
   let regional = false;
   let keycapState = 0;
+  let previous = -1;
 
   for (const character of text) {
     const point = character.codePointAt(0)!;
@@ -30,12 +31,12 @@ export function displayWidth(text: string): number {
     const keycapBase = point === 0x23 || point === 0x2a || (point >= 0x30 && point <= 0x39);
 
     if (point === 0xfe0e || point === 0xfe0f || keycap) {
-      if (last > 0) {
+      if (last > 0 && (point !== 0xfe0f || contains(emojiCharacter, previous))) {
         const adjusted = point === 0xfe0e ? 1 : 2;
         total += adjusted - last;
         last = adjusted;
       }
-    } else if (!contains(zero, point)) {
+    } else if (!contains(zero, point) && !(contains(modifier, point) && contains(modifierBase, previous))) {
       const suppress = (joinNext && contains(pictographic, point)) || (regional && indicator);
       last = suppress ? 0
         : contains(spacing, point) ? 1
@@ -44,6 +45,7 @@ export function displayWidth(text: string): number {
       base = point;
     }
 
+    previous = point;
     joinNext = point === 0x200d && base !== -1;
     regional = indicator && !regional;
     keycapState = keycapBase ? 1 : point === 0xfe0f && keycapState === 1 ? 2 : 0;

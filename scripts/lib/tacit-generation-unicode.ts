@@ -48,6 +48,9 @@ export function unicodeWidthData(directory: URL) {
     version: manifest.version,
     wide: propertyRanges(eastAsian, ["W", "F"]),
     emoji: propertyRanges(emoji, ["Emoji_Presentation"]),
+    emojiCharacter: propertyRanges(emoji, ["Emoji"]),
+    modifier: propertyRanges(emoji, ["Emoji_Modifier"]),
+    modifierBase: propertyRanges(emoji, ["Emoji_Modifier_Base"]),
     pictographic: propertyRanges(emoji, ["Extended_Pictographic"]),
     zero: mergeRanges([...propertyRanges(categories, ["Mn", "Me", "Cf"]), [0x1160, 0x11ff], [0xd7b0, 0xd7c6], [0xd7cb, 0xd7fb]]),
     spacing: propertyRanges(categories, ["Mc"]),
@@ -78,7 +81,7 @@ export const unicodeWidth: Renderer = ({ unicodeWidth }): Artifact[] => {
       `# ${header}`,
       "module Tacit",
       "  module GeneratedWidth",
-      ...entries.map(([key, ranges]) => `    ${key.toUpperCase()} = [\n` +
+      ...entries.map(([key, ranges]) => `    ${key.replace(/[A-Z]/g, letter => "_" + letter).toUpperCase()} = [\n` +
         ranges.map(([first, last]) => `      ${hex(first)}..${hex(last)},`).join("\n") + "\n    ].freeze"),
       "  end",
       "end",
@@ -88,9 +91,11 @@ export const unicodeWidth: Renderer = ({ unicodeWidth }): Artifact[] => {
       `# ${header}`,
       "defmodule Tacit.GeneratedWidth do",
       "  @moduledoc false",
-      ...entries.map(([key, ranges]) => `\n  @${key} {\n` +
+      ...entries.map(([name, ranges]) => {
+        const key = name.replace(/[A-Z]/g, letter => "_" + letter.toLowerCase());
+        return `\n  @${key} {\n` +
         ranges.map(([first, last]) => `    {${hex(first)}, ${hex(last)}}`).join(",\n") +
-        `\n  }\n  def ${key}, do: @${key}`),
+        `\n  }\n  def ${key}, do: @${key}`; }),
       "end",
     ].join("\n") },
   ];

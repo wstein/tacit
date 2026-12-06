@@ -3,9 +3,9 @@ defmodule Tacit.DisplayWidth do
 
   alias Tacit.GeneratedWidth
 
-  def measure(text), do: measure(text, 0, 0, nil, false, false, 0)
+  def measure(text), do: measure(text, 0, 0, nil, false, false, 0, -1)
 
-  defp measure(<<>>, total, _, _, _, _, _), do: total
+  defp measure(<<>>, total, _, _, _, _, _, _), do: total
 
   defp measure(
          <<point::utf8, rest::binary>>,
@@ -14,7 +14,8 @@ defmodule Tacit.DisplayWidth do
          base,
          join_next,
          regional,
-         keycap_state
+         keycap_state,
+         previous
        ) do
     indicator = point in 0x1F1E6..0x1F1FF
     keycap = point == 0x20E3 and keycap_state > 0
@@ -23,14 +24,17 @@ defmodule Tacit.DisplayWidth do
     {total, last, base} =
       cond do
         point in [0xFE0E, 0xFE0F] or keycap ->
-          if last > 0 do
+          if last > 0 and
+               (point != 0xFE0F or contains?(GeneratedWidth.emoji_character(), previous)) do
             adjusted = if point == 0xFE0E, do: 1, else: 2
             {total + adjusted - last, adjusted, base}
           else
             {total, last, base}
           end
 
-        contains?(GeneratedWidth.zero(), point) ->
+        contains?(GeneratedWidth.zero(), point) or
+            (contains?(GeneratedWidth.modifier(), point) and
+               contains?(GeneratedWidth.modifier_base(), previous)) ->
           {total, last, base}
 
         true ->
@@ -68,7 +72,8 @@ defmodule Tacit.DisplayWidth do
       base,
       point == 0x200D and base != nil,
       indicator and not regional,
-      next_keycap
+      next_keycap,
+      point
     )
   end
 
