@@ -1,6 +1,6 @@
 defmodule Tacit.Writer do
   @moduledoc false
-  alias Tacit.{Chars, Error, FormatConfig, JSON, Number, Object, Schema}
+  alias Tacit.{Chars, DisplayWidth, Error, FormatConfig, JSON, Number, Object, Schema}
 
   def encode!(value, schema, options) do
     options = schema |> FormatConfig.resolve!(options) |> resolve_paths(value)
@@ -8,9 +8,11 @@ defmodule Tacit.Writer do
     validate!(value, schema)
 
     body =
-      case bracketed(value, schema, options, "") do
-        nil -> value |> write(schema, 0, options) |> root_layout(value, schema)
-        text -> [text]
+      cond do
+        rows = table_rows(value, schema, 0, options) -> rows
+        is_list(value) and prefer_markers?(schema, options) -> write(value, schema, 0, options)
+        text = bracketed(value, schema, options, "") -> [text]
+        true -> value |> write(schema, 0, options) |> root_layout(value, schema)
       end
 
     Enum.join(schema_header(schema, options) ++ notes(schema, 0, options) ++ body, "\n") <> "\n"
@@ -230,9 +232,7 @@ defmodule Tacit.Writer do
       rows = table_rows(list, schema, indent, options) ->
         rows
 
-      (layout(options) == "markers" or
-         (layout(options) not in ~w(block groups table) and options[:markers] == true)) and
-          Schema.only?(item, "object") ->
+      prefer_markers?(schema, options) ->
         marked(list, item, indent, options)
 
       bracket = bracketed(list, schema, options, pad(indent, "")) ->
@@ -301,6 +301,12 @@ defmodule Tacit.Writer do
       lines = positional_lines(value, field, indent, head, options) ->
         lines
 
+      rows = table_rows(value, field, indent + 2, options) ->
+        [pad(indent, name) | rows]
+
+      is_list(value) and nonempty_container?(value) and prefer_markers?(field, options) ->
+        [pad(indent, name) | marked(value, Schema.item(field), indent + 2, options)]
+
       text = bracketed(value, field, options, head) ->
         [pad(indent, name <> " " <> text)]
 
@@ -317,7 +323,9 @@ defmodule Tacit.Writer do
           do: member_block(name, lines, indent, options),
           else: [pad(indent, name) | lines]
 
-      implicit_empty?(value, field) ->
+      implicit_empty?(value, field) and
+          (not container_value?(value) or
+             (options[:compact] != true and options[:configured] != true)) ->
         [pad(indent, name)]
 
       true ->
@@ -502,7 +510,7 @@ defmodule Tacit.Writer do
 
   defp layout(options), do: Map.get(options[:paths], Keyword.get(options, :path, []), "auto")
 
-  defp descendant_layout?(options, compatible \\ ["auto"]) do
+  defp descendant_layout?(options, compatible) do
     path = Keyword.get(options, :path, [])
 
     Enum.any?(options[:paths], fn {target, layout} ->
@@ -516,7 +524,8 @@ defmodule Tacit.Writer do
 
   defp pack_fields(fields, indent, options) do
     pack? =
-      options[:compact] == true and layout(options) not in ~w(block named positional) and
+      (options[:compact] == true or (options[:record] == true and options[:inline_maps] == true)) and
+        layout(options) not in ~w(block named positional) and
         (options[:packing] != :records or options[:record] == true)
 
     if pack? do
@@ -596,7 +605,8 @@ defmodule Tacit.Writer do
   end
 
   defp bracketed(value, schema, opts, head) when is_list(value) or is_struct(value, Object) do
-    if opts[:block_current] != true and layout(opts) in ~w(auto inline) and
+    if (opts[:flat_brackets] == true or nested_brackets?(value, opts)) and
+         opts[:block_current] != true and layout(opts) in ~w(auto inline) and
          not descendant_layout?(opts, ~w(auto inline)) and
          not positional_descendant?(value, schema, opts) do
       text =
@@ -694,52 +704,166 @@ defmodule Tacit.Writer do
   defp scalar?(%Object{}), do: false
   defp scalar?(value), do: not is_list(value)
 
-  defp table_rows(list, schema, indent, options) do
-    if tableable?(list, schema, options) and not descendant_layout?(options) do
-      rows = unaligned_table(list, Schema.item(schema), indent, options)
-      if Enum.all?(rows, &fits?(&1, options)), do: rows
+  defp prefer_markers?(schema, options) do
+    (layout(options) == "markers" or
+       (layout(options) not in ~w(block groups table nested-table) and options[:markers] == true)) and
+      Schema.only?(Schema.item(schema), "object")
+  end
+
+  defp table_rows([_ | _] = list, schema, indent, options) do
+    item = Schema.item(schema)
+    layout = layout(options)
+
+    requested =
+      layout in ~w(table nested-table) or
+        (layout == "auto" and options[:tables] == true)
+
+    if requested and Schema.only?(schema, "array") and Schema.only?(item, "object") and
+         Enum.all?(list, &nonempty_object?/1) and not row_layout_override?(list, options) do
+      rows =
+        cond do
+          layout != "nested-table" and flat_table?(list) ->
+            flat_table(list, item, indent, options)
+
+          layout != "auto" or options[:markers] != true ->
+            nested_table(list, item, indent, options)
+
+          true ->
+            nil
+        end
+
+      if rows && Enum.all?(rows, &fits?(&1, options)), do: rows
     end
   end
 
-  defp tableable?(list, schema, options) do
-    item = Schema.item(schema)
+  defp table_rows(_, _, _, _), do: nil
 
-    with true <-
-           (layout(options) == "table" or (layout(options) == "auto" and options[:tables] == true)) and
-             Schema.only?(schema, "array") and Schema.only?(item, "object"),
-         [%Object{entries: head} | _] <- list,
-         true <- length(head) > 1 and flat_map?(head, item) do
-      keys = Enum.map(head, &elem(&1, 0))
+  defp row_layout_override?(list, options) do
+    list
+    |> Enum.with_index()
+    |> Enum.any?(fn {_, index} ->
+      layout(descend(options, index)) in ~w(named positional block)
+    end)
+  end
 
-      Enum.all?(list, fn
-        %Object{entries: entries} ->
-          Enum.map(entries, &elem(&1, 0)) == keys and flat_map?(entries, item)
+  defp flat_table?(list) do
+    keys = list |> hd() |> Map.fetch!(:entries) |> Enum.map(&elem(&1, 0))
 
-        _ ->
-          false
+    valid_heading?(keys) and
+      Enum.all?(list, fn %Object{entries: entries} ->
+        Enum.map(entries, &elem(&1, 0)) == keys and
+          Enum.all?(entries, fn {_, value} -> scalar?(value) end)
+      end)
+  end
+
+  defp valid_heading?(keys) do
+    length(keys) > 1 and Enum.all?(keys, &(render_key(&1) == &1)) and
+      Tacit.Lexer.table_header?(Enum.join(keys, "  "))
+  end
+
+  defp flat_table([%Object{entries: head} | _] = list, item, indent, options) do
+    keys = Enum.map(head, &elem(&1, 0))
+
+    rows =
+      Enum.map(list, fn %Object{entries: entries} ->
+        table_tokens(entries, item, options, false)
+      end)
+
+    column_notes(keys, item, indent, options) ++ align_rows([keys | rows], indent)
+  end
+
+  defp nested_table(list, item, indent, options) do
+    parts =
+      Enum.map(list, fn %Object{entries: entries} ->
+        Enum.split_while(entries, fn {key, value} -> render_key(key) == key and scalar?(value) end)
+      end)
+
+    keys =
+      parts
+      |> Enum.max_by(fn {prefix, _} -> length(prefix) end)
+      |> elem(0)
+      |> Enum.map(&elem(&1, 0))
+
+    if valid_heading?(keys) and Enum.any?(parts, fn {_, rest} -> rest != [] end) and
+         Enum.all?(parts, fn {prefix, _} ->
+           prefix != [] and Enum.map(prefix, &elem(&1, 0)) == Enum.take(keys, length(prefix))
+         end) do
+      cells = Enum.map(parts, fn {prefix, _} -> table_tokens(prefix, item, options, true) end)
+      [heading | rows] = align_rows([keys | cells], indent)
+
+      lines =
+        Enum.zip(rows, parts)
+        |> Enum.with_index()
+        |> Enum.flat_map(fn {{line, {_, rest}}, index} ->
+          row_options = descend(options, index)
+
+          row_options =
+            if index > 0, do: Keyword.put(row_options, :comments, false), else: row_options
+
+          separator = if index == 0, do: [], else: [""]
+          separator ++ [line | write_fields(rest, item, indent + 2, row_options)]
+        end)
+
+      column_notes(keys, item, indent, options) ++ [heading | lines]
+    end
+  end
+
+  defp table_tokens(entries, item, options, nested?) do
+    Enum.with_index(entries, fn {key, value}, index ->
+      context = if index == 0, do: :first_cell, else: :cell
+      token = scalar(value, Schema.property(item, key), options, context)
+
+      if nested? and is_binary(value) and token == value and
+           (String.contains?(value, [" ", "\""]) or bracket_start_at_boundary?(value)),
+         do: JSON.encode!(value),
+         else: token
+    end)
+  end
+
+  defp column_notes(keys, item, indent, options) do
+    if options[:comments] do
+      Enum.flat_map(keys, fn key ->
+        field = Schema.property(item, key)
+
+        annotations =
+          for setting <- ~w(title description),
+              text = Schema.get(field, setting),
+              is_binary(text),
+              text = text |> String.trim() |> String.replace(~r/\s+/u, " "),
+              text != "",
+              do: text
+
+        if annotations == [],
+          do: [],
+          else: [pad(indent, "# " <> key <> ": " <> Enum.join(annotations, " - "))]
       end)
     else
-      _ -> false
+      []
     end
   end
 
-  defp unaligned_table([%Object{entries: entries} | _] = list, item, indent, options) do
-    heading = Enum.map_join(entries, "  ", &elem(&1, 0))
+  defp align_rows(rows, indent) do
+    measured = Enum.map(rows, fn row -> Enum.map(row, &{&1, DisplayWidth.measure(&1)}) end)
 
-    [
-      pad(indent, heading)
-      | Enum.map(list, fn %Object{entries: pairs} ->
-          row =
-            pairs
-            |> Enum.with_index()
-            |> Enum.map_join("  ", fn {{key, value}, index} ->
-              context = if index == 0, do: :first_cell, else: :cell
-              scalar(value, Schema.property(item, key), options, context)
-            end)
-
-          pad(indent, row)
+    widths =
+      Enum.reduce(measured, %{}, fn row, widths ->
+        row
+        |> Enum.with_index()
+        |> Enum.reduce(widths, fn {{_, width}, index}, maxima ->
+          Map.update(maxima, index, width, &max(&1, width))
         end)
-    ]
+      end)
+
+    Enum.map(measured, fn row ->
+      last = length(row) - 1
+
+      text =
+        Enum.with_index(row, fn {token, width}, index ->
+          if index == last, do: token, else: token <> String.duplicate(" ", widths[index] - width)
+        end)
+
+      pad(indent, Enum.join(text, "  "))
+    end)
   end
 
   defp scalar(value, schema, options, _) when is_boolean(value) do
@@ -825,6 +949,8 @@ defmodule Tacit.Writer do
       true -> false
     end
   end
+
+  defp container_value?(value), do: is_list(value) or is_struct(value, Object)
 
   defp nonempty_container?(%Object{entries: entries}), do: entries != []
   defp nonempty_container?(list) when is_list(list), do: list != []
