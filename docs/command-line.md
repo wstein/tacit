@@ -34,6 +34,11 @@ Run `tacit encode SCHEMA data.json` to convert a JSON document into Tacit.
 The decode command reads Tacit and writes JSON. To decode an empty stdin
 document with a supplied schema, use `tacit decode schema.json -`.
 
+Use `--strict` with `decode`, `encode`, or `format` to check reserved
+Tacit annotation names and schema shorthand values. The check covers unused
+definitions and reports the schema location as a JSON Pointer.
+See [strict schema mode](../spec/tacit-0.10.md#section-3-strict-schema-mode).
+
 ## Formatting hints
 
 Select layouts per value with a [formatting sidecar](format-config.md).

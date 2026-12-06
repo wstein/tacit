@@ -90,9 +90,16 @@ defmodule Tacit.Schema do
         _ -> []
       end
 
-    Enum.each(entries, fn {key, _} ->
+    Enum.each(entries, fn {key, value} ->
       if is_binary(key) and String.starts_with?(key, "x-tacit-") and key not in @known_annotations do
         Tacit.Error.schema!(schema_pointer(location.path ++ [key]), "unknown Tacit annotation")
+      end
+
+      if key == "x-tacit-schema-syntax" and value not in Tacit.GeneratedSyntax.schema_forms() do
+        Tacit.Error.schema!(
+          schema_pointer(location.path ++ [key]),
+          "expected a recognized Tacit schema shorthand"
+        )
       end
     end)
   end

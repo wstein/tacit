@@ -161,12 +161,23 @@ A $schema value that cannot be mapped to a draft leaves the inherited draft in e
 
 ### Strict schema mode
 
-The `x-tacit-` prefix is reserved for Tacit schema annotations. In
-strict mode, an unrecognized keyword with this prefix in a schema
-object is a schema error. Report a JSON Pointer to the keyword. In
-default mode, ignore unknown annotations. Property names and literal
-data are outside this check. Enable strict mode with the codec option
-`strict` or the command-line flag `--strict`.
+The `x-tacit-` prefix is reserved for Tacit schema annotations. Strict
+mode rejects unrecognized keywords with this prefix and requires
+`x-tacit-schema-syntax` to be `subschema`, `type`, or `enum`. Report a
+schema error with a JSON Pointer to the keyword. Default mode ignores
+unknown annotations and unrecognized shorthand values.
+
+On loading the root schema and each registry document, check the schema
+objects under schema-bearing keywords such as `properties`, `items`,
+`allOf`, and `$defs`. Check them even if the data does not use them or
+a definition has no reference. When an explicit reference selects a schema
+outside that walk, check the target and its schema children as well.
+Property names, literal data such as `default` or `examples`, and
+unrelated metadata are outside this check. Strict mode does not change
+when effective positional declarations are checked ([Section 5.8](#section-5-8)).
+
+Enable strict mode with the codec option `strict` or the command-line
+flag `--strict`.
 
 <a id="section-4"></a>
 

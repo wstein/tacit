@@ -41,6 +41,10 @@ preloaded `registry: [schema, ...]` documents. Pass `draft:` to set the
 fallback draft when a schema omits its own declaration. The library uses
 the registry for URI references without fetching URLs.
 
+Pass `strict: true` to check reserved Tacit annotation names and schema
+shorthand values in the root schema and registry.
+See [strict schema mode](../../spec/tacit-0.10.md#section-3-strict-schema-mode).
+
 ## Writer tiers and conformance
 
 `Tacit.Writer` implements Base and Core. Its tables separate cells with
