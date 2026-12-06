@@ -143,7 +143,7 @@ try {
           draftNotice + body.replace(specificationAnchor, "$2 {#$1}"), metadata);
       } else {
         const title = file === "README.md" ? "Using Tacit" : source.slice(0, newline).replace(/^# /, "");
-        page(project, route, title, body, { source: file });
+        page(project, route, title, unwrapDetails(body), { source: file });
       }
     }
   }
@@ -156,4 +156,13 @@ try {
   if (result.status === 0) verifySpecification();
 } finally {
   rmSync(project, { recursive: true, force: true });
+}
+
+// GitHub renders <details> as a collapsible block. Hugo omits raw HTML, so the
+// site shows the same content expanded under a heading.
+function unwrapDetails(markdown) {
+  return markdown
+    .replace(/<details>\n<summary>([\s\S]*?)<\/summary>\n/g,
+      (_, summary) => `#### ${summary.replace(/<code>([\s\S]*?)<\/code>/g, "`$1`")}\n`)
+    .replace(/\n<\/details>\n/g, "\n");
 }
