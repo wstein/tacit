@@ -29,6 +29,16 @@ const references = [
     IO.puts(:json.encode(widths))
   `], "../implementations/elixir/"],
 ];
+const driver = process.env.TACIT_WIDTH_DRIVER;
+if (driver !== undefined) {
+  const command = JSON.parse(driver);
+  assert.ok(Array.isArray(command) && command.length > 0 &&
+    command.every(argument => typeof argument === "string"),
+  "TACIT_WIDTH_DRIVER must be a JSON command array");
+  const [executable, ...args] = command;
+  references.splice(0, references.length, [process.env.TACIT_WIDTH_PORT || executable, executable, args, "../"]);
+}
+
 const expected = fixtures.map(({ text, width, name }) => {
   assert.equal(displayWidth(text), width, `TypeScript: ${name}`);
   return width;

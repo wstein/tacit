@@ -55,6 +55,16 @@ def writer_options(options):
     return "{ ..WriteOptions::default(), " + ", ".join(encoded) + " }" if encoded else "WriteOptions::default()"
 
 
+def format_options(options):
+    control_keys = {"registry", "draft", "strict", "schemaRef", "schemaFormat", "formatConfig"}
+    extra = {key: value for key, value in options.items() if key not in control_keys}
+    sidecar = "None" if "formatConfig" not in options else f"Some({moon_value(options['formatConfig'])})"
+    schema_ref = "None" if "schemaRef" not in options else f"Some({string(options['schemaRef'])})"
+    return ("FormatOptions::{ sidecar: " + sidecar + ", schema_format: " +
+            str(options.get("schemaFormat", False)).lower() + ", overrides: " +
+            moon_value(extra) + ", schema_ref: " + schema_ref + " }")
+
+
 READER_OPTIONS = {"schemaRef", "registry", "draft", "strict"}
 CORE_ONLY_OPTIONS = {"flatBrackets"}
 FORMATTER_ONLY_OPTIONS = {"schemaFormat", "compact", "listWidth"}
@@ -81,7 +91,7 @@ TEST_HELPERS = """
 fn run_case(
   name : String, source : String, schema : Value, registry : Array[Value],
   value : Value, diagnostic : String, line : Int, column : Int?, schema_pointer : String, expected : String?,
-  options : WriteOptions, draft : String, strict : Bool
+  output : (Value, Value, Array[Value], String) -> Result[String, TacitError], draft : String, strict : Bool
 ) -> Unit {
   let actual = decode(source, schema~, registry~, draft~, strict~)
   if diagnostic != "" {
@@ -105,7 +115,7 @@ fn run_case(
   } else {
     println("OK decode " + name)
   }
-  match encode(value, schema~, registry~, options~) {
+  match output(value, schema, registry, draft) {
     Ok(written) => {
       if expected is Some(text) {
         if written == text { println("OK bytes " + name) }
@@ -118,10 +128,35 @@ fn run_case(
     Err(error) => println("FAIL encode " + name + " " + debug(error).to_string())
   }
 }
+
+fn run_comments(name : String, source : String, expected : String, schema : Value) -> Unit {
+  let result = format(source, schema~)
+  if result is Ok(output) && output == expected { println("OK comments " + name) }
+  else { println("FAIL comments " + name + " " + debug(result).to_string()) }
+  if format(expected, schema~) is Ok(output) && output == expected { println("OK comment stability " + name) }
+  else { println("FAIL comment stability " + name) }
+}
 """
 
 
-def driver(root, match=None):
+def format_comment_cases(root):
+    fixture = parse(root / "implementations/fixtures/format-comments.json")
+    schema = {"type": "object", "properties": {
+        "name": {"type": "string"},
+        "address": {"type": "object", "properties": {"city": {"type": "string"}}},
+        "tags": {"type": "array", "items": {"type": "string"}},
+        "bio": {"type": "string"},
+    }}
+    inputs = [("input", "text"), ("multilineInput", "multilineText"),
+              ("scalarRowsInput", "scalarRowsText"), ("fallbackInput", "fallbackInput")]
+    calls = []
+    for input_key, text_key in inputs:
+        name, source, expected = map(string, (input_key, fixture[input_key], fixture[text_key]))
+        calls.append(f"  run_comments({name}, {source}, {expected}, {moon_value(schema)})")
+    return calls
+
+
+def driver(root, match=None, full=False):
     settings = parse(root / "spec/format-options.json")["settings"]
     tiers = {key: setting["tier"] for key, setting in settings.items()}
     for key, tier in tiers.items():
@@ -139,7 +174,11 @@ def driver(root, match=None):
             unknown = options.keys() - tiers.keys() - READER_OPTIONS - CORE_ONLY_OPTIONS - FORMATTER_ONLY_OPTIONS - {"formatConfig"}
             if unknown:
                 raise ValueError(f"{name}: unknown option(s) {sorted(unknown)}")
-            target = core_expected(case, options, tiers)
+            target = case.get("text") if full else core_expected(case, options, tiers)
+            writer = ("(value, schema, registry, draft) => format_encode(value, schema~, registry~, draft~, options=" +
+                      format_options(options) + ")" if full else
+                      "(value, schema, registry, _draft) => encode(value, schema~, registry~, options=" +
+                      writer_options(options) + ")")
             diag = case.get("diagnostic", {})
             if "diagnostic" in case:
                 kind = diag.get("kind")
@@ -155,10 +194,12 @@ def driver(root, match=None):
                 moon_value(case.get("value")), string(diag.get("kind", "")), str(diag.get("line", 0)),
                 "None" if "column" not in diag else f"Some({diag['column']})",
                 string(diag.get("schemaPointer", "")),
-                "None" if target is None else f"Some({string(target)})", writer_options(options),
+                "None" if target is None else f"Some({string(target)})", writer,
                 string(options.get("draft", "")), str(options.get("strict", False)).lower(),
             ]
             calls.append("  run_case(" + ", ".join(call) + ")")
+    if full and match is None:
+        calls.extend(format_comment_cases(root))
     assert calls, "No shared cases match"
     reference = (root / "implementations/elixir/priv/meta_light.schema.json").read_text(encoding="utf-8")
     expected = json.dumps(json.loads(reference), ensure_ascii=False, separators=(",", ":"))
@@ -170,42 +211,47 @@ def driver(root, match=None):
     return TEST_HELPERS + "\nfn main {\n" + meta_check + "\n".join(calls) + "\n}\n"
 
 
+def run_driver(source, compiler=None):
+    library = Path(__file__).parent.resolve()
+    with tempfile.TemporaryDirectory(prefix="tacit-moonbit-") as temp:
+        work = Path(temp)
+        for file in library.glob("*.mbt"):
+            if not file.name.endswith(("_test.mbt", "_wbtest.mbt")):
+                shutil.copy(file, work)
+        shutil.copy(library / "moon.mod", work)
+        package = (library / "moon.pkg").read_text(encoding="utf-8")
+        (work / "moon.pkg").write_text(package + '\npkgtype(kind: "executable")\n', encoding="utf-8")
+        (work / "driver.mbt").write_text(source, encoding="utf-8")
+        command = ["moon", "run", "--target", "js", "."]
+        if compiler:
+            command = ["node", compiler, *sorted(str(path) for path in work.glob("*.mbt"))]
+        return subprocess.run(command, cwd=work, text=True, capture_output=True, check=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--full", action="store_true", help="Assert full formatter bytes")
     parser.add_argument("--match", help="Only run cases with names containing this text")
     parser.add_argument("--compiler", help="Alternate local command to compile concatenated MoonBit source")
     args = parser.parse_args()
     library = Path(__file__).parent.resolve()
     root = library.parents[1]
-    with tempfile.TemporaryDirectory(prefix="tacit-moonbit-") as temp:
-        work = Path(temp)
-        for file in library.glob("*.mbt"):
-            if file.name.endswith(("_test.mbt", "_wbtest.mbt")):
-                continue
-            shutil.copy(file, work)
-        shutil.copy(library / "moon.mod", work)
-        package = (library / "moon.pkg").read_text(encoding="utf-8")
-        (work / "moon.pkg").write_text(package + '\npkgtype(kind: "executable")\n', encoding="utf-8")
-        (work / "driver.mbt").write_text(driver(root, args.match), encoding="utf-8")
-        command = ["moon", "run", "--target", "js", "."]
-        if args.compiler:
-            command = ["node", args.compiler, *sorted(str(path) for path in work.glob("*.mbt"))]
-        result = subprocess.run(command, cwd=work, text=True, capture_output=True, check=False)
-        if result.stderr:
-            print(result.stderr, end="")
-        if result.returncode:
-            if result.stdout:
-                print(result.stdout, end="")
-            if os.environ.get("GITHUB_ACTIONS"):
-                diagnostics = (result.stderr or result.stdout).strip()
-                summary = diagnostics[:3000].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-                print(f"::error title=MoonBit conformance driver::{summary}")
-            raise SystemExit(result.returncode)
-        print(result.stdout, end="")
-        passed = sum(line.startswith("OK ") for line in result.stdout.splitlines())
-        failed = sum(line.startswith("FAIL ") for line in result.stdout.splitlines())
-        print(f"{passed} passed, {failed} failed")
-        raise SystemExit(int(failed > 0 or passed == 0))
+    result = run_driver(driver(root, args.match, args.full), args.compiler)
+    if result.stderr:
+        print(result.stderr, end="")
+    if result.returncode:
+        if result.stdout:
+            print(result.stdout, end="")
+        if os.environ.get("GITHUB_ACTIONS"):
+            diagnostics = (result.stderr or result.stdout).strip()
+            summary = diagnostics[:3000].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            print(f"::error title=MoonBit conformance driver::{summary}")
+        raise SystemExit(result.returncode)
+    print(result.stdout, end="")
+    passed = sum(line.startswith("OK ") for line in result.stdout.splitlines())
+    failed = sum(line.startswith("FAIL ") for line in result.stdout.splitlines())
+    print(f"{passed} passed, {failed} failed")
+    raise SystemExit(int(failed > 0 or passed == 0))
 
 
 if __name__ == "__main__":
