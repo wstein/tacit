@@ -154,7 +154,9 @@ Base and Core from [#71](https://github.com/wstein/tacit/issues/71).
 Its tables use exactly two spaces between cells.
 [Tacit.Formatter](../implementations/elixir/lib/tacit/formatter.ex)
 adds width and alignment, packing, positional output, path rules, and
-comments through the Core writer's layout hook.
+comments through the Core writer's layout hook. Both modules use
+[Tacit.Render](../implementations/elixir/lib/tacit/render.ex) for quoting
+and line construction.
 
 A Core-only port runs the shared value, diagnostic, and round-trip
 assertions. For byte assertions without writer options and with Core

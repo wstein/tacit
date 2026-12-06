@@ -10,6 +10,7 @@ defmodule Tacit.Formatter do
     Number,
     Object,
     Parser,
+    Render,
     Schema,
     Writer
   }
@@ -32,7 +33,7 @@ defmodule Tacit.Formatter do
   defp layout_feature(:wrap, [words, item, indent, options]) do
     if options[:list_width] != nil and not commented_children?(options) and
          not Schema.allows?(item, "string") and not Schema.container?(item) and
-         Enum.all?(words, &Writer.simple_word?/1),
+         Enum.all?(words, &Render.simple_word?/1),
        do: wrap_words(words, indent, options[:list_width])
   end
 
@@ -112,8 +113,8 @@ defmodule Tacit.Formatter do
     |> String.split("\n")
     |> Enum.map(fn line ->
       case String.trim_trailing(line) do
-        "" -> Writer.pad(indent, "#")
-        content -> Writer.pad(indent, "# " <> content)
+        "" -> Render.pad(indent, "#")
+        content -> Render.pad(indent, "# " <> content)
       end
     end)
   end
@@ -128,9 +129,9 @@ defmodule Tacit.Formatter do
   defp type_words(_), do: nil
 
   defp enum_words([_ | _] = values) do
-    if Enum.all?(values, &Writer.scalar?/1) do
+    if Enum.all?(values, &Render.scalar?/1) do
       untyped = Schema.root(nil)
-      Enum.map_join(values, " ", &Writer.map_token(&1, untyped, []))
+      Enum.map_join(values, " ", &Render.map_token(&1, untyped, []))
     end
   end
 
@@ -182,22 +183,22 @@ defmodule Tacit.Formatter do
 
   defp schema_keyword_assignments(pairs, schema, options) do
     if Enum.all?(pairs, fn {key, value} ->
-         key != "type" and Writer.bare_assignment_key?(key) and Writer.scalar?(value) and
+         key != "type" and Render.bare_assignment_key?(key) and Render.scalar?(value) and
            notes(Schema.property(schema, key), 0, options) == []
        end) do
       Enum.map_join(pairs, fn {key, value} ->
-        " " <> key <> "=" <> Writer.map_token(value, Schema.property(schema, key), options)
+        " " <> key <> "=" <> Render.map_token(value, Schema.property(schema, key), options)
       end)
     end
   end
 
   defp marked_schema_ref(%Object{entries: [{"$ref", ref}]}, schema, indent, options)
        when is_binary(ref) do
-    line = Writer.pad(indent, "- " <> ref)
+    line = Render.pad(indent, "- " <> ref)
 
     if options[:compact] == true and schema_syntax(schema) == "subschema" and
          layout(options) != "block" and not commented_children?(options) and
-         Writer.simple_word?(ref) and
+         Render.simple_word?(ref) and
          String.contains?(ref, ["#", "/", ":"]) and not String.ends_with?(ref, ":") and
          not String.contains?(ref, "=") and
          notes(Schema.property(schema, "$ref"), 0, options) == [] and
@@ -216,7 +217,7 @@ defmodule Tacit.Formatter do
       tokens =
         Enum.with_index(pairs, fn {key, value}, index ->
           field = Schema.property(schema, key)
-          plain = Writer.scalar(value, field, options, :value)
+          plain = Render.scalar(value, field, options, :value)
 
           collision =
             index == 0 and
@@ -260,7 +261,7 @@ defmodule Tacit.Formatter do
 
   defp positional_token(value, token, mode, collision) when is_binary(value) do
     quote? =
-      collision or String.contains?(token, "=") or Writer.bracket_start_at_boundary?(token) or
+      collision or String.contains?(token, "=") or Render.bracket_start_at_boundary?(token) or
         String.starts_with?(token, ",") or String.ends_with?(token, ",") or
         (mode == :space and String.contains?(token, " ")) or
         (mode == :comma and String.contains?(token, [", ", "\""]))
@@ -280,7 +281,7 @@ defmodule Tacit.Formatter do
          true <- Enum.map(prefix, &elem(&1, 0)) == fields,
          true <-
            Enum.all?(prefix, fn {key, value} ->
-             Writer.scalar?(value) and notes(Schema.property(schema, key), 0, options) == [] and
+             Render.scalar?(value) and notes(Schema.property(schema, key), 0, options) == [] and
                not comment_before?(descend(options, key))
            end) do
       fields
@@ -385,9 +386,9 @@ defmodule Tacit.Formatter do
     fields =
       Enum.map(fields, fn {key, child, field, annotations, lines} ->
         token =
-          if annotations == [] and Writer.render_key(key) == key and Writer.scalar?(child) and
+          if annotations == [] and Render.render_key(key) == key and Render.scalar?(child) and
                not comment_before?(descend(options, key)),
-             do: key <> "=" <> Writer.scalar(child, field, options, :assignment)
+             do: key <> "=" <> Render.scalar(child, field, options, :assignment)
 
         {token, lines}
       end)
@@ -422,17 +423,17 @@ defmodule Tacit.Formatter do
   defp flush_fields([{_, ordinary}], _), do: ordinary
 
   defp flush_fields(fields, indent),
-    do: [Writer.pad(indent, Enum.map_join(Enum.reverse(fields), " ", &elem(&1, 0)))]
+    do: [Render.pad(indent, Enum.map_join(Enum.reverse(fields), " ", &elem(&1, 0)))]
 
   defp member_block(name, [first | rest] = lines, indent, options) do
     first = String.trim_leading(first, " ")
-    head = Writer.pad(indent, name <> " " <> first)
+    head = Render.pad(indent, name <> " " <> first)
 
     if options[:compact] == true and options[:inline_maps] != false and layout(options) != "block" and
          not commented_children?(options) and
          rest != [] and Tacit.Parser.packed_assignment?(first) and fits?(head, options),
        do: [head | rest],
-       else: [Writer.pad(indent, name) | lines]
+       else: [Render.pad(indent, name) | lines]
   end
 
   defp nested_brackets?(value, options) do
@@ -461,7 +462,7 @@ defmodule Tacit.Formatter do
   end
 
   defp nested_bracket(value, _) when is_binary(value) do
-    if bracket_word?(value) and not Number.token?(value) and not Writer.leading_zero?(value) and
+    if bracket_word?(value) and not Number.token?(value) and not Render.leading_zero?(value) and
          value not in ~w(true false null),
        do: value,
        else: JSON.encode!(value)
@@ -482,12 +483,12 @@ defmodule Tacit.Formatter do
 
         if pending != [] and next > width,
           do:
-            {[Writer.pad(indent, Enum.join(Enum.reverse(pending), " ")) | lines], [word],
+            {[Render.pad(indent, Enum.join(Enum.reverse(pending), " ")) | lines], [word],
              indent + size},
           else: {lines, [word | pending], next}
       end)
 
-    Enum.reverse([Writer.pad(indent, Enum.join(Enum.reverse(pending), " ")) | lines])
+    Enum.reverse([Render.pad(indent, Enum.join(Enum.reverse(pending), " ")) | lines])
   end
 
   defp list_fits?(text, options) do
@@ -499,7 +500,7 @@ defmodule Tacit.Formatter do
     parts =
       Enum.map(list, fn %Object{entries: entries} ->
         Enum.split_while(entries, fn {key, value} ->
-          Writer.render_key(key) == key and Writer.scalar?(value)
+          Render.render_key(key) == key and Render.scalar?(value)
         end)
       end)
 
@@ -550,7 +551,7 @@ defmodule Tacit.Formatter do
 
         if annotations == [],
           do: [],
-          else: [Writer.pad(indent, "# " <> key <> ": " <> Enum.join(annotations, " - "))]
+          else: [Render.pad(indent, "# " <> key <> ": " <> Enum.join(annotations, " - "))]
       end)
     else
       []
@@ -577,7 +578,7 @@ defmodule Tacit.Formatter do
           if index == last, do: token, else: token <> String.duplicate(" ", widths[index] - width)
         end)
 
-      Writer.pad(indent, Enum.join(text, "  "))
+      Render.pad(indent, Enum.join(text, "  "))
     end)
   end
 
