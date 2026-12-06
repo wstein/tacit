@@ -401,6 +401,8 @@ are allowed in both object forms.
 | `(country: DE)` | Syntax error with the hint “use `country=DE`” |
 | `()` or `{}` | `{}` |
 
+The diagnostic uses the offending key as written and the source value up to the next separator, displaying `…` for values that span lines or exceed 20 code points.
+
 Writers use `{key: value, …}` for explicit maps and `{}` for an explicit
 empty object. Existing unparenthesized positional output still applies.
 Writers quote strings starting with `(` where an object could be read.
