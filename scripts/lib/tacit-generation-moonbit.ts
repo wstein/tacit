@@ -14,6 +14,11 @@ export const moonbit: Renderer = model => {
     const inline = prefix + "[" + elements + "]";
     return inline.length <= 80 ? inline : prefix + "[\n  " + elements + ",\n]";
   };
+  const settings = Object.fromEntries(Object.entries(model.format.settings).map(([key, setting]) => {
+    const { type, enum: choices, default: fallback, maximum } = setting;
+    return [key, { type, choices, fallback, maximum }];
+  }));
+  const config = JSON.stringify({ settings, profiles: model.format.profiles, layouts: Object.keys(model.format.layouts), local: model.format.localSettings }, null, 2);
   return [{
     path: "implementations/moonbit/generated.mbt",
     text: [
@@ -50,6 +55,16 @@ export const moonbit: Renderer = model => {
       '    _ => abort("invalid generated lite meta-schema")',
       "  }",
       "  schema_json_value(schema)",
+      "}",
+      "",
+      "///|",
+      "let generated_format_data : Value = {",
+      "  let source =",
+      ...config.split("\n").map(line => "    #|" + line),
+      "  let data = @json.parse(source) catch {",
+      '    _ => abort("invalid generated formatter option metadata")',
+      "  }",
+      "  schema_json_value(data)",
       "}",
     ].join("\n"),
   }];

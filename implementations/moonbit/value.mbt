@@ -23,6 +23,7 @@ pub(all) enum ErrorKind {
 pub(all) suberror TacitError {
   Diagnostic(ErrorKind, Int32, Int32?, String)
   SchemaDiagnostic(String, String)
+  FormatDiagnostic(String)
 }
 
 ///|

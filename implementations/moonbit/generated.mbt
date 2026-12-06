@@ -151,3 +151,146 @@ pub fn meta_light() -> Value {
   }
   schema_json_value(schema)
 }
+
+///|
+let generated_format_data : Value = {
+  let source =
+    #|{
+    #|  "settings": {
+    #|    "assignmentSeparator": {
+    #|      "type": "string",
+    #|      "choices": [
+    #|        "auto",
+    #|        "equals"
+    #|      ],
+    #|      "fallback": "auto"
+    #|    },
+    #|    "packing": {
+    #|      "type": "string",
+    #|      "choices": [
+    #|        "all",
+    #|        "records"
+    #|      ],
+    #|      "fallback": "all"
+    #|    },
+    #|    "lineWidth": {
+    #|      "type": "integer",
+    #|      "maximum": 9007199254740991
+    #|    },
+    #|    "booleanStyle": {
+    #|      "type": "string",
+    #|      "choices": [
+    #|        "true-false",
+    #|        "yes-no",
+    #|        "on-off"
+    #|      ],
+    #|      "fallback": "true-false"
+    #|    },
+    #|    "inlineLists": {
+    #|      "type": "boolean"
+    #|    },
+    #|    "inlineMaps": {
+    #|      "type": "boolean"
+    #|    },
+    #|    "listSeparator": {
+    #|      "type": "string",
+    #|      "choices": [
+    #|        "auto",
+    #|        "space",
+    #|        "comma"
+    #|      ],
+    #|      "fallback": "auto"
+    #|    },
+    #|    "markers": {
+    #|      "type": "boolean",
+    #|      "fallback": false
+    #|    },
+    #|    "tables": {
+    #|      "type": "boolean",
+    #|      "fallback": false
+    #|    },
+    #|    "comments": {
+    #|      "type": "boolean",
+    #|      "fallback": false
+    #|    },
+    #|    "positional": {
+    #|      "type": "boolean",
+    #|      "fallback": false
+    #|    },
+    #|    "positionalSeparator": {
+    #|      "type": "string",
+    #|      "choices": [
+    #|        "auto",
+    #|        "space",
+    #|        "comma"
+    #|      ],
+    #|      "fallback": "space"
+    #|    },
+    #|    "inlineContainers": {
+    #|      "type": "string",
+    #|      "choices": [
+    #|        "block",
+    #|        "bracketed"
+    #|      ],
+    #|      "fallback": "block"
+    #|    },
+    #|    "inlineMapSeparator": {
+    #|      "type": "string",
+    #|      "choices": [
+    #|        "equals",
+    #|        "space"
+    #|      ],
+    #|      "fallback": "equals"
+    #|    },
+    #|    "schemaKeywordPacking": {
+    #|      "type": "string",
+    #|      "choices": [
+    #|        "block",
+    #|        "inline"
+    #|      ],
+    #|      "fallback": "block"
+    #|    },
+    #|    "keyColon": {
+    #|      "type": "string",
+    #|      "choices": [
+    #|        "omit",
+    #|        "prefer",
+    #|        "maps"
+    #|      ],
+    #|      "fallback": "omit"
+    #|    },
+    #|    "emptyCollections": {
+    #|      "type": "string",
+    #|      "choices": [
+    #|        "explicit",
+    #|        "implicit-when-safe"
+    #|      ],
+    #|      "fallback": "explicit"
+    #|    }
+    #|  },
+    #|  "profiles": [
+    #|    "default",
+    #|    "compact"
+    #|  ],
+    #|  "layouts": [
+    #|    "auto",
+    #|    "inline",
+    #|    "block",
+    #|    "groups",
+    #|    "table",
+    #|    "nested-table",
+    #|    "markers",
+    #|    "rows",
+    #|    "positional",
+    #|    "named"
+    #|  ],
+    #|  "local": [
+    #|    "positional",
+    #|    "positionalSeparator"
+    #|  ]
+    #|}
+  let data = @json.parse(source) catch {
+    _ => abort("invalid generated formatter option metadata")
+  }
+  schema_json_value(data)
+}
