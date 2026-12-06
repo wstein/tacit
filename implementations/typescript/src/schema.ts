@@ -151,7 +151,7 @@ export class Resolver {
   private readonly resolving = new WeakSet<JsonObject>();
   private readonly rootBase: string;
 
-  constructor(readonly root: Schema, registry: Json[] = [], draft?: string, private readonly localFormat?: LocalFormat) {
+  constructor(readonly root: Schema, registry: Json[] = [], draft?: string, private readonly localFormat?: LocalFormat, private readonly strict = false) {
     const fallback = draftOf(draft);
     if (draft && !fallback) throw new Error(`Unknown draft ${draft}`);
     this.documents.set(anonymous, root);
@@ -162,6 +162,13 @@ export class Resolver {
 
   private index(node: Schema, base: string, draft?: number, path: string[] = []): void {
     if (!(node instanceof Map) || this.context.has(node)) return;
+    if (this.strict) {
+      for (const key of node.keys()) {
+        if (key.startsWith("x-tacit-") && !["x-tacit-positional", "x-tacit-schema-syntax", "x-tacit-format"].includes(key)) {
+          throw new SchemaError(pointer([...path, key]), "unknown Tacit annotation");
+        }
+      }
+    }
     draft = draftOf(node.get("$schema")) ?? draft;
     const legacy = draft !== undefined && draft <= 7;
     if (!(legacy && typeof node.get("$ref") === "string")) {

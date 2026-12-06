@@ -13,7 +13,7 @@ const usage = `Usage:
   tacit format SCHEMA [DATA.tacit] [--compact] [--tables|--no-tables] [--markers|--no-markers] [--inline-lists|--no-inline-lists] [--inline-maps|--no-inline-maps] [--list-width N] [--comments|--no-comments] [--header REF]
   tacit format DATA.tacit   # resolve the schema from the document header
   tacit encode|format ... [--format-config FILE] [--schema-format] [--positional|--no-positional]
-  tacit COMMAND ... [--registry DIR] [--draft DRAFT]`;
+  tacit COMMAND ... [--registry DIR] [--draft DRAFT] [--strict]`;
 
 const read = (file?: string) => readFileSync(file && file !== "-" ? file : 0, "utf8");
 function main(): void {
@@ -41,13 +41,14 @@ function main(): void {
       "header": { type: "string" },
       "registry": { type: "string" },
       "draft": { type: "string" },
+      "strict": { type: "boolean" },
     },
   });
   const [command, schema, data, ...rest] = parsed.positionals;
   const flags = parsed.values;
   if (flags.help) { process.stdout.write(usage + "\n"); return; }
   if (!schema || rest.length || (command !== "encode" && command !== "decode" && command !== "format")) throw new Error(usage);
-  const options = { draft: flags.draft, registry: flags.registry ? loadRegistry(flags.registry) : [] };
+  const options = { strict: flags.strict, draft: flags.draft, registry: flags.registry ? loadRegistry(flags.registry) : [] };
   if (flags["list-width"] !== undefined && !/^[0-9]+$/.test(flags["list-width"])) {
     throw new Error("list width must be a positive integer");
   }

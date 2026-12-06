@@ -14,14 +14,16 @@ export { displayWidth } from "./encoder.js";
 export interface SchemaOptions {
   registry?: Json[];
   draft?: string;
+  /** Report unknown reserved Tacit schema annotations. */
+  strict?: boolean;
 }
 
 export function decode(text: string, schema?: Json, options: SchemaOptions = {}): Json {
-  return new Decoder(text, new Resolver(schema, options.registry, options.draft)).decode();
+  return new Decoder(text, new Resolver(schema, options.registry, options.draft, undefined, options.strict)).decode();
 }
 
 export function encode(value: Json, schema?: Json, options: SchemaOptions & EncodeOptions = {}): string {
-  const resolver = new Resolver(schema, options.registry, options.draft, options.schemaFormat ? localPositionalFormat : undefined);
+  const resolver = new Resolver(schema, options.registry, options.draft, options.schemaFormat ? localPositionalFormat : undefined, options.strict);
   return new Encoder(resolver, options).encode(value);
 }
 
@@ -34,7 +36,7 @@ export interface FormatOptions extends SchemaOptions, EncodeOptions {
 
 /** Normalize a Tacit document through its data model, retaining its schema header. */
 export function format(text: string, schema?: Json, options: FormatOptions = {}): string {
-  const resolver = new Resolver(schema, options.registry, options.draft, options.schemaFormat ? localPositionalFormat : undefined);
+  const resolver = new Resolver(schema, options.registry, options.draft, options.schemaFormat ? localPositionalFormat : undefined, options.strict);
   const decoder = new Decoder(text, resolver, options.preserveComments);
   const value = decoder.decode();
   const output = new Encoder(resolver, { ...options, schemaRef: options.schemaRef ?? schemaReference(text) }, {

@@ -7,6 +7,7 @@
 #   tacit format FILE.tacit             schema taken from the file's "$schema" line
 #   SCHEMA is a .json or .tacit file
 #   --format-config FILE  optional JSON formatting sidecar for encode and format
+#   --strict           reject unknown x-tacit-* schema annotations
 #   --schema-format      read formatting defaults from the root schema
 #   --positional         emit positional values when the declared order matches the data
 #   --no-positional      keep named fields, even when formatting hints prefer positions
@@ -30,6 +31,7 @@ end
 
 tables = toggle.call("tables")
 compact = ARGV.delete("--compact")
+strict = !!ARGV.delete("--strict")
 markers = toggle.call("markers")
 inline_lists = toggle.call("inline-lists")
 inline_maps = toggle.call("inline-maps")
@@ -74,7 +76,7 @@ end
 abort usage unless %w[encode decode format].include?(cmd) && schema_path && rest.empty?
 
 begin
-  options = { registry: registry, draft: draft }
+  options = { registry: registry, draft: draft, strict: strict }
   if cmd == "decode" && (format_config_path || schema_format)
     abort "error: --format-config and --schema-format apply to encode and format"
   end

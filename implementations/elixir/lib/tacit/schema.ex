@@ -27,7 +27,7 @@ defmodule Tacit.Schema do
     draft = draft_version(options[:draft])
     initial = %Location{base: "tacit-internal://schema/root", draft: draft}
     root = child(initial, node)
-    {documents, anchors} = index(root, {%{root.base => root}, %{}})
+    {documents, anchors} = index(root, {%{root.base => root}, %{}}, options[:strict])
 
     {documents, anchors} =
       options
@@ -37,13 +37,15 @@ defmodule Tacit.Schema do
         registry_root =
           child(%{initial | base: "tacit-internal://schema/registry/#{position}"}, entry)
 
-        index(registry_root, acc)
+        index(registry_root, acc, options[:strict])
       end)
 
     %__MODULE__{locations: [root], documents: documents, anchors: anchors, root_base: root.base}
   end
 
-  defp index(location, {documents, anchors}) do
+  defp index(location, {documents, anchors}, strict) do
+    if strict, do: check_annotations!(location)
+
     {documents, anchors} =
       case identifier(location) do
         nil ->
@@ -68,7 +70,30 @@ defmodule Tacit.Schema do
       end)
 
     Enum.reduce(children(location.node), {documents, anchors}, fn {segments, node}, registry ->
-      index(child(location, node, segments), registry)
+      index(child(location, node, segments), registry, strict)
+    end)
+  end
+
+  @known_annotations ~w(x-tacit-positional x-tacit-schema-syntax x-tacit-format)
+
+  defp check_annotations!(location) do
+    entries =
+      case location.node do
+        %Object{entries: entries} -> entries
+        map when is_map(map) -> Map.to_list(map)
+        _ -> []
+      end
+
+    Enum.each(entries, fn {key, _} ->
+      if is_binary(key) and String.starts_with?(key, "x-tacit-") and key not in @known_annotations do
+        Tacit.Error.schema!(schema_pointer(location.path ++ [key]), "unknown Tacit annotation")
+      end
+    end)
+  end
+
+  defp schema_pointer(path) do
+    Enum.map_join(path, fn segment ->
+      "/" <> (segment |> String.replace("~", "~0") |> String.replace("/", "~1"))
     end)
   end
 
@@ -375,10 +400,7 @@ defmodule Tacit.Schema do
           nil
 
         fields ->
-          pointer =
-            Enum.map_join(location.path ++ ["x-tacit-positional"], fn segment ->
-              "/" <> (segment |> String.replace("~", "~0") |> String.replace("/", "~1"))
-            end)
+          pointer = schema_pointer(location.path ++ ["x-tacit-positional"])
 
           validate_positional!(schema, fields, pointer)
       end

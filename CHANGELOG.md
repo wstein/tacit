@@ -25,6 +25,8 @@ This release follows [v0.8.0](#v080). See the
 
 ### Changed
 
+- Opt-in strict schema mode reports unknown reserved Tacit annotations.
+
 - Writers quote keys containing Unicode White_Space or U+FEFF and values
   with either at an edge. Bare keys and values still preserve those code
   points where the selected form accepts them. Structural separators use

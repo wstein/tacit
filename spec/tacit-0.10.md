@@ -157,6 +157,17 @@ Unknown           As in 2020-12, except $ref with a sibling $id is untyped (Rule
 
 A $schema value that cannot be mapped to a draft leaves the inherited draft in effect.
 
+<a id="strict-schema-mode"></a>
+
+### Strict schema mode
+
+The `x-tacit-` prefix is reserved for Tacit schema annotations. In
+strict mode, an unrecognized keyword with this prefix in a schema
+object is a schema error. Report a JSON Pointer to the keyword. In
+default mode, ignore unknown annotations. Property names and literal
+data are outside this check. Enable strict mode with the codec option
+`strict` or the command-line flag `--strict`.
+
 <a id="section-4"></a>
 
 ## 4 Values
