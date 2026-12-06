@@ -119,6 +119,17 @@ const childSchemas = [
 ];
 const dictionaries = new Set(["properties", "patternProperties", "$defs", "definitions", "dependentSchemas", "dependencies"]);
 
+function* schemaChildren(node: JsonObject): Generator<[Schema, string[]]> {
+  for (const key of childSchemas) {
+    const child = node.get(key);
+    if (child instanceof Map && dictionaries.has(key)) {
+      for (const [name, schema] of child) yield [schema, [key, name]];
+    } else if (Array.isArray(child)) {
+      for (const [index, schema] of child.entries()) yield [schema, [key, String(index)]];
+    } else yield [child, [key]];
+  }
+}
+
 export class SchemaError extends Error {
   readonly kind = "schema";
 
@@ -168,13 +179,16 @@ export class Resolver {
       }
     }
     this.context.set(node, { base, draft, path });
-    for (const key of childSchemas) {
-      const child = node.get(key);
-      if (child instanceof Map && dictionaries.has(key)) {
-        for (const [name, schema] of child) this.index(schema, base, draft, [...path, key, name]);
-      } else if (Array.isArray(child)) {
-        child.forEach((schema, index) => this.index(schema, base, draft, [...path, key, String(index)]));
-      } else this.index(child, base, draft, [...path, key]);
+    for (const [child, segments] of schemaChildren(node)) {
+      this.index(child, base, draft, [...path, ...segments]);
+    }
+  }
+
+  private indexReferencePaths(node: Schema, path: string[]): void {
+    if (!(node instanceof Map) || this.context.has(node) || this.referencePaths.has(node)) return;
+    this.referencePaths.set(node, path);
+    for (const [child, segments] of schemaChildren(node)) {
+      this.indexReferencePaths(child, [...path, ...segments]);
     }
   }
 
@@ -193,9 +207,7 @@ export class Resolver {
         node = node instanceof Map ? node.get(key) : Array.isArray(node) && /^(0|[1-9][0-9]*)$/.test(key) ? node[Number(key)] : undefined;
       }
       // An explicit pointer may traverse containers outside the schema keyword index.
-      if (node instanceof Map && !this.context.has(node)) {
-        this.referencePaths.set(node, [...resourcePath, ...segments]);
-      }
+      this.indexReferencePaths(node, [...resourcePath, ...segments]);
       return node;
     }
     node = this.anchors.get(document + "#" + fragment);
