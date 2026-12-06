@@ -164,7 +164,8 @@ fn key_token(key : String) -> String {
     .get(0)
     .map(c => "#\"[{(".contains(c.to_string()))
     .unwrap_or(false) ||
-    key.to_array().any(c => protected_space(c) || control(c) || c == '=') {
+    key.to_array().any(c => protected_space(c) || control(c) || c == '=') ||
+    ["[\"", "{\"", "(\""].any(prefix => key.contains(prefix)) {
     quote_text(key)
   } else {
     key
