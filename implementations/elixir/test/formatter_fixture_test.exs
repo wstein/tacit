@@ -19,7 +19,8 @@ defmodule Tacit.FormatterFixtureTest do
     "inlineLists" => :inline_lists,
     "inlineMaps" => :inline_maps,
     "markers" => :markers,
-    "tables" => :tables
+    "tables" => :tables,
+    "compact" => :compact
   }
 
   config_options = %{
@@ -32,7 +33,8 @@ defmodule Tacit.FormatterFixtureTest do
     "tables" => [false, true],
     "markers" => [false, true],
     "inlineLists" => [false, true],
-    "inlineMaps" => [false, true]
+    "inlineMaps" => [false, true],
+    "packing" => ~w(all records)
   }
 
   pending_config = fn
@@ -43,11 +45,13 @@ defmodule Tacit.FormatterFixtureTest do
               setting not in Map.get(config_options, key, []),
               do: "defaults.#{key}"
 
-        {"profile", "default"} ->
+        {"profile", profile} when profile in ["default", "compact"] ->
           []
 
-        {"paths", %Object{entries: []}} ->
-          []
+        {"paths", %Object{entries: entries}} ->
+          for {path, layout} <- entries,
+              layout not in ~w(auto inline block groups markers),
+              do: "paths.#{path}"
 
         {key, _} ->
           [key]
@@ -58,6 +62,7 @@ defmodule Tacit.FormatterFixtureTest do
   end
 
   pending_layouts = %{
+    "marked reference shorthand" => ["compact marked references use the reference shorthand"],
     "inline map assignments" => [
       "named maps with undeclared keys use explicit assignments on positional schemas",
       "assignment-looking object key survives encoding",

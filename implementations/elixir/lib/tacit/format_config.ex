@@ -1,7 +1,7 @@
 defmodule Tacit.FormatConfig do
   @moduledoc false
 
-  alias Tacit.Object
+  alias Tacit.{Number, Object}
 
   @booleans %{
     "comments" => :comments,
@@ -10,7 +10,9 @@ defmodule Tacit.FormatConfig do
     "markers" => :markers,
     "tables" => :tables
   }
+  @layouts ~w(auto inline block groups table markers)
   @choices %{
+    "packing" => {:packing, %{"all" => :all, "records" => :records}},
     "booleanStyle" =>
       {:boolean_style, %{"true-false" => :true_false, "yes-no" => :yes_no, "on-off" => :on_off}},
     "inlineContainers" => {:nested_brackets, %{"block" => false, "bracketed" => true}},
@@ -20,8 +22,10 @@ defmodule Tacit.FormatConfig do
   }
 
   def resolve!(schema, options) do
+    has_schema_config = options[:schema_format] == true and has_key?(schema, "x-tacit-format")
+
     defaults =
-      if options[:schema_format] == true and has_key?(schema, "x-tacit-format"),
+      if has_schema_config,
         do: defaults!(Object.get(schema, "x-tacit-format", nil)),
         else: []
 
@@ -31,7 +35,13 @@ defmodule Tacit.FormatConfig do
         :error -> []
       end
 
-    defaults |> Keyword.merge(sidecar) |> Keyword.merge(options)
+    paths = Map.merge(Keyword.get(defaults, :paths, %{}), Keyword.get(sidecar, :paths, %{}))
+
+    defaults
+    |> Keyword.merge(sidecar)
+    |> Keyword.merge(options)
+    |> Keyword.put(:paths, paths)
+    |> Keyword.put(:configured, has_schema_config or Keyword.has_key?(options, :format_config))
   end
 
   defp has_key?(%Object{entries: entries}, key), do: List.keymember?(entries, key, 0)
@@ -44,19 +54,62 @@ defmodule Tacit.FormatConfig do
         Enum.map(entries!(value, "defaults"), &default!/1)
 
       {"profile", "default"} ->
-        []
+        [compact: false]
+
+      {"profile", "compact"} ->
+        [compact: true]
 
       {"profile", value} ->
         invalid!("unsupported profile #{inspect(value)}")
 
       {"paths", value} ->
-        if entries!(value, "paths") == [],
-          do: [],
-          else: invalid!("path layouts are not supported yet")
+        [paths: Map.new(entries!(value, "paths"), &path!/1)]
 
       {key, _} ->
         invalid!("unsupported root key #{inspect(key)}")
     end)
+  end
+
+  defp path!({pointer, layout}) do
+    unless is_binary(pointer) and
+             (pointer == "" or String.starts_with?(pointer, "/")) and
+             not Regex.match?(~r/~(?![01])/, pointer) do
+      invalid!("invalid JSON Pointer #{inspect(pointer)}")
+    end
+
+    unless layout in @layouts, do: invalid!("unsupported layout at #{inspect(pointer)}")
+
+    segments =
+      case pointer do
+        "" ->
+          []
+
+        "/" <> tail ->
+          tail
+          |> String.split("/")
+          |> Enum.map(&(&1 |> String.replace("~1", "/") |> String.replace("~0", "~")))
+      end
+
+    {segments, layout}
+  end
+
+  defp default!({"lineWidth", value}) do
+    width =
+      case value do
+        %Number{source: source} ->
+          case Integer.parse(source) do
+            {integer, ""} -> integer
+            _ -> nil
+          end
+
+        integer ->
+          integer
+      end
+
+    unless is_integer(width) and width > 0 and width <= 9_007_199_254_740_991,
+      do: invalid!("lineWidth must be a positive safe integer")
+
+    {:line_width, width}
   end
 
   defp default!({key, value}) when is_map_key(@booleans, key) do

@@ -54,8 +54,8 @@ defmodule Tacit.FormatConfigTest do
       Tacit.format!("name Ada\n", nil, format_config: %{"defaults" => %{"comments" => "false"}})
     end
 
-    assert_raise ArgumentError, "format config: path layouts are not supported yet", fn ->
-      Tacit.format!("name Ada\n", nil, format_config: %{"paths" => %{"/name" => "block"}})
+    assert_raise ArgumentError, "format config: invalid JSON Pointer \"/bad~2key\"", fn ->
+      Tacit.format!("name Ada\n", nil, format_config: %{"paths" => %{"/bad~2key" => "block"}})
     end
   end
 end
