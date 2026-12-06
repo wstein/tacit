@@ -499,6 +499,8 @@ fn object_atom(
 }
 
 ///|
+// Select a keyed value's form before typing it. Explicit containers and
+// scalars take precedence over schema shorthand, scalar lists, and maps.
 fn member_atom(
   text : String,
   schema : Resolved,
@@ -923,6 +925,8 @@ fn Reader::records(
 }
 
 ///|
+// After resolving the schema, select an array, record, object, or text
+// block from its permitted shapes and the first structural line.
 fn Reader::block(
   self : Reader,
   schema : Resolved,
