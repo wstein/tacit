@@ -24,7 +24,7 @@ assert.equal(response.id, 101);
 assert.match(response.error, /invalid bracketed Tacit/);
 onMessage({ data: { ...common, id: 102, mode: "decode", input: "{name=Anna}" } });
 assert.equal(response.id, 102);
-assert.match(response.error, /use `\{a: 1\}` or `\(a=1\)`/);
+assert.match(response.error, /use `\{name: Anna\}` or `\(name=Anna\)`/);
 onMessage({ data: { ...common, id: 2, mode: "encode", input: "{" } });
 assert.equal(response.id, 2);
 assert.match(response.error, /JSON/);
