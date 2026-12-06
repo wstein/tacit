@@ -32,6 +32,12 @@ test("quotes schema data when a header would otherwise consume it", () => {
   assert.equal(encode(parseJson('{"$schema":"local.json"}')), '"$schema" local.json\n');
 });
 
+// These raw controls are a reader compatibility case, outside the PEG corpus.
+test("row separators strip only ASCII spaces", () => {
+  const rows = parseJson('{"type":"array","items":{"type":"array","items":{"type":"string"}}}');
+  assert.deepEqual(decode("A   \vB  \fC  \rD\n", rows), [["A", "\vB", "\fC", "\rD"]]);
+});
+
 test("keeps key order when rows would require different table column orders", () => {
   const schema = parseJson('{"type":"array","items":{"type":"object"}}');
   const json = '[{"2":1,"1":2},{"1":3,"2":4}]';

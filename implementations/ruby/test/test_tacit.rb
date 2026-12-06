@@ -53,6 +53,12 @@ class TestTacit < Minitest::Test
     TXT
   end
 
+  # These raw controls are a reader compatibility case, outside the PEG corpus.
+  def test_row_separators_strip_only_ascii_spaces
+    schema = {"type" => "array", "items" => {"type" => "array", "items" => {"type" => "string"}}}
+    assert_equal [["A", "\vB", "\fC", "\rD"]], Tacit.load("A   \vB  \fC  \rD\n", schema)
+  end
+
   def test_edge_strings
     ["", " lead", "trail ", "null", "true", "123", "a  b", "\"q", "[x", "{y",
      "multi\nline", "a\n\nb", "tab\tx", "ünï €", "x\n  indented"].each do |s|
