@@ -176,6 +176,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="tacit-moonbit-") as temp:
         work = Path(temp)
         for file in library.glob("*.mbt"):
+            if file.name.endswith(("_test.mbt", "_wbtest.mbt")):
+                continue
             shutil.copy(file, work)
         shutil.copy(library / "moon.mod", work)
         package = (library / "moon.pkg").read_text(encoding="utf-8")

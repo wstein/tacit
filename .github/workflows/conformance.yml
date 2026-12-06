@@ -135,4 +135,6 @@ jobs:
         working-directory: implementations/moonbit
       - run: moon fmt --check
         working-directory: implementations/moonbit
+      - run: moon test --target js
+        working-directory: implementations/moonbit
       - run: python3 implementations/moonbit/check_core.py
