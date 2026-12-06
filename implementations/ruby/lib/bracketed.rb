@@ -81,6 +81,8 @@ module Tacit
       result = container(open)
       invalid unless @offset == @text.length
       result
+    rescue UnpairedSurrogateError => error
+      invalid(error.message)
     rescue JSON::ParserError
       invalid
     end

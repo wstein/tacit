@@ -26,6 +26,11 @@ class TestTacit < Minitest::Test
     end
   end
 
+  def test_bracketed_errors_preserve_the_surrogate_hint
+    error = assert_raises(Tacit::Error) { Tacit.load('("\uD800"=1)') }
+    assert_match(/line 1: invalid bracketed Tacit.*unpaired Unicode surrogate/, error.message)
+  end
+
   def rt(data, tables)
     text = Tacit.dump(data, SCHEMA, tables: tables)
     back = Tacit.load(text, SCHEMA)
