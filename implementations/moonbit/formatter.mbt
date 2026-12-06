@@ -849,7 +849,7 @@ fn write_format(
         let rows = items.map(value => {
           let parts = value.list()
           let cells = parts.map(cell => {
-            emit_scalar(cell, item.item(), state.writer, Cell)
+            format_cell(cell, item.item(), state, false)
           })
           if header_like(cells[0] + " ") && parts[0] is Text(text) {
             cells[0] = quote_text(text)
