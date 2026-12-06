@@ -30,7 +30,8 @@ defmodule Tacit.ConformanceTest do
 
     schema_options = [
       registry: Object.get(options, "registry", []),
-      draft: Object.get(options, "draft", nil)
+      draft: Object.get(options, "draft", nil),
+      strict: Object.get(options, "strict", false)
     ]
 
     case Object.get(fixture, "diagnostic", :absent) do

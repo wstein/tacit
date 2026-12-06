@@ -23,7 +23,7 @@ class Conformance < Minitest::Test
         opts[:schema_format] = opts.delete(:schemaFormat) if opts.key?(:schemaFormat)
         opts[:schema_ref] = opts.delete(:schemaRef) if opts.key?(:schemaRef)
         opts[:format_config] = Tacit::FormatConfig.new(opts.delete(:formatConfig)) if opts.key?(:formatConfig)
-        decode_opts = opts.slice(:registry, :draft).merge(exact_numbers: true)
+        decode_opts = opts.slice(:registry, :draft, :strict).merge(exact_numbers: true)
         input = fixture["input"] || fixture.fetch("text")
         if fixture.key?("diagnostic")
           diagnostic = fixture.fetch("diagnostic")

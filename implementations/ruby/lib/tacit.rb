@@ -67,20 +67,20 @@ module Tacit
   # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
   # comments:   write title/description from the schema as comment lines above keys.
   # schema_ref: write a first line "$schema <ref>" naming the document's schema.
-  def self.dump(data, schema, tables: nil, markers: nil, compact: nil, format_config: nil, schema_format: false, positional: nil, registry: [], draft: nil, comments: nil, schema_ref: nil, inline_lists: nil, inline_maps: nil, list_width: nil, has_source_comments: false)
+  def self.dump(data, schema, tables: nil, markers: nil, compact: nil, format_config: nil, schema_format: false, positional: nil, registry: [], draft: nil, comments: nil, schema_ref: nil, inline_lists: nil, inline_maps: nil, list_width: nil, has_source_comments: false, strict: false)
     Encoder.new(schema, tables: tables, markers: markers, compact: compact, format_config: format_config, schema_format: schema_format, positional: positional, registry: registry, draft: draft, comments: comments,
-                        schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width, has_source_comments: has_source_comments).encode(data)
+                        schema_ref: schema_ref, inline_lists: inline_lists, inline_maps: inline_maps, list_width: list_width, has_source_comments: has_source_comments, strict: strict).encode(data)
   end
 
-  def self.load(text, schema = nil, registry: [], draft: nil, exact_numbers: false)
-    Decoder.new(schema, registry: registry, draft: draft, exact_numbers: exact_numbers).decode(text)
+  def self.load(text, schema = nil, registry: [], draft: nil, exact_numbers: false, strict: false)
+    Decoder.new(schema, registry: registry, draft: draft, exact_numbers: exact_numbers, strict: strict).decode(text)
   end
 
   # Normalize a Tacit document through its data model, retaining its schema header.
-  def self.format(text, schema, registry: [], draft: nil, schema_ref: nil, preserve_comments: false, on_comment_fallback: nil, **options)
-    decoder = Decoder.new(schema, registry: registry, draft: draft, track_layout: preserve_comments, exact_numbers: true)
+  def self.format(text, schema, registry: [], draft: nil, schema_ref: nil, preserve_comments: false, on_comment_fallback: nil, strict: false, **options)
+    decoder = Decoder.new(schema, registry: registry, draft: draft, track_layout: preserve_comments, exact_numbers: true, strict: strict)
     data = decoder.decode(text)
-    output = dump(data, schema, registry: registry, draft: draft, schema_ref: schema_ref || self.schema_ref(text), has_source_comments: !Array(decoder.comments).empty?, **options)
+    output = dump(data, schema, registry: registry, draft: draft, schema_ref: schema_ref || self.schema_ref(text), has_source_comments: !Array(decoder.comments).empty?, strict: strict, **options)
     return output if decoder.comments.nil? || decoder.comments.empty?
 
     restored = FormatComments.restore(output, data, decoder, schema, registry: registry, draft: draft, exact_numbers: true)
@@ -236,7 +236,8 @@ module Tacit
     SKIP_WALK = %w[enum const default examples].freeze
     ALL_TYPES = GeneratedSyntax::SCHEMA_TYPES
 
-    def init_schema(schema, registry = [], draft = nil)
+    def init_schema(schema, registry = [], draft = nil, strict: false)
+      ([schema] + registry).each { |document| check_annotations(document, []) } if strict
       @root = schema
       @eff = {}.compare_by_identity
       @base = {}.compare_by_identity
@@ -250,6 +251,34 @@ module Tacit
       index(schema, "", default)
       @root_base = @base[schema] || ""
       registry.each { |doc| index(doc, "", default) }
+    end
+
+    SCHEMA_MAPS = %w[properties patternProperties $defs definitions dependentSchemas dependencies].freeze
+    SCHEMA_CHILDREN = %w[additionalProperties items prefixItems allOf anyOf oneOf not if then else contains
+                         propertyNames unevaluatedItems unevaluatedProperties additionalItems contentSchema].freeze
+    KNOWN_ANNOTATIONS = %w[x-tacit-positional x-tacit-schema-syntax x-tacit-format].freeze
+
+    def check_annotations(node, path)
+      return unless node.is_a?(Hash)
+      node.each do |key, value|
+        child_path = path + [key]
+        if key.start_with?("x-tacit-") && !KNOWN_ANNOTATIONS.include?(key)
+          raise SchemaError.new(schema_pointer(child_path), "unknown Tacit annotation")
+        end
+        if SCHEMA_MAPS.include?(key) && value.is_a?(Hash)
+          value.each { |name, child| check_annotations(child, child_path + [name]) }
+        elsif SCHEMA_CHILDREN.include?(key)
+          if value.is_a?(Array)
+            value.each_with_index { |child, index| check_annotations(child, child_path + [index.to_s]) }
+          else
+            check_annotations(value, child_path)
+          end
+        end
+      end
+    end
+
+    def schema_pointer(path)
+      path.map { |key| "/" + key.gsub("~", "~0").gsub("/", "~1") }.join
     end
 
     # Draft number from a $schema URI (or a name like "draft-07" / "2020-12"):
@@ -356,7 +385,7 @@ module Tacit
       part["x-tacit-schema-syntax"] = syntax if GeneratedSyntax::SCHEMA_FORMS.include?(syntax)
       if s.key?("x-tacit-positional")
         path = @schema_paths.fetch(s, []) + ["x-tacit-positional"]
-        pointer = path.map { |key| "/" + key.gsub("~", "~0").gsub("/", "~1") }.join
+        pointer = schema_pointer(path)
         part["x-tacit-positional"] = [s["x-tacit-positional"], pointer]
       end
       if @schema_format && !s.equal?(@root) && s.key?("x-tacit-format")
@@ -647,9 +676,9 @@ module Tacit
   class Encoder
     include SchemaUtil
 
-    def initialize(schema, tables: nil, markers: nil, compact: nil, format_config: nil, schema_format: false, positional: nil, registry: [], draft: nil, comments: nil, schema_ref: nil, inline_lists: nil, inline_maps: nil, list_width: nil, has_source_comments: false)
+    def initialize(schema, tables: nil, markers: nil, compact: nil, format_config: nil, schema_format: false, positional: nil, registry: [], draft: nil, comments: nil, schema_ref: nil, inline_lists: nil, inline_maps: nil, list_width: nil, has_source_comments: false, strict: false)
       @schema_format = schema_format
-      init_schema(schema, registry, draft)
+      init_schema(schema, registry, draft, strict: strict)
       @format_config = schema_format ? FormatConfig.from_schema(schema, format_config) : format_config
       @markers = markers.nil? ? @format_config&.markers : markers
       @tables = tables.nil? ? @format_config&.tables : tables
@@ -1309,8 +1338,8 @@ module Tacit
 
     attr_reader :schema_ref, :comments, :layout_anchors
 
-    def initialize(schema, registry: [], draft: nil, track_layout: false, exact_numbers: false)
-      init_schema(schema, registry, draft)
+    def initialize(schema, registry: [], draft: nil, track_layout: false, exact_numbers: false, strict: false)
+      init_schema(schema, registry, draft, strict: strict)
       @track_layout = track_layout
       @exact_numbers = exact_numbers
     end
