@@ -1,0 +1,51 @@
+{
+  "bracketSeparators": [
+    {"name": "comma within a word", "input": "[a,b c]", "value": ["a,b", "c"]},
+    {"name": "comma preserves spaces inside an entry", "input": "[a b, c]", "value": ["a b", "c"]},
+    {"name": "a quoted comma does not switch mode", "input": "[\"a, b\" c]", "value": ["a, b", "c"]},
+    {"name": "a nested comma does not switch the outer mode", "input": "[[a, b] c]", "value": [["a", "b"], "c"]},
+    {"name": "colon within a word", "input": "[a:b c]", "value": ["a:b", "c"]},
+    {"name": "a trailing separator is rejected", "input": "[a, ]", "diagnostic": {"kind": "syntax", "line": 1}}
+  ],
+  "inlineLists": {
+    "separators": ["auto", "space", "comma"],
+    "rows": [
+      {
+        "name": "simple words",
+        "items": ["red", "blue"],
+        "space": "red blue",
+        "comma": "red, blue",
+        "auto": "space"
+      },
+      {
+        "name": "multiword item",
+        "items": ["red", "light blue"],
+        "space": "red \"light blue\"",
+        "comma": "red, light blue",
+        "auto": "comma"
+      },
+      {
+        "name": "literal comma-space",
+        "items": ["red, green", "light blue"],
+        "space": "\"red, green\" \"light blue\"",
+        "comma": "\"red, green\", light blue",
+        "auto": "space"
+      },
+      {
+        "name": "quoted and empty items",
+        "items": ["", "a \"b\""],
+        "space": "\"\" \"a \\\"b\\\"\"",
+        "comma": "\"\", \"a \\\"b\\\"\"",
+        "auto": "space"
+      }
+    ]
+  },
+  "inlineListPrecedence": {
+    "sources": ["schema", "sidecar", "explicit"],
+    "values": [null, false, true],
+    "profiles": ["default", "compact"],
+    "items": ["red", "blue"],
+    "inline": "tags red blue\n",
+    "block": "tags\n  red\n  blue\n"
+  }
+}
