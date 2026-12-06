@@ -54,8 +54,14 @@ defmodule Tacit.ConformanceTest do
 
       diagnosis ->
         error = assert_raise Error, fn -> Tacit.decode!(input, schema, schema_options) end
-        kind = Object.get(diagnosis, "kind", nil)
-        assert kind in ["syntax", "type"]
+
+        kind =
+          case Object.get(diagnosis, "kind", nil) do
+            "syntax" -> :syntax
+            "type" -> :type
+            other -> flunk("invalid diagnostic kind: #{inspect(other)}")
+          end
+
         assert error.kind == kind
         assert %Number{source: line} = Object.get(diagnosis, "line", nil)
         assert error.line >= 1
