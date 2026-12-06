@@ -140,6 +140,22 @@ defmodule Tacit.WriterTest do
     )
   end
 
+  test "formatter retains a schema header and can change its colon style" do
+    schema = JSON.decode!(~s({"type":"object"}))
+    source = ~s($schema "person schema.tacit"\nname  Anna\n)
+
+    assert Tacit.format!(source, schema, key_colon: :prefer) ==
+             ~s($schema: "person schema.tacit"\nname: Anna\n)
+  end
+
+  test "a schema data property suppresses a generated header" do
+    schema = JSON.decode!(~s({"type":"object","properties":{"$schema":{"type":"string"}}}))
+    value = JSON.decode!(~s({"$schema":"data"}))
+
+    assert Tacit.encode!(value, schema, schema_ref: "external.schema.tacit") ==
+             Tacit.encode!(value, schema)
+  end
+
   defp assert_layout(value, schema, options, expected) do
     encoded = Tacit.encode!(value, schema, options)
     assert encoded == expected

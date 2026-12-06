@@ -6,11 +6,27 @@ defmodule Tacit.Writer do
     schema = Schema.root(schema, options)
     validate!(value, schema)
 
-    value
-    |> write(schema, 0, options)
-    |> root_layout(value, schema)
-    |> Enum.join("\n")
-    |> Kernel.<>("\n")
+    body = value |> write(schema, 0, options) |> root_layout(value, schema)
+    Enum.join(schema_header(schema, options) ++ body, "\n") <> "\n"
+  end
+
+  defp schema_header(schema, options) do
+    reference = options[:schema_ref]
+
+    if is_binary(reference) and
+         Schema.get(Schema.get(schema, "properties"), "$schema", :absent) == :absent do
+      key = if options[:key_colon] == :prefer, do: "$schema:", else: "$schema"
+
+      token =
+        if reference == "" or String.starts_with?(reference, "\"") or
+             Chars.any?(reference, &(Chars.space_or_bom?(&1) or Chars.control?(&1))),
+           do: JSON.encode!(reference),
+           else: reference
+
+      [key <> " " <> token]
+    else
+      []
+    end
   end
 
   defp root_layout(lines, value, schema) when is_binary(value) do
