@@ -13,7 +13,7 @@ const grammar = read("../spec/grammar/tacit.peggy").trimEnd();
 const spec = read("../spec/tacit-0.10.md");
 const block = spec.match(/<!-- BEGIN TACIT PEG -->\n```peg\n([\s\S]*?)\n```\n<!-- END TACIT PEG -->/);
 assert.equal(block?.[1], grammar, "The normative PEG and tacit.peggy must match");
-const parser = generate(grammar, { cache: true, allowedStartRules: ["Document", "List", "Map"] });
+const parser = generate(grammar, { cache: true, allowedStartRules: ["Document", "List", "Map", "Assignment", "Key"] });
 
 // Exercise bracket syntax directly, where a raw text interpretation is
 // impossible. A document-level acceptance check alone cannot test that.
@@ -28,6 +28,13 @@ for (const value of ['{a: 1 b: 2}', '{a: 1, b: x y}', '{url: http://x}', '{"a: b
 }
 for (const value of ['{a:1}', '{"a":1}', '{a = 1}', '{a= 1}', '{a =1}', '{a:}', '{a: 1,b: 2}', '{a, x}', '{a x,}', '{a\x1fb x}', '{a x\x7f}']) {
   assert.throws(() => parser.parse(value, { startRule: "Map" }), parser.SyntaxError, value);
+}
+
+for (const char of ["\u00a0", "\ufeff"]) {
+  const key = `a${char}b`;
+  assert.throws(() => parser.parse(`${key}=value`, { startRule: "Assignment" }), parser.SyntaxError);
+  assert.doesNotThrow(() => parser.parse(`"${key}"=value`, { startRule: "Assignment" }));
+  assert.doesNotThrow(() => parser.parse(key, { startRule: "Key" }));
 }
 
 function fixtureTextIndents(source, value) {

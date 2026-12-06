@@ -12,7 +12,8 @@ LineValue = (Packed / Table / PositionalPrefix / Value) &LF / RawText
 Table = Cell (Space Space+ Cell)+ &LF
 Cell = Quoted / (!(Space Space / LF / "\t") LineChar)+
 PositionalPrefix = Value (Space+ Value)+ &LF
-Assignment = Key "=" Value
+Assignment = AssignmentKey "=" Value
+AssignmentKey = Quoted / (!(WhiteSpace / "\uFEFF" / Equals / ColonBoundary / Bracket / '"') LineChar)+
 Key = Quoted / (!(Space / LF / Equals / ColonBoundary / Bracket / '"' / "\t") LineChar)+
 
 Value = Quoted / List / Map / Bare
