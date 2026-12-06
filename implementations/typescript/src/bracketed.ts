@@ -83,11 +83,11 @@ export function parseBracketed(text: string, source = text): BracketedValue {
     };
     const error = (hint?: string, part = parts[index]) => fail(hint, part?.token.start ?? closing.start);
     const pairHint = (key: string, separator: Token, map: boolean): string => {
-      const start = separator.end + (separator.punctuation === ":" && source[separator.end] === " " ? 1 : 0);
+      const start = separator.end;
       const padding = parts.find(part => part.token.start === separator.end && part.token.text.startsWith(" "));
       const boundary = parts.find(part => part.token.start >= (padding?.token.end ?? start) &&
         (comma ? part.token.punctuation === "," : part.token.text.startsWith(" ") && part.token.end > start));
-      const raw = source.slice(start, boundary?.token.start ?? closing.start);
+      const raw = source.slice(start, boundary?.token.start ?? closing.start).replace(/^ +/, "");
       const value = !raw || raw.includes("\n") || [...raw].length > 20 ? "…" : raw;
       return map ? "use `{" + key + ": " + value + "}` or `(" + key + "=" + value + ")`"
         : "use `" + key + "=" + value + "`";

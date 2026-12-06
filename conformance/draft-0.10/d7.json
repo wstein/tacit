@@ -47,5 +47,7 @@
   {"name": "D7 diagnostic source spelling '(zip: [1 2])'", "schema": {}, "input": "(zip: [1 2])\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `zip=[1 2]`"}},
   {"name": "D7 diagnostic source spelling '(city: 𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀)'", "schema": {}, "input": "(city: 𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀)\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `city=𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀`"}},
   {"name": "D7 diagnostic source spelling '(city: 𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀)'", "schema": {}, "input": "(city: 𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀)\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `city=…`"}},
-  {"name": "D7 diagnostic source spelling '(zip:\\n  10115\\n)'", "schema": {}, "input": "(zip:\n  10115\n)\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `zip=…`"}}
+  {"name": "D7 diagnostic source spelling '(zip:\\n  10115\\n)'", "schema": {}, "input": "(zip:\n  10115\n)\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `zip=…`"}},
+  {"name": "D7 colon hint omits separator padding", "schema": {}, "input": "(zip:  10115)\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `zip=10115`"}},
+  {"name": "D7 map hint omits separator padding", "schema": {}, "input": "{zip=  10115}\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "use `{zip: 10115}` or `(zip=10115)`"}}
 ]
