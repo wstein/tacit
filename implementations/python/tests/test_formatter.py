@@ -151,6 +151,18 @@ def test_flat_table_with_multiword_last_cell_quotes_in_compact_mode(compact):
     assert decode(text, schema) == value
 
 
+@pytest.mark.parametrize("compact", [False, True])
+def test_scalar_rows_quote_multiword_cells_in_compact_mode(compact):
+    schema = {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}
+    value = [["item", "gift wrap"]]
+
+    text = encode(value, schema, FormatterOptions(compact=compact))
+
+    cell = '"gift wrap"' if compact else "gift wrap"
+    assert text == "item  " + cell + "\n"
+    assert decode(text, schema) == value
+
+
 def test_core_does_not_dispatch_to_formatter(monkeypatch):
     from tacit import EncodeOptions, formatter
 

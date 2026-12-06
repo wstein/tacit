@@ -393,9 +393,16 @@ class Writer:
             return [pad + quote(value)]
         return [pad + scalar(value, schema, options, "line")]
 
-    def row_tokens(self, row: Value, schema: Effective) -> list[str]:
+    def row_tokens(
+        self, row: Value, schema: Effective, *, compact: bool = False
+    ) -> list[str]:
         assert isinstance(row, list)
-        tokens = [scalar(cell, schema, self.options, "cell") for cell in row]
+        tokens = [
+            quote(cell)
+            if compact and isinstance(cell, str) and " " in cell
+            else scalar(cell, schema, self.options, "cell")
+            for cell in row
+        ]
         if isinstance(row[0], str) and header_like(tokens[0] + " "):
             tokens[0] = quote(row[0])
         return tokens
