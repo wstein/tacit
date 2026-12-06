@@ -8,19 +8,109 @@
 Tacit is an experimental low-punctuation, schema-driven text representation
 for JSON. A JSON Schema supplies the types and indentation supplies the structure.
 
-```tacit
-$schema person.schema.tacit
-name Anna Schmidt
-age 34
-tags admin, dev, on call
-address
-  zip 10115
-  city Berlin
+This JSON document:
+
+```json
+{
+  "name": {"last": "Schmidt", "first": "Anna"},
+  "age": 34,
+  "email": "anna@example.com",
+  "tags": ["admin", "dev", "on call"],
+  "address": {
+    "zip": "10115",
+    "city": "Berlin",
+    "geo": {"lat": 52.53, "lon": 13.38}
+  }
+}
 ```
 
-The `$schema` header points to the schema for this document. It tells Tacit
-that `age` is an integer and `zip` is a string. Indentation puts `zip` and
-`city` inside `address`.
+becomes this Tacit document, formatted automatically from its schema:
+
+```tacit
+$schema: person.schema.tacit
+# Person
+# Full name
+name: Schmidt, Anna
+# Age in years
+age: 34
+email: anna@example.com
+# Roles
+tags: admin, dev, on call
+# Mailing address
+address: 10115 Berlin
+  # Coordinates
+  geo: lat=52.53 lon=13.38
+```
+
+- **Positional fields:** `name: Schmidt, Anna` and `address: 10115 Berlin`
+  fill the fields that the schema lists in `x-tacit-positional`, so they
+  need neither keys nor braces. The name uses a comma, as people write it.
+- **Named assignments:** `geo: lat=52.53 lon=13.38` keeps the names where
+  they help, with no braces and no quotes.
+- **Types from the schema:** `zip` stays the string `"10115"`, `age` is an
+  integer, and `lat`/`lon` are numbers, all without quotes.
+- **Comments:** the formatter writes the schema's titles as comments. They
+  stay in the document and survive reformatting.
+- **Header:** `$schema` names the schema, so the document is
+  self-describing. The colons after the keys are optional.
+
+<details>
+<summary>The schema behind this layout (<code>person.schema.tacit</code>, written in Tacit)</summary>
+
+```tacit
+$schema https://json-schema.org/draft/2020-12/schema
+# Formatting preferences used for the README example.
+x-tacit-format
+  profile compact
+  defaults comments=true positional=true keyColon=prefer assignmentSeparator=equals
+title Person
+type object
+additionalProperties false
+required name age
+properties
+  name object
+    title Full name
+    additionalProperties false
+    x-tacit-positional last first
+    x-tacit-format
+      positionalSeparator comma
+    required last first
+    properties
+      last string
+      first string
+  age integer
+    title Age in years
+    minimum 0
+  email string
+    format email
+  tags array
+    title Roles
+    items string
+  address object
+    title Mailing address
+    additionalProperties false
+    x-tacit-positional zip city
+    required zip city
+    properties
+      zip string
+        pattern ^[0-9]{5}$
+      city string
+      geo object
+        title Coordinates
+        additionalProperties false
+        required lat lon
+        properties
+          lat number
+          lon number
+```
+
+`x-tacit-format` asks the formatter for comments, positional output, key
+colons and `=` assignments, and for a comma between the parts of the name.
+`x-tacit-positional` declares the field order that the positional values
+fill. The JSON, Tacit and schema files are in
+[examples/readme](examples/readme/).
+
+</details>
 
 ## Motivation
 
@@ -68,12 +158,12 @@ and the schema itself can also be written in Tacit.
 format Tacit or convert it to and from JSON.
 
 From the repository root, with Node.js 24 and npm, build the TypeScript CLI
-and decode the example above to JSON.
+and decode the example above back to JSON.
 
 ```sh
 npm ci --prefix implementations/typescript
 npm run build --prefix implementations/typescript
-node implementations/typescript/dist/cli.js decode examples/person.intro.tacit
+node implementations/typescript/dist/cli.js decode examples/readme/person.tacit
 ```
 
 ## Learn more
