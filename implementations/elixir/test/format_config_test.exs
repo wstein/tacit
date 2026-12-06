@@ -71,6 +71,8 @@ defmodule Tacit.FormatConfigTest do
     assert Tacit.format!("other value\n", schema, schema_format: true) == "other value\n"
 
     for {settings, error} <- [
+          {false, "nested x-tacit-format must be an object"},
+          {nil, "nested x-tacit-format must be an object"},
           {%{"positional" => "invalid"}, "positional must be a boolean"},
           {%{"tables" => true}, ~s(unknown nested x-tacit-format key "tables")},
           {%{"defaults" => %{"positional" => true}, "positionalSeparator" => "comma"},

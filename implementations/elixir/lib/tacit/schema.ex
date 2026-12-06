@@ -324,7 +324,7 @@ defmodule Tacit.Schema do
 
   def local_format_nodes(schema) do
     for location <- sources(schema),
-        value = Object.get(location.node, "x-tacit-format", :absent),
+        value <- [Object.get(location.node, "x-tacit-format", :absent)],
         value != :absent,
         do: value
   end
