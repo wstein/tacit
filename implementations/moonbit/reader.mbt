@@ -480,7 +480,7 @@ fn object_atom(
       if token.to_array().any(protected_space) || token.contains("=") {
         syntax(line, "invalid inline map pair")
       }
-      if token.has_suffix(":") {
+      if token != ":" && token.has_suffix(":") {
         slice(token.to_array(), 0, token.to_array().length() - 1)
       } else {
         token
