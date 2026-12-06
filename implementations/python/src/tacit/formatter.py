@@ -26,7 +26,7 @@ from .render import (
     simple_word,
     text_block,
 )
-from .schema import Effective, Schema
+from .schema import Effective, Schema, value_kind
 from .value import (
     DIGITS,
     Object,
@@ -48,6 +48,20 @@ def _literal_string(value: str) -> bool:
         or number_token(value)
         or (len(digits) > 1 and digits.startswith("0") and digits[1] in DIGITS)
     )
+
+
+def _bracket_types_match(value: Value, schema: Effective) -> bool:
+    if not schema.allows(value_kind(value)):
+        return False
+    if isinstance(value, dict):
+        return all(
+            _bracket_types_match(child, schema.property(key))
+            for key, child in value.items()
+        )
+    if isinstance(value, list):
+        item = schema.item()
+        return all(_bracket_types_match(child, item) for child in value)
+    return True
 
 
 def _nested(value: Value, separator: str) -> str:
@@ -227,6 +241,7 @@ class Formatter(Writer):
                 and path[: len(config.path)] == config.path
                 for path, layout in config.paths.items()
             )
+            or not _bracket_types_match(value, schema)
             or self._positional_descendant(value, schema)
         ):
             return None
@@ -741,7 +756,9 @@ class Formatter(Writer):
                 for row in value
             )
         ):
-            return self.rows(value, item.item(), indent)
+            rows = self.rows(value, item.item(), indent)
+            if all(map(self.config.fits, rows)):
+                return rows
         if (
             not schema.allows("object")
             and not item.only("object")

@@ -75,6 +75,55 @@ def test_object_only_path_layout_does_not_disable_inline_list(layout):
     assert encode(value, schema, options) == "tags admin dev\n"
 
 
+@pytest.mark.parametrize(
+    ("value", "schema", "expected"),
+    [
+        (
+            {"x": "hello"},
+            {"type": "object", "properties": {"x": {"type": "integer"}}},
+            'x "hello"\n',
+        ),
+        (
+            {"outer": {"x": ["hello"]}},
+            {
+                "type": "object",
+                "properties": {"outer": {"$ref": "#/$defs/row"}},
+                "$defs": {
+                    "row": {
+                        "type": "object",
+                        "properties": {
+                            "x": {"type": "array", "items": {"type": "integer"}}
+                        },
+                    }
+                },
+            },
+            'outer\n  x\n    "hello"\n',
+        ),
+    ],
+)
+def test_bracket_preference_falls_back_when_quoted_values_need_type_override(
+    value, schema, expected
+):
+    options = FormatterOptions(
+        format_config=FormatConfig({"defaults": {"inlineContainers": "bracketed"}})
+    )
+    text = encode(value, schema, options)
+    assert text == expected
+    assert decode(text, schema) == value
+
+
+def test_overwide_ragged_matrix_falls_back_to_marked_rows():
+    value = parse_json("[[1],[2,3]]")
+    schema = {"type": "array", "items": {"type": "array", "items": {"type": "integer"}}}
+
+    fitting = encode(value, schema, FormatterOptions(line_width=4))
+    narrow = encode(value, schema, FormatterOptions(line_width=3))
+
+    assert fitting == "1\n2  3\n"
+    assert narrow == "-\n  1\n-\n  2\n  3\n"
+    assert decode(narrow, schema) == value
+
+
 def test_core_does_not_dispatch_to_formatter(monkeypatch):
     from tacit import EncodeOptions, formatter
 
