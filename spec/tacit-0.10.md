@@ -162,17 +162,16 @@ A value appears inline as a token after the key or marker, or as a block beneath
 Inline token t under E, using the first matching rule:
 
 1. If t begins with ", read it as a quoted string.
-2. If t begins with [ or { and a container is allowed, first try a complete
-   JSON array or object. If it is not JSON, read it as a bracketed Tacit
-   container. Check the resulting value and its descendants against
-   their effective types.
+2. If t begins with [ or { and a container is allowed, parse it using the
+   bracketed Tacit rules D1–D6. Check the resulting value and its
+   descendants against their effective types.
 3. If t is null and null is allowed, read it as null.
 4. If t is `true` or `false` and boolean is allowed, read it as a Boolean.
    If boolean is allowed and string is disallowed, also read lowercase
    `yes` and `on` as true and `no` and `off` as false. These aliases apply
    only to values, including typed list items, assignments, positional fields,
-   and table cells. Quoted aliases are strings. Inside bracketed containers,
-   the aliases remain strings.
+   table cells, and bare entries inside bracketed containers. In each
+   case, use the effective schema for that value. Quoted aliases are strings.
 5. If t is a number and E allows number, or E allows integer and t is
    mathematically integral, read t as a number. Otherwise continue to
    the next rule. If string is allowed, a non-integral number under an

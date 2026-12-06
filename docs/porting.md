@@ -62,11 +62,23 @@ the effective schema and then calls the parser for that form. Parsing
 the selected form is deliberately lazy. A line with cells can be a
 table row, part of a grouped record, or text depending on the schema.
 
-The decision table is pending resolution of two differences between
-[Section 4](../spec/tacit-0.10.md#section-4) and the reference behavior.
-These probes document the differences for review.
+### Bracketed values and scalar aliases
 
-| Input and effective schema | Current behavior | Spec question |
+With a bracket opener and an effective schema that permits a container,
+`inline/4` calls `Tacit.Parser.Bracketed.parse!/3` directly. Then
+`type_tree/3` checks container shapes and calls `scalar/3` under each
+effective property or item schema. A bare Boolean alias follows the
+same rule as an ordinary scalar: the value becomes Boolean if its
+schema allows Boolean and excludes strings. A quoted alias is a string.
+See [Section 4 and R2](../spec/tacit-0.10.md#section-4).
+
+### Remaining specification differences
+
+These Elixir cases differ from the current specification and the Ruby
+and TypeScript references. They are open in
+[#71](https://github.com/wstein/tacit/issues/71).
+
+| Input and effective schema | Observed in Elixir | Spec and other references |
 | --- | --- | --- |
-| `[yes no on off]`, array of booleans | `inline/4` calls the bracket parser, then `type_tree/3` applies the normal scalar rules to each item. Ruby, TypeScript and Elixir return `[true,false,true,false]`. | Section 4 says aliases inside brackets remain strings. R2 says bare bracketed values follow their effective schema. Decide whether Boolean aliases participate in that type resolution. |
-| `{"a":1}`, object | Elixir selects the bracket parser directly and reports a syntax error with the hint to use `a: 1` or `a=1`. | Section 4 still says to attempt JSON first. D2 lists this spelling as a syntax error. |
+| `- a=1 b=2` followed by an indented `c 3`, items allow object or string | `array/4` delegates the marker payload to `member/4`. Two assignments select an object and its indented members are accepted. | [§5.4](../spec/tacit-0.10.md#section-5-4) disallows the continuation after a non-compact marker payload. Ruby and TypeScript report `value and indented block`. |
+| `a demo`, with `a` an object declaring one positional field `["x"]` | `positional_or_inline/3` sees a list of positions and binds `demo` to `x`. | [§5.8](../spec/tacit-0.10.md#section-5-8) requires at least two distinct fields to enable the form. Ruby and TypeScript report a type error. |
