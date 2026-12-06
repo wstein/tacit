@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from .errors import ErrorKind as ErrorKind
 from .errors import TacitError as TacitError
+from .format_config import FormatConfig as FormatConfig
+from .format_config import FormatConfigError as FormatConfigError
+from .format_config import FormatterOptions as FormatterOptions
+from .formatter import encode_full
 from .options import DecodeOptions as DecodeOptions
 from .options import EncodeOptions as EncodeOptions
 from .schema import Schema as Schema
@@ -19,6 +23,9 @@ __all__ = [
     "DecodeOptions",
     "EncodeOptions",
     "ErrorKind",
+    "FormatConfig",
+    "FormatConfigError",
+    "FormatterOptions",
     "Number",
     "Object",
     "Schema",
@@ -55,7 +62,7 @@ def decode(
 def encode(
     value: Value,
     schema: Schema | Value = None,
-    options: EncodeOptions = _DEFAULT_ENCODE,
+    options: EncodeOptions | FormatterOptions = _DEFAULT_ENCODE,
 ) -> str:
     """Encode an ordered value to Tacit Core."""
     resolved = (
@@ -68,4 +75,6 @@ def encode(
             strict=options.strict,
         )
     )
+    if isinstance(options, FormatterOptions):
+        return encode_full(value, resolved, options)
     return Writer(resolved, options).encode(value)

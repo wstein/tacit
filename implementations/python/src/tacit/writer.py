@@ -79,8 +79,12 @@ class Writer:
             )
             if ambiguous:
                 body = [bracket_form(value, schema, options)]
+        return "\n".join([*self.header(), *body]) + "\n"
+
+    def header(self) -> list[str]:
+        options = self.options
         reference = options.schema_ref
-        if reference is not None and not schema.has_property("$schema"):
+        if reference is not None and not self.schema.has_property("$schema"):
             if has_surrogate(reference):
                 raise type_error(1, "unpaired surrogate in schema reference")
             header = "$schema:" if options.key_colon == "prefer" else "$schema"
@@ -90,8 +94,8 @@ class Writer:
                 or any(control(char) or protected_space(char) for char in reference)
             ):
                 reference = quote(reference)
-            body = [header + " " + reference, *body]
-        return "\n".join(body) + "\n"
+            return [header + " " + reference]
+        return []
 
     def explicit_layout(self, value: Value, schema: Effective) -> bool:
         return bool(
@@ -250,10 +254,7 @@ class Writer:
             lines.append(pad + "  ".join(cells))
         return lines
 
-    def member(
-        self, key: str, value: Value, parent: Effective, indent: int
-    ) -> list[str]:
-        schema = parent.property(key)
+    def field_name(self, key: str, parent: Effective, indent: int) -> str:
         options = self.options
         colon = key != "$schema" and (
             options.key_colon == "prefer"
@@ -264,7 +265,14 @@ class Writer:
             if literal(key, parent) or boolean_alias(key, parent)
             else key_token(key)
         )
-        name = " " * indent + spelling + (":" if colon else "")
+        return " " * indent + spelling + (":" if colon else "")
+
+    def member(
+        self, key: str, value: Value, parent: Effective, indent: int
+    ) -> list[str]:
+        schema = parent.property(key)
+        options = self.options
+        name = self.field_name(key, parent, indent)
         if table := self.table(value, schema, indent + 2):
             return [name, *table]
         if not (
@@ -385,12 +393,13 @@ class Writer:
             return [pad + quote(value)]
         return [pad + scalar(value, schema, options, "line")]
 
+    def row_tokens(self, row: Value, schema: Effective) -> list[str]:
+        assert isinstance(row, list)
+        tokens = [scalar(cell, schema, self.options, "cell") for cell in row]
+        if isinstance(row[0], str) and header_like(tokens[0] + " "):
+            tokens[0] = quote(row[0])
+        return tokens
+
     def rows(self, value: list[Value], schema: Effective, indent: int) -> list[str]:
-        lines = []
-        for row in value:
-            assert isinstance(row, list)
-            cells = [scalar(cell, schema, self.options, "cell") for cell in row]
-            if isinstance(row[0], str) and header_like(cells[0] + " "):
-                cells[0] = quote(row[0])
-            lines.append(" " * indent + "  ".join(cells))
-        return lines
+        pad = " " * indent
+        return [pad + "  ".join(self.row_tokens(row, schema)) for row in value]
