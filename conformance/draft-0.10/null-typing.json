@@ -1,16 +1,16 @@
 [
   {"name": "null spelling in keyed with string field", "schema": {"type": "object", "properties": {"t": {"type": "string"}}}, "input": "t null\n", "value": {"t": "null"}},
   {"name": "null spelling in assignment with string field", "schema": {"type": "object", "properties": {"t": {"type": "string"}}}, "input": "t=null\n", "value": {"t": "null"}},
-  {"name": "null spelling in bracketed map with string field", "schema": {"type": "object", "properties": {"t": {"type": "string"}}}, "input": "{t=null}\n", "value": {"t": "null"}},
+  {"name": "null spelling in bracketed map with string field", "schema": {"type": "object", "properties": {"t": {"type": "string"}}}, "input": "{t: null}\n", "value": {"t": "null"}},
   {"name": "null spelling in keyed with nullable string field", "schema": {"type": "object", "properties": {"t": {"type": ["string", "null"]}}}, "input": "t null\n", "value": {"t": null}},
   {"name": "null spelling in assignment with nullable string field", "schema": {"type": "object", "properties": {"t": {"type": ["string", "null"]}}}, "input": "t=null\n", "value": {"t": null}},
-  {"name": "null spelling in bracketed map with nullable string field", "schema": {"type": "object", "properties": {"t": {"type": ["string", "null"]}}}, "input": "{t=null}\n", "value": {"t": null}},
+  {"name": "null spelling in bracketed map with nullable string field", "schema": {"type": "object", "properties": {"t": {"type": ["string", "null"]}}}, "input": "{t: null}\n", "value": {"t": null}},
   {"name": "null spelling in keyed with untyped field", "schema": {"type": "object", "properties": {"t": {}}}, "input": "t null\n", "value": {"t": null}},
   {"name": "null spelling in assignment with untyped field", "schema": {"type": "object", "properties": {"t": {}}}, "input": "t=null\n", "value": {"t": null}},
-  {"name": "null spelling in bracketed map with untyped field", "schema": {"type": "object", "properties": {"t": {}}}, "input": "{t=null}\n", "value": {"t": null}},
+  {"name": "null spelling in bracketed map with untyped field", "schema": {"type": "object", "properties": {"t": {}}}, "input": "{t: null}\n", "value": {"t": null}},
   {"name": "null spelling in keyed with integer field", "schema": {"type": "object", "properties": {"t": {"type": "integer"}}}, "input": "t null\n", "diagnostic": {"kind": "type", "line": 1}},
   {"name": "null spelling in assignment with integer field", "schema": {"type": "object", "properties": {"t": {"type": "integer"}}}, "input": "t=null\n", "diagnostic": {"kind": "type", "line": 1}},
-  {"name": "null spelling in bracketed map with integer field", "schema": {"type": "object", "properties": {"t": {"type": "integer"}}}, "input": "{t=null}\n", "diagnostic": {"kind": "type", "line": 1}},
+  {"name": "null spelling in bracketed map with integer field", "schema": {"type": "object", "properties": {"t": {"type": "integer"}}}, "input": "{t: null}\n", "diagnostic": {"kind": "type", "line": 1}},
   {"name": "quoted null stays a string in a nullable string field", "schema": {"type": "object", "properties": {"t": {"type": ["null", "string"]}}}, "input": "t \"null\"\n", "value": {"t": "null"}, "text": "t \"null\"\n"},
   {"name": "writer leaves null spelling bare in a string field", "schema": {"type": "object", "properties": {"t": {"type": "string"}}}, "input": "t null\n", "value": {"t": "null"}, "text": "t null\n"}
 ]

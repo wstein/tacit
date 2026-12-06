@@ -54,7 +54,7 @@ test("CLI applies an explicit schema to scalar roots and rejects JSON containers
   const invalid = spawnSync(process.execPath, args, { encoding: "utf8", input: '{"zip":10115}' });
   assert.equal(invalid.status, 1);
   assert.equal(invalid.stdout, "");
-  assert.match(invalid.stderr, /use `a: 1` or `a=1`/);
+  assert.match(invalid.stderr, /use `\{a: 1\}` or `\(a=1\)`/);
 });
 
 test("CLI keeps leading comments above a native root value", t => {

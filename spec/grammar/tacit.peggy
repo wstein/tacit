@@ -16,43 +16,40 @@ Assignment = AssignmentKey "=" Value
 AssignmentKey = Quoted / (!(WhiteSpace / "\uFEFF" / Equals / ColonBoundary / Bracket / '"') LineChar)+
 Key = Quoted / (!(Space / LF / Equals / ColonBoundary / Bracket / '"' / "\t") LineChar)+
 
-Value = Quoted / List / Map / Bare
-List = "[" Space* (&OwnComma CommaList / !OwnComma SpaceList?) Space* "]"
-CommaList = ListEntry (Separator ListEntry)+
-SpaceList = ListValue (Space+ ListValue)*
-ListEntry = (Quoted / List / Map / MultiwordList) Space* &(CommaBoundary / "]")
-ListValue = (Quoted / List / Map / ListBare) !(Space* ":" &"]")
-Map = "{" Space* (&OwnComma (CommaMap / CommaImplicitMap) / !OwnComma (SpaceMap / ImplicitMap)?) Space* "}"
-CommaMap = MapEntry (Separator MapEntry)+
-CommaImplicitMap = ImplicitEntry (Separator ImplicitEntry)+
-SpaceMap = Pair (Space+ Pair)*
-ImplicitMap = ImplicitPair (Space+ ImplicitPair)*
-MapEntry = ExplicitKey ("=" !Space / Space* Colon) MapValue
-ImplicitEntry = ImplicitKey Space+ MapValue
-MapValue = (Quoted / List / Map / MultiwordMap) Space* &(CommaBoundary / "}")
-Pair = ExplicitKey ("=" !Space / Space* Colon) (Quoted / List / Map / Bare)
-ImplicitPair = ImplicitKey Space+ (Quoted / List / Map / Bare)
-ExplicitKey = Quoted / (!(Space / Equals / ColonBoundary / CommaBoundary / TrailingPunctuation) BareChar)+
-ImplicitKey = ExplicitKey
+Value = Quoted / Container / Bare
+Container = List / Map / Arguments
+List = "[" Space* (&OwnComma ListEntry (Separator ListEntry)+ / !OwnComma (SpaceValue (Space+ SpaceValue)*)?) Space* "]"
+ListEntry = CommaValue Space* &(CommaBoundary / "]")
+Map = "{" Space* (&OwnComma MapEntry (Separator MapEntry)+ / !OwnComma (MapPair (Space+ MapPair)*)?) Space* "}"
+MapEntry = ExplicitKey Space* Colon CommaValue Space* &(CommaBoundary / "}")
+MapPair = ExplicitKey Space* Colon SpaceValue
+Arguments = "(" Space* (&OwnComma CommaArguments / !OwnComma SpaceArguments?) Space* ")"
+CommaArguments = CommaNamed (Separator CommaNamed)*
+               / CommaPosition (Separator CommaPosition)* (Separator CommaNamed)*
+CommaPosition = CommaValue Space* &(CommaBoundary / ")")
+CommaNamed = ExplicitKey "=" CommaPosition
+SpaceArguments = Named (Space+ Named)*
+               / SpacePosition (Space+ SpacePosition)* (Space+ Named)*
+SpacePosition = !Named SpaceValue
+Named = ExplicitKey "=" SpaceValue
 
-MultiwordList = ListBare (Space+ ListBare)*
-MultiwordMap = Bare (Space+ Bare)*
-ListBare = Bare !(Space* ":" &"]")
-Bare = (!(Space / Equals / ColonBoundary / CommaBoundary / TrailingPunctuation) BareChar)+
-BareChar = !(Bracket / WhiteSpace / '"' / [\u0000-\u001f\u007f]) LineChar
-TrailingPunctuation = [,:] &("]" / "}")
-// Scan only this level. Quoted and nested spans consume their own commas.
-OwnComma = (Quoted / List / Map / !(Bracket / '"' / CommaBoundary) LineChar)* CommaBoundary
-Separator = Space* "," &Space Space+
+SpaceValue = Quoted / Container / Bare
+CommaValue = Quoted / Container / Bare (Space+ Bare)*
+ExplicitKey = Quoted / Bare
+Bare = (!(Space / Equals / ColonBoundary / CommaBoundary / TrailingPunctuation / Reserved) LineChar)+
+OwnComma = (Quoted / Container / !(Bracket / '"' / CommaBoundary / LF) LineChar)* CommaBoundary
+TrailingPunctuation = [,:] &("]" / "}" / ")")
+Separator = Space* "," Space+
 CommaBoundary = "," &(Space / LF)
 ColonBoundary = ":" &(Space / LF)
 Colon = ":" Space+
 Equals = "="
-Bracket = "[" / "]" / "{" / "}"
-
-Quoted = '"' (Escape / [^"\\\u0000-\u001f])* '"'
+Reserved = Bracket / '"' / WhiteSpace / [\u0000-\u001f\u007f]
+Bracket = "[" / "]" / "{" / "}" / "(" / ")"
+Quoted = '"' (Escape / [^"\\\u0000-\u001f\u007f])* '"'
 Escape = "\\" (["\\/bfnrt] / "u" Hex Hex Hex Hex)
 Hex = [0-9a-fA-F]
+
 RawText = LineChar+
 LineChar = ![\n\uE000\uE001] .
 WhiteSpace = [\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028-\u2029\u202F\u205F\u3000]
