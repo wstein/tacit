@@ -56,6 +56,9 @@ From `implementations/elixir`, run `mix deps.get`,
 `mix format --check-formatted`, `mix compile --warnings-as-errors`,
 `mix test`, and `mix dialyzer`.
 
+See [Tacit schema annotations](../spec/tacit-0.10.md#section-8-tacit-schema-annotations)
+for keyword types, inheritance, and error behavior.
+
 ## Form selection
 
 The parser enumerates candidate forms. The typer selects a form using

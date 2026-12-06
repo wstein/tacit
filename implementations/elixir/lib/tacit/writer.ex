@@ -441,7 +441,7 @@ defmodule Tacit.Writer do
              not Schema.declared_property?(schema, first)) or
           Enum.any?(pairs, fn {key, _} ->
             not bare_assignment_key?(key) or
-              (Schema.get(schema, "x-tacit-schema-syntax") == "subschema" and
+              (Schema.syntax(schema) == "subschema" and
                  not Schema.declared_property?(schema, key))
           end)
 

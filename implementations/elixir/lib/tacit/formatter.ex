@@ -140,7 +140,7 @@ defmodule Tacit.Formatter do
   defp schema_shorthand(value, schema, indent, head, options) do
     if options[:compact] == true and layout(options) != "block" and
          not commented_children?(options) do
-      case {schema_syntax(schema), value} do
+      case {Schema.syntax(schema), value} do
         {"subschema", %Object{entries: [{"type", type} | rest]}} ->
           words = if type in @schema_types, do: type, else: type_words(type)
 
@@ -196,7 +196,7 @@ defmodule Tacit.Formatter do
        when is_binary(ref) do
     line = Render.pad(indent, "- " <> ref)
 
-    if options[:compact] == true and schema_syntax(schema) == "subschema" and
+    if options[:compact] == true and Schema.syntax(schema) == "subschema" and
          layout(options) != "block" and not commented_children?(options) and
          Render.simple_word?(ref) and
          String.contains?(ref, ["#", "/", ":"]) and not String.ends_with?(ref, ":") and
@@ -588,11 +588,6 @@ defmodule Tacit.Formatter do
       :empty_collections,
       options[:compact] == true or options[:configured] == true
     )
-  end
-
-  defp schema_syntax(schema) do
-    value = Schema.get(schema, "x-tacit-schema-syntax")
-    if value in Tacit.GeneratedSyntax.schema_forms(), do: value
   end
 
   defp inline_enabled?(options, flag) do

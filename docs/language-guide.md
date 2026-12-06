@@ -173,6 +173,9 @@ to enable both compact forms. For one key per line, leave `--compact` and
 
 ## JSON Schema shorthand
 
+See [Tacit schema annotations](../spec/tacit-0.10.md#section-8-tacit-schema-annotations)
+for keyword types, inheritance, and error behavior.
+
 A subschema can start with its type and add scalar keywords as assignments.
 
 ```tacit

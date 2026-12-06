@@ -10,6 +10,7 @@ defmodule Tacit.Schema do
   defstruct [:locations, :documents, :anchors, :root_base, :format_trace, :strict, data_path: []]
 
   @types Enum.sort(Tacit.GeneratedSyntax.schema_types())
+  @schema_forms Tacit.GeneratedSyntax.schema_forms()
   @dictionaries ~w(properties patternProperties $defs definitions dependentSchemas dependencies)
   @children ~w(additionalProperties items prefixItems allOf anyOf oneOf not if then else contains
                propertyNames unevaluatedItems unevaluatedProperties additionalItems contentSchema)
@@ -210,6 +211,13 @@ defmodule Tacit.Schema do
   end
 
   def get(value, key, default), do: Object.get(value, key, default)
+
+  def syntax(%__MODULE__{} = schema) do
+    Enum.find_value(sources(schema), fn location ->
+      value = Object.get(location.node, "x-tacit-schema-syntax", nil)
+      if value in @schema_forms, do: value
+    end)
+  end
 
   def types(%__MODULE__{} = schema), do: types(schema, MapSet.new())
 
