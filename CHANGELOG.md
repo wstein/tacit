@@ -4,7 +4,7 @@
 
 - Commas inside bracketed named assignments no longer select comma mode
   for the enclosing positional prefix. For example,
-  `address 10115 Berlin geo=(52.53225, 13.38461)` now reads as intended.
+  `address 10115 Berlin geo=(52.53, 13.38)` now reads as intended.
 
 ## v0.10.0-rc1
 
