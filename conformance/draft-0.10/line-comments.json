@@ -87,7 +87,8 @@
     },
     "grammar": {
       "source": "#whole-line-comment\ncolor #fff # color\nnote C #sharp # note\ntags #rust #go # languages\n",
-      "accept": true
+      "accept": true,
+      "inlineComments": 3
     }
   },
   {

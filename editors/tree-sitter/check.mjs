@@ -8,10 +8,10 @@ import { fileURLToPath } from "node:url";
 const grammarPath = fileURLToPath(new URL(".", import.meta.url));
 const fixtures = JSON.parse(readFileSync(new URL("../../conformance/draft-0.10/d7.json", import.meta.url)));
 const cases = fixtures.filter(fixture => fixture.grammar);
-const multiline = JSON.parse(readFileSync(new URL("../../conformance/draft-0.10/multiline-containers.json", import.meta.url)));
-for (const fixture of multiline) {
+for (const file of ["multiline-containers.json", "line-comments.json"]) {
+  const fixtures = JSON.parse(readFileSync(new URL("../../conformance/draft-0.10/" + file, import.meta.url)));
   // Semantic ambiguity in scalar values remains the responsibility of the codec.
-  if (fixture.grammar) cases.push(fixture);
+  cases.push(...fixtures.filter(fixture => fixture.grammar));
 }
 const examplePath = file => fileURLToPath(new URL("../../examples/" + file, import.meta.url));
 for (const file of [
@@ -31,7 +31,7 @@ assert.ok(cases.length > 0);
 const cli = process.argv[2] ?? "tree-sitter";
 const directory = mkdtempSync(join(tmpdir(), "tacit-tree-sitter-"));
 try {
-  for (const { name, grammar: { source, accept } } of cases) {
+  for (const { name, grammar: { source, accept, inlineComments } } of cases) {
     const file = join(directory, "fixture.tacit");
     writeFileSync(file, source + "\n");
     const result = spawnSync(cli, ["parse", "--grammar-path", grammarPath, file], { encoding: "utf8" });
@@ -39,6 +39,9 @@ try {
     assert.equal(result.signal, null, name);
     if (accept) assert.equal(result.status, 0, name + "\n" + result.stdout + result.stderr);
     else assert.match(result.stdout, /\((?:ERROR|MISSING)\b/, name);
+    if (inlineComments !== undefined) {
+      assert.equal([...result.stdout.matchAll(/\(inline_comment\b/g)].length, inlineComments, name);
+    }
   }
   console.log(`Tree-sitter agrees with ${cases.length} Tacit syntax and document fixtures`);
   const personFile = examplePath("readme/person.multiline.tacit");
