@@ -4,10 +4,9 @@ defmodule Tacit.Chars do
   @doc "C0 control characters and DEL."
   def control?(point), do: point in 0..31 or point == 127
 
-  # Preserve the character set used by the original OTP regex, including
-  # U+180E. It is not in the current Unicode White_Space property.
+  @doc "Unicode White_Space. U+180E is a format character, not whitespace."
   def space?(point) do
-    point in 9..13 or point in [32, 0x85, 0xA0, 0x1680, 0x180E] or
+    point in 9..13 or point in [32, 0x85, 0xA0, 0x1680] or
       point in 0x2000..0x200A or point in [0x2028, 0x2029, 0x202F, 0x205F, 0x3000]
   end
 

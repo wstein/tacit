@@ -1,0 +1,10 @@
+[
+  {
+    "name": "U+180E stays unquoted data at either edge of a bracketed word",
+    "schema": {"type":"array","items":{"type":"string"}},
+    "options": {"formatConfig":{"defaults":{"inlineContainers":"bracketed"}}},
+    "input": "[\u180Ex x\u180E]\n",
+    "value": ["\u180Ex", "x\u180E"],
+    "text": "[\u180Ex x\u180E]\n"
+  }
+]
