@@ -162,4 +162,12 @@ options, compare against `baseText` when present, otherwise `text`.
 `writerTier: "formatter"` still exercise decoding and round trips in
 Core, with exact layout bytes asserted by full ports against `text`.
 
+### Core vs Formatter output differences
+
+| Option | Core | Full Elixir encoder |
+| --- | --- | --- |
+| `tables` | Exactly two spaces between cells | Columns aligned by Unicode display width |
+| `flat_brackets` | Eligible flat containers have no width limit | Falls back when output exceeds the configured width, which defaults to 100 code points |
+| `inline_maps` | Falls back to a block if a key requires quoting | Can write packed assignments with quoted keys |
+
 Detect duplicate keys with a set. Ordered objects keep their entry list separately.

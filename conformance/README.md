@@ -16,10 +16,12 @@ the bundled lite meta-schema.
 - `input` is the Tacit text to decode. If omitted, use `text`.
 - `value` is the expected decoded JSON value, including explicit null.
 - `text` is the exact encoder output, including its final LF. If absent
-  on a success case, assert decode–encode–decode instead. A Core writer
-  asserts the optionless outputs byte for byte. When the legacy output uses
-  formatter layout, `baseText` records the Core output and `baseTextReason`
-  gives the reason for the difference.
+  on a success case, assert decode–encode–decode instead. For byte checks,
+  a Core writer uses `baseText` when present and `text` otherwise.
+  `baseTextReason` explains the difference. Full writers assert `text`.
+- `writerTier: "formatter"` reserves the exact layout assertion for full
+  writers. Core ports still run the applicable decoding, diagnostic,
+  and round-trip assertions.
 - `diagnostic` replaces `value` on error cases, which always have
   `input`. Its `kind` is `syntax` or `type`, and `line` is the 1-based
   source line. Both fields are required for every port. An empty or
