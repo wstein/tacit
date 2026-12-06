@@ -742,7 +742,10 @@ fn quote_root_array_opener(
   value : Value,
   lines : Array[String],
 ) -> Array[String] {
-  if value is List(_) && !lines.is_empty() && ["[", "{", "("].contains(lines[0]) {
+  if value is List(items) &&
+    items.get(0) is Some(Text(first)) &&
+    lines.get(0) == Some(first) &&
+    is_open(first) {
     [quote_text(lines[0]), ..lines[1:]]
   } else {
     lines

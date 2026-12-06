@@ -207,9 +207,12 @@ public final class Writer {
         }
       }
     }
-    if (value instanceof Arr
+    if (value instanceof Arr arr
+        && !arr.values().isEmpty()
+        && arr.values().getFirst() instanceof Str first
         && !body.isEmpty()
-        && List.of("[", "{", "(").contains(body.getFirst())) {
+        && first.value().equals(body.getFirst())
+        && opener(first.value())) {
       body = new ArrayList<>(body);
       body.set(0, Json.quote(body.getFirst()));
     }

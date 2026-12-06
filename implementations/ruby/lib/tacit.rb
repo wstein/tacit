@@ -1032,7 +1032,11 @@ module Tacit
           body = checked_bracketed(data, s)
         end
       end
-      body = body.sub(/\A[\[({](?=\n|\z)/) { |opener| JSON.generate(opener) } if data.is_a?(Array)
+      first_item = data.first if data.is_a?(Array)
+      if first_item.is_a?(String) && first_item.start_with?("[", "{", "(") &&
+         (body == first_item || body.start_with?(first_item + "\n"))
+        body = JSON.generate(first_item) + body[first_item.length..]
+      end
       ((preamble + [body]).join("\n") + "\n").gsub(/[\x00-\x08\x0b-\x1f\x7f]/) { |char| "\\u%04x" % char.ord }
     end
 

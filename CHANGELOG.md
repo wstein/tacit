@@ -17,8 +17,8 @@
   an empty line when implicit output applies. Packed records indent
   continuation fields, and marked empty objects use `- {}`. (#127)
 - Check formatter byte parity with seeded scalar mutations. (#128)
-- Quote a lone opening delimiter at the start of a root scalar list so
-  it can be read back as data.
+- Quote bracket-leading strings at the start of a root scalar list so
+  they can be read back as data.
 
 ## v0.10.0-rc1
 
