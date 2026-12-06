@@ -79,6 +79,12 @@ Goal: For every schema S and every JSON value v that the encoder accepts under S
 
 A document is UTF-8 text with lines separated by LF. The decoder removes trailing spaces from lines before processing them. An encoder MUST NOT emit meaningful trailing spaces.
 
+Raw U+0000–U+001F and U+007F are syntax errors at their physical line
+and code-point column. LF separates lines, and readers accept CRLF as a
+line ending. A lone CR is a syntax error. A literal tab is allowed only
+in comments and text-block content. Use escapes in quoted strings to
+represent these code points as data.
+
 **Whitespace.** Structural spacing uses U+0020. Only ASCII spaces
 count towards indentation, separate cells and delimit ordinary
 unquoted words. In a bracketed container, a bare word cannot include a
@@ -1360,7 +1366,7 @@ Escape = "\\" (["\\/bfnrt] / "u" Hex Hex Hex Hex)
 Hex = [0-9a-fA-F]
 
 RawText = LineChar+
-LineChar = ![\n\uE000\uE001] .
+LineChar = ![\u0000-\u0008\u000A-\u001F\u007F\uE000\uE001] .
 WhiteSpace = [\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028-\u2029\u202F\u205F\u3000]
 Space = " "
 LF = "\n"

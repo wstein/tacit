@@ -51,7 +51,7 @@ Escape = "\\" (["\\/bfnrt] / "u" Hex Hex Hex Hex)
 Hex = [0-9a-fA-F]
 
 RawText = LineChar+
-LineChar = ![\n\uE000\uE001] .
+LineChar = ![\u0000-\u0008\u000A-\u001F\u007F\uE000\uE001] .
 WhiteSpace = [\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028-\u2029\u202F\u205F\u3000]
 Space = " "
 LF = "\n"
