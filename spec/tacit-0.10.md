@@ -194,6 +194,12 @@ Property names, literal data such as `default` or `examples`, and
 unrelated metadata are outside this check. Strict mode does not change
 when effective positional declarations are checked ([Section 5.8](#section-5-8)).
 
+Strict mode also reports a schema error when a fragment-only `$ref` or
+`$dynamicRef` cannot be resolved to a schema. The diagnostic identifies
+the reference keyword with a JSON Pointer. Missing local targets, unknown
+local anchors and invalid URI fragment encodings are errors in this mode.
+Default mode retains its unresolved-reference fallback.
+
 Enable strict mode with the codec option `strict` or the command-line
 flag `--strict`.
 

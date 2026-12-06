@@ -275,7 +275,7 @@ fn schema_reference(
           "/" + segments[i],
         )
       }
-      if current.node is Object(_) {
+      if current.node is Object(_) || current.node is Bool(_) {
         Some(current)
       } else {
         None
@@ -424,8 +424,26 @@ fn check_schema(
   for child in schema_children(source) {
     check_schema(context, child, visited)
   }
-  for target in inherited_references(context, source) {
-    check_schema(context, target, visited)
+  for keyword in ["$ref", "$dynamicRef"] {
+    if source.node.get(keyword).text() is Some(reference) {
+      let target = schema_reference(
+        context,
+        source,
+        reference,
+        keyword == "$dynamicRef",
+      )
+      if reference.has_prefix("#") &&
+        !(target is Some(location) &&
+        (location.node is Object(_) || location.node is Bool(_))) {
+        raise SchemaDiagnostic(
+          source.path + "/" + escape_pointer(keyword),
+          "unresolved local schema reference " + Text(reference).json(),
+        )
+      }
+      if target is Some(location) {
+        check_schema(context, location, visited)
+      }
+    }
   }
 }
 
