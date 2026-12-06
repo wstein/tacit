@@ -39,9 +39,13 @@ pointers**. The `reading` keys are **schema pointers**.
 
 A data document can select this reading profile with
 `$schema person.profile.tacit`, resolved in the same context as other
-schema headers. An explicitly supplied reader schema and a header must
-identify the same reading profile when both name one. A mismatch is a
-schema-selection error.
+schema headers. When a caller supplies a reader schema and the document
+also has a header, and either selects a reading profile, both selections
+must resolve to the same reading profile identity. An alias of the same
+profile agrees. Selecting the imported schema directly or choosing a
+different profile over it creates a conflict. An unresolved or conflicting
+selection is a schema-selection error. If neither selection is a profile,
+existing schema selection behavior still applies.
 
 ## Imports and reference identity
 
@@ -64,13 +68,16 @@ schema-selection error.
 
 ## Reading overlays
 
-For the first version, every target is an RFC 6901 pointer into the
-original import document. The empty pointer selects its root.
-Pointers can address embedded resources by their physical location
-in that document. They do not walk through a reference to another
-document. Reject unresolved pointers, targets that are not schema
-objects, and any annotation besides `x-tacit-positional`. Validate
-positional names against the effective schema at that target.
+For the first version, every target is an RFC 6901 pointer rooted at
+the resolved imported schema resource. The empty pointer selects that
+resource root, including when a registry document embeds it under its
+own `$id`. A registry alias and the same resource loaded standalone
+give pointers the same base. Pointers can address descendant embedded
+resources by their physical location beneath the imported resource root.
+They do not follow a reference to another document. Reject unresolved
+pointers, targets that are not schema objects, and any annotation besides
+`x-tacit-positional`. Validate positional names against the effective
+schema at that target.
 
 Attach an overlay to the target schema object's identity in the
 profile-local resolver. Every use of that object receives the same
@@ -109,6 +116,20 @@ reference resolution or add JSON Schema assertions.
 3. Exercise the same reading profile with named and positional
    writer layouts. Decode both outputs under that reading profile
    and compare values in Ruby, TypeScript, and Elixir.
+
+For the embedded import case, put a schema resource with `$id` equal to
+`urn:person` at `/$defs/P` in a bundle. Give the resource an address
+schema at `/properties/address`. Import `urn:person` by its ID and
+through a registry alias, then repeat with the same resource loaded
+standalone. In all three setups the overlay pointer
+`/properties/address` enables `address 10115 Berlin` with positions
+`zip` and `city`. The bundle-relative spelling
+`/$defs/P/properties/address` fails in this example.
+
+For schema selection, pair an explicit reading profile with a header
+that names an alias of it. Then pair the same header with the bare
+imported schema as the explicit reader schema. The first pair agrees
+and the second reports a schema-selection error.
 
 This design is proposed separately from the 0.10 migration. Publishing
 the proposal does not add a reader or formatter feature.
