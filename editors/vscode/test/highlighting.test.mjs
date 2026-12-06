@@ -73,7 +73,6 @@ const cases = [
   ['(point={lat: 1, lon: 2} label="(Berlin)")', [["(", "bracket"], ["point", "key"], ["=", "separator"], ["{", "bracket"], ["lat", "key"], [":", "separator"], [",", "separator"], ["lon", "key"], [":", "separator"], ["}", "bracket"], ["label", "key"], ["=", "separator"], ['"(Berlin)"', "string"], [")", "bracket"]]],
   ["url https://example.com/a(b)?q=test&id=4", [["url", "key"]]],
   ["(url=https://example.com/?q=test&id=4 country=DE)", [["(", "bracket"], ["url", "key"], ["=", "separator"], ["country", "key"], ["=", "separator"], [")", "bracket"]]],
-  ["partial (", [["partial", "key"], ["(", "bracket"]]],
   ["  url https://example.com/?q=test&id=4", [["url", "key"]]],
   ["url=https://example.com/?q=test&id=4", [["url", "key"]]],
   ["  links https://example.com/?q=test&id=4 title=Learn", [["links", "key"], ["title", "key"]]],
@@ -83,6 +82,7 @@ const cases = [
   ["url https://example.com/?q=test&id=4 R&D=true", [["url", "key"], ["R&D", "key"]]],
   ["    größe: 10", [["größe:", "key"]]],
   ['    "pt br" Olá', [['"pt br"', "key"]]],
+  ["partial (", [["partial", "key"], ["(", "bracket"]]],
 ];
 
 function expectedSpans(source, tokens) {
@@ -146,6 +146,32 @@ test("line boundaries do not change spans in either engine", () => {
     return spans;
   });
   assert.deepEqual(editor, expected);
+});
+
+test("container scopes carry across physical lines", () => {
+  const multiline = [
+    ["address (", [["address", "key"], ["(", "bracket"]]],
+    ["  10115,", [[",", "separator"]]],
+    ["# address comment", [["# address comment", "comment"]]],
+    ["  Berlin, # city", [[",", "separator"], ["# city", "comment"]]],
+    ["  geo={", [["geo", "key"], ["=", "separator"], ["{", "bracket"]]],
+    ["    lat: 52.53, lon: 13.38", [["lat", "key"], [":", "separator"], [",", "separator"], ["lon", "key"], [":", "separator"]]],
+    ["  }", [["}", "bracket"]]],
+    [")", [[")", "bracket"]]],
+    ["age 34", [["age", "key"]]],
+  ];
+  let stack;
+  let offset = 0;
+  const expected = [];
+  for (const [line, tokens] of multiline) {
+    const actual = editorGrammar.tokenizeLine(line, stack);
+    stack = actual.ruleStack;
+    const spans = expectedSpans(line, tokens);
+    assert.deepEqual(editorSpans(line, actual.tokens), spans);
+    expected.push(...spans.map(span => ({ ...span, start: span.start + offset, end: span.end + offset })));
+    offset += line.length + 1;
+  }
+  assert.deepEqual(webSpans(multiline.map(([line]) => line).join("\n")), expected);
 });
 
 test("capture scopes are ordered and non-overlapping", () => {
