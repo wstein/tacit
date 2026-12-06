@@ -26,10 +26,11 @@ defmodule Tacit do
     record schema_format schema_keyword_packing source_comments)a
 
   defp formatter_options?(options),
-    # Public tables and inline maps retain their original alignment and record packing.
+    # Keep the public encoder's table alignment, inline-map packing, and bracket width limit.
     do:
       Enum.any?(@formatter_options, &Keyword.has_key?(options, &1)) or
-        options[:tables] == true or options[:inline_maps] == true
+        options[:tables] == true or options[:inline_maps] == true or
+        options[:flat_brackets] == true
 
   @doc "Encode an ordered JSON value using the lossless base layout."
   @spec encode!(value(), schema(), keyword()) :: String.t()

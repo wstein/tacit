@@ -50,8 +50,10 @@ preserve a value, the writer tries the next applicable form.
 `Tacit.Formatter` builds on the Core writer with aligned tables, packing,
 width limits, positional output, nested brackets, configuration and path
 layouts, and comment handling. The public `Tacit.encode!/3` keeps aligned
-output for `tables: true` and existing record packing for
-`inline_maps: true`.
+output for `tables: true`, existing record packing for
+`inline_maps: true`, and the default width limit for `flat_brackets: true`.
+The standalone Core writer uses no width limit and falls back to
+block layout for inline maps whose keys require quoting.
 
 The Elixir suite checks shared decoded values, round trips, diagnostic
 kind and line (plus column when specified), exact Base and Core bytes,

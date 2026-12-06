@@ -17,6 +17,24 @@ defmodule Tacit.WriterTierTest do
     "tables" => :tables
   }
 
+  test "Core flat brackets do not apply the public formatter's width limit" do
+    schema =
+      JSON.decode!(~s({"type":"object","properties":{
+        "xs":{"type":"array","items":{"type":"string"}}
+      }}))
+
+    long = String.duplicate("x", 110)
+    value = %Object{entries: [{"xs", [long, "y"]}]}
+    options = [flat_brackets: true]
+
+    core = Writer.encode!(value, schema, options)
+    public = Tacit.encode!(value, schema, options)
+    assert core == "xs [#{long} y]\n"
+    assert public == "xs\n  #{long}\n  y\n"
+    assert Tacit.decode!(core, schema) == value
+    assert Tacit.decode!(public, schema) == value
+  end
+
   test "Core bytes and round trips do not invoke the formatter" do
     Code.ensure_loaded!(Formatter)
     tracer = spawn(fn -> forward_traces([]) end)

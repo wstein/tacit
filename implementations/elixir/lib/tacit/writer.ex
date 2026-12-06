@@ -360,10 +360,8 @@ defmodule Tacit.Writer do
   defp bracketed(value, schema, options, head) when is_list(value) or is_struct(value, Object) do
     case options[:formatter] do
       nil ->
-        if options[:flat_brackets] == true and options[:block_current] != true do
-          text = flat_bracketed(value, schema, options)
-          if text && length(String.codepoints(head <> text)) <= 100, do: text
-        end
+        if options[:flat_brackets] == true and options[:block_current] != true,
+          do: flat_bracketed(value, schema, options)
 
       callback ->
         callback.(:brackets, [value, schema, options, head])
@@ -437,7 +435,8 @@ defmodule Tacit.Writer do
          (compact?(schema) or length(pairs) > 1) and
          feature(options, :inline_map_allowed, [options], true) and
          Enum.all?(pairs, fn {key, value} ->
-           scalar?(value) and notes(Schema.property(schema, key), 0, options) == []
+           scalar?(value) and (options[:formatter] != nil or bare_assignment_key?(key)) and
+             notes(Schema.property(schema, key), 0, options) == []
          end) do
       {first, _} = hd(pairs)
 

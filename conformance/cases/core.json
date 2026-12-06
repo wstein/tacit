@@ -649,6 +649,8 @@
     "schema": {"type": "object", "properties": {"meta": {}, "typed": {"type": "object", "properties": {"version": {"type": "integer"}}}, "label": {"type": "string"}}},
     "options": {"inlineMaps": true},
     "value": {"meta": {"source=import": "version=3", "item": 2}},
+    "baseText": "meta\n  \"source=import\" version=3\n  item 2\n",
+    "baseTextReason": "Core inline maps fall back to block layout when a key must be quoted.",
     "text": "meta \"source=import\"=version=3 item=2\n"
   },
   {
@@ -748,6 +750,8 @@
     "schema": {"type": "object", "properties": {"labels": {"type": "object", "additionalProperties": {"type": "string"}}}},
     "options": {"inlineMaps": true},
     "value": {"labels": {"en": "Hello", "de": "Hallo", "pt br": "Olá"}},
+    "baseText": "labels\n  en Hello\n  de Hallo\n  \"pt br\" Olá\n",
+    "baseTextReason": "Core inline maps fall back to block layout when a key must be quoted.",
     "text": "labels en=Hello de=Hallo \"pt br\"=Olá\n"
   },
   {
@@ -755,6 +759,8 @@
     "schema": {"type": "object", "properties": {"labels": {"type": "object", "additionalProperties": {"type": "string"}}}},
     "options": {"inlineMaps": true},
     "value": {"labels": {"a=b": "equals", "": "empty key", "he said \"hi\"": "spaced value"}},
+    "baseText": "labels\n  \"a=b\" equals\n  \"\" empty key\n  \"he said \\\"hi\\\"\" spaced value\n",
+    "baseTextReason": "Core inline maps fall back to block layout when a key must be quoted.",
     "text": "labels \"a=b\"=equals \"\"=\"empty key\" \"he said \\\"hi\\\"\"=\"spaced value\"\n"
   },
   {
