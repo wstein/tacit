@@ -88,8 +88,11 @@ labels
 mixed text 42 "42"
 ```
 
-In this list, `42` is an integer and `"42"` is a string. Bare `null` is the
-JSON null value where the schema allows it. `"null"` is the string. A missing
+In this list, `42` is an integer and `"42"` is a string. Bare `null` reads as
+JSON null in untyped or nullable positions. In a field typed as a string,
+`t null` gives `{"t":"null"}`. Use `"null"` to denote a string explicitly,
+including in a nullable string field. The same rule applies in assignments
+and brackets. A missing
 key leaves the property absent, and `[]` and `{}` explicitly represent empty
 collections. See Section 6 of the [specification](../spec/tacit-0.10.md#section-6)
 for the full quoting rules, including leading spaces, a leading

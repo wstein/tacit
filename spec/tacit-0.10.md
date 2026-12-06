@@ -165,7 +165,11 @@ Inline token t under E, using the first matching rule:
 2. If t begins with [ or { and a container is allowed, parse it using the
    bracketed Tacit rules D1–D6. Check the resulting value and its
    descendants against their effective types.
-3. If t is null and null is allowed, read it as null.
+3. If t is the bare token `null` and E allows null, read it as JSON null.
+   Otherwise continue through the remaining rules. For example, `t null`
+   reads as the string `"null"` when `t` has type `string`, and as JSON null
+   when `t` is untyped or has type `["string", "null"]`. An integer field
+   reports a type error. The quoted token `"null"` denotes a string.
 4. If t is `true` or `false` and boolean is allowed, read it as a Boolean.
    If boolean is allowed and string is disallowed, also read lowercase
    `yes` and `on` as true and `no` and `off` as false. These aliases apply
@@ -226,7 +230,9 @@ enclosing container.
 **R2. Typing.** The decoder MUST determine entry boundaries before interpreting types. For example, with integer
 items, `[1, 2, 3 4]` fails at the third entry. Bare tokens follow their
 effective schema, including inside brackets. Untyped positions use JSON
-literal types for numbers, booleans and null. Other bare tokens in untyped
+literal types for numbers, booleans and null. For example, `{t=null}`
+resolves `null` against the effective schema for `t` under Section 4.
+Other bare tokens in untyped
 positions are strings. Double-quoted tokens always denote strings.
 
 #### D2. Key and value separators
@@ -538,8 +544,9 @@ start with [ or {, and ends at the first =. A quoted key is a JSON string
 literal, followed immediately by =. This allows keys such as "pt br" and
 "a=b". A value is either a JSON-quoted string or a bare token following
 [Section 5.5](#section-5-5). For example, note="gift wrap" is a
-string containing a space, note=null is null when the schema allows it,
-and note="null" is a string. Separate assignments with ASCII spaces.
+string containing a space. Bare `note=null` follows Section 4, so it is
+JSON null when allowed and a string in a string-only field. Quoted
+`note="null"` denotes a string. Separate assignments with ASCII spaces.
 Spaces around an assignment’s `=` are errors, including in a packed line
 that starts with a valid assignment. For example, `a=1 b= 2` and
 `a=1 b =2` must be written as `a=1 b=2`. In an inline map under a schema
