@@ -171,6 +171,44 @@ function positionalCases(seed) {
   );
 }
 
+const coreDriver = process.env.TACIT_CORE_DRIVER ? JSON.parse(process.env.TACIT_CORE_DRIVER) : undefined;
+if (coreDriver !== undefined) {
+  assert.ok(Array.isArray(coreDriver) && coreDriver.length && coreDriver.every(arg => typeof arg === "string"),
+    "TACIT_CORE_DRIVER must be a JSON command array");
+}
+
+function checkCorePort(testCases, seed) {
+  const [command, ...args] = coreDriver;
+  const requests = testCases.map(({ schema, text, value, recordSource }) => ({ schema, text, value, recordSource }));
+  const result = spawnSync(command, args, {
+    cwd: fileURLToPath(new URL("../", import.meta.url)),
+    input: requests.map(request => JSON.stringify(request)).join("\n") + "\n",
+    encoding: "utf8", timeout: 30_000, maxBuffer: 8 * 1024 * 1024,
+  });
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, result.stderr);
+  const responses = result.stdout.trimEnd().split("\n");
+  assert.equal(responses.length, requests.length);
+  for (const [index, request] of requests.entries()) {
+    const reply = parseJson(responses[index]);
+    try {
+      assert.equal(reply.get("diagnostic"), undefined);
+      const expected = JSON.stringify(request.value);
+      assert.equal(stringifyJson(reply.get("value")), expected, "Core decoding TypeScript output");
+      const schema = parseJson(JSON.stringify(request.schema));
+      assert.equal(typeof reply.get("text"), "string", "Core encoder output");
+      assert.equal(stringifyJson(decode(reply.get("text"), schema)), expected, "TypeScript decoding Core output");
+      if (request.recordSource) {
+        assert.equal(stringifyJson(reply.get("record")), JSON.stringify({ events: request.value.events }),
+          "Core decoding a single-assignment record head");
+      }
+    } catch (error) {
+      throw new Error(`Seed ${seed}, case ${index}\n${JSON.stringify(request)}\nCore reply: ${responses[index]}`, { cause: error });
+    }
+  }
+  console.log(`Seed ${seed}: ${requests.length} cases passed between TypeScript and ${command}`);
+}
+
 for (const seed of seeds) {
   const testCases = [...cases(seed), ...dispatchCases(seed), ...booleanCases(seed), ...positionalCases(seed)];
   for (const [index, testCase] of testCases.entries()) {
@@ -182,6 +220,11 @@ for (const seed of seeds) {
     } catch (error) {
       throw new Error(`Seed ${seed}, case ${index}: TypeScript encode failed\n${JSON.stringify(testCase)}`, { cause: error });
     }
+  }
+
+  if (coreDriver) {
+    checkCorePort(testCases, seed);
+    continue;
   }
 
   const ruby = spawnSync(process.env.RUBY || "ruby", [fileURLToPath(new URL("./cross-language.rb", import.meta.url))], {
@@ -213,35 +256,37 @@ for (const seed of seeds) {
   console.log(`Seed ${seed}: ${testCases.length} cases passed in both directions`);
 }
 
-const draftPath = new URL("./draft-0.10/", import.meta.url);
-const fixtureFiles = readdirSync(draftPath).filter(name => name.endsWith(".json")).sort();
-const draftCases = fixtureFiles.flatMap(file => parseJson(readFileSync(new URL(file, draftPath), "utf8")));
-const draftRuby = spawnSync(process.env.RUBY || "ruby", [fileURLToPath(new URL("./cross-language.rb", import.meta.url))], {
-  input: draftCases.map(fixture => stringifyJson(new Map([
-    ["schema", fixture.get("schema") ?? null], ["draft_fixture", fixture],
-  ]))).join("\n") + "\n",
-  encoding: "utf8", timeout: 30_000, maxBuffer: 8 * 1024 * 1024,
-});
-if (draftRuby.error) throw draftRuby.error;
-assert.equal(draftRuby.status, 0, draftRuby.stderr);
-const draftReplies = draftRuby.stdout.trimEnd().split("\n").map(line => parseJson(line));
-assert.equal(draftReplies.length, draftCases.length);
-for (const [index, fixture] of draftCases.entries()) {
-  const name = fixture.get("name");
-  const schema = fixture.get("schema");
-  const reply = draftReplies[index];
-  const settings = fixture.get("options");
-  const options = { registry: settings?.get("registry"), draft: settings?.get("draft"), strict: settings?.get("strict") };
-  if (fixture.has("diagnostic")) {
-    assert.equal(typeof reply.get("error"), "string", name);
-    assert.throws(() => decode(fixture.get("input"), schema, options), { message: reply.get("error") }, name);
-  } else {
-    const expected = stringifyJson(fixture.get("value"));
-    const value = decode(fixture.get("input"), schema, options);
-    assert.equal(stringifyJson(value), expected, name);
-    assert.equal(stringifyJson(reply.get("value")), expected, name);
-    assert.equal(stringifyJson(reply.get("roundtrip")), expected, name);
-    assert.equal(encode(value, schema, options), reply.get("text"), name);
+if (!coreDriver) {
+  const draftPath = new URL("./draft-0.10/", import.meta.url);
+  const fixtureFiles = readdirSync(draftPath).filter(name => name.endsWith(".json")).sort();
+  const draftCases = fixtureFiles.flatMap(file => parseJson(readFileSync(new URL(file, draftPath), "utf8")));
+  const draftRuby = spawnSync(process.env.RUBY || "ruby", [fileURLToPath(new URL("./cross-language.rb", import.meta.url))], {
+    input: draftCases.map(fixture => stringifyJson(new Map([
+      ["schema", fixture.get("schema") ?? null], ["draft_fixture", fixture],
+    ]))).join("\n") + "\n",
+    encoding: "utf8", timeout: 30_000, maxBuffer: 8 * 1024 * 1024,
+  });
+  if (draftRuby.error) throw draftRuby.error;
+  assert.equal(draftRuby.status, 0, draftRuby.stderr);
+  const draftReplies = draftRuby.stdout.trimEnd().split("\n").map(line => parseJson(line));
+  assert.equal(draftReplies.length, draftCases.length);
+  for (const [index, fixture] of draftCases.entries()) {
+    const name = fixture.get("name");
+    const schema = fixture.get("schema");
+    const reply = draftReplies[index];
+    const settings = fixture.get("options");
+    const options = { registry: settings?.get("registry"), draft: settings?.get("draft"), strict: settings?.get("strict") };
+    if (fixture.has("diagnostic")) {
+      assert.equal(typeof reply.get("error"), "string", name);
+      assert.throws(() => decode(fixture.get("input"), schema, options), { message: reply.get("error") }, name);
+    } else {
+      const expected = stringifyJson(fixture.get("value"));
+      const value = decode(fixture.get("input"), schema, options);
+      assert.equal(stringifyJson(value), expected, name);
+      assert.equal(stringifyJson(reply.get("value")), expected, name);
+      assert.equal(stringifyJson(reply.get("roundtrip")), expected, name);
+      assert.equal(encode(value, schema, options), reply.get("text"), name);
+    }
   }
+  console.log("Draft 0.10: " + draftCases.length + " shared cases passed in both references");
 }
-console.log("Draft 0.10: " + draftCases.length + " shared cases passed in both references");
