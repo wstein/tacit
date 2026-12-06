@@ -27,7 +27,7 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 9007199254740991,
-      "description": "A soft limit in Unicode code points, including indentation. Use `100` for readable examples. Packed forms fall back to narrower layouts where possible. A single long value, comment, or reference can exceed the limit."
+      "description": "A soft limit in Unicode code points, including indentation. Write it as a decimal integer token such as `100`, without a fraction or exponent. JSON Schema checks the numeric value. The formatter also checks the token spelling. Packed forms fall back to narrower layouts where possible. A single long value, comment, or reference can exceed the limit."
     },
     "booleanStyle": {
       "type": "string",
