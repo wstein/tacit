@@ -1,0 +1,20 @@
+{
+  "version": "17.0.0",
+  "files": {
+    "EastAsianWidth": {
+      "file": "EastAsianWidth.txt",
+      "sha256": "ea7ce50f3444a050333448dffef1cadd9325af55cbb764b4a2280faf52170a33",
+      "source": "https://raw.githubusercontent.com/unicode-org/unicodetools/dab2709cbea876ec702b6cb150921e8e611e4891/unicodetools/data/ucd/17.0.0/EastAsianWidth.txt"
+    },
+    "EmojiPresentation": {
+      "file": "emoji-data.txt",
+      "sha256": "2cb2bb9455cda83e8481541ecf5b6dfda66a3bb89efa3fa7c5297eccf607b72b",
+      "source": "https://raw.githubusercontent.com/unicode-org/unicodetools/dab2709cbea876ec702b6cb150921e8e611e4891/unicodetools/data/ucd/17.0.0/emoji/emoji-data.txt"
+    },
+    "GeneralCategory": {
+      "file": "DerivedGeneralCategory.txt",
+      "sha256": "d62e5bab70ca74f099343f71224fa051cb1fdd61a1ab45c0488c44cfc0b6102e",
+      "source": "https://raw.githubusercontent.com/unicode-org/unicodetools/dab2709cbea876ec702b6cb150921e8e611e4891/unicodetools/data/ucd/17.0.0/extracted/DerivedGeneralCategory.txt"
+    }
+  }
+}
