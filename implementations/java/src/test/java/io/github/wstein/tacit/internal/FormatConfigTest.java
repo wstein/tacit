@@ -63,6 +63,27 @@ class FormatConfigTest {
   }
 
   @Test
+  void objectOnlyPathLayoutsDoNotDisableCompactArrays() {
+    var schema =
+        Schema.fromValue(
+            Json.parse(
+                """
+        {"type":"object","properties":{"numbers":{"type":"array","items":{"type":"integer"}}}}
+        """));
+    var value = Json.parse("{\"numbers\":[1,2]}");
+    for (String layout : List.of("named", "positional")) {
+      var sidecar =
+          Json.parse(
+              """
+          {"profile":"compact","paths":{"/numbers":"%s"}}
+          """
+                  .formatted(layout));
+      var options = FormatOptions.builder().sidecar(sidecar).build();
+      assertEquals("numbers 1 2\n", Tacit.encode(value, schema, options));
+    }
+  }
+
+  @Test
   void validatesPointersAndNestedOptionsAtTheDataPath() {
     var malformed = Json.parse("{\"paths\":{\"/a~2b\":\"inline\"}}");
     assertThrows(
