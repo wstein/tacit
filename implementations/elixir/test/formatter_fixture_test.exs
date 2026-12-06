@@ -21,14 +21,18 @@ defmodule Tacit.FormatterFixtureTest do
     "markers" => :markers,
     "tables" => :tables,
     "compact" => :compact,
-    "positional" => :positional
+    "positional" => :positional,
+    "listWidth" => :list_width
   }
 
   config_options = %{
     "inlineContainers" => ~w(block bracketed),
     "inlineMapSeparator" => ~w(space equals),
-    "keyColon" => ~w(omit prefer),
-    "listSeparator" => ~w(space comma),
+    "keyColon" => ~w(omit prefer maps),
+    "schemaKeywordPacking" => ~w(block inline),
+    "emptyCollections" => ~w(explicit implicit-when-safe),
+    "listSeparator" => ~w(space comma auto),
+    "assignmentSeparator" => ~w(auto equals),
     "booleanStyle" => ~w(true-false yes-no on-off),
     "comments" => [false, true],
     "tables" => [false, true],
@@ -45,7 +49,7 @@ defmodule Tacit.FormatterFixtureTest do
       Enum.flat_map(config, fn
         {"defaults", %Object{entries: defaults}} ->
           for {key, setting} <- defaults,
-              setting not in Map.get(config_options, key, []),
+              key != "lineWidth" and setting not in Map.get(config_options, key, []),
               do: "defaults.#{key}"
 
         {"profile", profile} when profile in ["default", "compact"] ->
@@ -64,33 +68,6 @@ defmodule Tacit.FormatterFixtureTest do
       []
   end
 
-  pending_layouts = %{
-    "marked reference shorthand" => ["compact marked references use the reference shorthand"],
-    "inline map assignments" => [
-      "named maps with undeclared keys use explicit assignments on positional schemas",
-      "assignment-looking object key survives encoding",
-      "preserves ordinary strings and equals signs in values",
-      "inline labels can mix bare and quoted keys",
-      "quoted assignment keys preserve empty keys, equals and escaped quotes",
-      "assignments let an untyped property use an inline map",
-      "inline map under an object or boolean schema",
-      "schema extension keywords can use explicit assignments"
-    ],
-    "inline list token selection" => [
-      "comma inline lists quote a potential JSON opener",
-      "inline scalar lists switch to comma mode and retain multiword items",
-      "commas without following spaces remain part of scalar words",
-      "inline mixed lists preserve numeric types and quoted escapes",
-      "inline arrays with scalar alternatives",
-      "a quote in a bare word leaves comma-space inside the next quoted word",
-      "an internal quote in a key cannot hide a JSON-shaped value from the encoder",
-      "inline lists quote strings requiring quotes or spaces"
-    ],
-    "annotations on grouped records" => [
-      "sidecar can turn off tables while preserving the schema comment default"
-    ]
-  }
-
   for fixture <- corpus,
       text = Object.get(fixture, "text", nil),
       %Object{entries: [_ | _] = entries} <- [Object.get(fixture, "options", nil)],
@@ -106,8 +83,15 @@ defmodule Tacit.FormatterFixtureTest do
 
         {key, value}, {opts, missing} ->
           case Map.fetch(top_options, key) do
-            {:ok, native} -> {[{native, value} | opts], missing}
-            :error -> {opts, [key | missing]}
+            {:ok, native} ->
+              {[
+                 {native,
+                  if(native == :list_width, do: String.to_integer(value.source), else: value)}
+                 | opts
+               ], missing}
+
+            :error ->
+              {opts, [key | missing]}
           end
       end)
 
@@ -115,8 +99,6 @@ defmodule Tacit.FormatterFixtureTest do
       if options[:schema_format], do: Object.get(schema, "x-tacit-format", nil)
 
     pending = Enum.map(pending_config.(schema_defaults), &("schema format." <> &1)) ++ pending
-
-    pending = pending ++ for {group, names} <- pending_layouts, name in names, do: group
 
     if pending != [] do
       @tag skip: "formatter options pending: #{pending |> Enum.sort() |> Enum.join(", ")}"

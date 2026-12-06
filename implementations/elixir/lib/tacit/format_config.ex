@@ -15,13 +15,18 @@ defmodule Tacit.FormatConfig do
   @choices %{
     "positionalSeparator" =>
       {:positional_separator, %{"space" => :space, "comma" => :comma, "auto" => :auto}},
+    "assignmentSeparator" => {:assignment_separator, %{"auto" => :auto, "equals" => :equals}},
+    "emptyCollections" =>
+      {:empty_collections, %{"explicit" => true, "implicit-when-safe" => false}},
+    "schemaKeywordPacking" =>
+      {:schema_keyword_packing, %{"block" => :block, "inline" => :inline}},
     "packing" => {:packing, %{"all" => :all, "records" => :records}},
     "booleanStyle" =>
       {:boolean_style, %{"true-false" => :true_false, "yes-no" => :yes_no, "on-off" => :on_off}},
     "inlineContainers" => {:nested_brackets, %{"block" => false, "bracketed" => true}},
     "inlineMapSeparator" => {:inline_map_separator, %{"space" => :space, "equals" => :equals}},
-    "keyColon" => {:key_colon, %{"omit" => :omit, "prefer" => :prefer}},
-    "listSeparator" => {:list_separator, %{"space" => :space, "comma" => :comma}}
+    "keyColon" => {:key_colon, %{"omit" => :omit, "prefer" => :prefer, "maps" => :maps}},
+    "listSeparator" => {:list_separator, %{"space" => :space, "comma" => :comma, "auto" => :auto}}
   }
 
   def resolve!(schema, options) do
@@ -37,6 +42,10 @@ defmodule Tacit.FormatConfig do
         {:ok, config} -> defaults!(config)
         :error -> []
       end
+
+    if Keyword.has_key?(options, :list_width) and
+         (not is_integer(options[:list_width]) or options[:list_width] < 1),
+       do: invalid!("list width must be a positive integer")
 
     paths = Map.merge(Keyword.get(defaults, :paths, %{}), Keyword.get(sidecar, :paths, %{}))
 
