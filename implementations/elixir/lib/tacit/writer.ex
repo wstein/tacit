@@ -75,10 +75,10 @@ defmodule Tacit.Writer do
     if Number.token?(value) or value in ~w(true false null) or
          leading_zero?(value),
        do: JSON.encode!(value),
-       else: scalar(value, schema, [], :token)
+       else: scalar(value, schema, [], :bracket_token)
   end
 
-  defp bracket_form(value, schema), do: scalar(value, schema, [], :token)
+  defp bracket_form(value, schema), do: scalar(value, schema, [], :bracket_token)
 
   defp bracket_start_at_boundary?(value) do
     String.starts_with?(value, ["[", "{"]) or String.contains?(value, [" [", " {", "=[", "={"])
@@ -262,7 +262,8 @@ defmodule Tacit.Writer do
         [_ | _] = list ->
           if Enum.all?(list, &bracket_scalar?(&1, Schema.item(schema))) do
             "[" <>
-              Enum.map_join(list, " ", &scalar(&1, Schema.item(schema), options, :token)) <> "]"
+              Enum.map_join(list, " ", &scalar(&1, Schema.item(schema), options, :bracket_token)) <>
+              "]"
           end
 
         %Object{entries: [_ | _] = pairs} ->
@@ -270,7 +271,7 @@ defmodule Tacit.Writer do
             "{" <>
               Enum.map_join(pairs, " ", fn {key, child} ->
                 bracket_key(key) <>
-                  "=" <> scalar(child, Schema.property(schema, key), options, :token)
+                  "=" <> scalar(child, Schema.property(schema, key), options, :bracket_token)
               end) <> "}"
           end
 
@@ -379,7 +380,7 @@ defmodule Tacit.Writer do
 
   defp scalar(value, schema, _, context) when is_binary(value) do
     quote? =
-      value == "" or value == "-" or String.trim(value) != value or
+      value == "" or value == "-" or Chars.space_at_edge?(value) or
         String.starts_with?(value, ["\"", "="]) or
         (Schema.container?(schema) and String.starts_with?(value, ["[", "{"])) or
         (context == :value and String.starts_with?(value, ["[", "{"]) and
@@ -393,10 +394,10 @@ defmodule Tacit.Writer do
            (String.contains?(value, "  ") or bracket_start_at_boundary?(value))) or
         (context == :comma_item and
            (String.starts_with?(value, ",") or String.ends_with?(value, ",") or
-              String.contains?(value, [", ", "=", "\""]) or
-              (String.starts_with?(value, "\uFEFF") or String.ends_with?(value, "\uFEFF")))) or
-        (context == :token and
-           Chars.any?(value, &(Chars.space_or_bom?(&1) or &1 in ~c( []{}=,:" ))))
+              String.contains?(value, [", ", "=", "\""]))) or
+        (context in [:token, :bracket_token] and
+           Chars.any?(value, &(&1 in ~c( []{}=,:" )))) or
+        (context == :bracket_token and Chars.any?(value, &Chars.space_or_bom?/1))
 
     if quote?, do: JSON.encode!(value), else: value
   end
@@ -415,7 +416,8 @@ defmodule Tacit.Writer do
     case lines do
       [_, _ | _] ->
         Schema.only?(schema, "string") and
-          not String.starts_with?(hd(lines), ["#", " "]) and
+          not Chars.space_at_edge?(value) and
+          not String.starts_with?(hd(lines), "#") and
           not String.starts_with?(List.last(lines), "#") and
           hd(lines) != "" and List.last(lines) != "" and
           Enum.all?(lines, &(&1 == String.trim_trailing(&1, " "))) and
@@ -454,7 +456,7 @@ defmodule Tacit.Writer do
   defp render_key(key) do
     if key in ["", "-", "$schema"] or String.starts_with?(key, ["#", "\"", "[", "{"]) or
          String.ends_with?(key, ":") or
-         Chars.any?(key, &(Chars.space?(&1) or &1 < 32 or &1 == ?=)) do
+         Chars.any?(key, &(Chars.space_or_bom?(&1) or Chars.control?(&1) or &1 == ?=)) do
       JSON.encode!(key)
     else
       key

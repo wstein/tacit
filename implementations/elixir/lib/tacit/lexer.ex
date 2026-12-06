@@ -109,12 +109,12 @@ defmodule Tacit.Lexer do
     do: comma_offsets(rest, offset + 1, byte in [32, ?=], acc)
 
   def table_header?(text) do
-    {key, tail} = split_while(text, &(&1 not in [34, ?=] and not Chars.space?(&1)))
+    {key, tail} = split_while(text, &(&1 not in [34, ?=] and not Chars.space_or_bom?(&1)))
 
     case tail do
       <<"  ", more::binary>> ->
         case String.trim_leading(more, " ") do
-          <<point::utf8, _::binary>> -> key != "" and not Chars.space?(point)
+          <<point::utf8, _::binary>> -> key != "" and not Chars.space_or_bom?(point)
           _ -> false
         end
 

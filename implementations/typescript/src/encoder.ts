@@ -3,7 +3,7 @@ import { FormatConfig, type FormatLayout } from "./format-config.js";
 import { eastAsianWidth } from "get-east-asian-width";
 import { JsonNumber, jsonContainerAt, stringifyJson, type Json, type JsonObject } from "./json.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
-import { assignmentPairs, bareAssignmentKey, bareMapKey, booleanValue, canWrapList, commaListWord, compact, bracketedContainer, edgeWhitespace, literal, marker, openJsonToken, schemaHeaderPrefix, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, booleanValue, canWrapList, commaListWord, compact, bracketedContainer, edgeWhitespace, literal, marker, openJsonToken, protectedWhitespace, schemaHeaderPrefix, schemaRefWord, simpleListSchema, simpleListWord, tableHeader, TacitError, validJson } from "./syntax.js";
 
 export interface EncodeOptions {
   tables?: boolean;
@@ -43,7 +43,7 @@ export function displayWidth(text: string): number {
 }
 
 export function keyToken(key: string): string {
-  return !key || /\s/.test(key) || control.test(key) || key.startsWith('"') || key.startsWith("#") || bracketedContainer(key) ||
+  return !key || protectedWhitespace.test(key) || control.test(key) || key.startsWith('"') || key.startsWith("#") || bracketedContainer(key) ||
     key === "-" || key.includes("=") || (key.length > 1 && key.endsWith(":")) ? JSON.stringify(key) : key;
 }
 
@@ -132,7 +132,7 @@ export class Encoder {
     const reference = this.options.schemaRef;
     if (reference !== undefined && !this.resolver.schemaKeyIsData()) {
       const key = this.formatConfig?.keyColon === "prefer" ? "$schema:" : "$schema";
-      const token = !reference || /\s/.test(reference) || reference.startsWith('"') ? JSON.stringify(reference) : reference;
+      const token = !reference || protectedWhitespace.test(reference) || reference.startsWith('"') ? JSON.stringify(reference) : reference;
       header.push(`${key} ${token}`);
     }
     const preamble = [...header, ...this.notes(schema, 0, true)];

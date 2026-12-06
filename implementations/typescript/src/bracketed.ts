@@ -1,7 +1,7 @@
 import { parseJson, stringifyJson, numberPattern, type Json } from "./json.js";
 
 const tokenPattern = / +|"(?:[^"\\\x00-\x1f]|\\.)*"|[\[\]{}=]|[,:](?= |[\]}]|$)|(?:[^\p{White_Space}"\[\]{}=,:\x00-\x1f\x7f]|[,:](?! |[\]}]|$))+/uy;
-const bareWord = /^[^\p{White_Space}"\[\]{},:=\x00-\x1f\x7f]+$/u;
+const bareWord = /^[^\p{White_Space}\uFEFF"\[\]{},:=\x00-\x1f\x7f]+$/u;
 
 export type BracketedValue = Token | BracketedValue[] | Map<string, BracketedValue>;
 

@@ -10,7 +10,9 @@ export class TacitError extends Error {
 export const marker = (text: string) => text === "-" || text.startsWith("- ");
 export const compact = (s: Effective) => allows(s, "object") && !allows(s, "string");
 export const bracketedContainer = (text: string) => text.startsWith("[") || text.startsWith("{");
-export const tableHeader = (text: string) => !text.startsWith('"') && /^[^\s=]+ {2,}\S/.test(text);
+export const protectedWhitespace = /[\p{White_Space}\uFEFF]/u;
+export const tableHeader = (text: string) =>
+  !text.startsWith('"') && /^[^\p{White_Space}\uFEFF=]+ {2,}[^\p{White_Space}\uFEFF]/u.test(text);
 export function booleanValue(text: string, schema: Effective): boolean | undefined {
   if (!allows(schema, "boolean")) return;
   if (text === "true") return true;
@@ -63,7 +65,7 @@ export function simpleListTokens(text: string, line: number, allowBracketedConta
 export const schemaRefWord = (word: string) => !/^["[{]/.test(word) && /[#/:]/.test(word);
 
 export const simpleMapKey = (text: string) =>
-  simpleListWord(text) && !/[\p{White_Space}\uFEFF]/u.test(text) && !text.startsWith("#") &&
+  simpleListWord(text) && !protectedWhitespace.test(text) && !text.startsWith("#") &&
   text !== "-" && !(text.length > 1 && text.endsWith(":"));
 
 // A quote inside a bare word does not begin a quoted item.
@@ -278,7 +280,7 @@ function jsonContinuationEnd(source: string, start: number, end: number, indent:
       const continuation = source.slice(end + 1, parsed.end).split("\n");
       const closing = continuation.pop()!;
       if (/^[ \t]*/.exec(closing)![0].length <= indent ||
-          continuation.some(line => line.trim() && /^[ \t]*/.exec(line)![0].length <= indent)) continue;
+          continuation.some(line => /[^ \r]/.test(line) && /^[ \t]*/.exec(line)![0].length <= indent)) continue;
       next = parsed.end;
       break;
     }

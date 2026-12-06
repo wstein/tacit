@@ -213,12 +213,12 @@ export class Decoder {
         let map: JsonObject | undefined;
         if (!pairs && s.schemaSyntax === "subschema") {
           if (token.startsWith("enum ")) {
-            const values = this.at("enum", line, () => this.member(token.slice(5).trimStart(), end, end,
+            const values = this.at("enum", line, () => this.member(token.slice(5).replace(/^ +/, ""), end, end,
               this.resolver.property(s, "enum"), line, true));
             if (!Array.isArray(values)) throw new TacitError("expected enum array", line.number);
             map = new Map([["enum", values]]);
           } else {
-            map = this.subschemaHead(prefix === "type" ? token.slice(5).trimStart() : token, s, line);
+            map = this.subschemaHead(prefix === "type" ? token.slice(5).replace(/^ +/, "") : token, s, line);
           }
         }
         if (!map && !pairs && !bracketedContainer(token) && !(token.startsWith('"') && validJson(token))) {

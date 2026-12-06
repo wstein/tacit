@@ -42,6 +42,7 @@ module Tacit
   end
   private_constant :MissingRegistrySchema, :REGISTRY_HINT
 
+  PROTECTED_WHITESPACE = /[\p{White_Space}\uFEFF]/u
   INDENT = 2
   NUM = /\A-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?\z/
   JSON_STRING_TOKEN = %r{"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}))*"}
@@ -100,10 +101,10 @@ module Tacit
 
   def self.schema_ref(text)
     text.each_line do |raw|
-      line = raw.strip
+      line = raw.sub(/\A +/, "").sub(/[ \r\n]+\z/, "")
       next if line.empty? || line.start_with?("#")
       return nil unless raw.match?(SCHEMA_HEADER_PREFIX)
-      v = raw.chomp.sub(SCHEMA_HEADER_PREFIX, "").strip
+      v = raw.sub(SCHEMA_HEADER_PREFIX, "").sub(/\A +/, "").sub(/[ \r\n]+\z/, "")
       return v.start_with?('"') ? JSON.parse(v) : v
     end
     nil
@@ -527,7 +528,7 @@ module Tacit
     end
 
     def edge_whitespace?(text)
-      text.match?(/\A[\p{Space}\uFEFF]|[\p{Space}\uFEFF]\z/)
+      text.match?(/\A[\p{White_Space}\uFEFF]|[\p{White_Space}\uFEFF]\z/)
     end
 
     def comma_list_word?(text)
@@ -540,7 +541,7 @@ module Tacit
     end
 
     def simple_map_key?(text)
-      simple_list_word?(text) && !text.match?(/[\p{Space}\uFEFF]/) && !text.start_with?("#") &&
+      simple_list_word?(text) && !PROTECTED_WHITESPACE.match?(text) && !text.start_with?("#") &&
         text != "-" && !(text.length > 1 && text.end_with?(":"))
     end
 
@@ -684,7 +685,7 @@ module Tacit
       if @schema_ref && !schema_key_is_data?
         ref = @schema_ref.to_s
         key = @format_config&.key_colon == "prefer" ? "$schema:" : "$schema"
-        token = ref.empty? || ref.match?(/\s/) || ref.start_with?('"') ? JSON.generate(ref) : ref
+        token = ref.empty? || PROTECTED_WHITESPACE.match?(ref) || ref.start_with?('"') ? JSON.generate(ref) : ref
         head << "#{key} #{token}"
       end
       preamble = head + notes(s, 0)
@@ -1285,7 +1286,7 @@ module Tacit
 
     def key_token(k)
       k = k.to_s
-      quote = k.empty? || k.match?(/[\s\x00-\x1f\x7f]/) || k.start_with?('"', "#", "[", "{") || k == "-" ||
+      quote = k.empty? || (PROTECTED_WHITESPACE.match?(k) || k.match?(/[\x00-\x1f\x7f]/)) || k.start_with?('"', "#", "[", "{") || k == "-" ||
               k.include?("=") || (k.length > 1 && k.end_with?(":")) # "a:" would read as key "a" with the optional colon
       quote ? JSON.generate(k) : k
     end
@@ -1403,7 +1404,7 @@ module Tacit
           continuation = source[(finish + 1)...json[1]].split("\n", -1)
           closing = continuation.pop
           next if closing[/\A[ \t]*/].length <= indent ||
-                  continuation.any? { |raw| !raw.strip.empty? && raw[/\A[ \t]*/].length <= indent }
+                  continuation.any? { |raw| raw.match?(/[^ \r]/) && raw[/\A[ \t]*/].length <= indent }
 
           next_cursor = json[1]
           break
@@ -1513,11 +1514,11 @@ module Tacit
         if keyed && allows?(s, "object")
           pairs = compact?(s) ? assignment_pairs(tok, 1, line: l.no, diagnose_first: true) : assignment_pairs(tok, 2)
           if !pairs && s["x-tacit-schema-syntax"] == "subschema" && tok.start_with?("enum ")
-            values = member_value(tok[5..].lstrip, hi, hi, prop_schema(s, "enum"), l, keyed: true)
+            values = member_value(tok[5..].sub(/\A +/, ""), hi, hi, prop_schema(s, "enum"), l, keyed: true)
             raise Error, "line #{l.no}: expected enum array" unless values.is_a?(Array)
             map = { "enum" => values }
           elsif !pairs && s["x-tacit-schema-syntax"] == "subschema"
-            map = subschema_head(tok.delete_prefix("type ").lstrip, s, l)
+            map = subschema_head(tok.delete_prefix("type ").sub(/\A +/, ""), s, l)
           end
           if !map && !pairs && !tok.start_with?("[", "{") && !QUOTED_JSON_STRING.match?(tok)
             fields = positional_fields(s)
@@ -1904,7 +1905,7 @@ module Tacit
 
     # ---- variant B
     def table_header?(l)
-      !l.text.start_with?('"') && l.text.match?(/\A[^\s=]+ {2,}\S/)
+      !l.text.start_with?('"') && l.text.match?(/\A[^\p{White_Space}\uFEFF=]+ {2,}[^\p{White_Space}\uFEFF]/u)
     end
 
     def decode_table(lo, hi, ind, is)

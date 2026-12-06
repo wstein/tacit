@@ -21,6 +21,18 @@ This release follows [v0.8.0](#v080). See the
   the first position as `Schmidt`. To keep the comma, quote the value as in
   `name "Schmidt," Anna`.
 
+
+### Whitespace compatibility
+
+- Writers quote keys containing Unicode White_Space or U+FEFF and values
+  with either at an edge. Bare keys and values still preserve those code
+  points where the selected form accepts them. Structural separators use
+  ASCII spaces.
+- Ruby and TypeScript now quote U+FEFF inside emitted bracketed strings
+  and keys. Existing bare U+FEFF in brackets still decodes as data.
+- The table-header heuristic now uses the same whitespace set in all
+  ports. Quote a Unicode whitespace character inside a bracketed value.
+
 ### Added
 
 - Check native bracketed Tacit containers against their effective
