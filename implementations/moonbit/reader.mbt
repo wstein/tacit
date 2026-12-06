@@ -565,7 +565,13 @@ pub fn decode(source : String, schema? : Value = Null, registry? : Array[Value] 
     let mut first = reader.next(0, last)
     if first < last && reader.lines[first].indent == 0 && !resolved.has_property("$schema") {
       let body = reader.lines[first].body
-      if body.has_prefix("$schema ") || body.has_prefix("$schema: ") { first = reader.next(first + 1, last) }
+      if body.has_prefix("$schema ") || body.has_prefix("$schema: ") {
+        let line = reader.lines[first]
+        let (_, token) = key_value(structural(line), line.number)
+        let reference = if starts(token, '"') { unquote(token, line.number) } else { token }
+        check_profile_header(context, reference)
+        first = reader.next(first + 1, last)
+      }
     }
     if first == last { return Ok(empty_value(resolved, 1)) }
     let line = reader.lines[first]

@@ -11,6 +11,8 @@ priv struct SchemaContext {
   root : SchemaLocation
   resources : Map[String, SchemaLocation]
   anchors : Map[String, SchemaLocation]
+  dynamic_root : String
+  overlays : Map[String, (Value, String)]
 }
 
 ///|
@@ -101,9 +103,20 @@ fn schema_children(location : SchemaLocation) -> Array[SchemaLocation] {
 }
 
 ///|
-fn index_resources(context : SchemaContext, location : SchemaLocation, parent_resource : String, top : Bool) -> Unit {
+fn register_resource(context : SchemaContext, address : String, location : SchemaLocation) -> Unit raise TacitError {
+  if is_reading_profile(context.root.node) && context.resources.get(address) is Some(previous) {
+    if previous.node != location.node {
+      raise SchemaDiagnostic("/allOf/0/$ref", "duplicate schema resource ID " + address)
+    }
+  } else {
+    context.resources[address] = location
+  }
+}
+
+///|
+fn index_resources(context : SchemaContext, location : SchemaLocation, parent_resource : String, top : Bool) -> Unit raise TacitError {
   let base = location.resource
-  if top || base != parent_resource { context.resources[base] = location }
+  if top || base != parent_resource { register_resource(context, base, location) }
   for keyword in ["$anchor", "$dynamicAnchor"] {
     if location.node.get(keyword).text() is Some(name) {
       context.anchors[base + "#" + name] = location
@@ -118,16 +131,44 @@ fn index_resources(context : SchemaContext, location : SchemaLocation, parent_re
 }
 
 ///|
-fn schema_context(root : Value, registry : Array[Value], draft? : String = "") -> SchemaContext {
-  let initial = SchemaLocation::{ node: Null, resource: "tacit-internal://schema/root", path: "", draft: draft_version(draft, 0) }
-  let root = initial.child(root, "")
-  let context = SchemaContext::{ root, resources: {}, anchors: {} }
-  for index, document in registry {
-    let start = { ..initial, resource: "tacit-internal://schema/registry/" + index.to_string() }
-    index_resources(context, start.child(document, ""), "", true)
+fn schema_context(root : Value, registry : Array[Value], draft? : String = "") -> SchemaContext raise TacitError {
+  let base = "tacit-internal://schema/root"
+  let mut retrieval = base
+  for entry in registry {
+    if registry_alias(entry) is Some((uri, target)) && target == root {
+      retrieval = same_resource(resolve_uri(base, uri))
+      break
+    }
   }
+  let initial = SchemaLocation::{ node: Null, resource: retrieval, path: "", draft: draft_version(draft, 0) }
+  let root = initial.child(root, "")
+  let context = SchemaContext::{ root, resources: {}, anchors: {}, dynamic_root: root.resource, overlays: {} }
   index_resources(context, root, "", true)
-  context
+  register_resource(context, retrieval, root)
+  let deferred = []
+  for index, entry in registry {
+    match registry_alias(entry) {
+      Some((name, Text(uri))) => deferred.push((name, uri))
+      Some((name, document)) => {
+        let address = same_resource(resolve_uri(root.resource, name))
+        let located = if document == root.node { root } else { { ..initial, resource: address }.child(document, "") }
+        if located != root { index_resources(context, located, "", true) }
+        register_resource(context, address, context.resources.get(located.resource).unwrap_or(located))
+      }
+      None => {
+        let start = { ..initial, resource: "tacit-internal://schema/registry/" + index.to_string() }
+        index_resources(context, start.child(entry, ""), "", true)
+      }
+    }
+  }
+  for pair in deferred {
+    let source = same_resource(resolve_uri(root.resource, pair.1))
+    if context.resources.get(source) is Some(location) {
+      let name = same_resource(resolve_uri(root.resource, pair.0))
+      register_resource(context, name, location)
+    }
+  }
+  install_reading_profile(context)
 }
 
 ///|
@@ -159,7 +200,7 @@ fn schema_reference(context : SchemaContext, from : SchemaLocation, reference : 
     Some(fragment) if fragment != "" => {
       let target = context.anchors.get(uri + "#" + fragment)
       if dynamic && target is Some(selected) && selected.node.get("$dynamicAnchor") == Text(fragment) &&
-        context.anchors.get(context.root.resource + "#" + fragment) is Some(outer) && outer.node.get("$dynamicAnchor") == Text(fragment) {
+        context.anchors.get(context.dynamic_root + "#" + fragment) is Some(outer) && outer.node.get("$dynamicAnchor") == Text(fragment) {
         Some(outer)
       } else { target }
     }
@@ -187,7 +228,9 @@ fn schema_sources(context : SchemaContext, source : SchemaLocation, seen : Array
   let reference = source.node.get("$ref")
   let legacy = source.draft > 0 && source.draft <= 7 && reference is Text(_)
   if source.draft == 0 && reference is Text(_) && source.node.get("$id") is Text(_) { return [] }
-  let result = if legacy { [] } else { [source] }
+  let result = if !legacy { [source] }
+    else if context.overlays.contains(profile_location_key(source)) { [{ ..source, node: Object([]) }] }
+    else { [] }
   for target in inherited_references(context, source) {
     result.append(schema_sources(context, target, visited))
   }
@@ -230,7 +273,7 @@ fn check_schema(context : SchemaContext, source : SchemaLocation, visited : Set[
   if visited.contains(key) { return }
   visited.add(key)
   for pair in source.node.entries() {
-    if pair.0.has_prefix("x-tacit-") && !schema_annotations.contains(pair.0) {
+    if pair.0.has_prefix("x-tacit-") && pair.0 != profile_key && !schema_annotations.contains(pair.0) {
       raise SchemaDiagnostic(source.path + "/" + escape_pointer(pair.0), "unknown Tacit annotation")
     }
     if pair.0 == "x-tacit-schema-syntax" && !schema_shorthand(pair.1) {
@@ -367,9 +410,12 @@ fn Resolved::item(self : Resolved) -> Resolved {
 
 ///|
 fn Resolved::positions(self : Resolved, _line : Int) -> Array[String] raise TacitError {
-  for source in self.sources {
-    if source.node.property("x-tacit-positional") is Some(annotation) {
-      let path = source.path + "/x-tacit-positional"
+  let positions = if is_reading_profile(self.context.root.node) {
+    profile_positions(self, [])
+  } else {
+    self.sources.filter_map(source => position_annotation(self.context, source))
+  }
+  if positions.get(0) is Some((annotation, path)) {
       let names = annotation.list().filter_map(value => value.text())
       let distinct : Set[String] = Set::from_array(names)
       if names.length() < 2 || names.length() != annotation.list().length() {
@@ -384,7 +430,6 @@ fn Resolved::positions(self : Resolved, _line : Int) -> Array[String] raise Taci
         }
       }
       return names
-    }
   }
   []
 }

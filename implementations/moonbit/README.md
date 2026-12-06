@@ -17,6 +17,11 @@ package dependencies.
   and message. `TacitError::SchemaDiagnostic` gives the schema pointer
   and message.
 
+Reading profiles import a registry resource and apply positional overlays
+by schema pointer. Give the profile as the schema and the imported
+resources as registry entries. Each registry entry may be a schema or a
+list pair of a retrieval URI and schema, or an alias and a canonical URI.
+
 The writer supports preferred or map-only key colons, Boolean aliases,
 optional markers, inline lists and maps, flat brackets, and tables with
 two spaces between cells. Tables take precedence over markers. Flat
