@@ -4,7 +4,7 @@ defmodule Tacit.Schema do
 
   defmodule Location do
     @moduledoc false
-    defstruct [:node, :base, :draft]
+    defstruct [:node, :base, :draft, path: []]
   end
 
   defstruct [:locations, :documents, :anchors, :root_base, :format_trace, data_path: []]
@@ -67,8 +67,8 @@ defmodule Tacit.Schema do
         end
       end)
 
-    Enum.reduce(children(location.node), {documents, anchors}, fn node, registry ->
-      index(child(location, node), registry)
+    Enum.reduce(children(location.node), {documents, anchors}, fn {segments, node}, registry ->
+      index(child(location, node, segments), registry)
     end)
   end
 
@@ -76,22 +76,33 @@ defmodule Tacit.Schema do
     dictionaries =
       Enum.flat_map(@dictionaries, fn keyword ->
         case Object.get(node, keyword, nil) do
-          %Object{entries: entries} -> pair_values(entries)
-          map when is_map(map) -> Map.values(map)
+          %Object{entries: entries} -> for {key, value} <- entries, do: {[keyword, key], value}
+          map when is_map(map) -> for {key, value} <- map, do: {[keyword, key], value}
           _ -> []
         end
       end)
 
     dictionaries ++
-      Enum.flat_map(@children, fn keyword -> List.wrap(Object.get(node, keyword, nil)) end)
+      Enum.flat_map(@children, fn keyword ->
+        case Object.get(node, keyword, nil) do
+          nil ->
+            []
+
+          values when is_list(values) ->
+            for {value, index} <- Enum.with_index(values),
+                do: {[keyword, Integer.to_string(index)], value}
+
+          value ->
+            [{[keyword], value}]
+        end
+      end)
   end
 
-  defp pair_values(entries), do: Enum.map(entries, &elem(&1, 1))
-
-  defp child(parent, node) do
+  defp child(parent, node, segments \\ []) do
     location = %Location{
       node: node,
       base: parent.base,
+      path: parent.path ++ segments,
       draft: draft_version(Object.get(node, "$schema", nil)) || parent.draft
     }
 
@@ -208,7 +219,7 @@ defmodule Tacit.Schema do
             values |> Enum.map(&kind/1) |> Enum.uniq()
 
           branches != [] ->
-            Enum.flat_map(branches, &types(%{schema | locations: [child(location, &1)]}, seen))
+            Enum.flat_map(variant_locations(location), &types(%{schema | locations: [&1]}, seen))
             |> Enum.uniq()
 
           true ->
@@ -222,6 +233,14 @@ defmodule Tacit.Schema do
       values when is_list(values) -> values
       _ -> []
     end
+  end
+
+  defp variant_locations(location) do
+    keyword =
+      if Object.get(location.node, "anyOf", :absent) == :absent, do: "oneOf", else: "anyOf"
+
+    for {node, index} <- Enum.with_index(variants(location)),
+        do: child(location, node, [keyword, Integer.to_string(index)])
   end
 
   defp sources(schema), do: Enum.flat_map(schema.locations, &resolve(&1, schema, MapSet.new()))
@@ -255,8 +274,14 @@ defmodule Tacit.Schema do
             location
             | inherited ++
                 Enum.flat_map(
-                  List.wrap(intersections),
-                  &resolve(child(location, &1), environment, seen)
+                  List.wrap(intersections) |> Enum.with_index(),
+                  fn {node, index} ->
+                    resolve(
+                      child(location, node, ["allOf", Integer.to_string(index)]),
+                      environment,
+                      seen
+                    )
+                  end
                 )
           ]
       end
@@ -302,7 +327,7 @@ defmodule Tacit.Schema do
       segment, current ->
         key = segment |> String.replace("~1", "/") |> String.replace("~0", "~")
         node = dereference(current.node, key)
-        child(current, node)
+        child(current, node, [key])
     end)
   end
 
@@ -344,15 +369,43 @@ defmodule Tacit.Schema do
   end
 
   def positional_fields(schema) do
-    fields = get(schema, "x-tacit-positional")
+    Enum.find_value(sources(schema), fn location ->
+      case Object.get(location.node, "x-tacit-positional", :absent) do
+        :absent ->
+          nil
 
-    if only?(schema, "object") and is_list(fields) and length(fields) >= 2 and
-         length(Enum.uniq(fields)) == length(fields) and
-         Enum.all?(fields, fn key ->
-           is_binary(key) and declared_property?(schema, key) and
-             not container?(property(schema, key))
-         end),
-       do: fields
+        fields ->
+          pointer =
+            Enum.map_join(location.path ++ ["x-tacit-positional"], fn segment ->
+              "/" <> (segment |> String.replace("~", "~0") |> String.replace("/", "~1"))
+            end)
+
+          validate_positional!(schema, fields, pointer)
+      end
+    end)
+  end
+
+  defp validate_positional!(schema, fields, pointer) do
+    unless is_list(fields) and length(fields) >= 2 and Enum.all?(fields, &is_binary/1),
+      do: Tacit.Error.schema!(pointer, "expected an array of at least two property names")
+
+    unless length(Enum.uniq(fields)) == length(fields),
+      do: Tacit.Error.schema!(pointer, "property names must be distinct")
+
+    unless only?(schema, "object"),
+      do: Tacit.Error.schema!(pointer, "effective schema must allow only object")
+
+    Enum.each(fields, fn key ->
+      name = Tacit.JSON.encode!(key)
+
+      unless declared_property?(schema, key),
+        do: Tacit.Error.schema!(pointer, "unknown property " <> name)
+
+      if container?(property(schema, key)),
+        do: Tacit.Error.schema!(pointer, "property " <> name <> " must disallow containers")
+    end)
+
+    fields
   end
 
   def declared_property?(schema, key) do
@@ -373,7 +426,7 @@ defmodule Tacit.Schema do
     declared =
       for source <- sources,
           node = Object.get(Object.get(source.node, "properties", nil), key, nil),
-          do: child(source, node)
+          do: child(source, node, ["properties", key])
 
     matching = if declared == [], do: pattern_property(sources, key), else: []
 
@@ -392,8 +445,12 @@ defmodule Tacit.Schema do
         %Object{entries: entries} ->
           Enum.find_value(entries, fn {pattern, value} ->
             case Regex.compile(pattern, "u") do
-              {:ok, expression} -> if Regex.match?(expression, key), do: [child(source, value)]
-              _ -> nil
+              {:ok, expression} ->
+                if Regex.match?(expression, key),
+                  do: [child(source, value, ["patternProperties", pattern])]
+
+              _ ->
+                nil
             end
           end)
 
@@ -415,12 +472,14 @@ defmodule Tacit.Schema do
   end
 
   defp members(sources, keyword) do
-    for source <- sources, value = Object.get(source.node, keyword, nil), do: child(source, value)
+    for source <- sources,
+        value = Object.get(source.node, keyword, nil),
+        do: child(source, value, [keyword])
   end
 
   defp structural_sources(schema, kind) do
     Enum.flat_map(sources(schema), fn source ->
-      branches = Enum.map(variants(source), &child(source, &1))
+      branches = variant_locations(source)
 
       case Enum.filter(branches, &allows?(%{schema | locations: [&1]}, kind)) do
         [one] -> [source | resolve(one, schema, MapSet.new())]

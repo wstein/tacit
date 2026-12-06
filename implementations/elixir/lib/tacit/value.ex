@@ -131,18 +131,25 @@ defmodule Tacit.JSON do
 end
 
 defmodule Tacit.Error do
-  @moduledoc "A Tacit diagnostic with an atom kind and one-based source line."
-  defexception [:kind, :line, :column, :detail]
+  @moduledoc "A Tacit diagnostic with a data location or a schema pointer."
+  defexception [:kind, :line, :column, :detail, :schema_pointer]
 
   @type t :: %__MODULE__{
-          kind: :syntax | :type,
-          line: pos_integer(),
+          kind: :syntax | :type | :schema,
+          line: pos_integer() | nil,
           column: pos_integer() | nil,
-          detail: String.t()
+          detail: String.t(),
+          schema_pointer: String.t() | nil
         }
 
   @impl true
+  def message(%{kind: :schema} = error), do: "schema #{error.schema_pointer}: #{error.detail}"
   def message(error), do: "line #{error.line}: #{error.detail}"
+
+  @doc false
+  @spec schema!(String.t(), String.t()) :: no_return()
+  def schema!(pointer, detail),
+    do: raise(__MODULE__, kind: :schema, schema_pointer: pointer, detail: detail)
 
   @doc false
   @spec syntax!(pos_integer(), String.t()) :: no_return()

@@ -30,6 +30,16 @@ module Tacit
   class Error < StandardError
     def kind = "syntax"
   end
+  class SchemaError < Error
+    attr_reader :schema_pointer
+    def kind = "schema"
+
+    def initialize(pointer, detail)
+      @schema_pointer = pointer
+      super("schema #{pointer}: #{detail}")
+    end
+  end
+
   class DataTypeError < Error
     def kind = "type"
   end
@@ -231,6 +241,7 @@ module Tacit
       @eff = {}.compare_by_identity
       @base = {}.compare_by_identity
       @draft = {}.compare_by_identity
+      @schema_paths = {}.compare_by_identity
       @docs = {}
       @anchors = {}
       @dynamic = {}
@@ -256,11 +267,12 @@ module Tacit
 
     def legacy?(node) = (d = @draft[node]) && d <= 7
 
-    def index(node, base, draft)
+    def index(node, base, draft, path = [])
       case node
       when Hash
         draft = detect_draft(node["$schema"]) || draft if node["$schema"].is_a?(String)
         @draft[node] = draft
+        @schema_paths[node] = path
         # legacy drafts ignore everything next to $ref, $id included
         unless legacy?(node) && node.key?("$ref")
           id_kw = draft && draft <= 4 ? "id" : "$id" # unknown draft: "$id" only
@@ -278,9 +290,9 @@ module Tacit
           end
         end
         @base[node] = base
-        node.each { |k, v| index(v, base, draft) unless SKIP_WALK.include?(k) }
+        node.each { |k, v| index(v, base, draft, path + [k]) unless SKIP_WALK.include?(k) }
       when Array
-        node.each { |v| index(v, base, draft) }
+        node.each_with_index { |v, i| index(v, base, draft, path + [i.to_s]) }
       end
     end
 
@@ -342,9 +354,10 @@ module Tacit
       %w[title description].each { |k| part[k] = s[k] if s[k].is_a?(String) }
       syntax = s["x-tacit-schema-syntax"]
       part["x-tacit-schema-syntax"] = syntax if GeneratedSyntax::SCHEMA_FORMS.include?(syntax)
-      positions = s["x-tacit-positional"]
-      if positions.is_a?(Array) && positions.length > 1 && positions.all?(String) && positions.uniq.length == positions.length
-        part["x-tacit-positional"] = positions
+      if s.key?("x-tacit-positional")
+        path = @schema_paths.fetch(s, []) + ["x-tacit-positional"]
+        pointer = path.map { |key| "/" + key.gsub("~", "~0").gsub("/", "~1") }.join
+        part["x-tacit-positional"] = [s["x-tacit-positional"], pointer]
       end
       if @schema_format && !s.equal?(@root) && s.key?("x-tacit-format")
         part.merge!(FormatConfig.local_positional(s["x-tacit-format"]))
@@ -481,9 +494,22 @@ module Tacit
     end
 
     def positional_fields(schema)
-      fields = schema["x-tacit-positional"]
-      return unless only?(schema, "object") && fields
-      fields if fields.all? { |key| schema["properties"]&.key?(key) && !container?(prop_schema(schema, key)) }
+      annotation = schema["x-tacit-positional"]
+      return unless annotation
+      fields, pointer = annotation
+      fail_at = ->(detail) { raise SchemaError.new(pointer, detail) }
+      unless fields.is_a?(Array) && fields.length >= 2 && fields.all?(String)
+        fail_at.call("expected an array of at least two property names")
+      end
+      fail_at.call("property names must be distinct") unless fields.uniq.length == fields.length
+      fail_at.call("effective schema must allow only object") unless only?(schema, "object")
+      fields.each do |key|
+        fail_at.call("unknown property #{JSON.generate(key)}") unless schema["properties"]&.key?(key)
+        if container?(prop_schema(schema, key))
+          fail_at.call("property #{JSON.generate(key)} must disallow containers")
+        end
+      end
+      fields
     end
 
     def item_schema(s)
@@ -696,6 +722,7 @@ module Tacit
 
     # => [:inline, token] or [:block, lines indented at ind]
     def value(v, s, ind, pack: false, prefix_width: ind)
+      positional_fields(s)
       case v
       when Hash
         raise Error, "object does not match schema type #{types(s).join('|')}" unless allows?(s, "object")
@@ -1298,6 +1325,7 @@ module Tacit
         @path = []
       end
       s = resolve(@root)
+      positional_fields(s)
       @lines = scan_lines(src)
       @comments = @lines.select(&:comment).to_h { |line| [line.no, line] } if @track_layout
       header = @lines.find(&:text)
@@ -1480,6 +1508,7 @@ module Tacit
     end
 
     def member_value(tok, lo, hi, s, l, keyed: false)
+      fields = positional_fields(s) if keyed
       if tok
         raise Error, "line #{l.no}: value and indented block" if tok.include?("\n") && !container?(s)
         if keyed && s["x-tacit-schema-syntax"] == "enum" && !tok.start_with?("[", "{")
@@ -1502,7 +1531,6 @@ module Tacit
             map = subschema_head(tok.delete_prefix("type ").sub(/\A +/, ""), s, l)
           end
           if !map && !pairs && !tok.start_with?("[", "{") && !QUOTED_JSON_STRING.match?(tok)
-            fields = positional_fields(s)
             prefix = bare_map_key(tok.partition(" ").first)
             if fields && !s["properties"].key?(prefix)
               words, named, comma = positional_split(tok, l, allow_commas: true)

@@ -78,3 +78,12 @@ or reinterpret input:
 
 Use the [language guide](language-guide.md) for Tacit examples and the
 [formatting hints guide](format-config.md) for formatter settings.
+
+
+### Invalid positional declarations
+
+An invalid `x-tacit-positional` declaration now raises a schema error
+with a pointer to the annotation. Supply at least two distinct declared
+property names whose effective schemas exclude arrays and objects.
+The annotated schema must allow only objects. Remove the annotation
+if the object should use named fields only.

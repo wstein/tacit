@@ -1871,8 +1871,8 @@
     "text": "name \"name\", Anna\n"
   },
   {
-    "name": "a single quoted positional value falls back to named fields",
-    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"},"name,":{"type":"string"}},"x-tacit-positional":["last"]}}},
+    "name": "an incomplete positional prefix falls back to named fields",
+    "schema": {"type":"object","properties":{"name":{"type":"object","properties":{"last":{"type":"string"},"first":{"type":"string"},"suffix":{"type":"string"},"name,":{"type":"string"}},"x-tacit-positional":["last","first"]}}},
     "options": {"positional":true,"formatConfig":{"defaults":{"positionalSeparator":"comma"}}},
     "value": {"name":{"last":"van der Meer"}},
     "text": "name\n  last van der Meer\n"

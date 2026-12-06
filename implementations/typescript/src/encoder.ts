@@ -169,6 +169,7 @@ export class Encoder {
   }
 
   private value(v: Json, s: Effective, indent: number, annotate: boolean, pack = false, prefixWidth = indent): Form {
+    this.resolver.positional(s);
     if (v instanceof Map || Array.isArray(v)) {
       const kind = v instanceof Map ? "object" : "array";
       if (!allows(s, kind)) throw new TacitError(`${kind} does not match schema type`);

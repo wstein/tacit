@@ -78,6 +78,7 @@ export class Decoder {
       }
     }
     const s = this.resolver.resolve(this.resolver.root);
+    this.resolver.positional(s);
     const first = this.lines.findIndex(line => line.text);
     if (first < 0) return empty(s, 1);
     const end = this.lines.findLastIndex(line => line.text) + 1;
@@ -191,6 +192,7 @@ export class Decoder {
   }
 
   private member(token: string | undefined, start: number, end: number, s: Effective, line: Line, keyed = false): Json {
+    const fields = keyed ? this.resolver.positional(s) : undefined;
     if (token !== undefined) {
       if (token.includes("\n") && !container(s)) throw new TacitError("value and indented block", line.number);
       if (keyed && s.schemaSyntax === "enum" && !bracketedContainer(token)) {
@@ -222,7 +224,6 @@ export class Decoder {
           }
         }
         if (!map && !pairs && !bracketedContainer(token) && !(token.startsWith('"') && validJson(token))) {
-          const fields = this.resolver.positional(s);
           if (fields && !s.properties?.has(bareMapKey(prefix))) {
             const split = positionalSplit(token, line.number, true);
             if (split?.[2] && split[0].length > fields.length) {

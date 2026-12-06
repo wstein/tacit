@@ -14,7 +14,7 @@ export interface Effective {
   prefixItems?: boolean;
   title?: string;
   description?: string;
-  positional?: string[];
+  positional?: { value: Json; pointer: string };
   positionalOutput?: boolean;
   localFormatError?: string;
   positionalSeparator?: "space" | "auto" | "comma";
@@ -119,8 +119,20 @@ const childSchemas = [
 ];
 const dictionaries = new Set(["properties", "patternProperties", "$defs", "definitions", "dependentSchemas", "dependencies"]);
 
+export class SchemaError extends Error {
+  readonly kind = "schema";
+
+  constructor(readonly schemaPointer: string, detail: string) {
+    super(`schema ${schemaPointer}: ${detail}`);
+  }
+}
+
+function pointer(path: string[]): string {
+  return path.map(segment => "/" + segment.replace(/~/g, "~0").replace(/\//g, "~1")).join("");
+}
+
 export class Resolver {
-  private readonly context = new WeakMap<JsonObject, { base: string; draft?: number }>();
+  private readonly context = new WeakMap<JsonObject, { base: string; draft?: number; path: string[] }>();
   private readonly documents = new Map<string, Schema>();
   private readonly anchors = new Map<string, JsonObject>();
   private readonly effective = new WeakMap<JsonObject, Effective>();
@@ -136,7 +148,7 @@ export class Resolver {
     registry.forEach((doc, index) => this.index(doc, uri(anonymous, `registry/${index}`), fallback));
   }
 
-  private index(node: Schema, base: string, draft?: number): void {
+  private index(node: Schema, base: string, draft?: number, path: string[] = []): void {
     if (!(node instanceof Map) || this.context.has(node)) return;
     draft = draftOf(node.get("$schema")) ?? draft;
     const legacy = draft !== undefined && draft <= 7;
@@ -154,14 +166,14 @@ export class Resolver {
         if (typeof name === "string") this.anchors.set(base + "#" + name, node);
       }
     }
-    this.context.set(node, { base, draft });
+    this.context.set(node, { base, draft, path });
     for (const key of childSchemas) {
       const child = node.get(key);
       if (child instanceof Map && dictionaries.has(key)) {
-        for (const schema of child.values()) this.index(schema, base, draft);
+        for (const [name, schema] of child) this.index(schema, base, draft, [...path, key, name]);
       } else if (Array.isArray(child)) {
-        for (const schema of child) this.index(schema, base, draft);
-      } else this.index(child, base, draft);
+        child.forEach((schema, index) => this.index(schema, base, draft, [...path, key, String(index)]));
+      } else this.index(child, base, draft, [...path, key]);
     }
   }
 
@@ -232,9 +244,12 @@ export class Resolver {
     }
     const syntax = node.get("x-tacit-schema-syntax");
     if (schemaForms.includes(syntax as (typeof schemaForms)[number])) own.schemaSyntax = syntax as (typeof schemaForms)[number];
-    const positions = node.get("x-tacit-positional");
-    if (Array.isArray(positions) && positions.length > 1 && positions.every(value => typeof value === "string") &&
-        new Set(positions).size === positions.length) own.positional = positions;
+    if (node.has("x-tacit-positional")) {
+      own.positional = {
+        value: node.get("x-tacit-positional")!,
+        pointer: pointer([...(this.context.get(node)?.path ?? []), "x-tacit-positional"]),
+      };
+    }
     if (node !== this.root && this.localFormat && node.has("x-tacit-format")) {
       Object.assign(own, this.localFormat(node.get("x-tacit-format")!));
     }
@@ -286,9 +301,19 @@ export class Resolver {
   }
 
   positional(s: Effective): string[] | undefined {
-    if (only(s, "object") && s.positional?.every(key => s.properties?.has(key) && !container(this.property(s, key)))) {
-      return s.positional;
+    if (!s.positional) return;
+    const { value, pointer } = s.positional;
+    const fail = (detail: string): never => { throw new SchemaError(pointer, detail); };
+    if (!Array.isArray(value) || value.length < 2 || !value.every(key => typeof key === "string")) {
+      return fail("expected an array of at least two property names");
     }
+    if (new Set(value).size !== value.length) fail("property names must be distinct");
+    if (!only(s, "object")) fail("effective schema must allow only object");
+    for (const key of value) {
+      if (!s.properties?.has(key)) fail(`unknown property ${JSON.stringify(key)}`);
+      if (container(this.property(s, key))) fail(`property ${JSON.stringify(key)} must disallow containers`);
+    }
+    return value;
   }
 
   item(s: Effective): Effective { return this.resolve(s.prefixItems ? undefined : s.items); }

@@ -52,7 +52,21 @@ defmodule Tacit.ConformanceTest do
         assert JSON.encode!(Tacit.decode!(encoded, schema, schema_options)) ==
                  JSON.encode!(decoded)
 
-      diagnosis ->
+      %Object{} = diagnosis ->
+        assert_diagnostic(diagnosis, input, schema, schema_options)
+    end
+  end
+
+  defp assert_diagnostic(diagnosis, input, schema, schema_options) do
+    case Object.get(diagnosis, "kind", nil) do
+      "schema" ->
+        error = assert_raise Error, fn -> Tacit.decode!(input, schema, schema_options) end
+        assert error.kind == :schema
+        assert is_binary(pointer = Object.get(diagnosis, "schemaPointer", nil))
+        assert error.schema_pointer == pointer
+        assert Exception.message(error) =~ Object.get(diagnosis, "includes", nil)
+
+      _ ->
         error = assert_raise Error, fn -> Tacit.decode!(input, schema, schema_options) end
 
         kind =

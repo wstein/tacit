@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { metaLight } from "../dist/schema-files.js";
-import { decode, encode, parseJson, stringifyJson, TacitError, FormatConfig } from "../dist/index.js";
+import { decode, encode, parseJson, stringifyJson, TacitError, SchemaError, FormatConfig } from "../dist/index.js";
 
 const draftPath = new URL("../../../conformance/draft-0.10/", import.meta.url);
 const files = [
@@ -22,6 +22,16 @@ for (const file of files) {
       if (fixture.has("diagnostic")) {
         assert.ok(diagnostic instanceof Map);
         const kind = diagnostic.get("kind");
+        if (kind === "schema") {
+          assert.equal(typeof diagnostic.get("schemaPointer"), "string");
+          assert.throws(() => decode(input, schema, options), error => {
+            assert.ok(error instanceof SchemaError);
+            assert.equal(error.schemaPointer, diagnostic.get("schemaPointer"));
+            assert.ok(error.message.includes(diagnostic.get("includes")), error.message);
+            return true;
+          });
+          return;
+        }
         const line = Number(diagnostic.get("line")?.source);
         assert.ok(kind === "syntax" || kind === "type", "expected a diagnostic kind");
         assert.ok(Number.isInteger(line) && line > 0, "expected a 1-based diagnostic line");
