@@ -131,13 +131,13 @@ module Tacit
       end
       error = ->(hint = nil, token = parts[index]&.token) { invalid(hint, token&.start || end_offset) }
       pair_hint = lambda do |key, separator, map|
-        start = separator.end + (separator.punctuation == ":" && @source[separator.end] == " " ? 1 : 0)
+        start = separator.end
         padding = parts.find { |part| part.token.start == separator.end && part.token.text.start_with?(" ") }
         boundary = parts.find do |part|
           token = part.token
           token.start >= (padding&.token&.end || start) && (comma ? token.punctuation == "," : token.text.start_with?(" ") && token.end > start)
         end
-        raw = @source[start...(boundary&.token&.start || end_offset)]
+        raw = @source[start...(boundary&.token&.start || end_offset)].sub(/\A +/, "")
         value = raw.empty? || raw.include?("\n") || raw.length > 20 ? "…" : raw
         map ? "use `{#{key}: #{value}}` or `(#{key}=#{value})`" : "use `#{key}=#{value}`"
       end

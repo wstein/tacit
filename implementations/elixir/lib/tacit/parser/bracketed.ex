@@ -84,7 +84,7 @@ defmodule Tacit.Parser.Bracketed do
         [] -> {"", []}
       end
 
-    first = if map?, do: padding, else: String.replace_prefix(padding, " ", "")
+    first = String.trim_leading(padding, " ")
 
     parts =
       Enum.take_while(rest, fn token -> if comma, do: token != :comma, else: not space?(token) end)

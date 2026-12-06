@@ -138,11 +138,11 @@ fn pair_hint(
   let mut raw = ""
   if parts.get(start) is Some(Gap(padding)) {
     let chars = padding.to_array()
-    raw = if !map && chars.get(0) == Some(' ') {
-      slice(chars, 1, chars.length())
-    } else {
-      padding
+    let mut first = 0
+    while chars.get(first) == Some(' ') {
+      first += 1
     }
+    raw = slice(chars, first, chars.length())
     start += 1
   }
   for i in start..<parts.length() {
