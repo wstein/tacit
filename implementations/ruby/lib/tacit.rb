@@ -1981,7 +1981,7 @@ module Tacit
           out << text[0, idx]
           text = text[idx..]
         end
-        text = text.lstrip
+        text = text.sub(/\A +/, "")
       end
       out
     end
