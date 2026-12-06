@@ -182,8 +182,12 @@
       ]
     },
     "inline-comment": {
-      "name": "comment.line.number-sign.tacit",
-      "match": "(?:(?<= )|^)#[^\\r\\n]*"
+      "match": "(?:^[ \\t]*|(?<= )(?=# ))(#[^\\r\\n]*)",
+      "captures": {
+        "1": {
+          "name": "comment.line.number-sign.tacit"
+        }
+      }
     }
   }
 }

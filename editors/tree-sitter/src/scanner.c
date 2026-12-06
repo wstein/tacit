@@ -144,14 +144,24 @@ static bool layout(Scanner *scanner, TSLexer *lexer, const bool *valid) {
   return false;
 }
 
-static bool skip_space(Scanner *scanner, TSLexer *lexer, uint16_t *indent) {
+static bool skip_space(Scanner *scanner, TSLexer *lexer, uint16_t *indent, bool *hash_prefix, bool mark_hash) {
   unsigned depth = 0;
+  *hash_prefix = false;
   bool newline = false;
   while (space(lexer->lookahead)) {
     if (lexer->lookahead == '\n') { newline = true; depth = 0; }
     else if (lexer->lookahead == ' ') depth++;
     advance(lexer);
-    if (lexer->lookahead == '#') skip_comment(lexer);
+    if (lexer->lookahead == '#') {
+      if (newline) skip_comment(lexer);
+      else {
+        // A data hash must remain available to the next token after a separator.
+        if (mark_hash) lexer->mark_end(lexer);
+        advance(lexer);
+        if (lexer->lookahead == ' ') skip_comment(lexer);
+        else { *hash_prefix = true; break; }
+      }
+    }
   }
   if (!newline) return true;
   if (depth > UINT16_MAX) return false;
@@ -170,19 +180,21 @@ static bool own_comma(TSLexer *lexer, int32_t opener) {
   unsigned depth = 0;
   bool quoted = false;
   int32_t previous = opener;
+  bool line_start = false;
   while (!lexer->eof(lexer)) {
     int32_t c = lexer->lookahead;
     advance(lexer);
     if (quoted) {
       if (c == '\\' && !lexer->eof(lexer)) advance(lexer);
       else if (c == '"') quoted = false;
-    } else if (c == '#' && space(previous)) skip_comment(lexer);
+    } else if (c == '#' && (line_start || (previous == ' ' && lexer->lookahead == ' '))) skip_comment(lexer);
     else if (c == '"') quoted = true;
     else if (opens(c)) depth++;
     else if (closes(c)) {
       if (!depth) break;
       depth--;
     } else if (c == ',' && !depth && space(lexer->lookahead)) return true;
+    line_start = c == '\n' || (line_start && c == ' ');
     previous = c;
   }
   return false;
@@ -196,6 +208,7 @@ bool tree_sitter_tacit_external_scanner_scan(void *payload, TSLexer *lexer, cons
     return layout(scanner, lexer, valid);
 
   int32_t first = lexer->lookahead;
+  bool hash_prefix = false;
   if (closes(first)) {
     enum Token closer = first == ']' ? CLOSE_LIST : first == '}' ? CLOSE_MAP : CLOSE_ARGUMENTS;
     if (!valid[closer] || !scanner->nesting || scanner->closers[scanner->nesting - 1] != first) return false;
@@ -229,9 +242,9 @@ bool tree_sitter_tacit_external_scanner_scan(void *payload, TSLexer *lexer, cons
   }
 
   if (space(first) && (valid[COLON] || valid[COMMA] || valid[SPACE])) {
-    if (!skip_space(scanner, lexer, &indent)) return false;
-    lexer->mark_end(lexer);
-    int32_t c = lexer->lookahead;
+    if (!skip_space(scanner, lexer, &indent, &hash_prefix, true)) return false;
+    if (!hash_prefix) lexer->mark_end(lexer);
+    int32_t c = hash_prefix ? '#' : lexer->lookahead;
     if ((c != ':' || !valid[COLON]) && (c != ',' || !valid[COMMA])) {
       if (valid[SPACE]) scanner->physical_indent = indent;
       lexer->result_symbol = SPACE;
@@ -243,9 +256,9 @@ bool tree_sitter_tacit_external_scanner_scan(void *payload, TSLexer *lexer, cons
       lexer->result_symbol = SPACE;
       return valid[SPACE];
     }
-    if (!skip_space(scanner, lexer, &indent)) return false;
+    if (!skip_space(scanner, lexer, &indent, &hash_prefix, true)) return false;
     scanner->physical_indent = indent;
-    lexer->mark_end(lexer);
+    if (!hash_prefix) lexer->mark_end(lexer);
     lexer->result_symbol = c == ':' ? COLON : COMMA;
     return true;
   }
@@ -261,9 +274,9 @@ bool tree_sitter_tacit_external_scanner_scan(void *payload, TSLexer *lexer, cons
       if (!read) {
         enum Token separator = c == ':' ? COLON : COMMA;
         if (!valid[separator] || !space(lexer->lookahead)) return false;
-        if (!skip_space(scanner, lexer, &indent)) return false;
+        if (!skip_space(scanner, lexer, &indent, &hash_prefix, true)) return false;
         scanner->physical_indent = indent;
-        lexer->mark_end(lexer);
+        if (!hash_prefix) lexer->mark_end(lexer);
         lexer->result_symbol = separator;
         return true;
       }
@@ -273,8 +286,12 @@ bool tree_sitter_tacit_external_scanner_scan(void *payload, TSLexer *lexer, cons
     marked_indent = indent;
     lexer->mark_end(lexer);
     if (space(lexer->lookahead) && valid[MULTIWORD]) {
-      if (!skip_space(scanner, lexer, &indent)) break;
-      if (!forbidden(lexer->lookahead)) interior_space = true;
+      if (!skip_space(scanner, lexer, &indent, &hash_prefix, false)) break;
+      if (hash_prefix) {
+        interior_space = true;
+        marked_indent = indent;
+        lexer->mark_end(lexer);
+      } else if (!forbidden(lexer->lookahead)) interior_space = true;
     }
   }
 
