@@ -138,6 +138,9 @@ export class Encoder {
         body = this.checkedBracketed(data, schema);
       }
     }
+    if (Array.isArray(data)) {
+      body = body.replace(/^[\[{(](?=\n|$)/, opener => stringifyJson(opener));
+    }
     const rendered = ([...preamble, body].join("\n") + "\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g,
       char => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"));
     this.checkUnicode(rendered);

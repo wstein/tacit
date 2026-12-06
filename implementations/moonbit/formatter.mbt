@@ -952,7 +952,7 @@ fn format_encoded(
   [
     ..write_header(resolved, state.writer),
     ..format_notes(resolved, 0, state),
-    ..body,
+    ..quote_root_array_opener(value, body),
   ].join("\n") +
   "\n"
 }

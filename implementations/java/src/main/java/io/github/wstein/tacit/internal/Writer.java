@@ -207,6 +207,12 @@ public final class Writer {
         }
       }
     }
+    if (value instanceof Arr
+        && !body.isEmpty()
+        && List.of("[", "{", "(").contains(body.getFirst())) {
+      body = new ArrayList<>(body);
+      body.set(0, Json.quote(body.getFirst()));
+    }
     var lines = new ArrayList<String>();
     String reference = options.schemaRef();
     if (reference != null && !schema.hasProperty("$schema")) {
