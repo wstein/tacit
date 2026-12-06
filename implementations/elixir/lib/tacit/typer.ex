@@ -1,7 +1,7 @@
 defmodule Tacit.Typer do
   @moduledoc false
 
-  alias Tacit.{Chars, Error, JSON, Lexer, Number, Object, Parser, Schema}
+  alias Tacit.{Chars, Error, FormatComments, JSON, Lexer, Number, Object, Parser, Schema}
   alias Tacit.Lexer.Line
   alias Tacit.Parser.{Bracketed, Node}
 
@@ -64,6 +64,7 @@ defmodule Tacit.Typer do
     if Lexer.header?(text) and
          not Schema.header_is_data?(schema) do
       check_tab!(text, n, 0)
+      FormatComments.anchor(schema, n, :header)
       nested ++ rest
     else
       lines
@@ -105,6 +106,8 @@ defmodule Tacit.Typer do
   end
 
   defp inline(text, schema, line, column \\ nil) do
+    FormatComments.anchor(schema, line)
+
     if bracket?(text) and Schema.container?(schema) do
       type_tree(Bracketed.parse!(text, line, column), schema, line)
     else
@@ -219,14 +222,14 @@ defmodule Tacit.Typer do
         %Object{entries: object(rows, indent, schema, [])}
 
       Schema.allows?(schema, "string") ->
-        text_block(rows, indent)
+        text_block(rows, indent, schema)
 
       true ->
         Error.type!(n, "block is not a valid " <> Enum.join(Schema.types(schema), "|"))
     end
   end
 
-  defp text_block(rows, indent) do
+  defp text_block(rows, indent, schema) do
     rows
     |> Parser.lines()
     |> Enum.reverse()
@@ -242,7 +245,9 @@ defmodule Tacit.Typer do
       %Line{number: number, indent: spaces} when spaces < indent ->
         Error.syntax!(number, "text block dedented")
 
-      %Line{indent: spaces, text: text} ->
+      %Line{indent: spaces, text: text, number: line} ->
+        FormatComments.anchor(schema, line)
+        if String.starts_with?(text, "#"), do: FormatComments.literal(schema, line)
         [String.duplicate(" ", spaces - indent) <> text]
     end)
     |> Enum.join("\n")
@@ -336,6 +341,8 @@ defmodule Tacit.Typer do
   end
 
   defp member(nil, rows, schema, n) do
+    FormatComments.anchor(schema, n)
+
     case Enum.drop_while(rows, &trivia?/1) do
       [] -> empty(schema, n)
       content -> block(content, schema)
@@ -343,6 +350,7 @@ defmodule Tacit.Typer do
   end
 
   defp member(text, rows, schema, n) do
+    FormatComments.anchor(schema, n)
     nested = Enum.drop_while(rows, &trivia?/1)
 
     result =
@@ -592,15 +600,24 @@ defmodule Tacit.Typer do
       Schema.only?(item, "object") ->
         rows
         |> Parser.records(indent)
-        |> Enum.map(&%Object{entries: object(&1, indent, item, [], true)})
+        |> Enum.with_index()
+        |> Enum.map(fn {record, index} ->
+          row = Schema.data_child(item, index)
+          first = Enum.find(record, &(not trivia?(&1)))
+          FormatComments.anchor(row, first.line.number)
+          %Object{entries: object(record, indent, row, [], true)}
+        end)
 
       Schema.only?(item, "array") ->
         rows
         |> Parser.lines()
         |> Enum.reject(&trivia?/1)
-        |> Enum.map(fn %Line{number: line, text: text} = row ->
+        |> Enum.with_index()
+        |> Enum.map(fn {%Line{number: line, text: text} = row, index} ->
           require_row!(row, indent)
-          Enum.map(cells(text, 2), &inline(&1, Schema.item(item), line))
+          row_schema = Schema.data_child(item, index)
+          FormatComments.anchor(row_schema, line)
+          Enum.map(cells(text, 2), &inline(&1, Schema.item(row_schema), line))
         end)
 
       not Schema.container?(item) and not Schema.allows?(item, "string") ->
@@ -610,7 +627,11 @@ defmodule Tacit.Typer do
         |> Enum.flat_map(fn %Line{number: line, text: text} = row ->
           require_row!(row, indent)
           tokens = if bracket?(text), do: [text], else: cells(text, 1)
-          Enum.map(tokens, &inline(&1, item, line))
+          Enum.map(tokens, &{&1, line})
+        end)
+        |> Enum.with_index()
+        |> Enum.map(fn {{token, line}, index} ->
+          inline(token, Schema.data_child(item, index), line)
         end)
 
       true ->
@@ -623,6 +644,7 @@ defmodule Tacit.Typer do
          indent,
          item
        ) do
+    FormatComments.anchor(item, line, :table_header)
     keys = cells(heading, 2) |> Enum.map(&cell_key(&1, line))
 
     if length(keys) != MapSet.size(MapSet.new(keys)),
@@ -630,10 +652,10 @@ defmodule Tacit.Typer do
 
     rows = nested ++ rest
     nested? = Enum.any?(Parser.lines(rows), &(&1.indent > indent and not trivia?(&1)))
-    table_rows(rows, indent, item, keys, nested?, [])
+    table_rows(rows, indent, item, keys, nested?, [], 0)
   end
 
-  defp table_rows(rows, indent, item, keys, nested?, records) do
+  defp table_rows(rows, indent, item, keys, nested?, records, index) do
     case Enum.drop_while(rows, &trivia?/1) do
       [] ->
         Enum.reverse(records)
@@ -645,9 +667,12 @@ defmodule Tacit.Typer do
         if length(tokens) > length(keys) or (not nested? and length(tokens) != length(keys)),
           do: Error.syntax!(line, "incorrect number of cells")
 
+        row_schema = Schema.data_child(item, index)
+        FormatComments.anchor(row_schema, line)
+
         pairs =
           Enum.zip_with(keys, tokens, fn key, token ->
-            {key, inline(token, Schema.property(item, key), line)}
+            {key, inline(token, Schema.property(row_schema, key), line)}
           end)
 
         entries =
@@ -656,10 +681,18 @@ defmodule Tacit.Typer do
               pairs
 
             [%Node{line: %Line{indent: child_indent}} | _] = rows ->
-              object(rows, child_indent, item, Enum.reverse(pairs), true)
+              object(rows, child_indent, row_schema, Enum.reverse(pairs), true)
           end
 
-        table_rows(rest, indent, item, keys, nested?, [%Object{entries: entries} | records])
+        table_rows(
+          rest,
+          indent,
+          item,
+          keys,
+          nested?,
+          [%Object{entries: entries} | records],
+          index + 1
+        )
     end
   end
 
@@ -677,7 +710,7 @@ defmodule Tacit.Typer do
     end
   end
 
-  defp array(rows, indent, schema, marked) do
+  defp array(rows, indent, item, marked, index \\ 0) do
     case Enum.drop_while(rows, &trivia?/1) do
       [] ->
         []
@@ -686,6 +719,9 @@ defmodule Tacit.Typer do
         check_tab!(text, n, spaces)
         if spaces != indent, do: Error.syntax!(n, "unexpected indentation")
         if marker?(text) != marked, do: Error.syntax!(n, "mixed marked and unmarked list")
+
+        schema = Schema.data_child(item, index)
+        FormatComments.anchor(schema, n)
 
         value =
           cond do
@@ -755,7 +791,7 @@ defmodule Tacit.Typer do
               member(text, nested, schema, n)
           end
 
-        [value | array(rest, indent, schema, marked)]
+        [value | array(rest, indent, item, marked, index + 1)]
     end
   end
 end

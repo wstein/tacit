@@ -65,7 +65,7 @@ code-point position when the decoder knows the exact source location.
 patterns are specified in terms of ECMA-262, so engine-specific constructs
 may behave differently. See [the corpus notes](../../conformance/README.md).
 
-### Formatter spike
+### Formatter
 
 `Tacit.format!(source, schema, options)` decodes and rewrites a document.
 It retains a leading `$schema` reference by default. Supply
@@ -79,11 +79,14 @@ bracketed output. In that form, `list_separator: :comma` and
 map separator is `=`, or `: ` with `key_colon: :prefer`.
 `comments: true` emits root and named-field title/description annotations.
 Table columns use schema titles and descriptions when comments are enabled.
-Source-comment preservation is follow-up work.
+The formatter keeps existing comments with their values, including before
+table rows and at the end of the document. Hash lines inside text blocks
+remain text. If reattaching comments would alter the decoded value or
+comment sequence, the formatter returns the original source.
 
-The separate formatter fixture suite tests exact output for completed
-option combinations and marks pending combinations with explicit skip
-reasons. The Core suite still checks every fixture's decoding.
+The formatter suite checks exact bytes and round trips for each shared
+output fixture with writer options. The Core suite checks every fixture's
+decoding.
 
 Pass `schema_format: true` to opt in to root `x-tacit-format` defaults.
 Pass `format_config:` an ordered object or string-keyed map, such as a
@@ -93,9 +96,11 @@ precedence over both, including `false`.
 
 Supported config defaults are `comments`, `markers`, `tables`,
 `inlineLists`, `inlineMaps`, `inlineContainers`, `inlineMapSeparator`,
-`booleanStyle`, `positional`, `positionalSeparator`, `keyColon` (`omit` or `prefer`), and `listSeparator`
-(`space` or `comma`). They select the layouts currently available in
-the Elixir writer. Positional output uses the order in `x-tacit-positional`
+`booleanStyle`, `positional`, `positionalSeparator`, `keyColon`,
+`listSeparator`, `assignmentSeparator`, `emptyCollections`, and
+`schemaKeywordPacking`. The latter enables compact heads such as
+`name string minLength=1`. Set `list_width:` to wrap eligible scalar
+lists by display width. Positional output uses the order in `x-tacit-positional`
 when the leading keys match, with a named fallback for ineligible values.
 
 A `paths` object accepts JSON Pointers with `auto`, `inline`, `block`,
