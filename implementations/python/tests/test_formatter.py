@@ -139,6 +139,18 @@ def test_keys_with_quote_after_opener_fall_back_to_quoted_key_lines(key, tables)
     assert decode(text, schema) == value
 
 
+@pytest.mark.parametrize("compact", [False, True])
+def test_flat_table_with_multiword_last_cell_quotes_in_compact_mode(compact):
+    schema = {"type": "array", "items": {"type": "object"}}
+    value = parse_json('[{"id":1,"note":"gift wrap"}]')
+
+    text = encode(value, schema, FormatterOptions(tables=True, compact=compact))
+
+    cell = '"gift wrap"' if compact else "gift wrap"
+    assert text == "id  note\n1   " + cell + "\n"
+    assert decode(text, schema) == value
+
+
 def test_core_does_not_dispatch_to_formatter(monkeypatch):
     from tacit import EncodeOptions, formatter
 
