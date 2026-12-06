@@ -6,7 +6,7 @@ type object boolean
 properties
   type:
     anyOf
-      - $ref #/$defs/simpleTypes
+      - $ref "#/$defs/simpleTypes"
       - type array
         items $ref=#/$defs/simpleTypes
         minItems 1
@@ -20,25 +20,25 @@ properties
   exclusiveMaximum: number
   minimum: number
   exclusiveMinimum: number
-  maxLength: #/$defs/nonNegativeInteger
-  minLength: #/$defs/nonNegativeIntegerDefault0
+  maxLength: $ref=#/$defs/nonNegativeInteger
+  minLength: $ref=#/$defs/nonNegativeIntegerDefault0
   pattern: string
     format regex
-  maxItems: #/$defs/nonNegativeInteger
-  minItems: #/$defs/nonNegativeIntegerDefault0
+  maxItems: $ref=#/$defs/nonNegativeInteger
+  minItems: $ref=#/$defs/nonNegativeIntegerDefault0
   uniqueItems: boolean
     default false
-  maxContains: #/$defs/nonNegativeInteger
-  minContains: #/$defs/nonNegativeInteger default=1
-  maxProperties: #/$defs/nonNegativeInteger
-  minProperties: #/$defs/nonNegativeIntegerDefault0
-  required: #/$defs/stringArray
+  maxContains: $ref=#/$defs/nonNegativeInteger
+  minContains: $ref=#/$defs/nonNegativeInteger default=1
+  maxProperties: $ref=#/$defs/nonNegativeInteger
+  minProperties: $ref=#/$defs/nonNegativeIntegerDefault0
+  required: $ref=#/$defs/stringArray
   dependentRequired: object
     additionalProperties $ref=#/$defs/stringArray
 $defs
   nonNegativeInteger: integer
     minimum 0
-  nonNegativeIntegerDefault0: #/$defs/nonNegativeInteger default=0
+  nonNegativeIntegerDefault0: $ref=#/$defs/nonNegativeInteger default=0
   simpleTypes: enum array boolean integer "null" number object string
   stringArray: array
     items string

@@ -105,20 +105,20 @@
     "name": "legacy tuple items can mix marked type, boolean, and reference schemas",
     "schema": "meta-light",
     "value": {"items":[{"type":"string"},false,{"$ref":"#/$defs/row"}]},
-    "text": "items\n  - type string\n  - false\n  - $ref #/$defs/row\n",
-    "input": "items\n  - string\n  - false\n  - #/$defs/row\n"
+    "text": "items\n  - type string\n  - false\n  - $ref \"#/$defs/row\"\n",
+    "input": "items\n  - string\n  - false\n  - $ref \"#/$defs/row\"\n"
   },
   {
     "name": "legacy dependencies distinguish references, empty lists, and false schemas",
     "schema": "meta-light",
     "value": {"dependencies":{"a":{"$ref":"#/$defs/row"},"b":[],"c":false}},
-    "text": "dependencies\n  a\n    $ref #/$defs/row\n  b []\n  c false\n",
-    "input": "dependencies\n  a: #/$defs/row\n  b []\n  c false\n"
+    "text": "dependencies\n  a\n    $ref \"#/$defs/row\"\n  b []\n  c false\n",
+    "input": "dependencies\n  a: $ref=#/$defs/row\n  b []\n  c false\n"
   },
   {
     "name": "marked reference shorthand rejects a duplicate explicit reference",
     "schema": "meta-light",
-    "input": "oneOf\n  - #/$defs/row $ref=meta/core\n",
+    "input": "oneOf\n  - meta/row $ref=meta/core\n",
     "diagnostic": {"kind": "syntax", "line": 2}
   },
   {
@@ -981,17 +981,17 @@
     "diagnostic": {"kind": "syntax", "line": 2}
   },
   {
-    "name": "subschema shorthand accepts a reference",
+    "name": "subschema assignments accept a fragment reference",
     "schema": {"$defs":{"s":{"type":["object","boolean"],"x-tacit-schema-syntax":"subschema","properties":{"type":{"type":["string","array"],"x-tacit-schema-syntax":"type","items":{"type":"string"}},"$ref":{"type":"string"},"description":{"type":"string"},"items":{"$ref":"#/$defs/s"},"additionalProperties":{"$ref":"#/$defs/s"},"properties":{"type":"object","additionalProperties":{"$ref":"#/$defs/s"}}}}},"$ref":"#/$defs/s"},
     "value": {"properties":{"item":{"$ref":"#/$defs/item","description":"Item"}}},
-    "text": "properties\n  item\n    $ref #/$defs/item\n    description Item\n",
-    "input": "properties\n  item: #/$defs/item description=Item\n"
+    "text": "properties\n  item\n    $ref \"#/$defs/item\"\n    description Item\n",
+    "input": "properties\n  item: $ref=#/$defs/item description=Item\n"
   },
   {
     "name": "assignment values accept a schema type or reference",
     "schema": {"$defs":{"s":{"type":["object","boolean"],"x-tacit-schema-syntax":"subschema","properties":{"type":{"type":["string","array"],"x-tacit-schema-syntax":"type","items":{"type":"string"}},"$ref":{"type":"string"},"description":{"type":"string"},"items":{"$ref":"#/$defs/s"},"additionalProperties":{"$ref":"#/$defs/s"},"properties":{"type":"object","additionalProperties":{"$ref":"#/$defs/s"}}}}},"$ref":"#/$defs/s"},
     "value": {"properties":{"tags":{"type":"array","items":{"type":"string"}},"rows":{"type":"array","items":{"$ref":"#/$defs/row"}},"names":{"type":"object","additionalProperties":{"type":"string"}}}},
-    "text": "properties\n  tags\n    type array\n    items\n      type string\n  rows\n    type array\n    items\n      $ref #/$defs/row\n  names\n    type object\n    additionalProperties\n      type string\n",
+    "text": "properties\n  tags\n    type array\n    items\n      type string\n  rows\n    type array\n    items\n      $ref \"#/$defs/row\"\n  names\n    type object\n    additionalProperties\n      type string\n",
     "input": "properties\n  tags: array items=string\n  rows: array items=#/$defs/row\n  names: object additionalProperties=string\n"
   },
   {

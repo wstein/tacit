@@ -1,0 +1,48 @@
+[
+  {
+    "name": "inline comments follow keys, URLs and quoted hashes",
+    "schema": {},
+    "input": "age 34 # years\nurl https://example.org/#teil # URL\nnote \"Bitte # behalten\" # note\n",
+    "value": {"age": 34, "url": "https://example.org/#teil", "note": "Bitte # behalten"},
+    "text": "age 34\nurl https://example.org/#teil\nnote \"Bitte # behalten\"\n"
+  },
+  {
+    "name": "inline comments after a native bracketed value",
+    "schema": {},
+    "input": "address (city=Berlin) # outside the container\n",
+    "value": {"address": {"city": "Berlin"}}
+  },
+  {
+    "name": "text block inline hash preserves the literal suffix",
+    "schema": {"type": "object", "properties": {"notes": {"type": "string"}}},
+    "input": "notes # structural\n  This is text # still text\n  Another line\n",
+    "value": {"notes": "This is text # still text\nAnother line"}
+  },
+  {
+    "name": "inline comment can contain a literal tab",
+    "schema": {},
+    "input": "age 34 # years\tcomment\n",
+    "value": {"age": 34}
+  },
+  {
+    "name": "inline comment after a scalar root",
+    "schema": {"type": "string"},
+    "input": "Berlin # capital\n",
+    "value": "Berlin"
+  },
+  {
+    "name": "inline comments are allowed on schema headers and table rows",
+    "schema": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}},
+    "input": "$schema items.schema.tacit # header\nsku  qty # column labels\nA-1  2 # count\n",
+    "value": [{"sku": "A-1", "qty": 2}]
+  },
+  {
+    "name": "bracketed writers protect literal hashes after separators",
+    "schema": {},
+    "options": {"formatConfig": {"defaults": {"inlineContainers": "bracketed"}}},
+    "input": "[one \"#two\"] # two words\n",
+    "value": ["one", "#two"],
+    "text": "[one \"#two\"]\n",
+    "writerTier": "formatter"
+  }
+]

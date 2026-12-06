@@ -114,7 +114,7 @@ class TestTacit < Minitest::Test
     s = { "allOf" => [{ "$ref" => "#/a" }, { "type" => "object", "properties" => { "x" => { "type" => "integer" } } },
                       true, { "true" => 1 }, { "[k" => 2 }, {}, { "enum" => ["a", { "k" => 1 }] }] }
     text = Tacit.dump(s, m)
-    assert_includes text, "allOf\n  - $ref #/a\n  - type object\n    properties\n"
+    assert_includes text, "allOf\n  - $ref \"#/a\"\n  - type object\n    properties\n"
     assert_includes text, "  - true\n  - \"true\" 1\n  - \"[k\" 2\n  -\n"
     assert_includes text, "      - a\n      -\n        k 1\n" # strings allowed: objects keep the block form
     assert_equal s, Tacit.load(text, m)
@@ -280,7 +280,7 @@ class TestTacit < Minitest::Test
                    "tags" => ["# not a comment"] }, d)
     # the encoder quotes what would otherwise read as a comment
     out = Tacit.dump({ "tags" => ["#x"], "labels" => { "#k" => "#v" }, "bio" => "# Title\ntext" }, SCHEMA)
-    assert_equal "tags\n  \"#x\"\nlabels\n  \"#k\" #v\nbio\n  # Title\n  text\n", out
+    assert_equal "tags\n  \"#x\"\nlabels\n  \"#k\" \"#v\"\nbio\n  # Title\n  text\n", out
     assert_equal "\"# x\"\n", Tacit.dump("# x", { "type" => "string" })
     assert_equal "bio \"x\\n# end\"\n", Tacit.dump({ "bio" => "x\n# end" }, SCHEMA) # no trailing "#" line in a text block
   end

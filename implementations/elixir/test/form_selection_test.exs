@@ -186,7 +186,7 @@ defmodule Tacit.FormSelectionTest do
   end
 
   test "subschema shorthand selects type names, enum tokens and marked references" do
-    document = "type string \"null\"\nenum 1 \"1\"\nanyOf\n  - string\n  - #/$defs/x\n"
+    document = "type string \"null\"\nenum 1 \"1\"\nanyOf\n  - string\n  - $ref \"#/$defs/x\"\n"
     actual = Tacit.decode!(document, Tacit.Schema.meta_light())
 
     assert JSON.encode!(actual) ==

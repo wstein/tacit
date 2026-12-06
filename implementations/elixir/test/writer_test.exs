@@ -80,7 +80,7 @@ defmodule Tacit.WriterTest do
       value,
       schema,
       [tables: true],
-      "first       second\n\"#hidden\"   #data\n\"- marker\"  value\n"
+      "first       second\n\"#hidden\"   \"#data\"\n\"- marker\"  value\n"
     )
   end
 
@@ -92,7 +92,7 @@ defmodule Tacit.WriterTest do
       value,
       schema,
       [],
-      "\"#hidden\"  #data\n\"- marker\"  value\n\"[left]\"  right\n"
+      "\"#hidden\"  \"#data\"\n\"- marker\"  value\n\"[left]\"  right\n"
     )
   end
 

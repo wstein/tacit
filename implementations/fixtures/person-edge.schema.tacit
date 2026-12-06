@@ -61,8 +61,8 @@ properties
   text: string "null"
   contact
     allOf
-      - $ref #/$defs/line
-      - $ref #/$defs/named
+      - $ref "#/$defs/line"
+      - $ref "#/$defs/named"
       - properties
           qty minimum=0
   either
@@ -72,7 +72,7 @@ properties
         items integer
   choice
     oneOf
-      - $ref #/$defs/line
+      - $ref "#/$defs/line"
       - type boolean
       - enum x y
 $defs
