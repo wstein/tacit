@@ -13,8 +13,19 @@ for (const fixture of multiline) {
   // Semantic ambiguity in scalar values remains the responsibility of the codec.
   if (fixture.grammar) cases.push(fixture);
 }
-const person = readFileSync(new URL("../../examples/readme/person.multiline.tacit", import.meta.url), "utf8");
-cases.push({ name: "Person document", grammar: { source: person.trimEnd(), accept: true } });
+const examplePath = file => fileURLToPath(new URL("../../examples/" + file, import.meta.url));
+for (const file of [
+  "readme/person.multiline.tacit",
+  "person.schema.tacit",
+  "catalog/catalog.schema.tacit",
+  "json-schema-2020-12/meta/core.tacit",
+]) {
+  const source = readFileSync(examplePath(file), "utf8").trimEnd();
+  cases.push({ name: file, grammar: { source, accept: true } });
+}
+cases.push({ name: "delimiters inside bare regex values", grammar: {
+  source: "pattern ^[A-Z]{2}(DE)$\npattern=^[A-Z]{2}(DE)$", accept: true,
+} });
 cases.push({ name: "indent below an existing block", grammar: { source: "x\n    y 1\n  z 2", accept: false } });
 assert.ok(cases.length > 0);
 const cli = process.argv[2] ?? "tree-sitter";
@@ -30,14 +41,19 @@ try {
     else assert.match(result.stdout, /\((?:ERROR|MISSING)\b/, name);
   }
   console.log(`Tree-sitter agrees with ${cases.length} Tacit syntax and document fixtures`);
-  const personFile = join(directory, "person.tacit");
-  writeFileSync(personFile, person);
+  const personFile = examplePath("readme/person.multiline.tacit");
   for (const query of ["highlights", "folds"]) {
     const path = join(grammarPath, "queries", query + ".scm");
-    const result = spawnSync(cli, ["query", "--grammar-path", grammarPath, path, personFile], { encoding: "utf8" });
+    const files = query === "highlights"
+      ? [personFile, examplePath("json-schema-2020-12/meta/core.tacit")] : [personFile];
+    const result = spawnSync(cli, ["query", "--grammar-path", grammarPath, path, ...files], { encoding: "utf8" });
     if (result.error) throw result.error;
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /capture:/, query);
+    if (query === "highlights") {
+      const directives = [...result.stdout.matchAll(/capture: \d+ - keyword\.directive,[^\n]*text: `(\$schema:?)`/g)]
+        .map(([, text]) => text);
+      assert.deepEqual(directives, ["$schema:", "$schema"]);
+    } else assert.match(result.stdout, /capture:/, query);
   }
 } finally {
   rmSync(directory, { recursive: true, force: true });
