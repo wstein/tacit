@@ -4,12 +4,13 @@ module Tacit
   module FormatComments
     module_function
 
-    # Associate structural comments with the next value on a later line.
+    # Trailing comments attach to their value line. Standalone comments attach to the next value.
     def attachments(decoder)
       anchors = decoder.layout_anchors.sort_by { |_path, line| line.no }
       cursor = 0
       decoder.comments.values.map do |comment|
-        cursor += 1 while cursor < anchors.length && anchors[cursor][1].no <= comment.no
+        minimum = comment.inline_comment ? comment.no : comment.no + 1
+        cursor += 1 while cursor < anchors.length && anchors[cursor][1].no < minimum
         [comment, anchors[cursor]&.first]
       end
     end

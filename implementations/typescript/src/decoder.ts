@@ -3,7 +3,7 @@ import { jsonContainerAt, stringifyJson, type Json, type JsonObject, quotedLengt
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
   assignmentPairs, bareMapKey, booleanValue, positionalSplit, canWrapList, compact, empty, headerLine, inline as inlineScalar, bracketedContainer, literal, mapValueToken, marker, readHeader,
-  scan, schemaRefWord, simpleListSchema, inlineListTokens, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
+  lineCommentOffset, scan, schemaRefWord, simpleListSchema, inlineListTokens, simpleListTokens, simpleListWord, simpleMapKey, splitKey, tableHeader, TacitError, validJson, type Line,
 } from "./syntax.js";
 
 export interface SourceRange { from: number; to: number }
@@ -30,7 +30,14 @@ export class Decoder {
     this.lines = scan(source, true);
     if (trackLayout) {
       this.layout = {
-        comments: new Map(this.lines.filter(line => line.comment).map(line => [line.number, line])),
+        comments: new Map(this.lines.flatMap(line => {
+          if (line.comment) return [[line.number, line]];
+          if (line.inlineComment === undefined) return [];
+          return [[line.number, {
+            ...line, start: line.start + line.inlineComment,
+            raw: line.raw.slice(line.inlineComment), indent: 0,
+          }]];
+        })),
         anchors: new Map(),
         tableColumns: new Map(),
       };
@@ -61,7 +68,7 @@ export class Decoder {
       for (const [index, raw] of this.source.split("\n").entries()) {
         if (index >= lastLine) break;
         const tab = raw.indexOf("\t");
-        if (tab < 0 || this.textBlockLines.has(index + 1) || /^ *#/.test(raw)) continue;
+        if (tab < 0 || this.textBlockLines.has(index + 1) || tab >= (lineCommentOffset(raw) ?? Infinity)) continue;
         const column = [...raw.slice(0, tab)].length + 1;
         throw new TacitError("Tab is not allowed here. Use a space. Column " + column + ".", index + 1);
       }

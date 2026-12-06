@@ -202,11 +202,11 @@ export function printBracketed(value: Json, commaLists = false): string {
   if (Array.isArray(value)) return "[" + value.map(item => printBracketed(item, commaLists)).join(commaLists ? ", " : " ") + "]";
   if (value instanceof Map) {
     const entries = [...value].map(([key, child]) =>
-      (bareWord.test(key) ? key : bracketString(key)) + ": " + printBracketed(child, commaLists));
+      (!key.startsWith("#") && bareWord.test(key) ? key : bracketString(key)) + ": " + printBracketed(child, commaLists));
     return "{" + entries.join(", ") + "}";
   }
   if (typeof value !== "string") return stringifyJson(value);
-  const bare = bareWord.test(value) && !numberPattern.test(value) &&
+  const bare = !value.startsWith("#") && bareWord.test(value) && !numberPattern.test(value) &&
     !/^-?0[0-9]/.test(value) && !["true", "false", "null"].includes(value);
   return bare ? value : bracketString(value);
 }

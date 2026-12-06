@@ -6,7 +6,7 @@ defmodule Tacit.Lexer do
   defmodule Line do
     @moduledoc false
     @enforce_keys [:number, :indent, :text]
-    defstruct [:number, :indent, :text]
+    defstruct [:number, :indent, :text, :inline_comment, :literal_text]
   end
 
   def lines(source), do: source |> String.split("\n") |> Enum.with_index(1) |> Enum.map(&line/1)
@@ -14,7 +14,31 @@ defmodule Tacit.Lexer do
   defp line({raw, number}) do
     stripped = trim_line(raw)
     text = String.trim_leading(stripped, " ")
-    %Line{number: number, indent: byte_size(stripped) - byte_size(text), text: text}
+    indent = byte_size(stripped) - byte_size(text)
+
+    case inline_comment_offset(text) do
+      nil ->
+        %Line{number: number, indent: indent, text: text}
+
+      offset ->
+        %Line{
+          number: number,
+          indent: indent,
+          text: text |> binary_part(0, offset) |> trim_line(),
+          inline_comment: binary_part(text, offset, byte_size(text) - offset),
+          literal_text: text
+        }
+    end
+  end
+
+  defp inline_comment_offset("#" <> _), do: nil
+
+  defp inline_comment_offset(text) do
+    tokens = ~r/"(?:[^"\\\r\n]|\\.)*(?:"|$)|(?<= )#/
+
+    Enum.find_value(Regex.scan(tokens, text, return: :index), fn [{offset, length}] ->
+      if length == 1 and :binary.at(text, offset) == ?#, do: offset
+    end)
   end
 
   defp trim_line(""), do: ""

@@ -122,7 +122,7 @@ export class Encoder {
     const reference = this.options.schemaRef;
     if (reference !== undefined && !this.resolver.schemaKeyIsData()) {
       const key = this.formatConfig?.keyColon === "prefer" ? "$schema:" : "$schema";
-      const token = !reference || protectedWhitespace.test(reference) || reference.startsWith('"') ? JSON.stringify(reference) : reference;
+      const token = !reference || protectedWhitespace.test(reference) || (reference.startsWith('"') || reference.startsWith("#")) ? JSON.stringify(reference) : reference;
       header.push(`${key} ${token}`);
     }
     const preamble = [...header, ...this.notes(schema, 0, true)];
@@ -197,12 +197,12 @@ export class Encoder {
       ? stringifyJson(item) : this.token(item, {})).join(" ");
   }
 
-  token(value: Json, s: Effective, cell = false, first = cell): string {
+  token(value: Json, s: Effective, cell = false, _first = cell): string {
     if (typeof value === "string") {
       const quote = !allows(s, "string") || !value || edgeWhitespace(value) || value.startsWith('"') || value.startsWith("=") ||
         marker(value) || control.test(value) ||
         (cell && (value.includes(this.compactProfile ? " " : "  ") || /(?:^|[ =])[\[{(]/.test(value))) ||
-        (first && value.startsWith("#")) || literal(value, s) || (bracketedContainer(value) && container(s)) ||
+        (value.startsWith("#") || value.includes(" #")) || literal(value, s) || (bracketedContainer(value) && container(s)) ||
         (allows(s, "object") && assignmentPairs(value, 2));
       return quote ? JSON.stringify(value) : value;
     }
@@ -522,7 +522,7 @@ export class Encoder {
           this.layout(value) !== "block" && !this.constraints.commentBoundaries?.has(value) &&
           !this.notes(this.resolver.property(item, "$ref"), indent + 2, annotate && index === 0).length) {
         const ref = value.get("$ref");
-        if (typeof ref === "string" && simpleListWord(ref) && schemaRefWord(ref) && !ref.endsWith(":") && !assignmentPairs(ref, 1)) {
+        if (typeof ref === "string" && !ref.startsWith("#") && simpleListWord(ref) && schemaRefWord(ref) && !ref.endsWith(":") && !assignmentPairs(ref, 1)) {
           const line = pad(indent) + "- " + ref;
           if (this.fits(line)) return [line];
         }

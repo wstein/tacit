@@ -111,11 +111,20 @@ module Tacit
   SCHEMA_HEADER_PREFIX = /\A\$schema:? /
   META_URL = %r{\Ahttps?://json-schema\.org/(draft-0[3467]|draft/2019-09|draft/2020-12)/schema#?\z}
 
+  def self.line_comment_offset(line)
+    line.scan(/"(?:[^"\\\r\n]|\\.)*(?:"|$)|(?<![^ ])#/) do
+      token = Regexp.last_match
+      return token.begin(0) if token[0] == "#"
+    end
+    nil
+  end
+
   def self.schema_ref(text)
     text.each_line do |raw|
       line = raw.sub(/\A +/, "").sub(/[ \r\n]+\z/, "")
       next if line.empty? || line.start_with?("#")
       return nil unless raw.match?(SCHEMA_HEADER_PREFIX)
+      raw = raw[0...Tacit.line_comment_offset(raw)]
       v = raw.sub(SCHEMA_HEADER_PREFIX, "").sub(/\A +/, "").sub(/[ \r\n]+\z/, "")
       return v.start_with?('"') ? JSON.parse(v) : v
     end
@@ -733,7 +742,7 @@ module Tacit
       if @schema_ref && !schema_key_is_data?
         ref = @schema_ref.to_s
         key = @format_config&.key_colon == "prefer" ? "$schema:" : "$schema"
-        token = ref.empty? || PROTECTED_WHITESPACE.match?(ref) || ref.start_with?('"') ? JSON.generate(ref) : ref
+        token = ref.empty? || PROTECTED_WHITESPACE.match?(ref) || ref.start_with?('"', '#') ? JSON.generate(ref) : ref
         head << "#{key} #{token}"
       end
       preamble = head + notes(s, 0)
@@ -1130,7 +1139,7 @@ module Tacit
       arr.each_with_index.flat_map do |v, i|
         if @compact && is["x-tacit-schema-syntax"] == "subschema" && v.is_a?(Hash) && v.size == 1 && layout_for(v) != "block"
           ref = v["$ref"]
-          if ref.is_a?(String) && simple_list_word?(ref) && schema_ref_word?(ref) && !ref.end_with?(":") &&
+          if ref.is_a?(String) && !ref.start_with?("#") && simple_list_word?(ref) && schema_ref_word?(ref) && !ref.end_with?(":") &&
              !assignment_pairs(ref, 1) && quietly(i.positive?) { notes(prop_schema(is, "$ref"), ind + INDENT).empty? }
             next ["#{pad(ind)}- #{ref}"]
           end
@@ -1318,7 +1327,7 @@ module Tacit
       return true if str.empty? || edge_whitespace?(str) || str.start_with?('"', "=") || marker?(str)
       return true if str.match?(/[\x00-\x1f\x7f]/) # newlines, tabs, control chars
       return true if cell && (str.include?(@compact ? " " : "  ") || str.match?(/(?:\A|[ =])[\[{(]/))
-      return true if line_start && str.start_with?("#") # would read as a comment line
+      return true if str.start_with?("#") || str.include?(" #")
       return true if str == "null" && allows?(s, "null")
       return true unless boolean_value(str, s).nil?
       return true if str.match?(NUM) && allows?(s, "integer")
@@ -1347,7 +1356,7 @@ module Tacit
     include SchemaUtil
 
     # text = nil for blank and comment lines; comment = line starts with "#"
-    Line = Struct.new(:no, :indent, :text, :raw, :comment)
+    Line = Struct.new(:no, :indent, :text, :raw, :comment, :inline_comment)
 
     attr_reader :schema_ref, :comments, :layout_anchors
 
@@ -1369,7 +1378,15 @@ module Tacit
       s = resolve(@root)
       positional_fields(s)
       @lines = scan_lines(src)
-      @comments = @lines.select(&:comment).to_h { |line| [line.no, line] } if @track_layout
+      if @track_layout
+        @comments = {}
+        @lines.each do |line|
+          @comments[line.no] = line if line.comment
+          if line.inline_comment
+            @comments[line.no] = Line.new(line.no, line.indent, nil, line.raw[line.inline_comment..], true, line.inline_comment)
+          end
+        end
+      end
       header = @lines.find(&:text)
       if header && header.indent.zero? && header.text.match?(SCHEMA_HEADER_PREFIX)
         @schema_ref = Tacit.schema_ref(header.raw)
@@ -1414,7 +1431,7 @@ module Tacit
       src.each_line.with_index(1) do |raw, line|
         break if last_line && line > last_line
         tab = raw.index("\t")
-        next unless tab && !@text_block_lines[line] && !raw.match?(/\A *#/)
+        next unless tab && !@text_block_lines[line] && tab < (Tacit.line_comment_offset(raw) || raw.length)
         raise Error, "line #{line}: Tab is not allowed here. Use a space. Column #{tab + 1}."
       end
     end
@@ -1430,10 +1447,11 @@ module Tacit
         first = source[start...finish]
         indent = first[/\A */].length
         comment = first[indent] == "#"
-        finish = json_continuation_end(source, start, finish, indent) if multiline_json && newline && !comment
+        inline_comment = Tacit.line_comment_offset(first) unless comment
+        finish = json_continuation_end(source, start, finish, indent) if multiline_json && newline && !comment && !inline_comment
         raw = source[start...finish].sub(/[ \r]+\z/, "")
-        text = raw[indent..]
-        lines << Line.new(number, indent, text.nil? || text.empty? || comment ? nil : text, raw, comment)
+        text = raw[indent...inline_comment]&.sub(/ +\z/, "")
+        lines << Line.new(number, indent, text.nil? || text.empty? || comment ? nil : text, raw, comment, inline_comment)
         number += raw.count("\n") + 1
         start = finish + 1
       end
@@ -1817,7 +1835,7 @@ module Tacit
       (lo...hi).flat_map do |i|
         l = @lines[i]
         next [] if l.comment && l.indent < ind
-        @comments&.delete(l.no) if l.comment
+        @comments&.delete(l.no)
         next [""] if l.raw.empty?
         raise Error, "line #{l.no}: text block dedented" if l.indent < ind
         l.raw.split("\n", -1).map.with_index do |raw, index|

@@ -17,7 +17,7 @@ defmodule Tacit.FormatComments do
     document = Parser.document(source)
     raw = Lexer.lines(source)
 
-    if trace? or Enum.any?(raw, &String.starts_with?(&1.text, "#")) do
+    if trace? or Enum.any?(raw, &(&1.inline_comment != nil or String.starts_with?(&1.text, "#"))) do
       trace = :ets.new(__MODULE__, [:private])
 
       try do
@@ -31,10 +31,12 @@ defmodule Tacit.FormatComments do
 
         comments =
           for line <- raw,
-              String.starts_with?(line.text, "#"),
+              line.inline_comment != nil or String.starts_with?(line.text, "#"),
               not :ets.member(trace, {:literal, line.number}) do
             text = original |> elem(line.number - 1) |> String.trim_trailing("\r")
-            {line.number, line.indent, String.trim_leading(text, " ")}
+
+            {line.number, line.indent, line.inline_comment || String.trim_leading(text, " "),
+             line.inline_comment != nil}
           end
 
         {value,
@@ -42,7 +44,7 @@ defmodule Tacit.FormatComments do
            comments: attach(comments, anchors),
            anchors: Map.new(anchors),
            lines: physical,
-           comment_lines: Map.new(comments, fn {line, _, text} -> {line, text} end)
+           comment_lines: Map.new(comments, fn {line, _, text, _} -> {line, text} end)
          }}
       after
         :ets.delete(trace)
@@ -107,8 +109,9 @@ defmodule Tacit.FormatComments do
         {line, if(kind == :value, do: 1, else: 0), length(path), path}
       end)
 
-    Enum.map_reduce(comments, ordered, fn {number, indent, text}, remaining ->
-      next = Enum.drop_while(remaining, fn {_, line} -> line <= number end)
+    Enum.map_reduce(comments, ordered, fn {number, indent, text, inline}, remaining ->
+      minimum = if inline, do: number, else: number + 1
+      next = Enum.drop_while(remaining, fn {_, line} -> line < minimum end)
 
       key =
         case next do

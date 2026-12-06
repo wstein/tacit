@@ -57,7 +57,7 @@ defmodule Tacit.Render do
   def scalar(value, schema, _, context) when is_binary(value) do
     quote? =
       value == "" or value == "-" or Chars.space_at_edge?(value) or
-        String.starts_with?(value, ["\"", "="]) or
+        String.starts_with?(value, ["\"", "=", "#"]) or String.contains?(value, " #") or
         (Schema.container?(schema) and String.starts_with?(value, ["[", "{", "("])) or
         (context == :value and open_bracket_token?(value)) or
         Chars.any?(value, &Chars.control?/1) or not Schema.allows?(schema, "string") or
