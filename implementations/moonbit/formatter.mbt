@@ -235,6 +235,22 @@ fn positional_descendant(
 }
 
 ///|
+fn typed_bracket_eligible(value : Value, schema : Resolved) -> Bool {
+  if !schema.allows(value_type(value)) {
+    return false
+  }
+  match value {
+    Object(entries) =>
+      entries.all(pair => typed_bracket_eligible(pair.1, schema.nested(pair.0)))
+    List(items) => {
+      let item = schema.item()
+      items.all(value => typed_bracket_eligible(value, item))
+    }
+    _ => true
+  }
+}
+
+///|
 fn format_bracket(
   value : Value,
   schema : Resolved,
@@ -243,7 +259,8 @@ fn format_bracket(
 ) -> String? raise TacitError {
   let nested = state.configured_text("inlineContainers") == "bracketed" &&
     !state.enabled("comments") &&
-    (value is List(_) || value is Object(_))
+    (value is List(_) || value is Object(_)) &&
+    typed_bracket_eligible(value, schema)
   if state.source_comments ||
     !(state.writer.flat_brackets || nested) ||
     state.block_current ||

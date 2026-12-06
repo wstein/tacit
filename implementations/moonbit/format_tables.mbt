@@ -29,14 +29,15 @@ fn alignment(rows : Array[Array[String]], indent : Int32) -> Array[String] {
 
 ///|
 fn table_heading(keys : Array[String]) -> Bool {
-  keys.length() > 1 &&
-  keys.all(key => key_token(key) == key && !key.contains(":"))
+  keys.length() > 1 && keys.all(table_key)
 }
 
 ///|
 fn table_prefix(entries : Array[(String, Value)]) -> Int32 {
   for i, pair in entries {
-    if key_token(pair.0) != pair.0 || !is_scalar(pair.1) {
+    if key_token(pair.0) != pair.0 ||
+      pair.0.contains("\"") ||
+      !is_scalar(pair.1) {
       return i
     }
   }
