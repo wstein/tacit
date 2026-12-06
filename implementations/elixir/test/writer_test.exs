@@ -88,6 +88,13 @@ defmodule Tacit.WriterTest do
     )
   end
 
+  test "flat brackets quote protected whitespace inside strings" do
+    schema = JSON.decode!(~s({"type":"array","items":{"type":"string"}}))
+    value = ["a\uFEFFb", "a\u00A0b"]
+
+    assert_layout(value, schema, [flat_brackets: true], ~s(["a\uFEFFb" "a\u00A0b"]\n))
+  end
+
   test "flat brackets keep U+180E as an unquoted data character" do
     schema = JSON.decode!(~s({"type":"array","items":{"type":"string"}}))
     value = ["\u180Ex", "x\u180E"]

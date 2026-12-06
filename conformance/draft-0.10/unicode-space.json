@@ -1,10 +1,131 @@
 [
   {
     "name": "U+180E stays unquoted data at either edge of a bracketed word",
-    "schema": {"type":"array","items":{"type":"string"}},
-    "options": {"formatConfig":{"defaults":{"inlineContainers":"bracketed"}}},
-    "input": "[\u180Ex x\u180E]\n",
-    "value": ["\u180Ex", "x\u180E"],
-    "text": "[\u180Ex x\u180E]\n"
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "options": {
+      "formatConfig": {
+        "defaults": {
+          "inlineContainers": "bracketed"
+        }
+      }
+    },
+    "input": "[\u180ex x\u180e]\n",
+    "value": [
+      "\u180ex",
+      "x\u180e"
+    ],
+    "text": "[\u180ex x\u180e]\n"
+  },
+  {
+    "name": "Unicode key quoting preserves bare input",
+    "schema": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "value": {
+      "a\u00a0b": "NBSP",
+      "a\ufeffb": "FEFF",
+      "a\u0085b": "NEL",
+      "a\u180eb": "U+180E"
+    },
+    "input": "a\u00a0b NBSP\na\ufeffb FEFF\na\u0085b NEL\na\u180eb U+180E\n",
+    "text": "\"a\u00a0b\" NBSP\n\"a\ufeffb\" FEFF\n\"a\u0085b\" NEL\na\u180eb U+180E\n"
+  },
+  {
+    "name": "Protected edges are quoted and internal Unicode remains data",
+    "schema": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "value": {
+      "leading": "\u00a0x",
+      "trailing": "x\u0085",
+      "bom": "x\ufeff",
+      "middle": "a\u00a0b\ufeffc",
+      "ordinary": "\u180ex\u180e"
+    },
+    "input": "leading \u00a0x\ntrailing x\u0085\nbom x\ufeff\nmiddle a\u00a0b\ufeffc\nordinary \u180ex\u180e\n",
+    "text": "leading \"\u00a0x\"\ntrailing \"x\u0085\"\nbom \"x\ufeff\"\nmiddle a\u00a0b\ufeffc\nordinary \u180ex\u180e\n"
+  },
+  {
+    "name": "Bare BOM is accepted in brackets and quoted in output",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "options": {
+      "formatConfig": {
+        "defaults": {
+          "inlineContainers": "bracketed"
+        }
+      }
+    },
+    "value": [
+      "a\ufeffb",
+      "a\u00a0b"
+    ],
+    "input": "[a\ufeffb \"a\u00a0b\"]\n",
+    "text": "[\"a\ufeffb\" \"a\u00a0b\"]\n"
+  },
+  {
+    "name": "NBSP cannot separate bracketed entries",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "input": "[a\u00a0b]\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1,
+      "includes": "invalid bracketed Tacit"
+    }
+  },
+  {
+    "name": "NEL cannot separate bracketed entries",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "input": "[a\u0085b]\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1,
+      "includes": "invalid bracketed Tacit"
+    }
+  },
+  {
+    "name": "Protected whitespace in an unquoted first key prevents table detection",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      }
+    },
+    "value": [
+      {
+        "a\u00a0b": "left",
+        "next": "right"
+      }
+    ],
+    "input": "a\u00a0b  left\nnext right\n",
+    "text": "\"a\u00a0b\" left\nnext right\n"
   }
 ]
