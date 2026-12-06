@@ -132,7 +132,7 @@ class TestTacit < Minitest::Test
                       true, { "true" => 1 }, { "[k" => 2 }, {}, { "enum" => ["a", { "k" => 1 }] }] }
     text = Tacit.dump(s, m)
     assert_includes text, "allOf\n  - $ref \"#/a\"\n  - type object\n    properties\n"
-    assert_includes text, "  - true\n  - \"true\" 1\n  - \"[k\" 2\n  -\n"
+    assert_includes text, "  - true\n  - \"true\" 1\n  - \"[k\" 2\n  - {}\n"
     assert_includes text, "      - a\n      -\n        k 1\n" # strings allowed: objects keep the block form
     assert_equal s, Tacit.load(text, m)
   end
