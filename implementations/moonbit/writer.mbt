@@ -1,23 +1,26 @@
 ///|
+#derive(Eq)
 pub(all) enum KeyColon {
   Bare
   Prefer
   Maps
-} derive(Eq)
+}
 
 ///|
+#derive(Eq)
 pub(all) enum BooleanStyle {
   TrueFalse
   YesNo
   OnOff
-} derive(Eq)
+}
 
 ///|
+#derive(Eq)
 pub(all) enum ListSeparator {
   Auto
   Space
   CommaSpace
-} derive(Eq)
+}
 
 ///|
 pub(all) struct WriteOptions {
@@ -48,6 +51,7 @@ pub fn WriteOptions::default() -> WriteOptions {
 }
 
 ///|
+#derive(Eq)
 priv enum Position {
   Line
   Member
@@ -55,7 +59,7 @@ priv enum Position {
   Inline
   Bracket
   Assigned
-} derive(Eq)
+}
 
 ///|
 fn is_scalar(value : Value) -> Bool {

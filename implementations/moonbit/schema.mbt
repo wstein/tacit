@@ -1,10 +1,11 @@
 ///|
+#derive(Eq)
 priv struct SchemaLocation {
   node : Value
   resource : String
   path : String
   draft : Int32
-} derive(Eq)
+}
 
 ///|
 priv struct SchemaContext {

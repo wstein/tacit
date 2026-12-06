@@ -1,5 +1,6 @@
 ///|
 /// A Tacit value. Objects retain member order and numbers retain their spelling.
+#derive(Eq, Debug)
 pub(all) enum Value {
   Null
   Bool(Bool)
@@ -7,20 +8,22 @@ pub(all) enum Value {
   Text(String)
   List(Array[Value])
   Object(Array[(String, Value)])
-} derive(Eq, Debug)
+}
 
 ///|
+#derive(Eq, Debug)
 pub(all) enum ErrorKind {
   Syntax
   Type
   Schema
-} derive(Eq, Debug)
+}
 
 ///|
+#derive(Debug)
 pub(all) suberror TacitError {
   Diagnostic(ErrorKind, Int32, Int32?, String)
   SchemaDiagnostic(String, String)
-} derive(Debug)
+}
 
 ///|
 fn syntax(line : Int32, detail : String) -> Unit raise TacitError {
