@@ -445,7 +445,7 @@ fn object_atom(
       if comma.length() > 1 && !starts(token, '"') && token.contains("=") {
         syntax(line, "comma positional values cannot use named assignments")
       }
-      if !starts(token, '"') && assignment(token, line) is Some(pair) {
+      if assignment(token, line) is Some(pair) {
         if comma.length() > 1 {
           syntax(line, "comma positional values cannot use named assignments")
         }

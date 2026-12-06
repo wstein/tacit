@@ -228,6 +228,21 @@ defmodule Tacit.Parser do
     tokens
   end
 
+  def positional_tokens(text), do: positional_tokens(text, [])
+  defp positional_tokens("", tokens), do: {Enum.reverse(tokens), nil}
+
+  defp positional_tokens(text, tokens) do
+    case Lexer.assignment_head(text) do
+      {:ok, _, _} ->
+        {Enum.reverse(tokens), text}
+
+      _ ->
+        length = cell_boundary(text, 1)
+        <<token::binary-size(length), rest::binary>> = text
+        positional_tokens(String.trim_leading(rest, " "), [token | tokens])
+    end
+  end
+
   def cells("", _), do: []
 
   def cells(text, width) do
