@@ -5,13 +5,10 @@ from pathlib import Path
 from typing import Literal, cast
 
 from tacit import EncodeOptions, Number, Object, Schema, Value
+from tacit._format_data import FORMAT_DATA
 
 ROOT = Path(__file__).resolve().parents[3]
-FORMAT = json.loads(
-    (ROOT / "implementations/python/src/tacit/_format_options.json").read_text(
-        encoding="utf-8"
-    )
-)
+FORMAT = json.loads(FORMAT_DATA)
 SETTINGS = FORMAT["settings"]
 TIERS = {key: setting["tier"] for key, setting in SETTINGS.items()}
 if unknown := set(TIERS.values()) - {"core", "formatter"}:
