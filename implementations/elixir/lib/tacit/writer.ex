@@ -388,7 +388,8 @@ defmodule Tacit.Writer do
           words = if type in @schema_types, do: type, else: type_words(type)
 
           if (words && notes(Schema.property(schema, "type"), 0, options) == []) and
-               layout(descend(options, "type")) != "block" and fits?(head <> words, options) do
+               layout(descend(options, "type")) != "block" and
+               not commented_children?(descend(options, "type")) and fits?(head <> words, options) do
             suffix =
               if options[:schema_keyword_packing] == :inline,
                 do: schema_keyword_assignments(rest, schema, options)
@@ -403,6 +404,7 @@ defmodule Tacit.Writer do
 
           if (words && notes(Schema.property(schema, "enum"), 0, options) == []) and
                layout(descend(options, "enum")) != "block" and
+               not commented_children?(descend(options, "enum")) and
                fits?(head <> "enum " <> words, options),
              do: [head <> "enum " <> words | write_fields(rest, schema, indent + 2, options)]
 
@@ -436,7 +438,7 @@ defmodule Tacit.Writer do
     line = pad(indent, "- " <> ref)
 
     if options[:compact] == true and schema_syntax(schema) == "subschema" and
-         layout(options) != "block" and simple_word?(ref) and
+         layout(options) != "block" and not commented_children?(options) and simple_word?(ref) and
          String.contains?(ref, ["#", "/", ":"]) and not String.ends_with?(ref, ":") and
          not String.contains?(ref, "=") and
          notes(Schema.property(schema, "$ref"), 0, options) == [] and
@@ -519,7 +521,8 @@ defmodule Tacit.Writer do
          true <- Enum.map(prefix, &elem(&1, 0)) == fields,
          true <-
            Enum.all?(prefix, fn {key, value} ->
-             scalar?(value) and notes(Schema.property(schema, key), 0, options) == []
+             scalar?(value) and notes(Schema.property(schema, key), 0, options) == [] and
+               not comment_before?(descend(options, key))
            end) do
       fields
     else

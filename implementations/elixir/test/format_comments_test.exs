@@ -48,8 +48,12 @@ defmodule Tacit.FormatCommentsTest do
       "properties" => %{"a" => %{"type" => "string", "title" => "First field"}}
     }
 
-    text = "# Example\n# First field\n# handwritten\na x\n"
-    assert Tacit.format!(text, schema, comments: true) == text
+    for text <- [
+          "# Example\n# First field\n# handwritten\na x\n",
+          "# handwritten\n# Example\n# First field\na x\n"
+        ] do
+      assert Tacit.format!(text, schema, comments: true) == text
+    end
   end
 
   test "unsafe reattachment is rejected when it would change a value" do
@@ -57,5 +61,17 @@ defmodule Tacit.FormatCommentsTest do
     {value, layout} = Tacit.FormatComments.decode!("# start\nAda\n", schema)
 
     assert Tacit.FormatComments.restore("Mallory\n", value, layout, schema) == nil
+  end
+
+  test "a comment on a positional field keeps its named line" do
+    schema =
+      JSON.decode!(~s({"type":"object","properties":{"address":{"type":"object",
+        "x-tacit-positional":["zip","city"],
+        "properties":{"zip":{"type":"string"},"city":{"type":"string"}}
+      }}}))
+
+    input = "address\n    zip: 10115\n    # where they live\n    city: Berlin\n"
+    expected = "address\n  zip 10115\n  # where they live\n  city Berlin\n"
+    assert Tacit.format!(input, schema, positional: true) == expected
   end
 end
