@@ -96,3 +96,11 @@ with a pointer to the annotation. Supply at least two distinct declared
 property names whose effective schemas exclude arrays and objects.
 The annotated schema must allow only objects. Remove the annotation
 if the object should use named fields only.
+
+## Verified migrations
+
+The [shared migration cases](../conformance/draft-0.10/migration-0.8.json)
+pair v0.8.0 inputs with their 0.10 equivalents. They cover released Person
+and Catalog documents, brace assignments, schema reference fragments, a
+literal hash in a raw value, and a literal comma in a positional name.
+The three reference ports check the migrated values and round trips.

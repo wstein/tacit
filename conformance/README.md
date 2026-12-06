@@ -97,3 +97,14 @@ The `draft-0.10/*.json` corpus exercises D1–D6 and schema-directed typing.
 Both reference test suites check expected values, diagnostic classes and
 hints, and decode–encode–decode round trips. The cross-language runner
 also checks matching diagnostics and byte-for-byte encoder output.
+
+## Release migration fixtures
+
+[draft-0.10/migration-0.8.json](draft-0.10/migration-0.8.json) checks the
+v0.8.0 upgrade using the same runners as the rest of the corpus. Each
+case records the v0.8.0 source and input under `legacy`, the migrated
+input under `input`, and the baseline JSON value under `value`.
+`legacy.source` identifies either a released file or corpus case, or a
+probe based on the released specification. The v0.8.0 Ruby and TypeScript
+decoders verified the baseline. The Ruby, TypeScript, and Elixir suites
+compare current decode and round-trip results with that baseline.
