@@ -172,11 +172,19 @@ module Tacit
 
   private_constant :ExactJson
 
-  def self.parse_json_string(text)
-    value = JSON.parse(text)
-    raise JSON::ParserError, "unpaired Unicode surrogate" if value.is_a?(String) && !value.valid_encoding?
+  SURROGATE_OR_ESCAPE = /\\u[dD][89aAbB][0-9A-Fa-f]{2}\\u[dD][c-fC-F][0-9A-Fa-f]{2}|(\\u[dD][89a-fA-F][0-9A-Fa-f]{2})|\\./m
+  private_constant :SURROGATE_OR_ESCAPE
 
-    value
+  def self.check_json_string_surrogates(text)
+    # Match pairs together and skip other JSON escapes, including \\\\ sequences.
+    text.scan(SURROGATE_OR_ESCAPE) do |(unpaired)|
+      raise JSON::ParserError, "unpaired Unicode surrogate" if unpaired
+    end
+  end
+
+  def self.parse_json_string(text)
+    check_json_string_surrogates(text)
+    JSON.parse(text)
   end
 
   def self.parse_json(text, exact_numbers: true)

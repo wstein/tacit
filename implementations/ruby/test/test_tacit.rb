@@ -14,6 +14,18 @@ class TestTacit < Minitest::Test
     assert_equal Tacit.meta_light, Tacit.load_schema(File.join(directory, "meta_light.schema.tacit"))
   end
 
+  def test_native_json_schema_loading_rejects_malformed_surrogate_pairs
+    Dir.mktmpdir do |directory|
+      path = File.join(directory, "schema.json")
+      ['{"title":"\uD800\u0041"}', '{"\uD800\uD800":1}'].each do |source|
+        File.write(path, source)
+        assert_raises(JSON::ParserError) { Tacit.load_schema(path) }
+      end
+      File.write(path, '{"title":"\uD83D\uDE00","type":1.0}')
+      assert_equal({"title" => "😀", "type" => 1.0}, Tacit.load_schema(path))
+    end
+  end
+
   def rt(data, tables)
     text = Tacit.dump(data, SCHEMA, tables: tables)
     back = Tacit.load(text, SCHEMA)
