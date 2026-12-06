@@ -26,6 +26,15 @@ public final class Tacit {
     return Formatter.encode(value, schema, options);
   }
 
+  /** Format Tacit while preserving source comments and its schema header. */
+  public static String format(String source, Schema schema, FormatOptions options) {
+    return Formatter.format(source, schema, options);
+  }
+
+  public static String format(String source, Schema schema) {
+    return format(source, schema, FormatOptions.defaults());
+  }
+
   public static Value parseJson(String source) {
     return Json.parse(source);
   }

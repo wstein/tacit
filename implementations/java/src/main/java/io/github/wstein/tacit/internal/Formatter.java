@@ -32,6 +32,20 @@ public final class Formatter implements Writer.Layouts {
     return encode(value, schema, options, false, Set.of());
   }
 
+  public static String format(String input, Schema schema, FormatOptions options) {
+    FormatComments.Source source = FormatComments.decode(input, schema);
+    if (!options.overrides().containsKey("schemaRef") && source.trace().reference != null) {
+      var flags = new LinkedHashMap<>(options.overrides());
+      flags.put("schemaRef", new Str(source.trace().reference));
+      options = new FormatOptions(options.sidecar(), options.schemaFormat(), flags);
+    }
+    String output =
+        encode(source.value(), schema, options, !source.comments().isEmpty(), source.boundaries());
+    return source.comments().isEmpty()
+        ? output
+        : FormatComments.restore(output, input, source, schema);
+  }
+
   static String encode(
       Value value,
       Schema schema,
