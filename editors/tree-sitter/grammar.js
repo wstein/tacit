@@ -33,10 +33,10 @@ module.exports = grammar({
     assignment: $ => seq(field("key", choice($.word, $.string)), "=", field("value", choice($.container, $.string, $.assignment_value, $.spaced_assignment_value))),
     assignment_value: () => token(/[^ \t\r\n"\[{(][^ \t\r\n]*/),
     spaced_assignment_value: $ => seq(/ +/, choice($.string, $.word)),
-    word: () => token(/[^ \t\r\n"\[{(=#][^ \t\r\n=]*/),
+    word: () => token(/[^ \t\r\n"\[{(=][^ \t\r\n=]*/),
     equals_word: () => token(/=[^ \t\r\n"\[{(]*/),
     _line_comma: () => token(/, +/),
-    inline_comment: () => / +#[^\r\n]*/,
+    inline_comment: () => / +# [^\r\n]*/,
     container: $ => choice($.list, $.map, $.arguments),
     list: $ => choice(
       framed($, alias($._space_list, "["), spaced($, $._space_value), alias($._close_list, "]")),
