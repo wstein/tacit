@@ -61,5 +61,6 @@
   {"name": "D6 unquoted colon-space fails in space mode", "schema": {}, "input": "[a: 1]\n", "diagnostic": {"line": 1, "kind": "syntax", "includes": "use `{a: 1}` for a map or quote `\"a: 1\"`"}},
   {"name": "D6 quoted colon-space is literal", "schema": {}, "input": "[\"a: 1\", b]\n", "value": ["a: 1", "b"]},
   {"name": "D6 colon without space is literal", "schema": {}, "input": "[a:1]\n", "value": ["a:1"]},
-  {"name": "D2 a lone colon is a literal block key", "schema": {}, "input": ": hello\n", "value": {":": "hello"}, "text": ": hello\n"}
+  {"name": "D2 a lone colon is a literal block key", "schema": {}, "input": ": hello\n", "value": {":": "hello"}, "text": ": hello\n"},
+  {"name": "D2 a lone colon is a literal inline key", "schema": {"type": "object", "properties": {"outer": {"type": "object"}}}, "input": "outer : hello\n", "value": {"outer": {":": "hello"}}}
 ]

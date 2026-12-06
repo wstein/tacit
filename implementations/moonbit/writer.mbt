@@ -158,7 +158,7 @@ fn needs_boundary_quote(text : String, only_unclosed : Bool) -> Bool {
 ///|
 fn key_token(key : String) -> String {
   if ["", "-", "$schema"].contains(key) ||
-    key.has_suffix(":") ||
+    (key != ":" && key.has_suffix(":")) ||
     key
     .to_array()
     .get(0)
