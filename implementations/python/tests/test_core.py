@@ -1,0 +1,60 @@
+import pytest
+
+from tacit import (
+    EncodeOptions,
+    Number,
+    TacitError,
+    decode,
+    encode,
+    parse_json,
+    stringify_json,
+)
+
+
+def test_nested_shapes_select_own_separator_modes():
+    assert stringify_json(decode("outer [[1, 2] [New York, Paris]]\n")) == (
+        '{"outer":[[1,2],["New York","Paris"]]}'
+    )
+
+
+def test_flat_brackets_take_precedence_over_inline_forms():
+    schema = {
+        "type": "object",
+        "properties": {
+            "tags": {"type": "array", "items": {"type": "string"}},
+            "address": {"type": "object"},
+        },
+    }
+    value = parse_json(
+        '{"tags":["admin","dev"],"address":{"zip":"01000","city":"Berlin"}}'
+    )
+    options = EncodeOptions(flat_brackets=True, inline_lists=True, inline_maps=True)
+    assert (
+        encode(value, schema, options)
+        == "tags [admin dev]\naddress {zip: 01000, city: Berlin}\n"
+    )
+
+
+def test_table_precedes_marker_requests():
+    schema = {"type": "array", "items": {"type": "object"}}
+    value = parse_json('[{"sku":"X","qty":10},{"sku":"YYY","qty":1}]')
+    options = EncodeOptions(tables=True, markers=True)
+    assert encode(value, schema, options) == "sku  qty\nX  10\nYYY  1\n"
+
+
+def test_integer_conversion_uses_exact_lexeme():
+    value = Number("123456789012345678901234567890.00")
+    assert str(value) == "123456789012345678901234567890.00"
+    assert int(value) == 123456789012345678901234567890
+
+
+def test_twenty_thousand_keys_preserve_order_and_reject_duplicate():
+    count = 20_000
+    source = "".join(f"k{index} v\n" for index in range(count))
+    decoded = decode(source)
+    assert isinstance(decoded, dict)
+    assert len(decoded) == count
+    assert list(decoded) == [f"k{index}" for index in range(count)]
+    with pytest.raises(TacitError) as raised:
+        decode(source + "k1 duplicate\n")
+    assert (raised.value.kind, raised.value.line) == ("syntax", count + 1)
