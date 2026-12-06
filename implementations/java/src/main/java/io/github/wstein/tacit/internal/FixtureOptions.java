@@ -84,6 +84,20 @@ final class FixtureOptions {
     return builder.build();
   }
 
+  FormatOptions format() {
+    var builder = FormatOptions.builder();
+    settings.forEach(
+        (key, value) -> {
+          switch (key) {
+            case "schemaFormat" -> builder.schemaFormat(asBoolean(value, key));
+            case "formatConfig" -> builder.sidecar(value);
+            case "strict", "draft", "registry" -> {}
+            default -> builder.option(key, value);
+          }
+        });
+    return builder.build();
+  }
+
   DecodeOptions decode() {
     var builder = DecodeOptions.builder();
     if (settings.containsKey("registry")) builder.registry(list(settings.get("registry")));

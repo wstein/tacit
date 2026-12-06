@@ -1,5 +1,6 @@
 package io.github.wstein.tacit;
 
+import io.github.wstein.tacit.internal.Formatter;
 import io.github.wstein.tacit.internal.Json;
 import io.github.wstein.tacit.internal.Typer;
 import io.github.wstein.tacit.internal.Writer;
@@ -18,6 +19,11 @@ public final class Tacit {
 
   public static String encode(Value value, Schema schema) {
     return encode(value, schema, EncodeOptions.defaults());
+  }
+
+  /** Encode with the full formatter: widths, layout paths, and schema formatting settings. */
+  public static String encode(Value value, Schema schema, FormatOptions options) {
+    return Formatter.encode(value, schema, options);
   }
 
   public static Value parseJson(String source) {

@@ -13,7 +13,6 @@ import java.util.Set;
 
 /** Validate and merge the three levels of format settings. */
 public final class FormatConfig {
-  private static final Set<String> LOCAL_SETTINGS = Set.of("positional", "positionalSeparator");
   private static final String ANNOTATION = "x-tacit-format";
 
   private record Layer(Map<String, Value> defaults, Map<List<String>, String> layouts) {}
@@ -219,6 +218,10 @@ public final class FormatConfig {
     return settings.get(key) instanceof Bool bool ? bool.value() : fallback;
   }
 
+  boolean explicitlySet(String key) {
+    return settings.containsKey(key);
+  }
+
   boolean explicitlyFalse(String key) {
     return new Bool(false).equals(settings.get(key));
   }
@@ -250,7 +253,7 @@ public final class FormatConfig {
     try {
       for (Value node : schema.localFormatNodes()) {
         for (var entry : local(node).entrySet()) {
-          if (!LOCAL_SETTINGS.contains(entry.getKey())) {
+          if (!Generated.LOCAL_SETTINGS.contains(entry.getKey())) {
             throw invalid("unknown nested x-tacit-format key " + Json.quote(entry.getKey()));
           }
           setting(entry.getKey(), entry.getValue());

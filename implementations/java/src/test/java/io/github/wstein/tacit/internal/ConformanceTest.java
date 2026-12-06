@@ -75,6 +75,11 @@ class ConformanceTest {
     String output = Tacit.encode(expected, schema, options.encode());
     if (bytes != null) assertEquals(bytes, output);
     assertEquals(Json.write(expected), Json.write(Tacit.decode(output, schema)), output);
+    if (fixture.entries().get("text") instanceof Str exact) {
+      String formatted = Tacit.encode(expected, schema, options.format());
+      assertEquals(exact.value(), formatted, "formatter bytes");
+      assertEquals(Json.write(expected), Json.write(Tacit.decode(formatted, schema)), formatted);
+    }
   }
 
   @Test
