@@ -21,7 +21,7 @@ function rnd(limit) {
   seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
   return Math.floor(seed / 0x100000000 * limit);
 }
-const strs = ["Berlin", "New York", "東京都", "a b c", "x", "😀 emoji", "ﾊﾝｶｸ", "é", "ä ö ü", "Bad Homburg"];
+const strs = ["Berlin", "New York", "東京都", "a b c", "x", "😀 emoji", "ﾊﾝｶｸ", "é", "ä ö ü", "Bad Homburg", "- x", "-", "[x", "# x", "a # b"];
 const nums = ["0", "1", "-7", "3.14", "1e3", "52.53", "1000000", "-0.5", "12345678901234567890"];
 function mutate(value, changed) {
   if (value instanceof Map) {
