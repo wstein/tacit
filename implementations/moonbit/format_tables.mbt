@@ -46,28 +46,20 @@ fn table_prefix(entries : Array[(String, Value)]) -> Int32 {
 
 ///|
 fn format_cell(
-  key : String,
   value : Value,
   schema : Resolved,
   state : FormatState,
   nested : Bool,
 ) -> String {
-  let token = emit_scalar(value, schema.nested(key), state.writer, Cell)
-  if value is Text(text) &&
-    token == text &&
-    (
-      (state.enabled("compact") && text.contains(" ")) ||
-      (nested &&
-        (
-          text.contains(" ") ||
-          text.contains("\"") ||
-          needs_boundary_quote(text, false)
-        ))
-    ) {
-    quote_text(text)
-  } else {
-    token
+  let token = emit_scalar(value, schema, state.writer, Cell)
+  if value is Text(text) && token == text {
+    let multiword = text.contains(" ")
+    if ((nested || state.enabled("compact")) && multiword) ||
+      (nested && (text.contains("\"") || needs_boundary_quote(text, false))) {
+      return quote_text(text)
+    }
   }
+  token
 }
 
 ///|
@@ -148,7 +140,7 @@ fn format_table(
     let cells = [
       full_keys,
       ..entries.map(row => {
-        row.map(pair => format_cell(pair.0, pair.1, item, state, false))
+        row.map(pair => format_cell(pair.1, item.nested(pair.0), state, false))
       }),
     ]
     let lines = [
@@ -192,7 +184,7 @@ fn format_table(
       if pair.0 != keys[index] {
         return None
       }
-      tokens.push(format_cell(pair.0, pair.1, item, state, true))
+      tokens.push(format_cell(pair.1, item.nested(pair.0), state, true))
     }
     cells.push(tokens)
   }

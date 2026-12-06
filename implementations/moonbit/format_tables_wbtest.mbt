@@ -99,10 +99,19 @@ test "rows wider than the line width use explicit list markers" {
 test "compact tables quote a multiword final cell" {
   let schema = Object([
     ("type", Text("array")),
-    ("items", Object([("type", Text("object")), ("properties", Object([
-      ("id", Object([("type", Text("integer"))])),
-      ("note", Object([("type", Text("string"))])),
-    ]))])),
+    (
+      "items",
+      Object([
+        ("type", Text("object")),
+        (
+          "properties",
+          Object([
+            ("id", Object([("type", Text("integer"))])),
+            ("note", Object([("type", Text("string"))])),
+          ]),
+        ),
+      ]),
+    ),
   ])
   let rows = List([Object([("id", Number("1")), ("note", Text("gift wrap"))])])
   let options = {
@@ -110,6 +119,30 @@ test "compact tables quote a multiword final cell" {
     overrides: Object([("tables", Bool(true)), ("compact", Bool(true))]),
   }
   let expected = "id  note\n1   \"gift wrap\"\n"
+  assert_true(
+    format_encode(rows, schema~, options~) is Ok(text) && text == expected,
+  )
+  assert_true(decode(expected, schema~) is Ok(value) && value == rows)
+}
+
+///|
+test "compact scalar rows quote multiword cells" {
+  let schema = Object([
+    ("type", Text("array")),
+    (
+      "items",
+      Object([
+        ("type", Text("array")),
+        ("items", Object([("type", Text("string"))])),
+      ]),
+    ),
+  ])
+  let rows = List([List([Text("gift wrap"), Text("next day")])])
+  let options = {
+    ..FormatOptions::default(),
+    overrides: Object([("compact", Bool(true))]),
+  }
+  let expected = "\"gift wrap\"  \"next day\"\n"
   assert_true(
     format_encode(rows, schema~, options~) is Ok(text) && text == expected,
   )
