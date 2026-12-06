@@ -1,6 +1,7 @@
 defmodule Tacit.Object do
   @moduledoc "An ordered JSON object represented by a list of key-value pairs."
   defstruct entries: []
+  @type t :: %__MODULE__{entries: [{String.t(), Tacit.value()}]}
 
   def get(%__MODULE__{entries: entries}, key, default) do
     case List.keyfind(entries, key, 0) do
@@ -16,6 +17,7 @@ end
 defmodule Tacit.Number do
   @moduledoc "A JSON number retaining its exact source spelling."
   defstruct [:source]
+  @type t :: %__MODULE__{source: String.t()}
 
   @pattern ~r/\A-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\z/
   def token?(source), do: Regex.match?(@pattern, source)
@@ -131,6 +133,13 @@ end
 defmodule Tacit.Error do
   @moduledoc "A Tacit diagnostic with a string kind and one-based source line."
   defexception [:kind, :line, :column, :detail]
+
+  @type t :: %__MODULE__{
+          kind: String.t(),
+          line: pos_integer(),
+          column: pos_integer() | nil,
+          detail: String.t()
+        }
 
   @impl true
   def message(error), do: "line #{error.line}: #{error.detail}"
