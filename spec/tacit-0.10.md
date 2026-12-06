@@ -827,7 +827,11 @@ address 10115 Berlin
 Draft 0.10 breaking change: outside quotes, comma followed by a single
 ASCII space selects comma mode for positional values. Before this change,
 `name Schmidt, Anna` retained the comma in the first position. To retain it
-now, write `name "Schmidt," Anna`. Split the whole prefix at comma-space using
+now, write `name "Schmidt," Anna`. Commas inside a bracketed named
+assignment value are scoped to that value and do not select comma mode
+for the positional prefix. For example, `address 10115 Berlin geo=(52.53225, 13.38461)`
+uses space-separated address positions and comma-separated geo arguments.
+Split the positional prefix at comma-space using
 the comma-mode item rules from [Section 5.5](#section-5-5). Items may contain
 internal spaces. A bare comma without a following space is literal inside a
 token. Comma mode permits only positional values on that line. Use indented
