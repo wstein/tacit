@@ -112,7 +112,7 @@ non-ASCII whitespace or U+FEFF as part of the key.
 - Marker line: a line whose text is exactly "-" or begins with "- ".
 - Cells: two or more spaces separate cells in table and row lines.
 - Quoted string: a JSON string literal (RFC 8259), including escape sequences, for example "a  b". It can appear as a value, a cell or a key. A quoted string is always a string.
-- Bracketed containers: a value beginning with [ or { starts a bracketed container where a container is allowed.
+- Bracketed containers: a value beginning with `[`, `{` or `(` starts a bracketed container where a container is allowed.
 - Number: a JSON number matching `-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?`.
 
 Optional colon: a colon MAY appear immediately after the key. name: Anna is equivalent to name Anna, and address: is equivalent to address. This applies to raw keys (a trailing colon is removed if the key is longer than one character), quoted keys ("pt br": Olá), keys after markers (- type: string), and the header ($schema: …). Colons inside a key (a:b) or value (url http://x.de) are preserved. The encoder omits the colon. Comma followed by an ASCII space may separate entries in [bracketed containers](#section-4-bracketed-containers), [inline scalar lists](#section-5-5), and [positional prefixes](#section-5-8).
@@ -189,7 +189,7 @@ Inline token t under E, using the first matching rule:
 
 1. If t begins with ", read it as a quoted string.
 2. If t begins with [ or { and a container is allowed, parse it using the
-   bracketed Tacit rules D1–D6. Check the resulting value and its
+   bracketed Tacit rules D1–D7. Check the resulting value and its
    descendants against their effective types.
 3. If t is the bare token `null` and E allows null, read it as JSON null.
    Otherwise continue through the remaining rules. For example, `t null`
@@ -225,20 +225,11 @@ Numbers retain their kind. An integer remains an integer, and a floating-point n
 
 ### Bracketed containers
 
-The [D7 proposal](d7-container-syntax.md) describes the planned split
-between brace maps and parenthesized argument lists.
-
-A bracketed list uses `[ ]`. A bracketed map uses `{ }`. Containers can
-nest, and empty containers `[]` and `{}` retain their types. Keys
-are strings. The decoder MUST check each container and descendant
-against its effective property or item type. This check covers types.
-Full JSON Schema validation is a separate step. A string-only field
-can contain bracket-looking text.
-
-Maps may use the legacy implicit space between a key and its value.
-Use either implicit spaces throughout a map or explicit separators
-throughout. Converting strict JSON remains an explicit operation, such
-as `tacit encode SCHEMA data.json`.
+Lists use `[ ]`, named maps use `{ }`, and positional or named argument
+lists use `( )`. Maps and argument lists both produce objects. Containers
+can nest. The decoder MUST check each container and descendant against
+its effective property or item type. Full JSON Schema validation is a
+separate step. A string-only field can contain bracket-looking text.
 
 #### D1. Separator mode per container
 
@@ -259,15 +250,15 @@ enclosing container.
 **R2. Typing.** The decoder MUST determine entry boundaries before interpreting types. For example, with integer
 items, `[1, 2, 3 4]` fails at the third entry. Bare tokens follow their
 effective schema, including inside brackets. Untyped positions use JSON
-literal types for numbers, booleans and null. For example, `{t=null}`
+literal types for numbers, booleans and null. For example, `{t: null}`
 resolves `null` against the effective schema for `t` under Section 4.
 Other bare tokens in untyped
 positions are strings. Double-quoted tokens always denote strings.
 
 #### D2. Key and value separators
 
-Both ordinary Tacit lines and bracketed maps accept `: ` and `=` as key
-and value separators. D3 defines when a colon separates.
+Ordinary Tacit lines accept `: ` and `=` as key and value separators.
+Inside containers, D7 selects the separator and D3 defines when a colon separates.
 An assignment `=` must be adjacent to both the key and the value. Spaces
 on either side of the assignment are a syntax error with the hint
 “remove the spaces around `=` or use `: `”. Colons inside tokens such as
@@ -277,14 +268,14 @@ contains `: ` or `=` must be quoted.
 | Input | Result |
 | --- | --- |
 | `a: 1` or `a=1` | `{"a":1}` |
-| `{a: 1}` or `{a=1}` | `{"a":1}` |
-| `{a = 1}`, `{a= 1}`, or `{a =1}` | Syntax error |
+| `{a: 1}` or `(a=1)` | `{"a":1}` |
+| `(a = 1)`, `(a= 1)`, or `(a =1)` | Syntax error |
 | `note = draft` | Syntax error |
 | `note "= draft"` | `{"note":"= draft"}` |
-| `{a:1}` | Syntax error with the hint “use `a: 1` or `a=1`” |
+| `{a:1}` | Syntax error with the hint “use `{a: 1}` or `(a=1)`” |
 | `{"a": 1}` | `{"a":1}` |
-| `{"a":1}` | Syntax error with the hint “use `a: 1` or `a=1`” |
-| `{"a: b"=1 "c=d"=2}` | `{"a: b":1,"c=d":2}` |
+| `{"a":1}` | Syntax error with the hint “use `{a: 1}` or `(a=1)`” |
+| `{"a: b": 1 "c=d": 2}` | `{"a: b":1,"c=d":2}` |
 | `t: 12:30` | `{"t":"12:30"}` |
 | `{url: http://x, t: 12:30}` | `{"url":"http://x","t":"12:30"}` |
 
@@ -355,6 +346,32 @@ space stays literal, except immediately before a closing delimiter
 | `[a: 1, b]` or `[a: 1]` | Syntax error |
 | `["a: 1", b]` | `["a: 1","b"]` |
 | `[a:1]` | `["a:1"]` |
+
+#### D7. Explicit container forms
+
+A brace map MUST use `: ` between each key and value. `{a: 1 b: 2}`
+and `{a: 1, b: 2}` are valid. `{a 1}` and `{a=1}` are syntax errors.
+
+Inside parentheses, named arguments use adjacent `=`. A positional
+argument requires an effective `x-tacit-positional` declaration. Bind
+positions from left to right, then bind named arguments in input order.
+Reject any position after a named argument, any excess position and any
+duplicate key, including a named argument that repeats a position.
+R2 applies to the effective schema for each bound property. Quoted keys
+are allowed in both object forms.
+
+| Input | Result with positions `zip city` |
+| --- | --- |
+| `(10115 Berlin)` | `{"zip":"10115","city":"Berlin"}` with string properties |
+| `(10115, Bad Homburg, country=DE)` | `{"zip":"10115","city":"Bad Homburg","country":"DE"}` |
+| `(country=DE)` | `{"country":"DE"}`, even without positional fields |
+| `(country=DE, Berlin)` | Syntax error |
+| `(country: DE)` | Syntax error with the hint “use `country=DE`” |
+| `()` or `{}` | `{}` |
+
+Writers use `{key: value, …}` for explicit maps and `{}` for an explicit
+empty object. Existing unparenthesized positional output still applies.
+Writers quote strings starting with `(` where an object could be read.
 
 #### Common bracketed syntax errors
 
@@ -1086,7 +1103,7 @@ option details and executable fixtures.
 The defaults.inlineContainers setting chooses block (default) or bracketed.
 Bracketed layout can be emitted where it fits within the configured width
 (default 100 code points for bracketed output) and comments can be preserved.
-The defaults.inlineMapSeparator setting selects equals (default) or space.
+The legacy defaults.inlineMapSeparator setting is accepted for configuration compatibility. Explicit maps always use colon pairs.
 These settings control encoding only.
 
 The optional Boolean defaults.inlineLists and defaults.inlineMaps select
@@ -1221,43 +1238,40 @@ Assignment = AssignmentKey "=" Value
 AssignmentKey = Quoted / (!(WhiteSpace / "\uFEFF" / Equals / ColonBoundary / Bracket / '"') LineChar)+
 Key = Quoted / (!(Space / LF / Equals / ColonBoundary / Bracket / '"' / "\t") LineChar)+
 
-Value = Quoted / List / Map / Bare
-List = "[" Space* (&OwnComma CommaList / !OwnComma SpaceList?) Space* "]"
-CommaList = ListEntry (Separator ListEntry)+
-SpaceList = ListValue (Space+ ListValue)*
-ListEntry = (Quoted / List / Map / MultiwordList) Space* &(CommaBoundary / "]")
-ListValue = (Quoted / List / Map / ListBare) !(Space* ":" &"]")
-Map = "{" Space* (&OwnComma (CommaMap / CommaImplicitMap) / !OwnComma (SpaceMap / ImplicitMap)?) Space* "}"
-CommaMap = MapEntry (Separator MapEntry)+
-CommaImplicitMap = ImplicitEntry (Separator ImplicitEntry)+
-SpaceMap = Pair (Space+ Pair)*
-ImplicitMap = ImplicitPair (Space+ ImplicitPair)*
-MapEntry = ExplicitKey ("=" !Space / Space* Colon) MapValue
-ImplicitEntry = ImplicitKey Space+ MapValue
-MapValue = (Quoted / List / Map / MultiwordMap) Space* &(CommaBoundary / "}")
-Pair = ExplicitKey ("=" !Space / Space* Colon) (Quoted / List / Map / Bare)
-ImplicitPair = ImplicitKey Space+ (Quoted / List / Map / Bare)
-ExplicitKey = Quoted / (!(Space / Equals / ColonBoundary / CommaBoundary / TrailingPunctuation) BareChar)+
-ImplicitKey = ExplicitKey
+Value = Quoted / Container / Bare
+Container = List / Map / Arguments
+List = "[" Space* (&OwnComma ListEntry (Separator ListEntry)+ / !OwnComma (SpaceValue (Space+ SpaceValue)*)?) Space* "]"
+ListEntry = CommaValue Space* &(CommaBoundary / "]")
+Map = "{" Space* (&OwnComma MapEntry (Separator MapEntry)+ / !OwnComma (MapPair (Space+ MapPair)*)?) Space* "}"
+MapEntry = ExplicitKey Space* Colon CommaValue Space* &(CommaBoundary / "}")
+MapPair = ExplicitKey Space* Colon SpaceValue
+Arguments = "(" Space* (&OwnComma CommaArguments / !OwnComma SpaceArguments?) Space* ")"
+CommaArguments = CommaNamed (Separator CommaNamed)*
+               / CommaPosition (Separator CommaPosition)* (Separator CommaNamed)*
+CommaPosition = CommaValue Space* &(CommaBoundary / ")")
+CommaNamed = ExplicitKey "=" CommaPosition
+SpaceArguments = Named (Space+ Named)*
+               / SpacePosition (Space+ SpacePosition)* (Space+ Named)*
+SpacePosition = !Named SpaceValue
+Named = ExplicitKey "=" SpaceValue
 
-MultiwordList = ListBare (Space+ ListBare)*
-MultiwordMap = Bare (Space+ Bare)*
-ListBare = Bare !(Space* ":" &"]")
-Bare = (!(Space / Equals / ColonBoundary / CommaBoundary / TrailingPunctuation) BareChar)+
-BareChar = !(Bracket / WhiteSpace / '"' / [\u0000-\u001f\u007f]) LineChar
-TrailingPunctuation = [,:] &("]" / "}")
-// Scan only this level. Quoted and nested spans consume their own commas.
-OwnComma = (Quoted / List / Map / !(Bracket / '"' / CommaBoundary) LineChar)* CommaBoundary
-Separator = Space* "," &Space Space+
+SpaceValue = Quoted / Container / Bare
+CommaValue = Quoted / Container / Bare (Space+ Bare)*
+ExplicitKey = Quoted / Bare
+Bare = (!(Space / Equals / ColonBoundary / CommaBoundary / TrailingPunctuation / Reserved) LineChar)+
+OwnComma = (Quoted / Container / !(Bracket / '"' / CommaBoundary / LF) LineChar)* CommaBoundary
+TrailingPunctuation = [,:] &("]" / "}" / ")")
+Separator = Space* "," Space+
 CommaBoundary = "," &(Space / LF)
 ColonBoundary = ":" &(Space / LF)
 Colon = ":" Space+
 Equals = "="
-Bracket = "[" / "]" / "{" / "}"
-
-Quoted = '"' (Escape / [^"\\\u0000-\u001f])* '"'
+Reserved = Bracket / '"' / WhiteSpace / [\u0000-\u001f\u007f]
+Bracket = "[" / "]" / "{" / "}" / "(" / ")"
+Quoted = '"' (Escape / [^"\\\u0000-\u001f\u007f])* '"'
 Escape = "\\" (["\\/bfnrt] / "u" Hex Hex Hex Hex)
 Hex = [0-9a-fA-F]
+
 RawText = LineChar+
 LineChar = ![\n\uE000\uE001] .
 WhiteSpace = [\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028-\u2029\u202F\u205F\u3000]

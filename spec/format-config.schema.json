@@ -169,7 +169,7 @@
             "space"
           ],
           "default": "equals",
-          "description": "Write bracketed maps as `{a=b c=4}` or `{a b c 4}`. Both forms decode independently of this setting."
+          "description": "Accepted for compatibility. Bracketed maps always use colon pairs."
         },
         "schemaKeywordPacking": {
           "type": "string",

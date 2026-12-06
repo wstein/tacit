@@ -1,9 +1,7 @@
-# Draft 0.10 proposed change D7
+# Draft 0.10 change D7
 
-This proposal specifies the container split decided in [issue #65](https://github.com/wstein/tacit/issues/65).
-It is the target for the next codec change. The current Draft 0.10
-[specification](tacit-0.10.md) and its active conformance suite describe
-the current reference behavior until that change lands.
+The container split was decided in [issue #65](https://github.com/wstein/tacit/issues/65).
+The normative rules are in the [Draft 0.10 specification](tacit-0.10.md#section-4-bracketed-containers).
 
 ## Container forms
 
@@ -77,13 +75,10 @@ continue to accept bracket-looking text.
 
 ## Conformance and grammar
 
-The [D7 fixtures](../conformance/proposed/d7/cases.json) include values,
+The [D7 fixtures](../conformance/draft-0.10/d7.json) include values,
 diagnostics and writer expectations for the coordinated codec change.
-The syntax-only [PEG](grammar/d7.peggy) checks explicit containers and
+The syntax-only [PEG](grammar/tacit.peggy) checks explicit containers and
 their separator layers. It delegates schema-dependent rules, including
 the number and types of positional fields, to the typer.
 
-When the ports implement D7, move these cases into active conformance
-and update the document PEG, the porting guide, the migration guide
-and the changelog together. Tree-sitter integration is tracked in
-[issue #76](https://github.com/wstein/tacit/issues/76).
+Tree-sitter integration is tracked in [issue #76](https://github.com/wstein/tacit/issues/76).
