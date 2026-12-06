@@ -44,6 +44,21 @@ defmodule Tacit.WriterTierTest do
       assert :trace.function(session, {Formatter, :_, :_}, true, [:local]) > 0
       :trace.process(session, self(), true, [:call])
 
+      settings =
+        Path.expand("../../../spec/format-options.json", __DIR__)
+        |> File.read!()
+        |> JSON.decode!()
+        |> Object.get("settings", %Object{})
+
+      core_options =
+        Enum.filter(@core_options, fn {key, _} ->
+          case Object.get(settings, key, nil) do
+            nil -> true
+            setting -> Object.get(setting, "tier", nil) == "core"
+          end
+        end)
+        |> Map.new()
+
       cases =
         for file <-
               Path.wildcard(
@@ -53,7 +68,7 @@ defmodule Tacit.WriterTierTest do
             Object.get(fixture, "diagnostic", nil) == nil,
             Object.get(fixture, "writerTier", nil) != "formatter",
             opts = Object.get(fixture, "options", %Object{}),
-            Enum.all?(opts.entries, &Map.has_key?(@core_options, elem(&1, 0))) do
+            Enum.all?(opts.entries, &Map.has_key?(core_options, elem(&1, 0))) do
           fixture
         end
 
@@ -67,7 +82,7 @@ defmodule Tacit.WriterTierTest do
 
         options =
           Enum.map(options, fn {key, value} ->
-            {Map.fetch!(@core_options, key), core_option(key, value)}
+            {Map.fetch!(core_options, key), core_option(key, value)}
           end)
 
         base = Object.get(fixture, "baseText", nil)

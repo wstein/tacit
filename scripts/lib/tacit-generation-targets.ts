@@ -2,6 +2,7 @@ import type { UnicodeWidthData } from "./tacit-generation-unicode.ts";
 import type { Decisions } from "./tacit-generation-fixtures.ts";
 
 export type Setting = {
+  tier: "core" | "formatter";
   type: "string" | "boolean" | "integer";
   enum?: string[];
   default?: string | boolean;
@@ -240,7 +241,7 @@ export const portable: Renderer = ({ annotations, metaLightTemplate, format, syn
     return lines;
   }, []).join("\n");
   const settings = Object.entries(format.settings);
-  const properties = format.settings;
+  const properties = Object.fromEntries(settings.map(([key, { tier: _tier, ...setting }]) => [key, setting]));
   const show = (value: string | boolean) => "`" + value + "`";
   const schema = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

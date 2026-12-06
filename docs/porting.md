@@ -171,6 +171,15 @@ options, compare against `baseText` when present, otherwise `text`.
 `writerTier: "formatter"` still exercise decoding and round trips in
 Core, with exact layout bytes asserted by full ports against `text`.
 
+The shared [format option data](../spec/format-options.json) declares a
+writer tier for each configuration setting. The MoonBit runner reads it
+when deciding which expected layouts to compare byte for byte.
+
+For generated embedded resources, verify the generated source byte for
+byte with `node scripts/generate-tacit.ts --check`. The MoonBit corpus
+runner also compares the decoded lite meta-schema with the reference
+schema after compact JSON serialization.
+
 ### Core vs Formatter output differences
 
 | Option | Core | Full Elixir encoder |

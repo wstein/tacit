@@ -55,25 +55,24 @@ def writer_options(options):
     return "{ ..WriteOptions::default(), " + ", ".join(encoded) + " }" if encoded else "WriteOptions::default()"
 
 
-CORE_OPTIONS = {"keyColon", "booleanStyle", "listSeparator", "inlineLists", "inlineMaps",
-                "flatBrackets", "tables", "markers"}
 READER_OPTIONS = {"schemaRef", "registry", "draft", "strict"}
-FORMATTER_OPTIONS = {"schemaFormat", "compact", "comments", "positional", "listWidth"}
+CORE_ONLY_OPTIONS = {"flatBrackets"}
+FORMATTER_ONLY_OPTIONS = {"schemaFormat", "compact", "listWidth"}
 
 
-def core_expected(case, options):
+def core_expected(case, options, tiers):
     if case.get("writerTier") == "formatter":
         return None
     if "baseText" in case:
         if not case.get("baseTextReason"):
             raise ValueError(f"{case['name']}: baseText needs a reason")
         return case["baseText"]
-    if set(options) & FORMATTER_OPTIONS:
+    if any(tiers.get(key) == "formatter" or key in FORMATTER_ONLY_OPTIONS for key in options):
         return None
     config = options.get("formatConfig", {})
     if config.get("profile", "default") != "default" or config.get("paths"):
         return None
-    if config.get("defaults", {}).keys() - CORE_OPTIONS:
+    if any(tiers.get(key) != "core" for key in config.get("defaults", {})):
         return None
     return case.get("text")
 
@@ -123,6 +122,11 @@ fn run_case(
 
 
 def driver(root, match=None):
+    settings = parse(root / "spec/format-options.json")["settings"]
+    tiers = {key: setting["tier"] for key, setting in settings.items()}
+    for key, tier in tiers.items():
+        if tier not in {"core", "formatter"}:
+            raise ValueError(f"{key}: unknown writer tier {tier!r}")
     calls = []
     for path in sorted([*(root / "conformance/cases").glob("*.json"), *(root / "conformance/draft-0.10").glob("*.json")]):
         for case in parse(path):
@@ -132,10 +136,10 @@ def driver(root, match=None):
             schema = case.get("schema")
             schema = "lite" if schema == "meta-light" else moon_value(schema)
             options = case.get("options", {})
-            unknown = options.keys() - CORE_OPTIONS - READER_OPTIONS - FORMATTER_OPTIONS - {"formatConfig"}
+            unknown = options.keys() - tiers.keys() - READER_OPTIONS - CORE_ONLY_OPTIONS - FORMATTER_ONLY_OPTIONS - {"formatConfig"}
             if unknown:
                 raise ValueError(f"{name}: unknown option(s) {sorted(unknown)}")
-            target = core_expected(case, options)
+            target = core_expected(case, options, tiers)
             diag = case.get("diagnostic", {})
             if "diagnostic" in case:
                 kind = diag.get("kind")
@@ -160,8 +164,8 @@ def driver(root, match=None):
     expected = json.dumps(json.loads(reference), ensure_ascii=False, separators=(",", ":"))
     meta_check = (
         '  let lite = meta_light()\n'
-        f'  if lite.json() == {string(expected)} {{ println("OK bundled lite meta-schema bytes") }} '
-        'else { println("FAIL bundled lite meta-schema bytes") }\n'
+        f'  if lite.json() == {string(expected)} {{ println("OK bundled lite meta-schema content") }} '
+        'else { println("FAIL bundled lite meta-schema content") }\n'
     )
     return TEST_HELPERS + "\nfn main {\n" + meta_check + "\n".join(calls) + "\n}\n"
 
