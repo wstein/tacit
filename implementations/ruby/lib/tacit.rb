@@ -412,6 +412,7 @@ module Tacit
     def profile_reference(source, imported, reference)
       address, fragment = join_uri(@base.fetch(source), reference).split("#", 2)
       document = @docs[address]
+      fragment = decode_uri_fragment(fragment.to_s)
       return unless fragment&.start_with?("/") && document.is_a?(Hash)
 
       segments = pointer_segments(fragment)
@@ -477,10 +478,15 @@ module Tacit
       path.map { |key| "/" + key.gsub("~", "~0").gsub("/", "~1") }.join
     end
 
+    def decode_uri_fragment(fragment)
+      decoded = URI.decode_www_form_component(fragment.gsub("+", "%2B"))
+      decoded if decoded.valid_encoding?
+    rescue ArgumentError
+      nil
+    end
+
     def pointer_segments(fragment)
-      fragment.split("/", -1).drop(1).map do |key|
-        URI.decode_www_form_component(key.gsub("+", "%2B")).gsub("~1", "/").gsub("~0", "~")
-      end
+      fragment.split("/", -1).drop(1).map { |key| key.gsub("~1", "/").gsub("~0", "~") }
     end
 
     def pointer_child(node, key)
@@ -553,6 +559,8 @@ module Tacit
       doc = doc_uri.to_s.empty? ? @root : @docs[doc_uri]
       return {} unless doc
       return doc if frag.nil? || frag.empty?
+      frag = decode_uri_fragment(frag)
+      return {} unless frag
       return @anchors["#{doc_uri}##{frag}"] || {} unless frag.start_with?("/")
       segments = pointer_segments(frag)
       target = segments.reduce(doc) { |node, key| pointer_child(node, key) }
@@ -581,7 +589,7 @@ module Tacit
       if s["$dynamicRef"].is_a?(String)
         # Dynamic only with a "bookend" (static target declares the same
         # $dynamicAnchor); then approximate the dynamic scope by the root resource.
-        name = s["$dynamicRef"].split("#", 2)[1].to_s
+        name = decode_uri_fragment(s["$dynamicRef"].split("#", 2)[1].to_s)
         target = deref(s["$dynamicRef"], s)
         outer = @dynamic["#{@dynamic_root_base}##{name}"]
         target = outer if outer && target.is_a?(Hash) && target["$dynamicAnchor"] == name
