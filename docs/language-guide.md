@@ -146,9 +146,12 @@ ASCII space on both sides. Hash-prefixed values, URL fragments, and quoted
 hashes remain data. Text blocks keep their literal content.
 
 If a key expects a scalar and the comment leaves it without an inline
-value or indented value block, the reader reports a syntax error. Quote
-a hash-prefixed value such as `color "# red"`, or write `color "" # empty`
-for an explicitly empty string.
+value or indented value block, the reader reports a syntax error. If the
+schema allows strings, quote a hash-prefixed value such as `color "# red"`
+or write `color "" # empty` for an explicitly empty string. Otherwise,
+supply a value of the expected type before the comment. Without a schema,
+`color # red` follows the ordinary empty-value rule and yields
+`{"color": {}}`.
 
 ```tacit
 # Product translations are keyed by language code.

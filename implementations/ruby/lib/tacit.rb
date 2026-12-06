@@ -1867,7 +1867,8 @@ module Tacit
       lo += 1 while lo < hi && @lines[lo].text.nil? && (!@lines[lo].comment || @lines[lo].indent <= l.indent)
       if hi <= lo || (lo...hi).none? { |i| @lines[i].text || @lines[i].comment }
         if keyed && l.inline_comment && !container?(s)
-          raise Error, "line #{l.no}: value starts a comment; quote it"
+          hint = allows?(s, "string") ? "value starts a comment; quote it" : "missing value; # starts a comment"
+          raise Error, "line #{l.no}: #{hint}"
         end
         return empty_value(s, l)
       end
