@@ -66,6 +66,23 @@ public final class Json {
     }
   }
 
+  static int unpairedSurrogate(String value) {
+    for (int i = 0; i < value.length(); i++) {
+      char point = value.charAt(i);
+      if (Character.isHighSurrogate(point)) {
+        if (i + 1 == value.length() || !Character.isLowSurrogate(value.charAt(i + 1))) return i;
+        i++;
+      } else if (Character.isLowSurrogate(point)) return i;
+    }
+    return -1;
+  }
+
+  public static String requireUnicodeScalars(String value) {
+    int index = unpairedSurrogate(value);
+    if (index >= 0) throw new IllegalArgumentException("Unpaired surrogate at offset " + index);
+    return value;
+  }
+
   static boolean shape(String source) {
     try {
       parse(source);
@@ -106,7 +123,7 @@ public final class Json {
       var output = new StringBuilder();
       while (index < source.length()) {
         char current = source.charAt(index++);
-        if (current == '"') return output.toString();
+        if (current == '"') return requireUnicodeScalars(output.toString());
         if (current < 32) throw error();
         if (current != '\\') {
           output.append(current);

@@ -1,5 +1,6 @@
 package io.github.wstein.tacit;
 
+import io.github.wstein.tacit.internal.Json;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -10,7 +11,7 @@ public record Obj(Map<String, Value> entries) implements Value {
   public Obj {
     var copy = new LinkedHashMap<String, Value>();
     entries.forEach(
-        (key, value) -> copy.put(Objects.requireNonNull(key), Objects.requireNonNull(value)));
+        (key, value) -> copy.put(Json.requireUnicodeScalars(key), Objects.requireNonNull(value)));
     entries = Collections.unmodifiableMap(copy);
   }
 }

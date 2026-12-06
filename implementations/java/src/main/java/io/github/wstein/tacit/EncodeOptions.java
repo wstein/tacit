@@ -1,6 +1,7 @@
 package io.github.wstein.tacit;
 
 import io.github.wstein.tacit.internal.Generated;
+import io.github.wstein.tacit.internal.Json;
 
 /** Core writer options. Table output uses unaligned cells. */
 public record EncodeOptions(
@@ -14,6 +15,7 @@ public record EncodeOptions(
     boolean tables,
     String schemaRef) {
   public EncodeOptions {
+    if (schemaRef != null) Json.requireUnicodeScalars(schemaRef);
     Generated.requireEnum("keyColon", keyColon);
     Generated.requireEnum("booleanStyle", booleanStyle);
     Generated.requireEnum("listSeparator", listSeparator);
