@@ -127,5 +127,43 @@
     ],
     "input": "a\u00a0b  left\nnext right\n",
     "text": "\"a\u00a0b\" left\nnext right\n"
+  },
+  {
+    "name": "Protected whitespace requires a quoted assignment key",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "meta": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "input": "a\u00a0b=x\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
+  },
+  {
+    "name": "Protected whitespace requires a quoted inline map key",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "meta": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "input": "meta a\ufeffb x\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
   }
 ]

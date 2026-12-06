@@ -514,6 +514,7 @@ schema, at least two assignments are required to distinguish the map from
 a single string such as source=import. Where string is disallowed, a single
 assignment is enough.
 
+A bare key in either form cannot contain White_Space or U+FEFF.
 The two forms do not mix on one line. In the space-separated form, a bare
 key or value that contains = is an error; quote such a value, as in
 meta source "a=b", or use assignments throughout. A line such as
