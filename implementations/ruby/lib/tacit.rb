@@ -1356,7 +1356,7 @@ module Tacit
     include SchemaUtil
 
     # text = nil for blank and comment lines; comment = line starts with "#"
-    Line = Struct.new(:no, :indent, :text, :raw, :comment, :inline_comment)
+    Line = Struct.new(:no, :indent, :text, :raw, :comment, :inline_comment, :comment_owner)
 
     attr_reader :schema_ref, :comments, :layout_anchors
 
@@ -1380,10 +1380,15 @@ module Tacit
       @lines = scan_lines(src)
       if @track_layout
         @comments = {}
+        comment_owners = {}
+        @lines.each do |line|
+          (1..line.raw.count("\n")).each { |offset| comment_owners[line.no + offset] = line.no }
+        end
         scan_lines(src, multiline_json: false).each do |line|
+          line.comment_owner = comment_owners[line.no]
           @comments[line.no] = line if line.comment
           if line.inline_comment
-            @comments[line.no] = Line.new(line.no, line.indent, nil, line.raw[line.inline_comment..], true, line.inline_comment)
+            @comments[line.no] = Line.new(line.no, line.indent, nil, line.raw[line.inline_comment..], true, line.inline_comment, line.comment_owner)
           end
         end
       end
@@ -1477,7 +1482,7 @@ module Tacit
           return
         end
 
-        return if active && chunks.length == 1 && depth == active[0] &&
+        return if active && stack.length == 1 && chunks.length == 1 && depth == active[0] &&
           line[depth..].start_with?(active[1] + " ") && !line.include?("=")
 
         line.scan(/(?<![^ =\[{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|[\[\]{}()]/) do
@@ -1494,7 +1499,8 @@ module Tacit
         end
         chunks << line[depth..] unless line.empty?
 
-        return continued ? [finish, chunks.join(" ")] : nil if stack.empty?
+        # Keep logical line breaks until the typer selects container syntax.
+        return continued ? [finish, chunks.join("\n")] : nil if stack.empty?
         return if finish == source.length
         continued = true
         start = finish + 1
@@ -2076,9 +2082,10 @@ module Tacit
     def inline_value(tok, s, l, root: false, exact_numbers: @exact_numbers)
       return JSON.parse(tok) if tok.start_with?('"')
       if tok.start_with?("[", "{", "(") && container?(s)
-        value = Bracketed.new(tok, l&.no).parse
+        value = Bracketed.new(tok.tr("\n", " "), l&.no).parse
         return check_container(type_bracketed(value, s, l, "", root), s, l&.no, root: root)
       end
+      raise Error, "line #{l.no}: value and indented block" if tok.include?("\n")
       return nil if tok == "null" && allows?(s, "null")
       boolean = boolean_value(tok, s)
       return boolean unless boolean.nil?

@@ -14,7 +14,7 @@ module Tacit
       return unless DELIMITERS.keys.include?(text[start])
       delimiters = []
       cursor = start
-      while (match = /#{JSON_STRING_TOKEN}|["\[\]{}()\r\n]/.match(text, cursor))
+      while (match = /#{JSON_STRING_TOKEN}|["\[\]{}()\r]/.match(text, cursor))
         cursor = match.end(0)
         case match[0]
         when "[" then delimiters << "]"
@@ -23,7 +23,7 @@ module Tacit
         when "]", "}", ")"
           return unless delimiters.pop == match[0]
           return cursor if delimiters.empty?
-        when '"', "\r", "\n" then return
+        when '"', "\r" then return
         end
       end
       nil

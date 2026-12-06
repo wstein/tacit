@@ -180,7 +180,7 @@ export function parseBracketed(text: string): BracketedValue {
 export function bracketedEnd(text: string, start = 0): number | undefined {
   if (!delimiters.has(text[start])) return;
   const stack: string[] = [];
-  const tokens = /"(?:[^"\\\x00-\x1f\x7f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"|["[\]{}()\r\n]/g;
+  const tokens = /"(?:[^"\\\x00-\x1f\x7f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"|["[\]{}()\r]/g;
   tokens.lastIndex = start;
   for (let match = tokens.exec(text); match; match = tokens.exec(text)) {
     switch (match[0]) {
@@ -191,7 +191,7 @@ export function bracketedEnd(text: string, start = 0): number | undefined {
         if (stack.pop() !== match[0]) return;
         if (!stack.length) return tokens.lastIndex;
         break;
-      case '"': case "\r": case "\n": return;
+      case '"': case "\r": return;
     }
   }
 }

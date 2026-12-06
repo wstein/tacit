@@ -29,6 +29,13 @@ defmodule Tacit.FormatComments do
         physical = Map.new(raw, &{&1.number, &1})
         original = source |> String.split("\n") |> List.to_tuple()
 
+        comment_owners =
+          for %Lexer.Line{number: number, physical: [_ | continuation]} <-
+                Parser.lines(document.nodes),
+              line <- continuation,
+              into: %{},
+              do: {line.number, number}
+
         comments =
           for line <- raw,
               line.inline_comment != nil or String.starts_with?(line.text, "#"),
@@ -41,7 +48,7 @@ defmodule Tacit.FormatComments do
 
         {value,
          %{
-           comments: attach(comments, anchors),
+           comments: attach(comments, anchors, comment_owners),
            anchors: Map.new(anchors),
            lines: physical,
            comment_lines: Map.new(comments, fn {line, _, text, _} -> {line, text} end)
@@ -103,14 +110,14 @@ defmodule Tacit.FormatComments do
     Error -> nil
   end
 
-  defp attach(comments, anchors) do
+  defp attach(comments, anchors, comment_owners) do
     ordered =
       Enum.sort_by(anchors, fn {{kind, path}, line} ->
         {line, if(kind == :value, do: 1, else: 0), length(path), path}
       end)
 
     Enum.map_reduce(comments, ordered, fn {number, indent, text, inline}, remaining ->
-      minimum = if inline, do: number, else: number + 1
+      minimum = Map.get(comment_owners, number, if(inline, do: number, else: number + 1))
       next = Enum.drop_while(remaining, fn {_, line} -> line < minimum end)
 
       key =

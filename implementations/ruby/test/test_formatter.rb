@@ -287,11 +287,14 @@ class TestFormatter < Minitest::Test
     fixture = JSON.parse(File.read(File.join(__dir__, "../../fixtures/format-comments.json")))
     cli = File.expand_path("../bin/tacit", __dir__)
     schema = File.expand_path("../../../examples/person.schema.json", __dir__)
-    [fixture.fetch("input"), fixture.fetch("text")].each do |input|
-      output, error, status = Open3.capture3(RbConfig.ruby, cli, "format", schema, "-", stdin_data: input)
-      assert status.success?, error
-      assert_equal fixture.fetch("text"), output
-      assert_empty error
+    [%w[input text], %w[multilineInput multilineText]].each do |input_key, text_key|
+      expected = fixture.fetch(text_key)
+      [fixture.fetch(input_key), expected].each do |input|
+        output, error, status = Open3.capture3(RbConfig.ruby, cli, "format", schema, "-", stdin_data: input)
+        assert status.success?, error
+        assert_equal expected, output
+        assert_empty error
+      end
     end
 
     annotated, error, status = Open3.capture3(RbConfig.ruby, cli, "format", schema, "-", "--comments", stdin_data: fixture.fetch("input"))

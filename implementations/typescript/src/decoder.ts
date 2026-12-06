@@ -29,13 +29,21 @@ export class Decoder {
   ) {
     this.lines = scan(source, true);
     if (trackLayout) {
+      const commentOwners = new Map<number, number>();
+      for (const line of this.lines) {
+        const physicalCount = line.raw.split("\n").length;
+        for (let offset = 1; offset < physicalCount; offset++) {
+          commentOwners.set(line.number + offset, line.number);
+        }
+      }
       this.layout = {
         comments: new Map(scan(source).flatMap(line => {
-          if (line.comment) return [[line.number, line]];
+          const commentOwner = commentOwners.get(line.number);
+          if (line.comment) return [[line.number, { ...line, commentOwner }]];
           if (line.inlineComment === undefined) return [];
           return [[line.number, {
             ...line, start: line.start + line.inlineComment,
-            raw: line.raw.slice(line.inlineComment), indent: 0,
+            raw: line.raw.slice(line.inlineComment), indent: 0, commentOwner,
           }]];
         })),
         anchors: new Map(),
@@ -121,10 +129,11 @@ export class Decoder {
 
   private inline(text: string, schema: Effective, line: number, root = false): Json {
     if (bracketedContainer(text) && container(schema)) {
+      const normalized = text.replaceAll("\n", " ");
       let value: BracketedValue;
-      try { value = parseBracketed(text); }
+      try { value = parseBracketed(normalized); }
       catch (error) { throw new TacitError((error as Error).message, line); }
-      this.observeBracketed?.(text, line);
+      this.observeBracketed?.(normalized, line);
       return this.checkContainer(this.typeBracketed(value, schema, line, "", root), schema, line, root);
     }
     return inlineScalar(text, schema, line);

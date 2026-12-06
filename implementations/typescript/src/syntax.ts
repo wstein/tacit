@@ -226,6 +226,7 @@ export function validJson(text: string): boolean {
 }
 
 export function inline(text: string, s: Effective, line: number): Json {
+  if (text.includes("\n")) throw new TacitError("value and indented block", line);
   if (text.startsWith('"')) {
     try { return parseJson(text); }
     catch (error) { throw new TacitError(`invalid quoted string: ${(error as Error).message}`, line); }
@@ -268,6 +269,7 @@ export interface Line {
   text: string;
   comment: boolean;
   inlineComment?: number;
+  commentOwner?: number;
 }
 
 export function openJsonToken(text: string): boolean {
@@ -294,7 +296,7 @@ function multilineContainer(source: string, start: number, end: number):
     const depth = /^[ \t]*/.exec(line)![0].length;
     const active = stack.at(-1);
     if (active && line && depth < active.indent + Number(line[depth] !== active.close)) return;
-    if (active && chunks.length === 1 && depth === active.indent &&
+    if (active && stack.length === 1 && chunks.length === 1 && depth === active.indent &&
         line.slice(depth).startsWith(active.close + " ") && !line.includes("=")) return;
     if (line) {
       for (const match of line.matchAll(tokens)) {
@@ -314,7 +316,8 @@ function multilineContainer(source: string, start: number, end: number):
       }
       chunks.push(line.slice(depth));
     }
-    if (!stack.length) return continued ? { end, text: chunks.join(" ") } : undefined;
+    // Keep logical line breaks until the typer selects container syntax.
+    if (!stack.length) return continued ? { end, text: chunks.join("\n") } : undefined;
     if (end === source.length) return;
     continued = true;
     start = end + 1;

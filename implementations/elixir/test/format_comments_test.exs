@@ -13,13 +13,16 @@ defmodule Tacit.FormatCommentsTest do
       JSON.decode!(~s({"type":"object","properties":{
         "name":{"type":"string"},
         "address":{"type":"object","properties":{"city":{"type":"string"}}},
+        "tags":{"type":"array","items":{"type":"string"}},
         "bio":{"type":"string"}
       }}))
 
-    input = Object.get(fixture, "input", nil)
-    expected = Object.get(fixture, "text", nil)
-    assert Tacit.format!(input, schema) == expected
-    assert Tacit.format!(expected, schema) == expected
+    for {input_key, text_key} <- [{"input", "text"}, {"multilineInput", "multilineText"}] do
+      input = Object.get(fixture, input_key, nil)
+      expected = Object.get(fixture, text_key, nil)
+      assert Tacit.format!(input, schema) == expected
+      assert Tacit.format!(expected, schema) == expected
+    end
   end
 
   test "keeps comments at compact member boundaries and after the last value" do

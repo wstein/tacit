@@ -48,15 +48,16 @@ defmodule Tacit.Lexer do
         depth < minimum ->
           :incomplete
 
-        match?([_], chunks) and depth == opening and
+        match?([_], stack) and match?([_], chunks) and depth == opening and
           String.starts_with?(text, close <> " ") and not String.contains?(text, "=") ->
           :incomplete
 
         true ->
           case balance(text, depth, stack) do
             {:ok, []} ->
+              # Keep logical line breaks until the typer selects container syntax.
               {:ok, rest, Enum.reverse([line | physical]),
-               Enum.reverse([text | chunks]) |> Enum.join(" ")}
+               Enum.reverse([text | chunks]) |> Enum.join("\n")}
 
             {:ok, stack} ->
               continuation(rest, stack, [line | physical], [text | chunks])
@@ -337,7 +338,7 @@ defmodule Tacit.Lexer do
   defp bracket_boundary(<<close, rest::binary>>, [close | stack], offset),
     do: bracket_boundary(rest, stack, offset + 1)
 
-  defp bracket_boundary(<<point, _::binary>>, _, _) when point in [?], ?}, ?), 10, 13], do: nil
+  defp bracket_boundary(<<point, _::binary>>, _, _) when point in [?], ?}, ?), 13], do: nil
 
   defp bracket_boundary(<<_, rest::binary>>, stack, offset),
     do: bracket_boundary(rest, stack, offset + 1)

@@ -117,7 +117,7 @@ defmodule Tacit.Typer do
     FormatComments.anchor(schema, line)
 
     if bracket?(text) and Schema.container?(schema) do
-      type_tree(Bracketed.parse!(text, line, column), schema, line)
+      type_tree(Bracketed.parse!(String.replace(text, "\n", " "), line, column), schema, line)
     else
       scalar(text, schema, line)
     end
@@ -180,6 +180,8 @@ defmodule Tacit.Typer do
   end
 
   defp scalar(text, schema, line) do
+    if String.contains?(text, "\n"), do: Error.syntax!(line, "value and indented block")
+
     case quoted(text) do
       {:ok, value} ->
         value
