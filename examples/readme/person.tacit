@@ -1,13 +1,7 @@
 $schema: person.schema.tacit
-# Person
-# Full name
 name: Schmidt, Anna
-# Age in years
 age: 34
 email: anna@example.com
-# Roles
 tags: admin, dev, on call
-# Mailing address
 address: 10115 Berlin
-  # Coordinates
   geo: lat=52.53 lon=13.38
