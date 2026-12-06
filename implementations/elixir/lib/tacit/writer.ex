@@ -7,11 +7,11 @@ defmodule Tacit.Writer do
     validate!(value, schema)
 
     body =
-      if options[:nested_brackets] and (is_list(value) or is_struct(value, Object)),
+      if options[:nested_brackets] == true and (is_list(value) or is_struct(value, Object)),
         do: [nested_bracket(value, options)],
         else: value |> write(schema, 0, options) |> root_layout(value, schema)
 
-    Enum.join(schema_header(schema, options) ++ body, "\n") <> "\n"
+    Enum.join(schema_header(schema, options) ++ notes(schema, 0, options) ++ body, "\n") <> "\n"
   end
 
   defp schema_header(schema, options) do
@@ -31,6 +31,40 @@ defmodule Tacit.Writer do
     else
       []
     end
+  end
+
+  defp notes(schema, indent, options) do
+    if options[:comments] do
+      ["title", "description"]
+      |> Enum.flat_map(fn key ->
+        case Schema.get(schema, key) do
+          text when is_binary(text) ->
+            text
+            |> String.replace("\r\n", "\n")
+            |> String.replace("\r", "\n")
+            |> String.trim()
+            |> comment_lines(indent)
+
+          _ ->
+            []
+        end
+      end)
+    else
+      []
+    end
+  end
+
+  defp comment_lines("", _), do: []
+
+  defp comment_lines(text, indent) do
+    text
+    |> String.split("\n")
+    |> Enum.map(fn line ->
+      case String.trim_trailing(line) do
+        "" -> pad(indent, "#")
+        content -> pad(indent, "# " <> content)
+      end
+    end)
   end
 
   defp root_layout(lines, value, schema) when is_binary(value) do
@@ -154,7 +188,7 @@ defmodule Tacit.Writer do
               else: render_key(key)
 
           name = name <> if(options[:key_colon] == :prefer, do: ":", else: "")
-          member(name, child, field, indent, options)
+          notes(field, indent, options) ++ member(name, child, field, indent, options)
         end)
 
       bracket ->
@@ -366,7 +400,8 @@ defmodule Tacit.Writer do
 
   defp inline(%Object{entries: [_ | _] = pairs}, schema, options) do
     if options[:inline_maps] == true and Schema.only?(schema, "object") and
-         is_nil(Schema.get(schema, "x-tacit-positional")) and flat_map?(pairs, schema) do
+         is_nil(Schema.get(schema, "x-tacit-positional")) and flat_map?(pairs, schema) and
+         Enum.all?(pairs, fn {key, _} -> notes(Schema.property(schema, key), 0, options) == [] end) do
       Enum.map_join(pairs, " ", fn {key, value} ->
         key <> " " <> scalar(value, Schema.property(schema, key), options, :token)
       end)
