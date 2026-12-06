@@ -220,6 +220,12 @@ fn structural(line : SourceLine) -> String raise TacitError {
 
 ///|
 fn structural_parts(line : SourceLine) -> (String, Bool) raise TacitError {
+  let (body, offset) = structural_offset(line)
+  (body, offset.map(index => index > 0).unwrap_or(line.inline_comment))
+}
+
+///|
+fn structural_offset(line : SourceLine) -> (String, Int32?) raise TacitError {
   let chars = line.body.to_array()
   let mut i = 0
   let mut quote = false
@@ -236,7 +242,7 @@ fn structural_parts(line : SourceLine) -> (String, Bool) raise TacitError {
     if c == '#' &&
       !quote &&
       (i == 0 || (chars[i - 1] == ' ' && chars.get(i + 1) == Some(' '))) {
-      return (trim_spaces(slice(chars, 0, i)), i > 0)
+      return (trim_spaces(slice(chars, 0, i)), Some(i))
     }
     if quote {
       if c == '\\' && i + 1 < chars.length() && !control(chars[i + 1]) {
@@ -250,7 +256,7 @@ fn structural_parts(line : SourceLine) -> (String, Bool) raise TacitError {
     }
     i += 1
   }
-  (trim_spaces(line.body), line.inline_comment)
+  (trim_spaces(line.body), None)
 }
 
 ///|
