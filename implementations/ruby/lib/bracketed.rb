@@ -167,6 +167,7 @@ module Tacit
           separator = parts[next_index]&.token&.text
           error.call(ARGUMENT_COLON_HINT) if separator == ":"
           if !part.child && separator == "="
+            error.call("expected an argument key before the separator") if part.token.text == "="
             previous = index
             index = next_index + 1
             error.call(SPACED_EQUALS_HINT) if next_index != previous + 1 || space.call
@@ -189,8 +190,9 @@ module Tacit
             error.call(peek.call == "=" || result.empty? ? MAP_COLON_HINT : MAP_VALUE_SPACE_HINT, name)
           end
           index += 1
-          error.call(MISSING_MAP_VALUE_HINT) unless space.call
+          separated = space.call
           error.call(MISSING_MAP_VALUE_HINT) if index == parts.length || peek.call == ","
+          error.call(MAP_COLON_HINT, name) unless separated
           result[key] = entry.call
         end
         last = parts[index - 1]&.token&.text

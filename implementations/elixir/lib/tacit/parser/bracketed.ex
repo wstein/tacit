@@ -155,6 +155,9 @@ defmodule Tacit.Parser.Bracketed do
 
   defp argument([token | rest] = tokens, comma, line, named) do
     case skip(rest) do
+      ["=" | _] when token == "=" ->
+        invalid(line, "expected an argument key before the separator")
+
       ["=" | values] when is_binary(token) ->
         if rest != skip(rest) or values != skip(values), do: invalid(line, @equals_hint)
         {value, remaining} = entry(values, :arguments, comma, line)
