@@ -8,6 +8,10 @@ This release follows [v0.8.0](#v080). See the
 
 ### Breaking changes
 
+- Unquoted `#` after an ASCII space starts a comment on syntax lines.
+  Quote literal hashes in that position, including fragment references
+  such as `$ref "#/$defs/item"`. Text blocks preserve literal hashes.
+
 - Invalid `x-tacit-positional` declarations raise a schema error with a
   pointer to the annotation.
 - Bare bracketed values follow the effective schema. Untyped tokens
