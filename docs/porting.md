@@ -54,3 +54,19 @@ in the shared corpus are currently exercised by Elixir.
 
 From `implementations/elixir`, run `mix format --check-formatted`,
 `mix compile --warnings-as-errors` and `mix test`.
+
+## Form selection
+
+The parser enumerates candidate forms. The typer selects a form using
+the effective schema and then calls the parser for that form. Parsing
+the selected form is deliberately lazy. A line with cells can be a
+table row, part of a grouped record, or text depending on the schema.
+
+The decision table is pending resolution of two differences between
+[Section 4](../spec/tacit-0.10.md#section-4) and the reference behavior.
+These probes document the differences for review.
+
+| Input and effective schema | Current behavior | Spec question |
+| --- | --- | --- |
+| `[yes no on off]`, array of booleans | `inline/4` calls the bracket parser, then `type_tree/3` applies the normal scalar rules to each item. Ruby, TypeScript and Elixir return `[true,false,true,false]`. | Section 4 says aliases inside brackets remain strings. R2 says bare bracketed values follow their effective schema. Decide whether Boolean aliases participate in that type resolution. |
+| `{"a":1}`, object | Elixir selects the bracket parser directly and reports a syntax error with the hint to use `a: 1` or `a=1`. | Section 4 still says to attempt JSON first. D2 lists this spelling as a syntax error. |
