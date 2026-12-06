@@ -527,6 +527,14 @@ final class SchemaResolver {
       return SchemaResolver.this.untyped();
     }
 
+    List<Value> localFormatNodes() {
+      return sources.stream()
+          .filter(source -> !source.equals(root))
+          .map(source -> entries(source.node).get("x-tacit-format"))
+          .filter(java.util.Objects::nonNull)
+          .toList();
+    }
+
     Value keyword(String keyword) {
       for (Location source : sources) {
         Value value = entries(source.node).get(keyword);
