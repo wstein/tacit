@@ -130,6 +130,14 @@ Use `--tables` to emit eligible tables. Grouped records repeat their keys
 and remain easy to read individually. Use `--markers` to make record
 boundaries explicit when writing grouped arrays.
 
+## Multiline containers
+
+Indent each continuation further than the line that opened the container.
+The matching delimiter can close at the opening line’s indentation.
+A line break acts like a space. In comma mode, keep the commas between
+entries. The [multiline Person example](../examples/readme/person.multiline.tacit)
+shows positional arguments followed by a named value.
+
 ## Comments
 
 An unquoted `#` at the start of a syntax line or immediately after an

@@ -382,6 +382,34 @@ Writers use `{key: value, …}` for explicit maps and `{}` for an explicit
 empty object. Existing unparenthesized positional output still applies.
 Writers quote strings starting with `(` where an object could be read.
 
+#### D8. Containers spanning physical lines
+
+An open list, map or argument list may continue onto subsequent physical
+lines. Its matching delimiter closes it. A nonblank continuation that
+does not begin with a matching closing delimiter MUST be indented further
+than the line on which the innermost open container began. A continuation
+starting with that closing delimiter MAY have the same indentation as
+its opener. Blank lines and comment-only lines do not affect indentation.
+A closing delimiter on a line by itself uses the same rule as one
+followed by more syntax.
+
+Outside quoted strings, discard structural comments, remove continuation
+indentation and join the physical lines with one ASCII space. Determine
+separator mode at each container level on that logical line. A comma at
+the end of a physical line followed by another entry selects comma mode.
+A line break alone does not separate entries in comma mode. Quoted tokens
+stay on one physical line. Text-block content is exempt from these rules.
+
+```tacit
+address (
+  10115,
+  Berlin, # City
+  country=DE
+)
+```
+
+Writer layouts for explicit containers remain single-line.
+
 #### Common bracketed syntax errors
 
 These hints apply after a syntax error. A comma without a following

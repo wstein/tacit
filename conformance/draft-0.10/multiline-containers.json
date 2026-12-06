@@ -1,0 +1,12 @@
+[
+  {"name": "multiline argument list with a comment after a comma", "schema": {"type": "object", "properties": {"address": {"type": "object", "x-tacit-positional": ["zip", "city"], "properties": {"zip": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}}}}}, "input": "address (\n  10115,\n  Berlin, # city\n  country=DE\n)\n", "value": {"address": {"zip": "10115", "city": "Berlin", "country": "DE"}}},
+  {"name": "multiline space list treats newlines as spaces", "schema": {}, "input": "tags [\n  alpha\n  # skip\n\n  beta\n]\n", "value": {"tags": ["alpha", "beta"]}},
+  {"name": "nested multiline containers choose independent modes", "schema": {}, "input": "[\n  {a: 1,\n    b: \"two # words\"\n  }\n  [x\n    y]\n]\n", "value": [{"a": 1, "b": "two # words"}, ["x", "y"]]},
+  {"name": "comma mode retains a wrapped bare value", "schema": {}, "input": "[one,\n  two\n  words\n]\n", "value": ["one", "two words"]},
+  {"name": "multiline assignments retain following keys", "schema": {}, "input": "a=[\n  1,\n  2\n] b=3\n", "value": {"a": [1, 2], "b": 3}},
+  {"name": "dedented container continuation is invalid", "schema": {}, "input": "data [\nalpha\n]\n", "diagnostic": {"kind": "syntax", "line": 1}},
+  {"name": "mismatched container closer is invalid", "schema": {}, "input": "data [\n  alpha\n}\n", "diagnostic": {"kind": "syntax", "line": 1}},
+  {"name": "multiline map in comma mode still needs entry commas", "schema": {}, "input": "{a: 1,\n  b: 2\n  c: 3\n}\n", "diagnostic": {"kind": "syntax", "line": 1}},
+  {"name": "multiline quoted tokens are invalid", "schema": {}, "input": "[\n  \"one\n  two\"\n]\n", "diagnostic": {"kind": "syntax", "line": 1, "includes": "invalid or unclosed multiline container"}},
+  {"name": "literal bracket text in a text block is preserved", "schema": {"type": "object", "properties": {"note": {"type": "string"}}}, "input": "note\n  [\n    literal # data\n  ]\n", "value": {"note": "[\n  literal # data\n]"}}
+]

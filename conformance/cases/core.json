@@ -2020,19 +2020,19 @@
     "text": "# Inventory\nrows\n  # sku: Item code\n  sku  qty\n  A    2\n  B    4\n"
   },
   {
-    "name": "a multiline JSON object cannot be interpreted as a Tacit block",
+    "name": "a multiline root map accepts colon-space syntax",
     "input": "{\n  \"a\": 1\n}\n",
-    "diagnostic": {"kind": "syntax", "line": 1, "includes": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"}
+    "value": {"a": 1}
   },
   {
-    "name": "trailing Tacit comments do not hide a multiline JSON document",
+    "name": "trailing comments follow a multiline map",
     "input": "{\n  \"a\": 1\n}\n\n# trailing note\n",
-    "diagnostic": {"kind": "syntax", "line": 1, "includes": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"}
+    "value": {"a": 1}
   },
   {
-    "name": "a multiline JSON array cannot be interpreted as a Tacit block",
+    "name": "a multiline list accepts comma-space syntax",
     "input": "[\n  1,\n  2\n]\n",
-    "diagnostic": {"kind": "syntax", "line": 1, "includes": "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"}
+    "value": [1, 2]
   },
   {
     "name": "standalone JSON does not bypass tab indentation rules",
@@ -2072,10 +2072,10 @@
     "text": "a\n  - 1\n  - 2\nb\n  q a=b\n"
   },
   {
-    "name": "multiline JSON cannot appear in named assignments",
+    "name": "multiline containers can occupy named assignments",
     "schema": {"type": "object"},
-    "input": "a=[\n  1,\n  2\n  ] b={\n  \"q\": \"a=b\"\n  }\n",
-    "diagnostic": {"kind": "syntax", "line": 1}
+    "input": "a=[\n  1,\n  2\n] b={\n  \"q\": \"a=b\"\n}\n",
+    "value": {"a": [1, 2], "b": {"q": "a=b"}}
   },
   {
     "name": "literal strings in bracketed maps are rejected by numeric property types",
@@ -2144,10 +2144,10 @@
     "diagnostic": {"kind": "syntax", "line": 1}
   },
   {
-    "name": "JSON cannot supply marked entries",
+    "name": "compact JSON remains invalid in a marked entry after a multiline sibling",
     "schema": {"type": "array", "items": {"type": "object"}},
     "input": "- {\n  \"key\": \"value\"\n  }\n- {\"b\":2}\n",
-    "diagnostic": {"kind": "syntax", "line": 1}
+    "diagnostic": {"kind": "syntax", "line": 4}
   },
   {
     "name": "comma-mode lists can occupy table cells",
@@ -2196,10 +2196,10 @@
     "diagnostic": {"kind": "syntax", "line": 1}
   },
   {
-    "name": "errors point to the line that opens embedded JSON",
+    "name": "diagnostics retain original line numbers after a multiline container",
     "schema": {"type": "object", "properties": {"age": {"type": "integer"}}},
     "input": "meta {\n  \"a\": 1\n  }\nage nope\n",
-    "diagnostic": {"kind": "syntax", "line": 1}
+    "diagnostic": {"kind": "type", "line": 4}
   },
   {
     "name": "a multi-line root string list cannot turn into a JSON number list",

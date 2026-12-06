@@ -46,6 +46,10 @@ This release follows [v0.8.0](#v080). See the
 
 ### Added
 
+- Read multiline lists, brace maps and argument lists with balanced closers,
+  indented continuations and line-end comments. Each bracket level retains
+  its own separator mode.
+
 - Check native bracketed Tacit containers against their effective
   schemas, including nested properties and items.
 - Trim ASCII edge padding in comma-mode containers while preserving
