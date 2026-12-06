@@ -17,6 +17,7 @@ const syntax = JSON.parse(read("spec/syntax-data.json")) as Model["syntax"];
 const annotations = JSON.parse(read("spec/tacit-annotations.json"));
 annotations["x-tacit-schema-syntax"].enum = syntax.schemaForms;
 const model: Model = {
+  metaLightTemplate: read("spec/meta-light-template.json").trimEnd(),
   annotations,
   format: JSON.parse(read("spec/format-options.json")),
   syntax,

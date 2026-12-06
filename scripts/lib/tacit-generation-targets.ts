@@ -28,7 +28,7 @@ export type SyntaxData = {
   schemaForms: string[];
 };
 
-export type Model = { annotations: Record<string, unknown>; format: FormatOptions; syntax: SyntaxData; decisions: Decisions; grammar: string; unicodeWidth: UnicodeWidthData };
+export type Model = { annotations: Record<string, unknown>; metaLightTemplate: string; format: FormatOptions; syntax: SyntaxData; decisions: Decisions; grammar: string; unicodeWidth: UnicodeWidthData };
 export type Artifact = { path: string; text: string; region?: string };
 export type Renderer = (model: Model) => Artifact[];
 
@@ -219,7 +219,7 @@ export const elixir: Renderer = ({ annotations, format, syntax }) => {
   ];
 };
 
-export const portable: Renderer = ({ annotations, format, syntax, grammar }) => {
+export const portable: Renderer = ({ annotations, metaLightTemplate, format, syntax, grammar }) => {
   const whitespaceRule = /^WhiteSpace = .*$/m;
   if (!whitespaceRule.test(grammar)) throw new Error("Missing WhiteSpace rule in tacit.peggy");
   const pegRange = (point: number) => escapeRange(point).replace(/[0-9a-f]+/g, digits => digits.toUpperCase());
@@ -262,7 +262,32 @@ export const portable: Renderer = ({ annotations, format, syntax, grammar }) => 
       },
     },
   };
+  // The lite codec needs one object shape so it can type each formatter property
+  // without guessing whether the annotation belongs to the root or a subschema.
+  const settingTypes = Object.fromEntries(settings.map(([key, { type, enum: choices }]) => [key, { type, enum: choices }]));
+  const liteAnnotations = {
+    ...annotations,
+    "x-tacit-format": {
+      type: "object",
+      properties: {
+        profile: { type: "string", enum: format.profiles },
+        defaults: { type: "object", properties: settingTypes },
+        paths: { type: "object", additionalProperties: { type: "string", enum: Object.keys(format.layouts) } },
+        ...Object.fromEntries(format.localSettings.map(key => [key, settingTypes[key]])),
+      },
+    },
+  };
+  const metaLight = Object.entries(liteAnnotations).reduce((template, [key, annotation]) => {
+    const marker = `${json(key)}: null,`;
+    if (!template.includes(marker)) throw new Error(`Missing meta-light marker for ${key}`);
+    return template.replace(marker, () => `${json(key)}: ${json(annotation)},`);
+  }, metaLightTemplate);
   return [
+    ...[
+      "implementations/typescript/assets/meta_light.schema.json",
+      "implementations/ruby/lib/meta_light.schema.json",
+      "implementations/elixir/priv/meta_light.schema.json",
+    ].map(path => ({ path, text: metaLight })),
     { path: "spec/grammar/tacit.peggy", text: generatedGrammar },
     { path: "spec/tacit-0.10.md", region: "WHITE SPACE PROSE", text: whitespaceParagraph },
     { path: "spec/tacit-0.10.md", region: "TACIT PEG", text: "```peg\n" + generatedGrammar + "\n```" },
