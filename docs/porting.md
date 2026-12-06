@@ -52,8 +52,9 @@ tokens. A missing column indicates that the reader did not retain an
 exact source position for that diagnostic. The example column assertions
 in the shared corpus are currently exercised by Elixir.
 
-From `implementations/elixir`, run `mix format --check-formatted`,
-`mix compile --warnings-as-errors` and `mix test`.
+From `implementations/elixir`, run `mix deps.get`,
+`mix format --check-formatted`, `mix compile --warnings-as-errors`,
+`mix test`, and `mix dialyzer`.
 
 ## Form selection
 

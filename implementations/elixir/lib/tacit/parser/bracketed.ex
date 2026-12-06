@@ -194,6 +194,8 @@ defmodule Tacit.Parser.Bracketed do
   defp skip([head | rest] = tokens), do: if(space?(head), do: rest, else: tokens)
   defp skip([]), do: []
 
+  @spec invalid(pos_integer(), String.t()) :: no_return()
+  @spec invalid(pos_integer(), String.t(), pos_integer() | nil) :: no_return()
   defp invalid(line, detail, column \\ nil),
     do: Error.syntax!(line, "invalid bracketed Tacit: " <> detail, column)
 end

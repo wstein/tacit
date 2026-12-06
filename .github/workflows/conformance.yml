@@ -77,12 +77,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: erlef/setup-beam@v1
+        id: beam
         with:
           otp-version: '27'
           elixir-version: '1.18.3'
+      - uses: actions/cache@v6
+        with:
+          path: implementations/elixir/_build/*.plt*
+          key: ${{ runner.os }}-${{ runner.arch }}-elixir-plt-${{ steps.beam.outputs.otp-version }}-${{ steps.beam.outputs.elixir-version }}-${{ hashFiles('implementations/elixir/mix.lock', 'implementations/elixir/mix.exs') }}
+      - run: mix local.hex --force
+      - run: mix deps.get
       - run: mix format --check-formatted
       - run: mix compile --warnings-as-errors
       - run: mix test
+      - run: mix dialyzer
 
   grammar:
     runs-on: ubuntu-latest
