@@ -119,4 +119,22 @@ class WriterTest {
     assertEquals(value, Tacit.decode(text, schema));
     assertEquals("id  note\n1   gift wrap\n", Tacit.encode(value, schema, readable));
   }
+
+  @Test
+  void compactScalarRowsQuoteMultiwordCells() {
+    var schema =
+        Schema.fromValue(
+            Tacit.parseJson(
+                """
+        {"type":"array","items":{"type":"array","items":{"type":"string"}}}
+        """));
+    var value = Tacit.parseJson("[[\"item\",\"gift wrap\"]]");
+    var compact =
+        FormatOptions.builder().sidecar(Tacit.parseJson("{\"profile\":\"compact\"}")).build();
+    String text = Tacit.encode(value, schema, compact);
+
+    assertEquals("item  \"gift wrap\"\n", text);
+    assertEquals(value, Tacit.decode(text, schema));
+    assertEquals("item  gift wrap\n", Tacit.encode(value, schema, FormatOptions.builder().build()));
+  }
 }
