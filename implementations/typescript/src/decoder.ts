@@ -4,9 +4,10 @@ import { bracketedContainer, bracketedEnd, firstRawControl, headerLine, lineComm
 import { jsonContainerAt, stringifyJson, type Json, type JsonObject, quotedLength } from "./json.js";
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
-  assignmentPairs, bareMapKey, booleanValue, positionalSplit, canWrapList, compact, empty, inline as inlineScalar, literal, mapValueToken, readHeader,
-  schemaRefWord, simpleListSchema, inlineListTokens, simpleListTokens, simpleListWord, simpleMapKey, splitKey, validJson,
-} from "./syntax.js";
+  assignmentPairs, bareMapKey, inlineListTokens, mapValueToken, positionalSplit, schemaRefWord,
+  simpleListTokens, simpleListWord, simpleMapKey, splitKey, validJson,
+} from "./parser.js";
+import { booleanValue, canWrapList, compact, empty, inlineScalar, literal, readHeader, simpleListSchema } from "./typer.js";
 
 export interface SourceRange { from: number; to: number }
 

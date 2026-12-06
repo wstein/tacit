@@ -1,7 +1,7 @@
 import { stringifyJson, type Json } from "./codec.js";
 import { Encoder, keyToken } from "./encoder.js";
 import { bracketedContainer, headerLine, scan, tableHeader, type Line } from "./lexer.js";
-import { assignmentPairs, bareAssignmentKey, bareMapKey, positionalSplit, splitKey, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, positionalSplit, splitKey, validJson } from "./parser.js";
 import { Resolver } from "./schema.js";
 import { localSchema } from "./validate.js";
 

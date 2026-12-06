@@ -5,7 +5,8 @@ import { FormatConfig, type FormatLayout } from "./format-config.js";
 import { displayWidth } from "./display-width.js";
 import { JsonNumber, jsonContainerAt, stringifyJson, type Json, type JsonObject } from "./json.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
-import { assignmentPairs, bareAssignmentKey, bareMapKey, booleanValue, canWrapList, commaListWord, compact, literal, schemaRefWord, simpleListSchema, simpleListWord, validJson } from "./syntax.js";
+import { assignmentPairs, bareAssignmentKey, bareMapKey, commaListWord, schemaRefWord, simpleListWord, validJson } from "./parser.js";
+import { booleanValue, canWrapList, compact, literal, simpleListSchema } from "./typer.js";
 
 export interface EncodeOptions {
   tables?: boolean;
