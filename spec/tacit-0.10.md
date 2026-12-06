@@ -451,7 +451,8 @@ and are summed over Unicode code points.
 
 The following adjustments apply as code points are read.
 
-1. U+FE0F (VS16) sets the last visible base character's width to 2.
+1. U+FE0F (VS16) sets the width of an immediately preceding character
+   with the Unicode Emoji property to 2.
    U+FE0E (VS15) sets it to 1.
 2. U+200D (ZWJ) following a base suppresses the width of an immediately
    following Extended_Pictographic character. Variation selectors
@@ -461,6 +462,8 @@ The following adjustments apply as code points are read.
    also contributes 2.
 4. U+20E3 (keycap) sets the preceding keycap base (a digit, `#`, or
    `*`) to width 2 when it follows the base directly or after one VS16.
+5. An Emoji_Modifier immediately following an Emoji_Modifier_Base
+   contributes zero columns.
 
 This rule defines Tacit's table alignment. It approximates display
 width and does not apply the full grapheme segmentation rules of

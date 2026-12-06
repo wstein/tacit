@@ -11,6 +11,7 @@ module Tacit
       join_next = false
       regional = false
       keycap_state = 0
+      previous = -1
 
       text.each_codepoint do |point|
         indicator = point.between?(0x1f1e6, 0x1f1ff)
@@ -18,12 +19,13 @@ module Tacit
         keycap_base = point == 0x23 || point == 0x2a || point.between?(0x30, 0x39)
 
         if point == 0xfe0e || point == 0xfe0f || keycap
-          if last.positive?
+          if last.positive? && (point != 0xfe0f || contains?(GeneratedWidth::EMOJI_CHARACTER, previous))
             adjusted = point == 0xfe0e ? 1 : 2
             total += adjusted - last
             last = adjusted
           end
-        elsif !contains?(GeneratedWidth::ZERO, point)
+        elsif !contains?(GeneratedWidth::ZERO, point) &&
+            !(contains?(GeneratedWidth::MODIFIER, point) && contains?(GeneratedWidth::MODIFIER_BASE, previous))
           last = if (join_next && contains?(GeneratedWidth::PICTOGRAPHIC, point)) || (regional && indicator)
             0
           elsif contains?(GeneratedWidth::SPACING, point)
@@ -37,6 +39,7 @@ module Tacit
           base = point
         end
 
+        previous = point
         join_next = point == 0x200d && !base.nil?
         regional = indicator && !regional
         keycap_state = if keycap_base
