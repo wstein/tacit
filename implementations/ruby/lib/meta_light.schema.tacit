@@ -98,6 +98,116 @@ $defs
         type array
         items
           type string
+        minItems 2
+        uniqueItems true
+      x-tacit-schema-syntax
+        type string
+        enum
+          - subschema
+          - type
+          - enum
+      x-tacit-format
+        type object
+        properties
+          profile
+            type string
+            enum
+              - default
+              - compact
+          defaults
+            type object
+            properties
+              assignmentSeparator
+                type string
+                enum
+                  - auto
+                  - equals
+              packing
+                type string
+                enum
+                  - all
+                  - records
+              lineWidth
+                type integer
+              booleanStyle
+                type string
+                enum
+                  - true-false
+                  - yes-no
+                  - on-off
+              inlineLists
+                type boolean
+              inlineMaps
+                type boolean
+              listSeparator
+                type string
+                enum
+                  - auto
+                  - space
+                  - comma
+              markers
+                type boolean
+              tables
+                type boolean
+              comments
+                type boolean
+              positional
+                type boolean
+              positionalSeparator
+                type string
+                enum
+                  - auto
+                  - space
+                  - comma
+              inlineContainers
+                type string
+                enum
+                  - block
+                  - bracketed
+              inlineMapSeparator
+                type string
+                enum
+                  - equals
+                  - space
+              schemaKeywordPacking
+                type string
+                enum
+                  - block
+                  - inline
+              keyColon
+                type string
+                enum
+                  - omit
+                  - prefer
+                  - maps
+              emptyCollections
+                type string
+                enum
+                  - explicit
+                  - implicit-when-safe
+          paths
+            type object
+            additionalProperties
+              type string
+              enum
+                - auto
+                - inline
+                - block
+                - groups
+                - table
+                - nested-table
+                - markers
+                - rows
+                - positional
+                - named
+          positional
+            type boolean
+          positionalSeparator
+            type string
+            enum
+              - auto
+              - space
+              - comma
       const {}
       default {}
       enum
