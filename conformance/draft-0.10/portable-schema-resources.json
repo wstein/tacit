@@ -1,0 +1,22 @@
+[
+  {
+    "name": "a declared property takes precedence over a schema pattern",
+    "schema": {
+      "type": "object",
+      "properties": {"lang-fixed": {"type": "string"}},
+      "patternProperties": {"^lang-[a-z]+$": {"type": "integer"}},
+      "additionalProperties": {"type": "boolean"}
+    },
+    "input": "lang-fixed 1\nlang-de 2\nextra yes\n",
+    "value": {"lang-fixed": "1", "lang-de": 2, "extra": true}
+  },
+  {
+    "name": "an invalid schema pattern does not mask a later pattern",
+    "schema": {
+      "type": "object",
+      "patternProperties": {"[": {"type": "string"}, "^n": {"type": "integer"}}
+    },
+    "input": "number 9\n",
+    "value": {"number": 9}
+  }
+]

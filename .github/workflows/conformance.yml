@@ -122,3 +122,13 @@ jobs:
           cli="$RUNNER_TEMP/tree-sitter/node_modules/.bin/tree-sitter"
           "$cli" generate
           node check.mjs "$cli"
+
+  moonbit-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+        with:
+          version: latest
+      - run: moon version --all
+      - run: python3 implementations/moonbit/check_core.py

@@ -1,0 +1,190 @@
+"""Generate a portable MoonBit test driver from the shared Tacit corpus."""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+
+class NumericToken(str):
+    """Preserve the exact spelling from JSON fixture numbers."""
+
+
+def parse(path):
+    return json.loads(path.read_text(encoding="utf-8"), parse_int=NumericToken, parse_float=NumericToken)
+
+
+def string(value):
+    return json.dumps(value, ensure_ascii=False).replace("\\/", "/").replace("\\b", "\\u0008").replace("\\f", "\\u000c")
+
+
+def moon_value(value):
+    if isinstance(value, NumericToken):
+        return f"Number({string(value)})"
+    if isinstance(value, str):
+        return f"Text({string(value)})"
+    if isinstance(value, bool):
+        return f"Bool({str(value).lower()})"
+    if isinstance(value, list):
+        return "List([" + ", ".join(map(moon_value, value)) + "])"
+    if isinstance(value, dict):
+        return "Object([" + ", ".join(f"({string(key)}, {moon_value(item)})" for key, item in value.items()) + "])"
+    if value is None:
+        return "Null"
+    raise TypeError(value)
+
+
+def writer_options(options):
+    fields = {
+        "keyColon": ("key_colon", {"prefer": "Prefer", "maps": "Maps"}),
+        "booleanStyle": ("boolean_style", {"yes-no": "YesNo", "on-off": "OnOff"}),
+        "listSeparator": ("list_separator", {"space": "Space", "comma": "CommaSpace"}),
+        "inlineLists": ("inline_lists", {True: "true", False: "false"}),
+        "inlineMaps": ("inline_maps", {True: "true", False: "false"}),
+        "flatBrackets": ("flat_brackets", {True: "true", False: "false"}),
+        "tables": ("tables", {True: "true", False: "false"}),
+        "markers": ("markers", {True: "true", False: "false"}),
+    }
+    settings = options.get("formatConfig", {}).get("defaults", {}) | options
+    encoded = [f"{name}: {values[settings[key]]}" for key, (name, values) in fields.items()
+               if key in settings and settings[key] in values]
+    if "schemaRef" in settings:
+        encoded.append(f"schema_ref: Some({string(settings['schemaRef'])})")
+    return "{ ..WriteOptions::default(), " + ", ".join(encoded) + " }" if encoded else "WriteOptions::default()"
+
+
+CORE_OPTIONS = {"keyColon", "booleanStyle", "listSeparator", "inlineLists", "inlineMaps",
+                "flatBrackets", "tables", "markers"}
+READER_OPTIONS = {"schemaRef", "registry", "draft", "strict"}
+FORMATTER_OPTIONS = {"schemaFormat", "compact", "comments", "positional", "listWidth"}
+
+
+def core_expected(case, options):
+    if case.get("writerTier") == "formatter":
+        return None
+    if "baseText" in case:
+        if not case.get("baseTextReason"):
+            raise ValueError(f"{case['name']}: baseText needs a reason")
+        return case["baseText"]
+    if set(options) & FORMATTER_OPTIONS:
+        return None
+    config = options.get("formatConfig", {})
+    if config.get("profile", "default") != "default" or config.get("paths"):
+        return None
+    if config.get("defaults", {}).keys() - CORE_OPTIONS:
+        return None
+    return case.get("text")
+
+
+TEST_HELPERS = """
+fn run_case(
+  name : String, source : String, schema : Value, registry : Array[Value],
+  value : Value, diagnostic : String, line : Int, schema_pointer : String, expected : String?,
+  options : WriteOptions, draft : String, strict : Bool
+) -> Unit {
+  let actual = decode(source, schema~, registry~, draft~, strict~)
+  if diagnostic != "" {
+    let kind = match diagnostic { "syntax" => Syntax; "type" => Type; _ => Schema }
+    let matches = match actual {
+      Err(SchemaDiagnostic(pointer, _)) => kind == Schema && pointer == schema_pointer
+      Err(Diagnostic(actual_kind, actual_line, _, _)) =>
+        actual_kind == kind && kind != Schema && line > 0 && actual_line == line
+      _ => false
+    }
+    if matches {
+      println("OK diagnostic " + name)
+    } else {
+      println("FAIL diagnostic " + name + " " + debug(actual).to_string())
+    }
+    return
+  }
+  if actual.map(v => v.json()).unwrap_or("") != value.json() {
+    println("FAIL decode " + name + " " + debug(actual).to_string())
+  } else {
+    println("OK decode " + name)
+  }
+  match encode(value, schema~, registry~, options~) {
+    Ok(written) => {
+      if expected is Some(text) {
+        if written == text { println("OK bytes " + name) }
+        else { println("FAIL bytes " + name + " " + Text(written).json()) }
+      }
+      let reread = decode(written, schema~, registry~, draft~, strict~)
+      if reread.map(v => v.json()).unwrap_or("") == value.json() { println("OK round-trip " + name) }
+      else { println("FAIL round-trip " + name + " " + Text(written).json() + " " + debug(reread).to_string()) }
+    }
+    Err(error) => println("FAIL encode " + name + " " + debug(error).to_string())
+  }
+}
+"""
+
+
+def driver(root, match=None):
+    calls = []
+    for path in sorted([*(root / "conformance/cases").glob("*.json"), *(root / "conformance/draft-0.10").glob("*.json")]):
+        for case in parse(path):
+            name = case["name"]
+            if match is not None and match not in name:
+                continue
+            schema = case.get("schema")
+            schema = "lite" if schema == "meta-light" else moon_value(schema)
+            options = case.get("options", {})
+            unknown = options.keys() - CORE_OPTIONS - READER_OPTIONS - FORMATTER_OPTIONS - {"formatConfig"}
+            if unknown:
+                raise ValueError(f"{name}: unknown option(s) {sorted(unknown)}")
+            target = core_expected(case, options)
+            diag = case.get("diagnostic", {})
+            if "diagnostic" in case:
+                kind = diag.get("kind")
+                if kind not in {"type", "syntax", "schema"} or not (
+                    isinstance(diag.get("schemaPointer"), str) if kind == "schema" else int(diag.get("line", 0)) > 0
+                ):
+                    raise ValueError(f"{name}: incomplete diagnostic assertion")
+            elif "value" not in case:
+                raise ValueError(f"{name}: missing value assertion")
+            call = [
+                string(name), string(case.get("input", case.get("text", ""))), schema,
+                "[" + ", ".join(map(moon_value, options.get("registry", []))) + "]",
+                moon_value(case.get("value")), string(diag.get("kind", "")), str(diag.get("line", 0)),
+                string(diag.get("schemaPointer", "")),
+                "None" if target is None else f"Some({string(target)})", writer_options(options),
+                string(options.get("draft", "")), str(options.get("strict", False)).lower(),
+            ]
+            calls.append("  run_case(" + ", ".join(call) + ")")
+    assert calls, "No shared cases match"
+    return TEST_HELPERS + "\nfn main {\n  let lite = meta_light()\n" + "\n".join(calls) + "\n}\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--match", help="Only run cases with names containing this text")
+    parser.add_argument("--compiler", help="Alternate local command to compile concatenated MoonBit source")
+    args = parser.parse_args()
+    library = Path(__file__).parent.resolve()
+    root = library.parents[1]
+    with tempfile.TemporaryDirectory(prefix="tacit-moonbit-") as temp:
+        work = Path(temp)
+        for file in library.glob("*.mbt"):
+            shutil.copy(file, work)
+        shutil.copy(library / "moon.mod.json", work)
+        package = (library / "moon.pkg").read_text(encoding="utf-8")
+        (work / "moon.pkg").write_text(package + '\noptions("is-main": true)\n', encoding="utf-8")
+        (work / "driver.mbt").write_text(driver(root, args.match), encoding="utf-8")
+        command = ["moon", "run", "--target", "js", "."]
+        if args.compiler:
+            command = ["node", args.compiler, *sorted(str(path) for path in work.glob("*.mbt"))]
+        result = subprocess.run(command, cwd=work, text=True, capture_output=True, check=False)
+        if result.stderr:
+            print(result.stderr, end="")
+        if result.returncode:
+            raise SystemExit(result.returncode)
+        print(result.stdout, end="")
+        passed = sum(line.startswith("OK ") for line in result.stdout.splitlines())
+        failed = sum(line.startswith("FAIL ") for line in result.stdout.splitlines())
+        print(f"{passed} passed, {failed} failed")
+        raise SystemExit(int(failed > 0 or passed == 0))
+
+
+if __name__ == "__main__":
+    main()
