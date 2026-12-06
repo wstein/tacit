@@ -323,7 +323,10 @@ defmodule Tacit.Schema do
   def header_is_data?(schema), do: declared_property?(schema, "$schema")
 
   def local_format_nodes(schema) do
+    document_root = Map.fetch!(schema.documents, schema.root_base)
+
     for location <- sources(schema),
+        location != document_root,
         value <- [Object.get(location.node, "x-tacit-format", :absent)],
         value != :absent,
         do: value

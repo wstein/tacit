@@ -85,4 +85,15 @@ defmodule Tacit.FormatConfigTest do
                    fn -> Tacit.format!("a/b value\n", schema, schema_format: true) end
     end
   end
+
+  test "a recursive reference to the document schema keeps its document defaults" do
+    schema = %{
+      "type" => "object",
+      "properties" => %{"node" => %{"$ref" => "#"}},
+      "x-tacit-format" => %{"defaults" => %{"comments" => true}}
+    }
+
+    text = "node\n  name Ada\n"
+    assert Tacit.format!(text, schema, schema_format: true) == text
+  end
 end
