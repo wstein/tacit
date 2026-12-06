@@ -49,6 +49,40 @@ defmodule Tacit.FormatConfig do
     |> Keyword.put(:configured, has_schema_config or Keyword.has_key?(options, :format_config))
   end
 
+  def validate_local!(nodes, path) do
+    Enum.each(nodes, fn node ->
+      entries = entries!(node, "nested x-tacit-format")
+
+      settings =
+        case entries do
+          [{"defaults", value}] ->
+            entries!(value, "nested x-tacit-format defaults")
+
+          entries ->
+            if List.keymember?(entries, "defaults", 0),
+              do: invalid!("nested x-tacit-format must use either direct settings or defaults")
+
+            entries
+        end
+
+      Enum.each(settings, fn
+        {key, _} = setting when key in ~w(positional positionalSeparator) -> default!(setting)
+        {key, _} -> invalid!("unknown nested x-tacit-format key #{inspect(key)}")
+      end)
+    end)
+  rescue
+    error in ArgumentError ->
+      pointer =
+        Enum.map_join(path, fn segment ->
+          "/" <> (segment |> String.replace("~", "~0") |> String.replace("/", "~1"))
+        end)
+
+      invalid!(
+        String.replace_prefix(error.message, "format config: ", "") <>
+          " at data JSON Pointer " <> inspect(pointer)
+      )
+  end
+
   defp has_key?(%Object{entries: entries}, key), do: List.keymember?(entries, key, 0)
   defp has_key?(map, key) when is_map(map), do: Map.has_key?(map, key)
   defp has_key?(_, _), do: false
