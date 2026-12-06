@@ -96,7 +96,7 @@ defmodule Tacit.Render do
 
   def render_key(key) do
     if key in ["", "-", "$schema"] or String.starts_with?(key, ["#", "\"", "[", "{", "("]) or
-         String.ends_with?(key, ":") or
+         (key != ":" and String.ends_with?(key, ":")) or
          Chars.any?(key, &(Chars.space_or_bom?(&1) or Chars.control?(&1) or &1 == ?=)) do
       JSON.encode!(key)
     else
