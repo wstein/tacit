@@ -131,5 +131,5 @@ that names an alias of it. Then pair the same header with the bare
 imported schema as the explicit reader schema. The first pair agrees
 and the second reports a schema-selection error.
 
-The implemented reading-profile rules are in the [specification](../../spec/tacit-0.10.md#reading-profiles).
+The implemented reading-profile rules are in the [specification](../../spec/tacit-0.10.md#section-8-reading-profiles).
 Separate selection of a layout profile remains a follow-up.

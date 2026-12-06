@@ -1009,7 +1009,7 @@ supported keyword values for editors.
 | Keyword | Purpose | Value | Inheritance | Error behavior |
 | --- | --- | --- | --- | --- |
 | [`x-tacit-positional`](#section-5-8) | Decoding. Declares the order of positional fields. | Array of at least two distinct declared scalar property names. | The first declaration wins in the effective schema. See the order below. | An invalid declaration is a schema error with a pointer to the annotation. |
-| [`x-tacit-profile`](#reading-profiles) | Decoding. Adds positional declarations to a registry schema. | A reading overlay map keyed by schema pointers. | Applies in the selected profile, resolving references in their original resources. | Invalid imports, overlay pointers and conflicting declarations are schema errors. |
+| [`x-tacit-profile`](#section-8-reading-profiles) | Decoding. Adds positional declarations to a registry schema. | A reading overlay map keyed by schema pointers. | Applies in the selected profile, resolving references in their original resources. | Invalid imports, overlay pointers and conflicting declarations are schema errors. |
 | [`x-tacit-schema-syntax`](#section-8) | Decoding. Enables JSON Schema shorthand. | `subschema`, `type`, or `enum`. | The first recognized declaration wins in the effective schema. See the order below. | An unrecognized value is ignored in default mode and reported as a schema error in strict mode. |
 | [`x-tacit-format`](#section-10) | Presentation. Supplies formatter hints when requested. | A document configuration at the root, or local positional settings in a subschema. | Document defaults come from the root annotation. Local settings use the order below, independently per setting. | Invalid settings used by the formatter produce a configuration error. Local errors identify the affected data value. |
 
@@ -1020,7 +1020,7 @@ branches apply within the branch and do not propagate to the parent
 as a whole. [Strict schema mode](#section-3-strict-schema-mode) checks unknown
 `x-tacit-*` keyword names.
 
-<a id="reading-profiles"></a>
+<a id="section-8-reading-profiles"></a>
 
 #### Imported reading profiles
 
