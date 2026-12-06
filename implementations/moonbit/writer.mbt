@@ -722,27 +722,28 @@ pub fn encode(
         ambiguous_root(lines, schema) => [bracket_form(value, schema, options)]
       _ => lines
     }
-    let output = match options.schema_ref {
-      Some(reference) if !schema.has_property("$schema") => {
-        let key = if options.key_colon == Prefer {
-          "$schema:"
-        } else {
-          "$schema"
-        }
-        let token = if reference == "" ||
-          starts(reference, '"') ||
-          starts(reference, '#') ||
-          reference.to_array().any(c => protected_space(c) || control(c)) {
-          quote_text(reference)
-        } else {
-          reference
-        }
-        [key + " " + token, ..body]
-      }
-      _ => body
-    }
+    let output = [..write_header(schema, options), ..body]
     Ok(output.join("\n") + "\n")
   } catch {
     failure => Err(failure)
+  }
+}
+
+///|
+fn write_header(schema : Resolved, options : WriteOptions) -> Array[String] {
+  match options.schema_ref {
+    Some(reference) if !schema.has_property("$schema") => {
+      let key = if options.key_colon == Prefer { "$schema:" } else { "$schema" }
+      let token = if reference == "" ||
+        starts(reference, '"') ||
+        starts(reference, '#') ||
+        reference.to_array().any(c => protected_space(c) || control(c)) {
+        quote_text(reference)
+      } else {
+        reference
+      }
+      [key + " " + token]
+    }
+    _ => []
   }
 }
