@@ -157,7 +157,7 @@ Unknown           As in 2020-12, except $ref with a sibling $id is untyped (Rule
 
 A $schema value that cannot be mapped to a draft leaves the inherited draft in effect.
 
-<a id="strict-schema-mode"></a>
+<a id="section-3-strict-schema-mode"></a>
 
 ### Strict schema mode
 
