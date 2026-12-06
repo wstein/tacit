@@ -13,6 +13,7 @@ Edit these inputs and regenerate the outputs.
 | --- | --- |
 | [Formatter options](../spec/format-options.json) | Port-specific option readers and declarations, the [JSON Schema](../spec/format-config.schema.json), and tables in the [formatter guide](format-config.md). |
 | [Syntax data](../spec/syntax-data.json) | Whitespace and control classes, bracket punctuation, and schema type and shorthand names used by the ports. |
+| [Formatter decision tables](../conformance/formatter-decisions.json) | Shared separator, quoting, and formatter precedence cases. The expected values and spellings come from the tables. The reference codecs independently verify them. |
 
 The JSON inputs are language-neutral. A port can read them directly or
 generate idiomatic source at build time. To add a renderer, export a
@@ -33,4 +34,5 @@ node scripts/generate-tacit.ts --write --target ./my-renderer.ts
 ```
 
 Use `--check` with the same renderer in the new port's CI. The built-in
-check mode covers the repository's built-in renderers.
+check mode covers the repository's built-in renderers and shared test
+fixtures.

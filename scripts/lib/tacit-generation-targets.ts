@@ -1,3 +1,5 @@
+import type { Decisions } from "./tacit-generation-fixtures.ts";
+
 export type Setting = {
   type: "string" | "boolean" | "integer";
   enum?: string[];
@@ -25,7 +27,7 @@ export type SyntaxData = {
   schemaForms: string[];
 };
 
-export type Model = { format: FormatOptions; syntax: SyntaxData };
+export type Model = { format: FormatOptions; syntax: SyntaxData; decisions: Decisions };
 export type Artifact = { path: string; text: string; region?: string };
 export type Renderer = (model: Model) => Artifact[];
 

@@ -3,6 +3,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { elixir, portable, ruby, typescript, type Artifact, type Model, type Renderer } from "./lib/tacit-generation-targets.ts";
 
+import { fixtures } from "./lib/tacit-generation-fixtures.ts";
+
 const [mode, ...args] = process.argv.slice(2);
 if (!["--write", "--check"].includes(mode) || (args.length && (args.length !== 2 || args[0] !== "--target"))) {
   throw new Error("Usage: node scripts/generate-tacit.ts (--write | --check) [--target renderer.ts]");
@@ -13,10 +15,11 @@ const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 const model: Model = {
   format: JSON.parse(read("spec/format-options.json")),
   syntax: JSON.parse(read("spec/syntax-data.json")),
+  decisions: JSON.parse(read("conformance/formatter-decisions.json")),
 };
 const renderers: Renderer[] = args.length
   ? [(await import(pathToFileURL(resolve(args[1])).href)).default]
-  : [portable, typescript, ruby, elixir];
+  : [portable, fixtures, typescript, ruby, elixir];
 
 function replaceRegion(source: string, artifact: Artifact) {
   const lines = source.split("\n");
