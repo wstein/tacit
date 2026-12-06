@@ -108,3 +108,26 @@ input under `input`, and the baseline JSON value under `value`.
 probe based on the released specification. The v0.8.0 Ruby and TypeScript
 decoders verified the baseline. The Ruby, TypeScript, and Elixir suites
 compare current decode and round-trip results with that baseline.
+
+## Formatter mutation checks
+
+The Reference tests workflow checks seeds 1 and 2 on pull requests and
+pushes to main. Its weekly and manual runs check seeds 1 through 20.
+The generator mutates values in formatter fixtures while keeping their
+schemas and options. TypeScript supplies the expected bytes and must
+round-trip the mutated value before the fixture is passed to the other
+five ports. The generator reports mutations it skips.
+
+To reproduce a failure, build TypeScript and run the affected port with
+the seed from the failed fixture's name. Install the port's usual test
+dependencies before running the check.
+
+```sh
+npm ci --prefix implementations/typescript
+npm run build --prefix implementations/typescript
+node conformance/check-formatter-fuzz.mjs python 2
+```
+
+The runner accepts `ruby`, `python`, `elixir`, `java`, and `moonbit`.
+Run it once at a time in a checkout. It temporarily places generated
+fixtures in the shared corpus and removes them when the runner exits.

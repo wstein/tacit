@@ -2,6 +2,9 @@ name: Reference tests
 
 on:
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1"
   push:
     branches: [main]
 
@@ -11,6 +14,9 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FORMATTER_FUZZ_SEEDS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20' || '1 2' }}
 
 jobs:
   typescript:
@@ -81,6 +87,8 @@ jobs:
       - run: node ../../conformance/check-display-width.mjs
         env:
           TACIT_WIDTH_DRIVER: '["python", "implementations/python/tests/check_display_width.py"]'
+      - if: matrix.python == '3.13'
+        run: node ../../conformance/check-formatter-fuzz.mjs python $FORMATTER_FUZZ_SEEDS
 
   cross-language:
     runs-on: ubuntu-latest
@@ -102,7 +110,8 @@ jobs:
       - run: npm ci --prefix implementations/typescript
       - run: npm run build --prefix implementations/typescript
       - run: node conformance/cross-language.mjs
-
+      - if: matrix.ruby == '4.0'
+        run: node conformance/check-formatter-fuzz.mjs ruby $FORMATTER_FUZZ_SEEDS
   elixir:
     runs-on: ubuntu-latest
     defaults:
@@ -125,6 +134,14 @@ jobs:
       - run: mix compile --warnings-as-errors
       - run: mix test
       - run: mix dialyzer
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: implementations/typescript/package-lock.json
+      - run: npm ci --prefix ../typescript
+      - run: npm run build --prefix ../typescript
+      - run: node ../../conformance/check-formatter-fuzz.mjs elixir $FORMATTER_FUZZ_SEEDS
 
   java:
     runs-on: ubuntu-latest
@@ -153,6 +170,7 @@ jobs:
       - run: node ../../conformance/check-display-width.mjs
         env:
           TACIT_WIDTH_DRIVER: '["java", "-cp", "implementations/java/target/classes", "io.github.wstein.tacit.internal.DisplayWidthDriver"]'
+      - run: node ../../conformance/check-formatter-fuzz.mjs java $FORMATTER_FUZZ_SEEDS
 
   grammar:
     runs-on: ubuntu-latest
@@ -217,3 +235,4 @@ jobs:
         env:
           TACIT_WIDTH_PORT: MoonBit
           TACIT_WIDTH_DRIVER: '["python3","implementations/moonbit/check_width.py"]'
+      - run: node conformance/check-formatter-fuzz.mjs moonbit $FORMATTER_FUZZ_SEEDS
