@@ -56,5 +56,87 @@
     "value": ["one", "#two"],
     "text": "[one \"#two\"]\n",
     "writerTier": "formatter"
+  },
+  {
+    "name": "hash-prefixed colors, words and list items survive inline comment scanning",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "input": "#whole-line-comment\ncolor #fff # color\nnote C #sharp # note\ntags #rust #go # languages\n",
+    "value": {
+      "color": "#fff",
+      "note": "C #sharp",
+      "tags": [
+        "#rust",
+        "#go"
+      ]
+    },
+    "grammar": {
+      "source": "#whole-line-comment\ncolor #fff # color\nnote C #sharp # note\ntags #rust #go # languages\n",
+      "accept": true
+    }
+  },
+  {
+    "name": "hash data and inline comments inside multiline containers",
+    "schema": {},
+    "input": "tags [\n  #whole-line-comment\n  rust #go # comment\n]\n",
+    "value": {
+      "tags": [
+        "rust",
+        "#go"
+      ]
+    },
+    "grammar": {
+      "source": "tags [\n  #whole-line-comment\n  rust #go # comment\n]\n",
+      "accept": true
+    }
+  },
+  {
+    "name": "only a hash with an ASCII space on either side opens an inline comment",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "hash": {
+          "type": "string"
+        },
+        "empty": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "hash text #\r\nempty text # \r\n",
+    "value": {
+      "hash": "text #",
+      "empty": "text"
+    }
+  },
+  {
+    "name": "hash-prefixed words do not hide a bracket-level comma",
+    "schema": {},
+    "input": "tags [rust #go, two # comment\n]\n",
+    "value": {
+      "tags": [
+        "rust #go",
+        "two"
+      ]
+    },
+    "grammar": {
+      "source": "tags [rust #go, two # comment\n]\n",
+      "accept": true
+    }
   }
 ]
