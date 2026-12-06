@@ -5,14 +5,14 @@ $dynamicAnchor meta
 title Core vocabulary meta-schema
 type object boolean
 properties
-  $id: #/$defs/uriReferenceString
+  $id: $ref=#/$defs/uriReferenceString
     $comment Non-empty fragments not allowed.
     pattern ^[^#]*#?$
-  $schema: #/$defs/uriString
-  $ref: #/$defs/uriReferenceString
-  $anchor: #/$defs/anchorString
-  $dynamicRef: #/$defs/uriReferenceString
-  $dynamicAnchor: #/$defs/anchorString
+  $schema: $ref=#/$defs/uriString
+  $ref: $ref=#/$defs/uriReferenceString
+  $anchor: $ref=#/$defs/anchorString
+  $dynamicRef: $ref=#/$defs/uriReferenceString
+  $dynamicAnchor: $ref=#/$defs/anchorString
   $vocabulary: object
     propertyNames $ref=#/$defs/uriString
     additionalProperties boolean

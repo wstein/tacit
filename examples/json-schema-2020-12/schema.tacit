@@ -37,7 +37,7 @@ properties
     type object
     additionalProperties
       anyOf
-        - $dynamicRef #meta
+        - $dynamicRef "#meta"
         - meta/validation#/$defs/stringArray
     deprecated true
     default {}

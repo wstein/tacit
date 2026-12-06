@@ -6,6 +6,8 @@ import { parseJson } from "../implementations/typescript/dist/json.js";
 import { Resolver } from "../implementations/typescript/dist/schema.js";
 import { metaLight } from "../implementations/typescript/dist/schema-files.js";
 
+import { lineCommentOffset } from "../implementations/typescript/dist/syntax.js";
+
 const { generate } = createRequire(new URL("../spec/grammar/package.json", import.meta.url))("peggy");
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -89,7 +91,9 @@ function tokenizeLines(source, textBlockIndents = new Map()) {
       throw new SyntaxError(`raw control character at line ${index + 1}`);
     }
     // Escape the two in-band marker characters wherever they appear in input data.
-    const line = physicalLine.replace(/[\uE000\uE001]/gu, "\uE002").replace(/ +$/, "");
+    const offset = textBlockIndents.has(index + 1) || /^ *#/.test(physicalLine)
+      ? undefined : lineCommentOffset(physicalLine);
+    const line = physicalLine.slice(0, offset).replace(/[\uE000\uE001]/gu, "\uE002").replace(/ +$/, "");
     const physicalIndent = line.match(/^ */)[0].length;
     // A caller that has selected a text block can project its content onto
     // the block's base indent. Relative indentation stays in the line body.

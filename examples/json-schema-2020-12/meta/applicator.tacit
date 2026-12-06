@@ -4,7 +4,7 @@ $vocabulary https://json-schema.org/draft/2020-12/vocab/applicator=true
 $dynamicAnchor=meta title="Applicator vocabulary meta-schema"
 type object boolean
 properties
-  prefixItems: #/$defs/schemaArray
+  prefixItems: $ref=#/$defs/schemaArray
   items: $dynamicRef=#meta
   contains: $dynamicRef=#meta
   additionalProperties: $dynamicRef=#meta
@@ -22,9 +22,9 @@ properties
   if: $dynamicRef=#meta
   then: $dynamicRef=#meta
   else: $dynamicRef=#meta
-  allOf: #/$defs/schemaArray
-  anyOf: #/$defs/schemaArray
-  oneOf: #/$defs/schemaArray
+  allOf: $ref=#/$defs/schemaArray
+  anyOf: $ref=#/$defs/schemaArray
+  oneOf: $ref=#/$defs/schemaArray
   not: $dynamicRef=#meta
 $defs
   schemaArray: array
