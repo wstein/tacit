@@ -348,7 +348,7 @@ module Tacit
       return {} unless doc
       return doc if frag.nil? || frag.empty?
       return @anchors["#{doc_uri}##{frag}"] || {} unless frag.start_with?("/")
-      segments = frag.split("/").drop(1).map do |k|
+      segments = frag.split("/", -1).drop(1).map do |k|
         URI.decode_www_form_component(k.gsub("+", "%2B")).gsub("~1", "/").gsub("~0", "~")
       end
       target = segments.reduce(doc) do |h, k|
