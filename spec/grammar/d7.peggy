@@ -29,7 +29,7 @@ Colon = ":" Space+
 Equals = "="
 Reserved = Bracket / '"' / WhiteSpace / [\u0000-\u001f\u007f]
 Bracket = "[" / "]" / "{" / "}" / "(" / ")"
-Quoted = '"' (Escape / [^"\\\u0000-\u001f])* '"'
+Quoted = '"' (Escape / [^"\\\u0000-\u001f\u007f])* '"'
 Escape = "\\" (["\\/bfnrt] / "u" Hex Hex Hex Hex)
 Hex = [0-9a-fA-F]
 Space = " "
