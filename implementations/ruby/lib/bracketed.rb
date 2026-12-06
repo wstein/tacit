@@ -55,7 +55,7 @@ module Tacit
     SPACED_EQUALS_HINT = "remove the spaces around `=` or use `: `"
     LIST_COLON_HINT = 'use `{a: 1}` for a map or quote `"a: 1"`'
     MAP_COLON_HINT = "use `{a: 1}` or `(a=1)`"
-    ARGUMENT_COLON_HINT = "use `country=DE`"
+    ARGUMENT_COLON_HINT = "use `key=value` for named arguments"
     MAP_VALUE_SPACE_HINT = "quote values containing spaces or use comma-space between map entries"
     MAP_VALUE_COLON_HINT = "quote values containing colon-space or use comma-space between map entries"
     MISSING_COMMA_SPACE_HINT = "use `, ` between entries."
@@ -68,7 +68,8 @@ module Tacit
     Token = Struct.new(:start, :end, :text, :punctuation)
     Part = Struct.new(:token, :child)
 
-    def initialize(text, line)
+    def initialize(text, line, source = text)
+      @source = source
       @text = text
       @line = line
       @offset = 0
@@ -129,6 +130,17 @@ module Tacit
         true
       end
       error = ->(hint = nil, token = parts[index]&.token) { invalid(hint, token&.start || end_offset) }
+      pair_hint = lambda do |key, separator, map|
+        start = separator.end + (separator.punctuation == ":" && @source[separator.end] == " " ? 1 : 0)
+        padding = parts.find { |part| part.token.start == separator.end && part.token.text.start_with?(" ") }
+        boundary = parts.find do |part|
+          token = part.token
+          token.start >= (padding&.token&.end || start) && (comma ? token.punctuation == "," : token.text.start_with?(" ") && token.end > start)
+        end
+        raw = @source[start...(boundary&.token&.start || end_offset)]
+        value = raw.empty? || raw.include?("\n") || raw.length > 20 ? "…" : raw
+        map ? "use `{#{key}: #{value}}` or `(#{key}=#{value})`" : "use `#{key}=#{value}`"
+      end
       word = lambda do
         part = parts[index]
         error.call if !part || part.child || part.token.punctuation || part.token.text.start_with?(" ")
@@ -166,7 +178,7 @@ module Tacit
           part = parts[index]
           next_index = index + (parts[index + 1]&.token&.text&.start_with?(" ") ? 2 : 1)
           separator = parts[next_index]&.token&.punctuation
-          error.call(ARGUMENT_COLON_HINT) if separator == ":"
+          error.call(pair_hint.call(part.token.text, parts[next_index].token, false)) if separator == ":" && !part.child && !part.token.punctuation
           if !part.child && separator == "="
             error.call("expected an argument key before the separator") if part.token.punctuation == "="
             previous = index
@@ -188,12 +200,13 @@ module Tacit
           error.call(nil, name) if result.key?(key)
           space.call
           unless punctuation.call == ":"
-            error.call(punctuation.call == "=" || peek.call == ":" || result.empty? ? MAP_COLON_HINT : MAP_VALUE_SPACE_HINT, name)
+            error.call(pair_hint.call(name.text, parts[index].token, true), name) if punctuation.call == "="
+            error.call(peek.call == ":" || result.empty? ? MAP_COLON_HINT : MAP_VALUE_SPACE_HINT, name)
           end
           index += 1
           separated = space.call
           error.call(MISSING_MAP_VALUE_HINT) if index == parts.length || punctuation.call == ","
-          error.call(MAP_COLON_HINT, name) unless separated
+          error.call(pair_hint.call(name.text, parts[index - 1].token, true), name) unless separated
           result[key] = entry.call
         end
         last = parts[index - 1]&.token&.text

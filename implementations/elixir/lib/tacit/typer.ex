@@ -154,7 +154,7 @@ defmodule Tacit.Typer do
     if bracket?(text) and Schema.container?(schema) do
       normalized = String.replace(text, "\n", " ")
       if text != normalized, do: FormatComments.multiline(schema, line)
-      type_tree(Bracketed.parse!(normalized, line, column), schema, line)
+      type_tree(Bracketed.parse!(text, line, column), schema, line)
     else
       scalar(text, schema, line)
     end

@@ -26,7 +26,7 @@ type Part = { token: Token; child?: BracketedValue };
 export const spacedEqualsHint = "remove the spaces around `=` or use `: `";
 const listColonHint = 'use `{a: 1}` for a map or quote `"a: 1"`';
 const mapColonHint = "use `{a: 1}` or `(a=1)`";
-const argumentColonHint = "use `country=DE`";
+const argumentColonHint = "use `key=value` for named arguments";
 
 const mapValueSpaceHint = "quote values containing spaces or use comma-space between map entries";
 const mapValueColonHint = "quote values containing colon-space or use comma-space between map entries";
@@ -36,7 +36,7 @@ const missingMapValueHint = "expected a value after the map key";
 const emptyEntryHint = "expected an entry before the comma";
 const trailingCommaHint = "remove the trailing comma or add an entry after it";
 
-export function parseBracketed(text: string): BracketedValue {
+export function parseBracketed(text: string, source = text): BracketedValue {
   const pattern = new RegExp(tokenPattern);
   let offset = 0;
   const fail = (hint?: string, at = offset): never => {
@@ -82,6 +82,16 @@ export function parseBracketed(text: string): BracketedValue {
       return true;
     };
     const error = (hint?: string, part = parts[index]) => fail(hint, part?.token.start ?? closing.start);
+    const pairHint = (key: string, separator: Token, map: boolean): string => {
+      const start = separator.end + (separator.punctuation === ":" && source[separator.end] === " " ? 1 : 0);
+      const padding = parts.find(part => part.token.start === separator.end && part.token.text.startsWith(" "));
+      const boundary = parts.find(part => part.token.start >= (padding?.token.end ?? start) &&
+        (comma ? part.token.punctuation === "," : part.token.text.startsWith(" ") && part.token.end > start));
+      const raw = source.slice(start, boundary?.token.start ?? closing.start);
+      const value = !raw || raw.includes("\n") || [...raw].length > 20 ? "…" : raw;
+      return map ? "use `{" + key + ": " + value + "}` or `(" + key + "=" + value + ")`"
+        : "use `" + key + "=" + value + "`";
+    };
     const word = (): Token => {
       const part = parts[index];
       if (!part || part.child || part.token.punctuation || part.token.text.startsWith(" ")) return error();
@@ -123,7 +133,8 @@ export function parseBracketed(text: string): BracketedValue {
         const name = parts[index];
         const next = index + (parts[index + 1]?.token.text.startsWith(" ") ? 2 : 1);
         const separator = parts[next]?.token.punctuation;
-        if (separator === ":") return error(argumentColonHint);
+        if (separator === ":" && !name.child && !name.token.punctuation)
+          return error(pairHint(name.token.text, parts[next].token, false));
         if (!name.child && separator === "=") {
           if (name.token.punctuation === "=") return error("expected an argument key before the separator");
           index = next + 1;
@@ -143,13 +154,14 @@ export function parseBracketed(text: string): BracketedValue {
         if (typeof key !== "string" || map.has(key)) return error(undefined, { token: name });
         space();
         if (punctuation() !== ":") {
-          if (punctuation() === "=" || peek() === ":" || map.size === 0) return error(mapColonHint, { token: name });
+          if (punctuation() === "=") return error(pairHint(name.text, parts[index].token, true), { token: name });
+          if (peek() === ":" || map.size === 0) return error(mapColonHint, { token: name });
           return error(mapValueSpaceHint, { token: name });
         }
         index++;
         const separated = space();
         if (index === parts.length || punctuation() === ",") return error(missingMapValueHint);
-        if (!separated) return error(mapColonHint, { token: name });
+        if (!separated) return error(pairHint(name.text, parts[index - 1].token, true), { token: name });
         map.set(key, entry());
       }
       const last = parts[index - 1]?.token.text;

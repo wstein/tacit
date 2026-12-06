@@ -152,7 +152,7 @@ export class Decoder {
     if (bracketedContainer(text) && container(schema)) {
       const normalized = text.replaceAll("\n", " ");
       let value: BracketedValue;
-      try { value = parseBracketed(normalized); }
+      try { value = parseBracketed(normalized, text); }
       catch (error) { throw new TacitError((error as Error).message, line); }
       if (text !== normalized) this.layout?.multilineValues.add(line);
       this.observeBracketed?.(normalized, line);

@@ -2377,7 +2377,7 @@ module Tacit
       return JSON.parse(tok) if tok.start_with?('"')
       if tok.start_with?("[", "{", "(") && container?(s)
         normalized = tok.tr("\n", " ")
-        value = Bracketed.new(normalized, l&.no).parse
+        value = Bracketed.new(normalized, l&.no, tok).parse
         @multiline_values[l.no] = true if @multiline_values && tok != normalized
         return check_container(type_bracketed(value, s, l, "", root), s, l&.no, root: root)
       end
