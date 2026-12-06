@@ -7,7 +7,7 @@ defmodule Tacit.Schema do
     defstruct [:node, :base, :draft, path: []]
   end
 
-  defstruct [:locations, :documents, :anchors, :root_base, :format_trace, data_path: []]
+  defstruct [:locations, :documents, :anchors, :root_base, :format_trace, :strict, data_path: []]
 
   @types Enum.sort(Tacit.GeneratedSyntax.schema_types())
   @dictionaries ~w(properties patternProperties $defs definitions dependentSchemas dependencies)
@@ -40,7 +40,13 @@ defmodule Tacit.Schema do
         index(registry_root, acc, options[:strict])
       end)
 
-    %__MODULE__{locations: [root], documents: documents, anchors: anchors, root_base: root.base}
+    %__MODULE__{
+      locations: [root],
+      documents: documents,
+      anchors: anchors,
+      root_base: root.base,
+      strict: options[:strict]
+    }
   end
 
   defp index(location, {documents, anchors}, strict) do
@@ -94,6 +100,14 @@ defmodule Tacit.Schema do
   defp schema_pointer(path) do
     Enum.map_join(path, fn segment ->
       "/" <> (segment |> String.replace("~", "~0") |> String.replace("/", "~1"))
+    end)
+  end
+
+  defp check_annotation_tree!(location) do
+    check_annotations!(location)
+
+    Enum.each(children(location.node), fn {segments, node} ->
+      check_annotation_tree!(child(location, node, segments))
     end)
   end
 
@@ -322,11 +336,17 @@ defmodule Tacit.Schema do
     target =
       case fragment do
         "" -> environment.documents[base]
-        "/" <> path -> pointer(environment.documents[base], path)
+        "/" <> path -> pointer_target(environment, base, path)
         name -> anchor(environment, base, name, dynamic)
       end
 
     if target, do: resolve(target, environment, seen), else: []
+  end
+
+  defp pointer_target(environment, base, path) do
+    target = pointer(environment.documents[base], path)
+    if target && environment.strict, do: check_annotation_tree!(target)
+    target
   end
 
   defp anchor(environment, base, name, dynamic) do

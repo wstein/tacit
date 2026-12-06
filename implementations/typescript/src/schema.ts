@@ -162,13 +162,7 @@ export class Resolver {
 
   private index(node: Schema, base: string, draft?: number, path: string[] = []): void {
     if (!(node instanceof Map) || this.context.has(node)) return;
-    if (this.strict) {
-      for (const key of node.keys()) {
-        if (key.startsWith("x-tacit-") && !["x-tacit-positional", "x-tacit-schema-syntax", "x-tacit-format"].includes(key)) {
-          throw new SchemaError(pointer([...path, key]), "unknown Tacit annotation");
-        }
-      }
-    }
+    if (this.strict) this.checkAnnotations(node, path);
     draft = draftOf(node.get("$schema")) ?? draft;
     const legacy = draft !== undefined && draft <= 7;
     if (!(legacy && typeof node.get("$ref") === "string")) {
@@ -193,9 +187,23 @@ export class Resolver {
 
   private indexReferencePaths(node: Schema, path: string[]): void {
     if (!(node instanceof Map) || this.context.has(node) || this.referencePaths.has(node)) return;
+    if (this.strict) this.checkAnnotations(node, path);
     this.referencePaths.set(node, path);
-    for (const [child, segments] of schemaChildren(node)) {
-      this.indexReferencePaths(child, [...path, ...segments]);
+    try {
+      for (const [child, segments] of schemaChildren(node)) {
+        this.indexReferencePaths(child, [...path, ...segments]);
+      }
+    } catch (error) {
+      this.referencePaths.delete(node);
+      throw error;
+    }
+  }
+
+  private checkAnnotations(node: JsonObject, path: string[]): void {
+    for (const key of node.keys()) {
+      if (key.startsWith("x-tacit-") && !["x-tacit-positional", "x-tacit-schema-syntax", "x-tacit-format"].includes(key)) {
+        throw new SchemaError(pointer([...path, key]), "unknown Tacit annotation");
+      }
     }
   }
 

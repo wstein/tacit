@@ -237,6 +237,7 @@ module Tacit
     ALL_TYPES = GeneratedSyntax::SCHEMA_TYPES
 
     def init_schema(schema, registry = [], draft = nil, strict: false)
+      @checked_annotations = strict ? {}.compare_by_identity : nil
       ([schema] + registry).each { |document| check_annotations(document, []) } if strict
       @root = schema
       @eff = {}.compare_by_identity
@@ -259,7 +260,9 @@ module Tacit
     KNOWN_ANNOTATIONS = %w[x-tacit-positional x-tacit-schema-syntax x-tacit-format].freeze
 
     def check_annotations(node, path)
-      return unless node.is_a?(Hash)
+      return unless node.is_a?(Hash) && !@checked_annotations.key?(node)
+
+      @checked_annotations[node] = true
       node.each do |key, value|
         child_path = path + [key]
         if key.start_with?("x-tacit-") && !KNOWN_ANNOTATIONS.include?(key)
@@ -275,6 +278,9 @@ module Tacit
           end
         end
       end
+    rescue SchemaError
+      @checked_annotations.delete(node)
+      raise
     end
 
     def schema_pointer(path)
@@ -342,13 +348,17 @@ module Tacit
       return {} unless doc
       return doc if frag.nil? || frag.empty?
       return @anchors["#{doc_uri}##{frag}"] || {} unless frag.start_with?("/")
-      frag.split("/").drop(1).reduce(doc) do |h, k|
-        k = URI.decode_www_form_component(k.gsub("+", "%2B")).gsub("~1", "/").gsub("~0", "~")
+      segments = frag.split("/").drop(1).map do |k|
+        URI.decode_www_form_component(k.gsub("+", "%2B")).gsub("~1", "/").gsub("~0", "~")
+      end
+      target = segments.reduce(doc) do |h, k|
         if h.is_a?(Hash) && h.key?(k) then h[k]
         elsif h.is_a?(Array) && k.match?(/\A\d+\z/) && h[k.to_i] then h[k.to_i]
         else return {}
         end
       end
+      check_annotations(target, @schema_paths.fetch(doc, []) + segments) if @checked_annotations
+      target
     end
 
     def resolve(s)
