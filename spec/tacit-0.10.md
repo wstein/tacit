@@ -435,7 +435,34 @@ Encoder choice, using the first matching rule:
 
 This supports arbitrary nesting, with rows at the innermost level and markers at each outer level.
 
-Alignment: the encoder aligns table and row columns by display width. The width of each grapheme cluster (UAX #29) follows UAX #11: East Asian Wide or Fullwidth characters and emoji count as 2, combining and format characters as 0, and everything else as 1, including Ambiguous characters. The decoder relies only on the two or more spaces between cells.
+Alignment: the encoder aligns table and row columns by display width.
+The decoder relies on the cell separators. The basic widths use
+[Unicode Character Database 17.0.0](../data/unicode/17.0.0/manifest.json)
+and are summed over Unicode code points:
+
+- General categories Mn, Me, and Cf have width 0. Middle and final
+  Hangul Jamo in U+1160–U+11FF and U+D7B0–U+D7FF also have width 0.
+- Spacing marks (Mc) have width 1.
+- Emoji_Presentation characters and East Asian Wide or Fullwidth
+  characters have width 2. Other characters, including East Asian
+  Ambiguous and text-presentation emoji, have width 1.
+
+Apply these adjustments as the code points are read:
+
+1. U+FE0F (VS16) sets the last visible base character's width to 2.
+   U+FE0E (VS15) sets it to 1.
+2. U+200D (ZWJ) following a base suppresses the width of an immediately
+   following Extended_Pictographic character. Variation selectors
+   do not restore width to a suppressed character.
+3. Group consecutive Regional Indicators into pairs from left to right.
+   Each pair contributes 2 columns. A remaining unpaired indicator
+   also contributes 2.
+4. U+20E3 (keycap) sets the preceding keycap base (a digit, `#`, or
+   `*`) to width 2, including when a variation selector follows the base.
+
+This rule defines Tacit's table alignment. It approximates display
+width and does not apply the full grapheme segmentation rules of
+UAX #29.
 
 ```tacit
 name  n

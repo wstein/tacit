@@ -117,13 +117,5 @@ records. `defaults.lineWidth` counts Unicode code points and guides
 optional layouts and assignment runs. An indivisible value may still
 exceed the width. Unsupported settings raise `ArgumentError`.
 
-The Elixir display-width ranges are generated from the TypeScript lockfile's
-pinned `get-east-asian-width` and `@unicode/unicode-17.0.0` dependencies. After
-updating those inputs, run these commands from the repository root.
-CI runs the generator in check mode.
-
-```sh
-npm ci --prefix implementations/typescript
-node scripts/generate-elixir-display-width.mjs --write
-node scripts/generate-elixir-display-width.mjs --check
-```
+Display-width ranges come from the versioned Unicode Character Database
+used by all ports. See [code generation](../../docs/code-generation.md).

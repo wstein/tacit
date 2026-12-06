@@ -6,6 +6,13 @@ require "tmpdir"
 require_relative "../lib/tacit"
 
 class TestFormatter < Minitest::Test
+  def test_shared_unicode_display_width
+    path = File.expand_path("../../../conformance/display-width.json", __dir__)
+    JSON.parse(File.read(path, encoding: "UTF-8")).each do |fixture|
+      assert_equal fixture.fetch("width"), Tacit.width(fixture.fetch("text")), fixture.fetch("name")
+    end
+  end
+
   def test_explicit_tacit_scalar_schema_controls_bare_root_values
     schema = { "type" => "string" }
     assert_equal "42", Tacit.load("42", schema)
