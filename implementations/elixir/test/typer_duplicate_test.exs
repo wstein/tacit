@@ -10,7 +10,7 @@ defmodule Tacit.TyperDuplicateTest do
     assert elapsed < 2_000_000, "decoding took #{elapsed} microseconds"
 
     error = assert_raise Tacit.Error, fn -> Tacit.decode!(source <> "k1 duplicate\n") end
-    assert error.kind == "syntax"
+    assert error.kind == :syntax
     assert error.line == 20_001
   end
 end

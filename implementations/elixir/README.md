@@ -24,7 +24,7 @@ Tacit.encode!(value, schema, key_colon: :prefer)
 `Tacit.decode/3`, `Tacit.encode/3`, and `Tacit.format/3` return
 `{:ok, result}` or `{:error, %Tacit.Error{}}`. The corresponding
 `decode!/3`, `encode!/3`, and `format!/3` raise `Tacit.Error` for codec
-failures. Errors expose `kind` (`"syntax"` or `"type"`), a one-based
+failures. Errors expose `kind` (`:syntax` or `:type`), a one-based
 `line`, and an optional one-based Unicode code-point `column`.
 
 `Tacit.Object` retains key order. `Tacit.Number` retains the source lexeme,

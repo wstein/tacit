@@ -131,11 +131,11 @@ defmodule Tacit.JSON do
 end
 
 defmodule Tacit.Error do
-  @moduledoc "A Tacit diagnostic with a string kind and one-based source line."
+  @moduledoc "A Tacit diagnostic with an atom kind and one-based source line."
   defexception [:kind, :line, :column, :detail]
 
   @type t :: %__MODULE__{
-          kind: String.t(),
+          kind: :syntax | :type,
           line: pos_integer(),
           column: pos_integer() | nil,
           detail: String.t()
@@ -146,8 +146,8 @@ defmodule Tacit.Error do
 
   @doc false
   def syntax!(line, detail, column \\ nil),
-    do: raise(__MODULE__, kind: "syntax", line: line, column: column, detail: detail)
+    do: raise(__MODULE__, kind: :syntax, line: line, column: column, detail: detail)
 
   @doc false
-  def type!(line, detail), do: raise(__MODULE__, kind: "type", line: line, detail: detail)
+  def type!(line, detail), do: raise(__MODULE__, kind: :type, line: line, detail: detail)
 end

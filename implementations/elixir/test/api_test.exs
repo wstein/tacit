@@ -5,18 +5,18 @@ defmodule Tacit.APITest do
 
   test "decode returns values and structured syntax errors" do
     assert {:ok, %Object{entries: [{"name", "Ada"}]}} = Tacit.decode("name Ada\n")
-    assert {:error, %Error{kind: "syntax", line: 2}} = Tacit.decode("name Ada\nname Grace\n")
+    assert {:error, %Error{kind: :syntax, line: 2}} = Tacit.decode("name Ada\nname Grace\n")
   end
 
   test "encode returns text and structured type errors" do
     schema = %{"type" => "string"}
     assert {:ok, "Ada\n"} = Tacit.encode("Ada", schema)
-    assert {:error, %Error{kind: "type", line: 1}} = Tacit.encode([], schema)
+    assert {:error, %Error{kind: :type, line: 1}} = Tacit.encode([], schema)
   end
 
   test "format returns text and structured syntax errors" do
     assert {:ok, "name Ada\n"} = Tacit.format("name: Ada\n")
-    assert {:error, %Error{kind: "syntax", line: 2}} = Tacit.format("name Ada\nname Grace\n")
+    assert {:error, %Error{kind: :syntax, line: 2}} = Tacit.format("name Ada\nname Grace\n")
   end
 
   test "other exceptions propagate through all three wrappers" do
