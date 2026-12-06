@@ -76,7 +76,10 @@ fn surrogate_escape(chars : Array[Char], start : Int32) -> Int32 {
 }
 
 ///|
-fn check_surrogate_escapes(text : String, line : Int32) -> Unit raise TacitError {
+fn check_surrogate_escapes(
+  text : String,
+  line : Int32,
+) -> Unit raise TacitError {
   let chars = text.to_array()
   let mut index = 0
   while index < chars.length() {
