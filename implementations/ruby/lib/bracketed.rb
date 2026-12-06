@@ -7,7 +7,7 @@ module Tacit
     DELIMITERS = { "[" => "]", "{" => "}", "(" => ")" }.freeze
     WORD = /[^#{RESERVED}"]+/u
     QUOTED = %r{"(?:[^"\\\x00-\x1f\x7f]|\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}))*"}
-    TOKEN = /\G(?: +|#{QUOTED}|#{GeneratedSyntax::BRACKET_DELIMITERS}|#{GeneratedSyntax::CONDITIONAL_SEPARATORS}(?= |[\]})]|\z)|(?:#{WORD}|#{GeneratedSyntax::CONDITIONAL_SEPARATORS}(?! |[\]})]|\z))+)/
+    TOKEN = /\G(?: +|#{QUOTED}|(#{GeneratedSyntax::BRACKET_DELIMITERS}|#{GeneratedSyntax::CONDITIONAL_SEPARATORS}(?= |[\]})]|\z))|(?:#{WORD}|#{GeneratedSyntax::CONDITIONAL_SEPARATORS}(?! |[\]})]|\z))+)/
 
     # Find the end of one bracketed token without interpreting its contents.
     def self.boundary(text, start = 0)
@@ -65,7 +65,7 @@ module Tacit
     TRAILING_COMMA_HINT = "remove the trailing comma or add an entry after it"
 
     Arguments = Struct.new(:entries)
-    Token = Struct.new(:start, :end, :text)
+    Token = Struct.new(:start, :end, :text, :punctuation)
     Part = Struct.new(:token, :child)
 
     def initialize(text, line)
@@ -97,7 +97,7 @@ module Tacit
         hint = "quote words containing Unicode whitespace" if char && char.ord > 127 && GeneratedSyntax::WHITE_SPACE.match?(char)
         invalid(hint)
       end
-      token = Token.new(@offset, match.end(0), match[0])
+      token = Token.new(@offset, match.end(0), match[0], match[1])
       @offset = token.end
       token
     end
@@ -116,12 +116,13 @@ module Tacit
           parts << Part.new(token, container(token))
         else
           parts << Part.new(token)
-          comma ||= token.text == "," && @text[token.end] == " "
+          comma ||= token.punctuation == "," && @text[token.end] == " "
         end
       end
       end_offset = @offset - 1
       index = 0
       peek = -> { parts[index]&.token&.text }
+      punctuation = -> { parts[index]&.token&.punctuation }
       space = lambda do
         next false unless peek.call&.start_with?(" ")
         index += 1
@@ -130,7 +131,7 @@ module Tacit
       error = ->(hint = nil, token = parts[index]&.token) { invalid(hint, token&.start || end_offset) }
       word = lambda do
         part = parts[index]
-        error.call if !part || part.child || [",", ":", "="].include?(part.token.text) || part.token.text.start_with?(" ")
+        error.call if !part || part.child || part.token.punctuation || part.token.text.start_with?(" ")
         index += 1
         part.token
       end
@@ -139,15 +140,15 @@ module Tacit
           index += 1
           next child
         end
-        error.call(list ? LIST_COLON_HINT : arguments ? ARGUMENT_COLON_HINT : MAP_COLON_HINT) if peek.call == ":"
+        error.call(list ? LIST_COLON_HINT : arguments ? ARGUMENT_COLON_HINT : MAP_COLON_HINT) if punctuation.call == ":"
         first = word.call
         next first if !comma || first.text.start_with?('"')
         ending = first.end
-        while index < parts.length && peek.call != ","
-          if peek.call == ":"
+        while index < parts.length && punctuation.call != ","
+          if punctuation.call == ":"
             error.call(list ? LIST_COLON_HINT : arguments ? ARGUMENT_COLON_HINT : MAP_VALUE_COLON_HINT)
           end
-          error.call(list || arguments ? nil : MISSING_COMMA_SPACE_HINT) if peek.call == "="
+          error.call(list || arguments ? nil : MISSING_COMMA_SPACE_HINT) if punctuation.call == "="
           error.call if parts[index].child || peek.call.start_with?('"')
           ending = word.call.end unless space.call
         end
@@ -157,17 +158,17 @@ module Tacit
       named = false
       space.call
       while index < parts.length
-        error.call(EMPTY_ENTRY_HINT) if peek.call == ","
+        error.call(EMPTY_ENTRY_HINT) if punctuation.call == ","
         if list
           result << entry.call
-          error.call(LIST_COLON_HINT) if peek.call == ":"
+          error.call(LIST_COLON_HINT) if punctuation.call == ":"
         elsif arguments
           part = parts[index]
           next_index = index + (parts[index + 1]&.token&.text&.start_with?(" ") ? 2 : 1)
-          separator = parts[next_index]&.token&.text
+          separator = parts[next_index]&.token&.punctuation
           error.call(ARGUMENT_COLON_HINT) if separator == ":"
           if !part.child && separator == "="
-            error.call("expected an argument key before the separator") if part.token.text == "="
+            error.call("expected an argument key before the separator") if part.token.punctuation == "="
             previous = index
             index = next_index + 1
             error.call(SPACED_EQUALS_HINT) if next_index != previous + 1 || space.call
@@ -178,34 +179,34 @@ module Tacit
           else
             error.call("positional argument after a named argument") if named
             result << [nil, entry.call]
-            error.call(ARGUMENT_COLON_HINT) if peek.call == ":"
+            error.call(ARGUMENT_COLON_HINT) if punctuation.call == ":"
           end
         else
-          error.call(MISSING_MAP_KEY_HINT) if ["=", ":"].include?(peek.call)
+          error.call(MISSING_MAP_KEY_HINT) if ["=", ":"].include?(punctuation.call)
           name = word.call
           key = name.text.start_with?('"') ? JSON.parse(name.text) : name.text
           error.call(nil, name) if result.key?(key)
           space.call
-          unless peek.call == ":"
-            error.call(peek.call == "=" || result.empty? ? MAP_COLON_HINT : MAP_VALUE_SPACE_HINT, name)
+          unless punctuation.call == ":"
+            error.call(punctuation.call == "=" || peek.call == ":" || result.empty? ? MAP_COLON_HINT : MAP_VALUE_SPACE_HINT, name)
           end
           index += 1
           separated = space.call
-          error.call(MISSING_MAP_VALUE_HINT) if index == parts.length || peek.call == ","
+          error.call(MISSING_MAP_VALUE_HINT) if index == parts.length || punctuation.call == ","
           error.call(MAP_COLON_HINT, name) unless separated
           result[key] = entry.call
         end
         last = parts[index - 1]&.token&.text
         gap = space.call
         break if index == parts.length
-        error.call(TRAILING_COMMA_HINT) if peek.call == "," && index + 1 == parts.length
+        error.call(TRAILING_COMMA_HINT) if punctuation.call == "," && index + 1 == parts.length
         if comma
-          error.call(list ? nil : MISSING_COMMA_SPACE_HINT) unless peek.call == ","
+          error.call(list ? nil : MISSING_COMMA_SPACE_HINT) unless punctuation.call == ","
           index += 1
           error.call unless space.call
           error.call(TRAILING_COMMA_HINT) if index == parts.length
         elsif !gap
-          missing_comma_space = !list && [":", "="].include?(peek.call) && last &&
+          missing_comma_space = !list && [":", "="].include?(punctuation.call) && last &&
                                 !last.start_with?('"') && last.include?(",")
           error.call(missing_comma_space ? MISSING_COMMA_SPACE_HINT : nil)
         end
