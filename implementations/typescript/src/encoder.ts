@@ -1,9 +1,10 @@
 import { printBracketed } from "./bracketed.js";
 import { TacitError } from "./errors.js";
-import { bracketedContainer, controlCharacter, edgeWhitespace, invalidPhysicalControl, marker, openJsonToken, protectedWhitespace, schemaHeaderPrefix, tableHeader } from "./lexer.js";
+import { bracketedContainer, controlCharacter, openJsonToken, protectedWhitespace, schemaHeaderPrefix, tableHeader } from "./lexer.js";
 import { FormatConfig, type FormatLayout } from "./format-config.js";
 import { displayWidth } from "./display-width.js";
-import { JsonNumber, jsonContainerAt, stringifyJson, type Json, type JsonObject } from "./json.js";
+import { jsonContainerAt, stringifyJson, type Json, type JsonObject } from "./json.js";
+import { blockString, escapeDocumentControls, keyToken, pad, scalar, scalarToken, type ScalarSpelling } from "./render.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import { assignmentPairs, bareAssignmentKey, bareMapKey, commaListWord, schemaRefWord, simpleListWord, validJson } from "./parser.js";
 import { booleanValue, canWrapList, compact, literal, simpleListSchema } from "./typer.js";
@@ -29,16 +30,7 @@ export interface LayoutConstraints {
 }
 
 type Form = { inline: string } | { block: string[] };
-const pad = (indent: number) => " ".repeat(indent);
-const scalar = (value: Json) => !(value instanceof Map || Array.isArray(value));
-const renderedControl = new RegExp(invalidPhysicalControl.source, "gu");
-
 export { displayWidth };
-
-export function keyToken(key: string): string {
-  return !key || protectedWhitespace.test(key) || controlCharacter.test(key) || key.startsWith('"') || key.startsWith("#") || bracketedContainer(key) ||
-    key === "-" || key.includes("=") || (key.length > 1 && key.endsWith(":")) ? JSON.stringify(key) : key;
-}
 
 function schemaTypeWords(value: Json | undefined): string | undefined {
   if (Array.isArray(value) && value.length > 1 && value.every(schemaTypeName)) {
@@ -46,16 +38,10 @@ function schemaTypeWords(value: Json | undefined): string | undefined {
   }
 }
 
-function blockString(text: string): string[] | undefined {
-  const lines = text.split("\n");
-  if (lines.length < 2 || edgeWhitespace(text) || /^ *#/.test(lines.at(-1)!)) return;
-  if (lines.some(line => /[ \t]$|^ *\t/.test(line) || invalidPhysicalControl.test(line))) return;
-  return lines;
-}
-
 export class Encoder {
   private layouts?: WeakMap<JsonObject | Json[], FormatLayout>;
   private readonly compactProfile: boolean;
+  private readonly spelling: ScalarSpelling;
   private readonly inlineLists?: boolean;
   private readonly inlineMaps?: boolean;
   private readonly markers: boolean;
@@ -89,6 +75,11 @@ export class Encoder {
   ) {
     this.formatConfig = options.schemaFormat ? FormatConfig.fromSchema(resolver.root, options.formatConfig) : options.formatConfig;
     this.compactProfile = options.compact ?? (this.formatConfig?.profile === "compact");
+    const booleanStyle = this.formatConfig?.booleanStyle;
+    this.spelling = {
+      compactCells: this.compactProfile,
+      booleanAliases: booleanStyle === "yes-no" ? ["no", "yes"] : booleanStyle === "on-off" ? ["off", "on"] : undefined,
+    };
     this.inlineLists = options.inlineLists ?? this.formatConfig?.inlineLists;
     this.inlineMaps = options.inlineMaps ?? this.formatConfig?.inlineMaps;
     this.markers = options.markers ?? this.formatConfig?.markers ?? false;
@@ -146,8 +137,7 @@ export class Encoder {
         (body === firstItem || body.startsWith(firstItem + "\n"))) {
       body = stringifyJson(firstItem) + body.slice(firstItem.length);
     }
-    const rendered = ([...preamble, body].join("\n") + "\n").replace(renderedControl,
-      char => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"));
+    const rendered = escapeDocumentControls([...preamble, body].join("\n") + "\n");
     this.checkUnicode(rendered);
     return rendered;
   }
@@ -224,24 +214,8 @@ export class Encoder {
       ? stringifyJson(item) : this.token(item, {})).join(" ");
   }
 
-  token(value: Json, s: Effective, cell = false, _first = cell): string {
-    if (typeof value === "string") {
-      const quote = !allows(s, "string") || !value || edgeWhitespace(value) || value.startsWith('"') || value.startsWith("=") ||
-        marker(value) || controlCharacter.test(value) ||
-        (cell && (value.includes(this.compactProfile ? " " : "  ") || /(?:^|[ =])[\[{(]/.test(value))) ||
-        (value.startsWith("#") || value.includes(" #")) || literal(value, s) || (bracketedContainer(value) && container(s)) ||
-        (allows(s, "object") && assignmentPairs(value, 2));
-      return quote ? JSON.stringify(value) : value;
-    }
-    const kind = value === null ? "null" : value instanceof JsonNumber
-      ? value.integral ? "integer" : "number"
-      : "boolean";
-    if (!scalar(value) || !allows(s, kind)) throw new TacitError(`value ${stringifyJson(value)} does not match schema type`);
-    if (typeof value === "boolean" && !allows(s, "string")) {
-      if (this.formatConfig?.booleanStyle === "yes-no") return value ? "yes" : "no";
-      if (this.formatConfig?.booleanStyle === "on-off") return value ? "on" : "off";
-    }
-    return stringifyJson(value);
+  private token(value: Json, schema: Effective, cell = false): string {
+    return scalarToken(value, schema, cell, this.spelling);
   }
 
   private notes(s: Effective, indent: number, annotate: boolean): string[] {
@@ -531,7 +505,7 @@ export class Encoder {
           if (this.formatConfig?.lineWidth === undefined || rows.every(line => this.fits(line))) return rows;
         }
       } else if (!only(item, "object") && data.every(scalar)) {
-        const words = data.map(value => this.token(value, item, false, true));
+        const words = data.map(value => this.token(value, item));
         if (indent === 0 && schemaHeaderPrefix(words[0])) words[0] = stringifyJson(data[0]);
         if (this.options.listWidth !== undefined && canWrapList(item) && words.every(simpleListWord)) {
           return this.wrappedList(words, indent, this.options.listWidth, this.constraints.commentBoundaries?.get(data));

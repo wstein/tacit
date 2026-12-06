@@ -1,7 +1,7 @@
 import { stringifyJson, type Json } from "./codec.js";
-import { Encoder, keyToken } from "./encoder.js";
 import { bracketedContainer, headerLine, scan, tableHeader, type Line } from "./lexer.js";
 import { assignmentPairs, bareAssignmentKey, bareMapKey, positionalSplit, splitKey, validJson } from "./parser.js";
+import { keyToken, scalarToken } from "./render.js";
 import { Resolver } from "./schema.js";
 import { localSchema } from "./validate.js";
 
@@ -171,12 +171,11 @@ export function complete(
       : [...(types.includes("boolean") ? [true, false] : []), ...(types.includes("null") ? [null] : [])];
     const partial = slot.text.slice(0, caret - offset - slot.start);
     const resolver = new Resolver(resolved);
-    const encoder = new Encoder(resolver, {});
     return choices.flatMap(choice => {
       if (choice instanceof Map || Array.isArray(choice)) return [];
       const label = stringifyJson(choice);
       let text: string;
-      try { text = encoder.token(choice, resolver.resolve(resolver.root), layout === "cell", true); }
+      try { text = scalarToken(choice, resolver.resolve(resolver.root), layout === "cell"); }
       catch { return []; }
       if (typeof choice === "string" && (layout === "token" && /[ =]/.test(choice) ||
           layout === "cell" && / {2,}/.test(choice))) text = label;
