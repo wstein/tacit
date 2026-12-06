@@ -53,13 +53,16 @@ fn format_cell(
   nested : Bool,
 ) -> String {
   let token = emit_scalar(value, schema.nested(key), state.writer, Cell)
-  if nested &&
-    value is Text(text) &&
+  if value is Text(text) &&
     token == text &&
     (
-      text.contains(" ") ||
-      text.contains("\"") ||
-      needs_boundary_quote(text, false)
+      (state.enabled("compact") && text.contains(" ")) ||
+      (nested &&
+        (
+          text.contains(" ") ||
+          text.contains("\"") ||
+          needs_boundary_quote(text, false)
+        ))
     ) {
     quote_text(text)
   } else {
