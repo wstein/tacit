@@ -28,17 +28,11 @@ becomes this Tacit document, formatted automatically from its schema:
 
 ```tacit
 $schema: person.schema.tacit
-# Person
-# Full name
 name: Schmidt, Anna
-# Age in years
 age: 34
 email: anna@example.com
-# Roles
 tags: admin, dev, on call
-# Mailing address
 address: 10115 Berlin
-  # Coordinates
   geo: lat=52.53 lon=13.38
 ```
 
@@ -49,8 +43,6 @@ address: 10115 Berlin
   they help, with no braces and no quotes.
 - **Types from the schema:** `zip` stays the string `"10115"`, `age` is an
   integer, and `lat`/`lon` are numbers, all without quotes.
-- **Comments:** the formatter writes the schema's titles as comments. They
-  stay in the document and survive reformatting.
 - **Header:** `$schema` names the schema, so the document is
   self-describing. The colons after the keys are optional.
 
@@ -62,7 +54,9 @@ $schema https://json-schema.org/draft/2020-12/schema
 # Formatting preferences used for the README example.
 x-tacit-format
   profile compact
-  defaults comments=true positional=true keyColon=prefer assignmentSeparator=equals
+  defaults positional=true keyColon=prefer assignmentSeparator=equals packing=records
+  paths
+    /address/geo inline
 title Person
 type object
 additionalProperties false
@@ -104,8 +98,8 @@ properties
           lon number
 ```
 
-`x-tacit-format` asks the formatter for comments, positional output, key
-colons and `=` assignments, and for a comma between the parts of the name.
+`x-tacit-format` asks for positional output, key colons, `=` assignments
+and a comma between the parts of the name.
 `x-tacit-positional` declares the field order that the positional values
 fill. See the [JSON](examples/readme/person.json),
 [Tacit](examples/readme/person.tacit) and

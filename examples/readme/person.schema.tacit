@@ -2,7 +2,9 @@ $schema https://json-schema.org/draft/2020-12/schema
 # Formatting preferences used for the README example.
 x-tacit-format
   profile compact
-  defaults comments=true positional=true keyColon=prefer assignmentSeparator=equals
+  defaults positional=true keyColon=prefer assignmentSeparator=equals packing=records
+  paths
+    /address/geo inline
 title Person
 type object
 additionalProperties false
