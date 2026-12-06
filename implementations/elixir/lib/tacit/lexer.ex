@@ -34,7 +34,7 @@ defmodule Tacit.Lexer do
   defp inline_comment_offset("#" <> _), do: nil
 
   defp inline_comment_offset(text) do
-    tokens = ~r/"(?:[^"\\\r\n]|\\.)*(?:"|$)|(?<= )#/
+    tokens = ~r/(?<![^ =\[{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|(?<= )#/
 
     Enum.find_value(Regex.scan(tokens, text, return: :index), fn [{offset, length}] ->
       if length == 1 and :binary.at(text, offset) == ?#, do: offset

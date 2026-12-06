@@ -7,6 +7,18 @@
     "text": "age 34\nurl https://example.org/#teil\nnote \"Bitte # behalten\"\n"
   },
   {
+    "name": "a quote inside bare text does not hide an inline comment",
+    "schema": {"type": "object", "properties": {"note": {"type": "string"}}},
+    "input": "note 12\" bolt # description\n",
+    "value": {"note": "12\" bolt"}
+  },
+  {
+    "name": "quoted tokens protect hashes at assignment and container boundaries",
+    "schema": {},
+    "input": "packed=\"Keep # assignment\" # comment\nlist [\"Keep # list\"] # comment\nmap {\"Key # map\": \"Keep # map\"} # comment\ncall (\"Key # argument\"=\"Keep # argument\") # comment\n",
+    "value": {"packed": "Keep # assignment", "list": ["Keep # list"], "map": {"Key # map": "Keep # map"}, "call": {"Key # argument": "Keep # argument"}}
+  },
+  {
     "name": "inline comments after a native bracketed value",
     "schema": {},
     "input": "address (city=Berlin) # outside the container\n",

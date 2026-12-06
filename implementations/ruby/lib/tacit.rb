@@ -112,7 +112,7 @@ module Tacit
   META_URL = %r{\Ahttps?://json-schema\.org/(draft-0[3467]|draft/2019-09|draft/2020-12)/schema#?\z}
 
   def self.line_comment_offset(line)
-    line.scan(/"(?:[^"\\\r\n]|\\.)*(?:"|$)|(?<![^ ])#/) do
+    line.scan(/(?<![^ =\[{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|(?<![^ ])#/) do
       token = Regexp.last_match
       return token.begin(0) if token[0] == "#"
     end
@@ -1447,7 +1447,7 @@ module Tacit
         first = source[start...finish]
         indent = first[/\A */].length
         comment = first[indent] == "#"
-        inline_comment = Tacit.line_comment_offset(first) unless comment
+        inline_comment = comment ? nil : Tacit.line_comment_offset(first)
         finish = json_continuation_end(source, start, finish, indent) if multiline_json && newline && !comment && !inline_comment
         raw = source[start...finish].sub(/[ \r]+\z/, "")
         text = raw[indent...inline_comment]&.sub(/ +\z/, "")

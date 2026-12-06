@@ -120,11 +120,13 @@ Optional colon: a colon MAY appear immediately after the key. name: Anna is equi
 Comments start at an unquoted `#` at the start of a line after indentation
 or immediately after an ASCII space on a syntax line. They extend to the
 physical line ending. The preceding syntax remains active. A URL fragment
-or a `#` in a quoted string remains data. A comment-only line can occur at
-any indentation and neither ends a block nor separates objects. Comment-only
-lines are included in a block only if a more deeply indented content line
-follows. Text blocks preserve their literal content under Section 4.
-Decoding to JSON omits structural comments.
+or a `#` in a quoted string remains data. A quote can start a quoted token
+at the start of the line or after an ASCII space, `=`, or an opening
+container delimiter. A quote inside bare text does not hide a later comment.
+A comment-only line can occur at any indentation and neither ends a block
+nor separates objects. Comment-only lines are included in a block only if a
+more deeply indented content line follows. Text blocks preserve their literal
+content under Section 4. Decoding to JSON omits structural comments.
 
 ```tacit
 # Master data
