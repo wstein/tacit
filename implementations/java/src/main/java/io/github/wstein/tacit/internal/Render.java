@@ -57,7 +57,7 @@ final class Render {
   static String keyToken(String key) {
     return key.isEmpty()
             || List.of("-", "$schema").contains(key)
-            || key.endsWith(":")
+            || (key.length() > 1 && key.endsWith(":"))
             || "#\"[{(".indexOf(key.charAt(0)) >= 0
             || key.codePoints().anyMatch(c -> protectedSpace(c) || Generated.control(c) || c == '=')
         ? Json.quote(key)

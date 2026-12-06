@@ -210,7 +210,7 @@ public final class Typer {
       else {
         if (key.codePoints().anyMatch(Lexer::protectedSpace) || key.contains("="))
           throw syntax(line, "invalid inline map pair");
-        if (key.endsWith(":")) key = key.substring(0, key.length() - 1);
+        if (key.length() > 1 && key.endsWith(":")) key = key.substring(0, key.length() - 1);
       }
       String payload = tokens.get(i + 1);
       if (!payload.startsWith("\"") && payload.contains("="))
