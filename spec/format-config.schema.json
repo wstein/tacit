@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tacit formatter configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "local": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "positional": {
+              "type": "boolean",
+              "default": false,
+              "description": "Allow positional output for fields declared in `x-tacit-positional` when their order matches the data. An explicit formatter option takes precedence over this default."
+            },
+            "positionalSeparator": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "space",
+                "comma"
+              ],
+              "default": "space",
+              "description": "Choose separators when positional formatting is enabled. Auto uses comma-space to save quotes on a multiword value if none contains comma-space. Comma prefers it for two or more positions. The formatter falls back to spaces or named fields when needed."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "defaults"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "defaults": {
+              "type": "object",
+              "properties": {
+                "positional": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "Allow positional output for fields declared in `x-tacit-positional` when their order matches the data. An explicit formatter option takes precedence over this default."
+                },
+                "positionalSeparator": {
+                  "type": "string",
+                  "enum": [
+                    "auto",
+                    "space",
+                    "comma"
+                  ],
+                  "default": "space",
+                  "description": "Choose separators when positional formatting is enabled. Auto uses comma-space to save quotes on a multiword value if none contains comma-space. Comma prefers it for two or more positions. The formatter falls back to spaces or named fields when needed."
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        }
+      ]
+    }
+  },
+  "properties": {
+    "profile": {
+      "enum": [
+        "default",
+        "compact"
+      ],
+      "default": "default"
+    },
+    "defaults": {
+      "type": "object",
+      "properties": {
+        "assignmentSeparator": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "equals"
+          ],
+          "default": "auto",
+          "description": "Use spaces for unambiguous inline maps with `auto`. Use `=` when the schema or the key spelling requires explicit assignments. `equals` prefers explicit assignments wherever an inline map can use them. Packed record summaries keep `=`."
+        },
+        "packing": {
+          "type": "string",
+          "enum": [
+            "all",
+            "records"
+          ],
+          "default": "all",
+          "description": "With `records`, automatic packing applies to object array records. Ordinary objects keep separate key lines. Explicit inline map options and path hints can still select inline maps."
+        },
+        "lineWidth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "A soft limit in Unicode code points, including indentation. Use `100` for readable examples. Packed forms fall back to narrower layouts where possible. A single long value, comment, or reference can exceed the limit."
+        },
+        "booleanStyle": {
+          "type": "string",
+          "enum": [
+            "true-false",
+            "yes-no",
+            "on-off"
+          ],
+          "default": "true-false",
+          "description": "Select the Boolean spelling when the effective schema allows Boolean and disallows string. Bracketed containers always use `true` and `false`."
+        },
+        "inlineLists": {
+          "type": "boolean",
+          "description": "Enable or disable automatic inline layout for keyed scalar lists. When omitted, the compact profile enables it."
+        },
+        "inlineMaps": {
+          "type": "boolean",
+          "description": "Enable or disable automatic inline layout for keyed scalar maps. When omitted, the active profile and packing policy choose the layout."
+        },
+        "listSeparator": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "space",
+            "comma"
+          ],
+          "default": "auto",
+          "description": "Select separators in eligible keyed inline scalar lists. Auto uses comma-space to save quotes on multiword items when no item contains comma-space. A singleton uses the usual space or block form."
+        },
+        "markers": {
+          "type": "boolean",
+          "default": false,
+          "description": "Prefer explicit markers for object arrays that are not formatted as tables. Explicit path layouts and markers required by the syntax still apply."
+        },
+        "tables": {
+          "type": "boolean",
+          "default": false,
+          "description": "Prefer tables for eligible arrays of objects. A more specific path layout can select a different form."
+        },
+        "comments": {
+          "type": "boolean",
+          "default": false,
+          "description": "Emit comments from schema titles and descriptions. Existing source comments follow the formatter's ordinary comment-preservation rules."
+        },
+        "positional": {
+          "type": "boolean",
+          "default": false,
+          "description": "Allow positional output for fields declared in `x-tacit-positional` when their order matches the data. An explicit formatter option takes precedence over this default."
+        },
+        "positionalSeparator": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "space",
+            "comma"
+          ],
+          "default": "space",
+          "description": "Choose separators when positional formatting is enabled. Auto uses comma-space to save quotes on a multiword value if none contains comma-space. Comma prefers it for two or more positions. The formatter falls back to spaces or named fields when needed."
+        },
+        "inlineContainers": {
+          "type": "string",
+          "enum": [
+            "block",
+            "bracketed"
+          ],
+          "default": "block",
+          "description": "Allow one-line bracketed lists and maps that fit the line width, or 100 code points when no width is set."
+        },
+        "inlineMapSeparator": {
+          "type": "string",
+          "enum": [
+            "equals",
+            "space"
+          ],
+          "default": "equals",
+          "description": "Write bracketed maps as `{a=b c=4}` or `{a b c 4}`. Both forms decode independently of this setting."
+        },
+        "schemaKeywordPacking": {
+          "type": "string",
+          "enum": [
+            "block",
+            "inline"
+          ],
+          "default": "block",
+          "description": "With the compact profile, `inline` tries to write extra schema keywords as assignments after a type shorthand, for example `name string minLength=1`. Comments, unsupported values, and the line width can keep keywords on separate lines. Set this to `inline` in an existing sidecar to keep the packed layout previously selected by `keyColon: maps`."
+        },
+        "keyColon": {
+          "type": "string",
+          "enum": [
+            "omit",
+            "prefer",
+            "maps"
+          ],
+          "default": "omit",
+          "description": "Prefer `key:` on ordinary key lines when requested. `maps` writes the colon only on keys the schema does not declare under `properties`: names from `additionalProperties` or `patternProperties`. In a Tacit schema this marks property and definition names and leaves keywords bare. `prefer` also writes the document header as `$schema:`. Explicit assignments and table column headers keep their existing forms."
+        },
+        "emptyCollections": {
+          "type": "string",
+          "enum": [
+            "explicit",
+            "implicit-when-safe"
+          ],
+          "default": "explicit",
+          "description": "Prefer `[]` and `{}` explicitly, or omit the value when the bare key decodes to the same empty collection."
+        }
+      },
+      "additionalProperties": false
+    },
+    "paths": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^(?:/(?:[^~]|~[01])*)?$"
+      },
+      "additionalProperties": {
+        "enum": [
+          "auto",
+          "inline",
+          "block",
+          "groups",
+          "table",
+          "nested-table",
+          "markers",
+          "rows",
+          "positional",
+          "named"
+        ]
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { bomClass, whiteSpaceClass } from "./generated-syntax.js";
 import { JsonNumber, jsonContainerAt, numberPattern, parseJson, quotedLength, type Json } from "./json.js";
 import { bracketedEnd, spacedEqualsHint } from "./bracketed.js";
 import { allows, container, emptyType, type Effective } from "./schema.js";
@@ -10,9 +11,12 @@ export class TacitError extends Error {
 export const marker = (text: string) => text === "-" || text.startsWith("- ");
 export const compact = (s: Effective) => allows(s, "object") && !allows(s, "string");
 export const bracketedContainer = (text: string) => text.startsWith("[") || text.startsWith("{");
-export const protectedWhitespace = /[\p{White_Space}\uFEFF]/u;
+const protectedClass = whiteSpaceClass + bomClass;
+export const protectedWhitespace = new RegExp(`[${protectedClass}]`, "u");
+const tableHeading = new RegExp(`^[^${protectedClass}=]+ {2,}[^${protectedClass}]`, "u");
+const edgeSpace = new RegExp(`^[${protectedClass}]|[${protectedClass}]$`, "u");
 export const tableHeader = (text: string) =>
-  !text.startsWith('"') && /^[^\p{White_Space}\uFEFF=]+ {2,}[^\p{White_Space}\uFEFF]/u.test(text);
+  !text.startsWith('"') && tableHeading.test(text);
 export function booleanValue(text: string, schema: Effective): boolean | undefined {
   if (!allows(schema, "boolean")) return;
   if (text === "true") return true;
@@ -75,7 +79,7 @@ const commaListSeparator = /(?<![^ ])"(?:[^"\\]|\\.)*"|, /g;
 const positionalCommaSeparator = /(?<![^ =])"(?:[^"\\]|\\.)*"|, /g;
 
 export const edgeWhitespace = (text: string) =>
-  /^[\p{White_Space}\uFEFF]|[\p{White_Space}\uFEFF]$/u.test(text);
+  edgeSpace.test(text);
 
 export function commaListWord(text: string): boolean {
   return !edgeWhitespace(text) && !text.startsWith(",") && !text.endsWith(",") &&

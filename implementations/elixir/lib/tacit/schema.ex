@@ -9,7 +9,7 @@ defmodule Tacit.Schema do
 
   defstruct [:locations, :documents, :anchors, :root_base, :format_trace, data_path: []]
 
-  @types ~w(array boolean integer null number object string)
+  @types Enum.sort(Tacit.GeneratedSyntax.schema_types())
   @dictionaries ~w(properties patternProperties $defs definitions dependentSchemas dependencies)
   @children ~w(additionalProperties items prefixItems allOf anyOf oneOf not if then else contains
                propertyNames unevaluatedItems unevaluatedProperties additionalItems contentSchema)

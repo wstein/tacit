@@ -1,9 +1,12 @@
 module Tacit
   class FormatConfig
+    # BEGIN GENERATED OPTIONS TYPES
     LAYOUTS = %w[auto inline block groups table nested-table markers rows positional named].freeze
+    LOCAL_SETTINGS = %w[positional positionalSeparator].freeze
+    POSITIONAL_SEPARATORS = %w[auto space comma].freeze
 
-    attr_reader :profile, :assignment_separator, :key_colon, :empty_collections, :packing, :line_width, :schema_keyword_packing, :inline_containers, :inline_map_separator, :list_separator, :boolean_style, :positional, :positional_separator, :tables, :comments, :inline_lists, :inline_maps, :markers
-
+    attr_reader :profile, :assignment_separator, :packing, :line_width, :boolean_style, :inline_lists, :inline_maps, :list_separator, :markers, :tables, :comments, :positional, :positional_separator, :inline_containers, :inline_map_separator, :schema_keyword_packing, :key_colon, :empty_collections
+    # END GENERATED OPTIONS TYPES
     def self.from_schema(schema, override)
       return override unless schema.is_a?(Hash) && schema.key?("x-tacit-format")
       base = new(schema["x-tacit-format"])
@@ -19,11 +22,11 @@ module Tacit
 
     def self.local_positional(value)
       field = "nested x-tacit-format"
-      settings = local_positional_object(value, field, %w[positional positionalSeparator defaults])
+      settings = local_positional_object(value, field, (LOCAL_SETTINGS + ["defaults"]))
       if settings.key?("defaults")
         raise Error, "format config: nested x-tacit-format must use either direct settings or defaults" if settings.size > 1
 
-        settings = local_positional_object(settings["defaults"], "#{field} defaults", %w[positional positionalSeparator])
+        settings = local_positional_object(settings["defaults"], "#{field} defaults", LOCAL_SETTINGS)
       end
       result = {}
       if settings.key?("positional")
@@ -34,7 +37,7 @@ module Tacit
       end
       if settings.key?("positionalSeparator")
         separator = settings["positionalSeparator"]
-        raise Error, "format config: positionalSeparator must be one of auto, space, comma" unless %w[auto space comma].include?(separator)
+        raise Error, "format config: positionalSeparator must be one of #{POSITIONAL_SEPARATORS.join(', ')}" unless POSITIONAL_SEPARATORS.include?(separator)
 
         result["positionalSeparator"] = separator
       end
@@ -57,30 +60,36 @@ module Tacit
     def initialize(value)
       config = object(value, "root", %w[profile defaults paths])
       @config = config
+      # BEGIN GENERATED OPTION READERS
       @profile = choice(config, "profile", %w[default compact], "default")
-      defaults = object(config.fetch("defaults", {}), "defaults", %w[assignmentSeparator keyColon emptyCollections packing lineWidth schemaKeywordPacking inlineContainers inlineMapSeparator listSeparator booleanStyle positional positionalSeparator tables comments inlineLists inlineMaps markers])
+      defaults = object(config.fetch("defaults", {}), "defaults", %w[assignmentSeparator packing lineWidth booleanStyle inlineLists inlineMaps listSeparator markers tables comments positional positionalSeparator inlineContainers inlineMapSeparator schemaKeywordPacking keyColon emptyCollections])
       @assignment_separator = choice(defaults, "assignmentSeparator", %w[auto equals], "auto")
-      @key_colon = choice(defaults, "keyColon", %w[omit prefer maps], "omit")
-      @inline_containers = choice(defaults, "inlineContainers", %w[block bracketed], "block")
-      @boolean_style = choice(defaults, "booleanStyle", %w[true-false yes-no on-off], "true-false")
-      @positional = boolean_option(defaults, "positional") || false
-      @tables = boolean_option(defaults, "tables") || false
-      @comments = boolean_option(defaults, "comments") || false
-      @inline_lists = boolean_option(defaults, "inlineLists")
-      @inline_maps = boolean_option(defaults, "inlineMaps")
-      @markers = boolean_option(defaults, "markers") || false
-      @positional_separator = choice(defaults, "positionalSeparator", %w[auto space comma], "space")
-      @list_separator = choice(defaults, "listSeparator", %w[auto space comma], "auto")
-      @inline_map_separator = choice(defaults, "inlineMapSeparator", %w[space equals], "equals")
-      @schema_keyword_packing = choice(defaults, "schemaKeywordPacking", %w[block inline], "block")
       @packing = choice(defaults, "packing", %w[all records], "all")
       if defaults.key?("lineWidth")
         @line_width = defaults["lineWidth"]
-        if !@line_width.is_a?(Integer) || !@line_width.between?(1, 9_007_199_254_740_991)
+        unless @line_width.is_a?(Integer) && @line_width.between?(1, 9007199254740991)
           raise Error, "format config: lineWidth must be a positive integer"
         end
       end
+      @boolean_style = choice(defaults, "booleanStyle", %w[true-false yes-no on-off], "true-false")
+      @inline_lists = boolean_option(defaults, "inlineLists")
+      @inline_maps = boolean_option(defaults, "inlineMaps")
+      @list_separator = choice(defaults, "listSeparator", %w[auto space comma], "auto")
+      @markers = boolean_option(defaults, "markers")
+      @markers = false if @markers.nil?
+      @tables = boolean_option(defaults, "tables")
+      @tables = false if @tables.nil?
+      @comments = boolean_option(defaults, "comments")
+      @comments = false if @comments.nil?
+      @positional = boolean_option(defaults, "positional")
+      @positional = false if @positional.nil?
+      @positional_separator = choice(defaults, "positionalSeparator", %w[auto space comma], "space")
+      @inline_containers = choice(defaults, "inlineContainers", %w[block bracketed], "block")
+      @inline_map_separator = choice(defaults, "inlineMapSeparator", %w[equals space], "equals")
+      @schema_keyword_packing = choice(defaults, "schemaKeywordPacking", %w[block inline], "block")
+      @key_colon = choice(defaults, "keyColon", %w[omit prefer maps], "omit")
       @empty_collections = choice(defaults, "emptyCollections", %w[explicit implicit-when-safe], "explicit")
+      # END GENERATED OPTION READERS
       @paths = object(config.fetch("paths", {}), "paths").map do |pointer, layout|
         unless pointer.is_a?(String) && (pointer.empty? || pointer.start_with?("/")) && !pointer.match?(/~(?![01])/)
           raise Error, "format config: invalid JSON Pointer #{pointer.inspect}"

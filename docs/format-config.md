@@ -29,25 +29,31 @@ Use [person.format.json](../examples/person.format.json) as a template:
 All three fields are optional. The profile defaults to `default`. The
 `compact` profile enables short inline forms and packed records.
 
+The [configuration schema](../spec/format-config.schema.json) is generated
+from the same definitions as the option readers and tables below. See
+[code generation](code-generation.md) for regeneration and adding ports.
+
+<!-- BEGIN GENERATED OPTIONS TABLE -->
 | Default | Values | Behavior |
 | --- | --- | --- |
-| `assignmentSeparator` | `auto`, `equals` | Use spaces for unambiguous inline maps with `auto`. Use `=` when the schema or the key spelling requires explicit assignments. `equals` prefers explicit assignments wherever an inline map can use them. Packed record summaries keep `=`. |
-| `packing` | `all`, `records` | With `records`, automatic packing applies to object array records. Ordinary objects keep separate key lines. Explicit inline map options and path hints can still select inline maps. |
-| `lineWidth` | Positive integer | A soft limit in Unicode code points, including indentation. Use `100` for readable examples. Packed forms fall back to narrower layouts where possible. A single long value, comment, or reference can exceed the limit. |
+| `assignmentSeparator` | `auto` (default), `equals` | Use spaces for unambiguous inline maps with `auto`. Use `=` when the schema or the key spelling requires explicit assignments. `equals` prefers explicit assignments wherever an inline map can use them. Packed record summaries keep `=`. |
+| `packing` | `all` (default), `records` | With `records`, automatic packing applies to object array records. Ordinary objects keep separate key lines. Explicit inline map options and path hints can still select inline maps. |
+| `lineWidth` | Positive safe integer | A soft limit in Unicode code points, including indentation. Use `100` for readable examples. Packed forms fall back to narrower layouts where possible. A single long value, comment, or reference can exceed the limit. |
 | `booleanStyle` | `true-false` (default), `yes-no`, `on-off` | Select the Boolean spelling when the effective schema allows Boolean and disallows string. Bracketed containers always use `true` and `false`. |
 | `inlineLists` | `true`, `false` | Enable or disable automatic inline layout for keyed scalar lists. When omitted, the compact profile enables it. |
 | `inlineMaps` | `true`, `false` | Enable or disable automatic inline layout for keyed scalar maps. When omitted, the active profile and packing policy choose the layout. |
 | `listSeparator` | `auto` (default), `space`, `comma` | Select separators in eligible keyed inline scalar lists. Auto uses comma-space to save quotes on multiword items when no item contains comma-space. A singleton uses the usual space or block form. |
-| `markers` | `false` (default), `true` | Prefer explicit markers for object arrays that are not formatted as tables. Explicit path layouts and markers required by the syntax still apply. |
-| `tables` | `false` (default), `true` | Prefer tables for eligible arrays of objects. A more specific path layout can select a different form. |
-| `comments` | `false` (default), `true` | Emit comments from schema titles and descriptions. Existing source comments follow the formatter's ordinary comment-preservation rules. |
-| `positional` | `false` (default), `true` | Allow positional output for fields declared in `x-tacit-positional` when their order matches the data. An explicit formatter option takes precedence over this default. |
-| `positionalSeparator` | `space` (default), `auto`, `comma` | Choose separators when positional formatting is enabled. Auto uses comma-space to save quotes on a multiword value if none contains comma-space. Comma prefers it for two or more positions. The formatter falls back to spaces or named fields when needed. |
+| `markers` | `true`, `false` (default) | Prefer explicit markers for object arrays that are not formatted as tables. Explicit path layouts and markers required by the syntax still apply. |
+| `tables` | `true`, `false` (default) | Prefer tables for eligible arrays of objects. A more specific path layout can select a different form. |
+| `comments` | `true`, `false` (default) | Emit comments from schema titles and descriptions. Existing source comments follow the formatter's ordinary comment-preservation rules. |
+| `positional` | `true`, `false` (default) | Allow positional output for fields declared in `x-tacit-positional` when their order matches the data. An explicit formatter option takes precedence over this default. |
+| `positionalSeparator` | `auto`, `space` (default), `comma` | Choose separators when positional formatting is enabled. Auto uses comma-space to save quotes on a multiword value if none contains comma-space. Comma prefers it for two or more positions. The formatter falls back to spaces or named fields when needed. |
 | `inlineContainers` | `block` (default), `bracketed` | Allow one-line bracketed lists and maps that fit the line width, or 100 code points when no width is set. |
 | `inlineMapSeparator` | `equals` (default), `space` | Write bracketed maps as `{a=b c=4}` or `{a b c 4}`. Both forms decode independently of this setting. |
 | `schemaKeywordPacking` | `block` (default), `inline` | With the compact profile, `inline` tries to write extra schema keywords as assignments after a type shorthand, for example `name string minLength=1`. Comments, unsupported values, and the line width can keep keywords on separate lines. Set this to `inline` in an existing sidecar to keep the packed layout previously selected by `keyColon: maps`. |
-| `keyColon` | `omit`, `prefer`, `maps` | Prefer `key:` on ordinary key lines when requested. `maps` writes the colon only on keys the schema does not declare under `properties`: names from `additionalProperties` or `patternProperties`. In a Tacit schema this marks property and definition names and leaves keywords bare. `prefer` also writes the document header as `$schema:`. Explicit assignments and table column headers keep their existing forms. |
-| `emptyCollections` | `explicit`, `implicit-when-safe` | Prefer `[]` and `{}` explicitly, or omit the value when the bare key decodes to the same empty collection. |
+| `keyColon` | `omit` (default), `prefer`, `maps` | Prefer `key:` on ordinary key lines when requested. `maps` writes the colon only on keys the schema does not declare under `properties`: names from `additionalProperties` or `patternProperties`. In a Tacit schema this marks property and definition names and leaves keywords bare. `prefer` also writes the document header as `$schema:`. Explicit assignments and table column headers keep their existing forms. |
+| `emptyCollections` | `explicit` (default), `implicit-when-safe` | Prefer `[]` and `{}` explicitly, or omit the value when the bare key decodes to the same empty collection. |
+<!-- END GENERATED OPTIONS TABLE -->
 
 The default values are `auto`, `omit`, and `explicit` when a formatting
 configuration is applied. Documents formatted without a configuration
@@ -61,6 +67,7 @@ decoded data. The empty pointer selects the root. Use `~1` for `/` and
 `/orders/0/items` selects the first order's item array. Absent paths and
 hints for scalar values have no effect.
 
+<!-- BEGIN GENERATED LAYOUTS TABLE -->
 | Layout | When it applies |
 | --- | --- |
 | `auto` | Use the active profile and global layout flags. |
@@ -73,6 +80,7 @@ hints for scalar values have no effect.
 | `rows` | Keep array-of-array rows where the item schema supports them. |
 | `positional` | Prefer positional output for the selected keyed object, even when the document default is off. Fall back to named fields when the positional form is unavailable. |
 | `named` | Keep the selected object as separate named fields, even when positional output is enabled. |
+<!-- END GENERATED LAYOUTS TABLE -->
 
 For example, set `"/name": "positional"` and `"/address": "named"` in
 `paths` to use different forms in one document. An explicit

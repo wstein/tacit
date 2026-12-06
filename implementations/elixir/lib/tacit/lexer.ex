@@ -1,6 +1,7 @@
 defmodule Tacit.Lexer do
   @moduledoc false
   alias Tacit.Chars
+  import Tacit.GeneratedSyntax, only: [bracket_delimiter: 1, conditional_separator: 1]
 
   defmodule Line do
     @moduledoc false
@@ -167,11 +168,11 @@ defmodule Tacit.Lexer do
     {:ok, :space, token, rest}
   end
 
-  defp bracket_prefix(<<point, rest::binary>>) when point in [?[, ?], ?{, ?}, ?=],
+  defp bracket_prefix(<<point, rest::binary>>) when bracket_delimiter(point),
     do: {:ok, :punctuation, <<point>>, rest}
 
   defp bracket_prefix(<<point, rest::binary>>)
-       when point in [?,, ?:] and
+       when conditional_separator(point) and
               (rest == "" or binary_part(rest, 0, 1) in [" ", "]", "}"]),
        do: {:ok, :punctuation, <<point>>, rest}
 
@@ -179,10 +180,10 @@ defmodule Tacit.Lexer do
 
   defp bracket_word(<<point::utf8, rest::binary>>, source, length) do
     cond do
-      point in [?,, ?:] and punctuation_boundary?(rest) ->
+      conditional_separator(point) and punctuation_boundary?(rest) ->
         finish_word(source, length)
 
-      point in [34, ?[, ?], ?{, ?}, ?=] or Chars.control?(point) or Chars.space?(point) ->
+      point == 34 or bracket_delimiter(point) or Chars.control?(point) or Chars.space?(point) ->
         finish_word(source, length)
 
       true ->

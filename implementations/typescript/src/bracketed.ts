@@ -1,7 +1,18 @@
 import { parseJson, stringifyJson, numberPattern, type Json } from "./json.js";
 
-const tokenPattern = / +|"(?:[^"\\\x00-\x1f]|\\.)*"|[\[\]{}=]|[,:](?= |[\]}]|$)|(?:[^\p{White_Space}"\[\]{}=,:\x00-\x1f\x7f]|[,:](?! |[\]}]|$))+/uy;
-const bareWord = /^[^\p{White_Space}\uFEFF"\[\]{},:=\x00-\x1f\x7f]+$/u;
+import {
+  bomClass, bracketDelimiterClass, bracketReservedClass,
+  conditionalSeparatorClass, controlClass, whiteSpaceClass,
+} from "./generated-syntax.js";
+
+const reserved = whiteSpaceClass + '"' + bracketReservedClass + controlClass;
+const separator = `[${conditionalSeparatorClass}]`;
+const boundary = String.raw` |[\]}]|$`;
+const tokenPattern = new RegExp(
+  String.raw` +|"(?:[^"\\\x00-\x1f]|\\.)*"|[${bracketDelimiterClass}]|${separator}(?=${boundary})|(?:[^${reserved}]|${separator}(?!${boundary}))+`, "uy",
+);
+const bareWord = new RegExp(`^[^${reserved}${bomClass}]+$`, "u");
+const whiteSpace = new RegExp(`[${whiteSpaceClass}]`, "u");
 
 export type BracketedValue = Token | BracketedValue[] | Map<string, BracketedValue>;
 
@@ -32,7 +43,7 @@ export function parseBracketed(text: string): BracketedValue {
     pattern.lastIndex = start;
     const match = pattern.exec(text);
     if (!match) {
-      const hint = text.charCodeAt(start) > 127 && /\p{White_Space}/u.test(text[start])
+      const hint = text.charCodeAt(start) > 127 && whiteSpace.test(text[start])
         ? "quote words containing Unicode whitespace" : undefined;
       return fail(hint);
     }

@@ -2,8 +2,10 @@
 
 module Tacit
   class Bracketed
-    WORD = /[^\p{White_Space}"\[\]{},:=\x00-\x1f\x7f]+/
-    TOKEN = /\G(?: +|#{JSON_STRING_TOKEN}|[\[\]{}=]|[,:](?= |[\]}]|\z)|(?:#{WORD}|[,:](?! |[\]}]|\z))+)/
+    RESERVED = [GeneratedSyntax::WHITE_SPACE, GeneratedSyntax::BRACKET_RESERVED, GeneratedSyntax::CONTROLS]
+      .map { |pattern| pattern.source[1...-1] }.join
+    WORD = /[^#{RESERVED}"]+/u
+    TOKEN = /\G(?: +|#{JSON_STRING_TOKEN}|#{GeneratedSyntax::BRACKET_DELIMITERS}|#{GeneratedSyntax::CONDITIONAL_SEPARATORS}(?= |[\]}]|\z)|(?:#{WORD}|#{GeneratedSyntax::CONDITIONAL_SEPARATORS}(?! |[\]}]|\z))+)/
 
 
     # Find the end of one bracketed token without interpreting its contents.
@@ -84,7 +86,7 @@ module Tacit
       match = TOKEN.match(@text, @offset)
       unless match
         char = @text[@offset]
-        hint = "quote words containing Unicode whitespace" if char && char.ord > 127 && /\p{White_Space}/u.match?(char)
+        hint = "quote words containing Unicode whitespace" if char && char.ord > 127 && GeneratedSyntax::WHITE_SPACE.match?(char)
         invalid(hint)
       end
       token = Token.new(@offset, match.end(0), match[0])
