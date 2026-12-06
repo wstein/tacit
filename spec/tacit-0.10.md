@@ -98,7 +98,9 @@ bare U+FEFF in a bracketed word for compatibility. Neither Unicode
 White_Space nor U+FEFF grants padding beyond the ASCII space rules.
 The tab restriction in D4 applies independently. Table detection also
 uses the protected set. An unquoted first heading cell cannot contain
-White_Space or U+FEFF, and the next cell cannot start with either.
+White_Space or U+FEFF, and the next cell cannot start with either. Bare
+assignment keys also exclude both. Ordinary key lines may still contain
+non-ASCII whitespace or U+FEFF as part of the key.
 
 - Indentation: the number of leading spaces. Tabs in indentation are an error. The encoder indents by two spaces per level. The decoder accepts any deeper indentation as a child block and requires consistent indentation within each block.
 - Blank line: a line with no characters after trimming. Blank lines at the start and end of the document are ignored.
@@ -1124,7 +1126,8 @@ LineValue = (Packed / Table / PositionalPrefix / Value) &LF / RawText
 Table = Cell (Space Space+ Cell)+ &LF
 Cell = Quoted / (!(Space Space / LF / "\t") LineChar)+
 PositionalPrefix = Value (Space+ Value)+ &LF
-Assignment = Key "=" Value
+Assignment = AssignmentKey "=" Value
+AssignmentKey = Quoted / (!(WhiteSpace / "\uFEFF" / Equals / ColonBoundary / Bracket / '"') LineChar)+
 Key = Quoted / (!(Space / LF / Equals / ColonBoundary / Bracket / '"' / "\t") LineChar)+
 
 Value = Quoted / List / Map / Bare
