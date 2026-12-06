@@ -27,7 +27,7 @@ export type SyntaxData = {
   schemaForms: string[];
 };
 
-export type Model = { format: FormatOptions; syntax: SyntaxData; decisions: Decisions };
+export type Model = { format: FormatOptions; syntax: SyntaxData; decisions: Decisions; grammar: string };
 export type Artifact = { path: string; text: string; region?: string };
 export type Renderer = (model: Model) => Artifact[];
 
@@ -215,7 +215,24 @@ export const elixir: Renderer = ({ format, syntax }) => {
   ];
 };
 
-export const portable: Renderer = ({ format }) => {
+export const portable: Renderer = ({ format, syntax, grammar }) => {
+  const whitespaceRule = /^WhiteSpace = .*$/m;
+  if (!whitespaceRule.test(grammar)) throw new Error("Missing WhiteSpace rule in tacit.peggy");
+  const pegRange = (point: number) => escapeRange(point).replace(/[0-9a-f]+/g, digits => digits.toUpperCase());
+  const whiteSpace = syntax.whiteSpace.map(([first, last]) =>
+    first === last ? pegRange(first) : `${pegRange(first)}-${pegRange(last)}`).join("");
+  const generatedGrammar = grammar.replace(whitespaceRule, () => `WhiteSpace = [${whiteSpace}]`);
+  const codePoint = (value: number) => "U+" + value.toString(16).toUpperCase().padStart(4, "0");
+  const codePoints = syntax.whiteSpace.map(([first, last]) =>
+    first === last ? codePoint(first) : `${codePoint(first)}–${codePoint(last)}`);
+  const whitespaceSentence =
+    `For this specification, Unicode White_Space comprises ${codePoints.slice(0, -1).join(", ")} and ${codePoints.at(-1)}.`;
+  const whitespaceParagraph = whitespaceSentence.split(" ").reduce<string[]>((lines, word) => {
+    const current = lines.at(-1);
+    if (!current || current.length + word.length + 1 > 76) lines.push(word);
+    else lines[lines.length - 1] = current + " " + word;
+    return lines;
+  }, []).join("\n");
   const settings = Object.entries(format.settings);
   const properties = format.settings;
   const show = (value: string | boolean) => "`" + value + "`";
@@ -242,6 +259,9 @@ export const portable: Renderer = ({ format }) => {
     },
   };
   return [
+    { path: "spec/grammar/tacit.peggy", text: generatedGrammar },
+    { path: "spec/tacit-0.10.md", region: "WHITE SPACE PROSE", text: whitespaceParagraph },
+    { path: "spec/tacit-0.10.md", region: "TACIT PEG", text: "```peg\n" + generatedGrammar + "\n```" },
     { path: "spec/format-config.schema.json", text: JSON.stringify(schema, null, 2) },
     { path: "docs/format-config.md", region: "OPTIONS TABLE", text: [
       "| Default | Values | Behavior |",

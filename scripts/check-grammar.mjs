@@ -11,7 +11,7 @@ const { generate } = createRequire(new URL("../spec/grammar/package.json", impor
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const grammar = read("../spec/grammar/tacit.peggy").trimEnd();
 const spec = read("../spec/tacit-0.10.md");
-const block = spec.match(/<!-- BEGIN TACIT PEG -->\n```peg\n([\s\S]*?)\n```\n<!-- END TACIT PEG -->/);
+const block = spec.match(/<!-- BEGIN GENERATED TACIT PEG -->\n```peg\n([\s\S]*?)\n```\n<!-- END GENERATED TACIT PEG -->/);
 assert.equal(block?.[1], grammar, "The normative PEG and tacit.peggy must match");
 const parser = generate(grammar, { cache: true, allowedStartRules: ["Document", "List", "Map", "Assignment", "Key"] });
 
