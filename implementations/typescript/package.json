@@ -21,6 +21,7 @@
   "types": "./dist/index.d.ts",
   "devDependencies": {
     "@types/node": "24.10.1",
+    "@unicode/unicode-17.0.0": "2.1.1",
     "esbuild": "0.28.2",
     "prettier": "3.10.1",
     "typescript": "7.0.2"

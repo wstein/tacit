@@ -118,7 +118,7 @@ optional layouts and assignment runs. An indivisible value may still
 exceed the width. Unsupported settings raise `ArgumentError`.
 
 The Elixir display-width ranges are generated from the TypeScript lockfile's
-`get-east-asian-width` dependency and Node 24's Unicode properties. After
+pinned `get-east-asian-width` and `@unicode/unicode-17.0.0` dependencies. After
 updating those inputs, run these commands from the repository root.
 CI runs the generator in check mode.
 
