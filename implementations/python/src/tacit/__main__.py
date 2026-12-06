@@ -1,5 +1,7 @@
 """A file-based command-line layer on top of the in-memory codec."""
 
+from __future__ import annotations
+
 import argparse
 import re
 import sys
@@ -11,11 +13,14 @@ from urllib.parse import urlsplit
 from . import (
     DecodeOptions,
     EncodeOptions,
+    FormatConfig,
+    FormatterOptions,
     Schema,
     TacitError,
     Value,
     decode,
     encode,
+    format,
     parse_json,
     stringify_json,
 )
@@ -137,67 +142,148 @@ def _registry(directories: list[Path]) -> list[Value]:
     return registry
 
 
+def _format_schema(
+    path: Path, source: str, registry: Sequence[Value]
+) -> Schema | Value:
+    reference = _header(source)
+    if reference is None:
+        raise ValueError(
+            "Provide a schema and Tacit input, or a Tacit document with a schema header"
+        )
+    if _META_SCHEMA.fullmatch(reference):
+        return Schema.meta_light()
+    uri = urlsplit(reference)
+    if not uri.scheme or uri.scheme == "file":
+        return _schema_value(path.parent / Path(url_unquote(uri.path)), registry)
+    identifier = reference.removesuffix("#")
+    for value in registry:
+        if _schema_id(value) == identifier:
+            return value
+    raise _MissingSchema(f"Schema {reference} is absent from the registry")
+
+
+def _add_writer_flags(command: argparse.ArgumentParser) -> None:
+    for flag in (
+        "inline-lists",
+        "inline-maps",
+        "markers",
+        "tables",
+        "flat-brackets",
+        "compact",
+        "positional",
+        "comments",
+    ):
+        command.add_argument("--" + flag, action=argparse.BooleanOptionalAction)
+    command.add_argument("--key-colon", choices=("omit", "maps", "prefer"))
+    command.add_argument("--boolean-style", choices=("true-false", "yes-no", "on-off"))
+    command.add_argument("--list-separator", choices=("auto", "space", "comma"))
+    command.add_argument("--header", dest="schema_ref", nargs="?", const=True)
+    command.add_argument("--format-config", type=Path)
+    command.add_argument("--schema-format", action="store_true")
+    command.add_argument("--line-width", type=int)
+    command.add_argument("--list-width", type=int)
+
+
+def _comment_fallback() -> None:
+    print("warning: comments prevented reformatting, output unchanged", file=sys.stderr)
+
+
+def _writer_options(
+    args: argparse.Namespace, registry: Sequence[Value]
+) -> EncodeOptions | FormatterOptions:
+    reference = args.schema.name if args.schema_ref is True else args.schema_ref
+    if (
+        args.command == "format"
+        or args.schema_format
+        or any(
+            flag is not None
+            for flag in (
+                args.format_config,
+                args.compact,
+                args.positional,
+                args.comments,
+                args.line_width,
+                args.list_width,
+            )
+        )
+    ):
+        sidecar = (
+            FormatConfig(parse_json(_read(args.format_config)))
+            if args.format_config is not None
+            else None
+        )
+        return FormatterOptions(
+            registry=registry,
+            draft=args.draft,
+            strict=args.strict,
+            format_config=sidecar,
+            schema_format=args.schema_format,
+            compact=args.compact,
+            line_width=args.line_width,
+            list_width=args.list_width,
+            key_colon=args.key_colon,
+            boolean_style=args.boolean_style,
+            list_separator=args.list_separator,
+            positional=args.positional,
+            inline_lists=args.inline_lists,
+            inline_maps=args.inline_maps,
+            markers=args.markers,
+            tables=args.tables,
+            comments=args.comments,
+            flat_brackets=bool(args.flat_brackets),
+            schema_ref=reference,
+            on_comment_fallback=_comment_fallback,
+        )
+    return EncodeOptions(
+        registry=registry,
+        draft=args.draft,
+        strict=args.strict,
+        key_colon=args.key_colon or "omit",
+        boolean_style=args.boolean_style or "true-false",
+        list_separator=args.list_separator or "auto",
+        inline_lists=bool(args.inline_lists),
+        inline_maps=bool(args.inline_maps),
+        markers=bool(args.markers),
+        tables=bool(args.tables),
+        flat_brackets=bool(args.flat_brackets),
+        schema_ref=reference,
+    )
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Tacit Draft 0.10 Core")
+    parser = argparse.ArgumentParser(description="Tacit Draft 0.10")
     operations = parser.add_subparsers(dest="command", required=True)
-    for name in ("decode", "encode"):
+    for name in ("decode", "encode", "format"):
         command = operations.add_parser(name)
         command.add_argument("schema", type=Path)
-        command.add_argument("file", type=Path)
+        command.add_argument("file", type=Path, nargs="?" if name == "format" else None)
         command.add_argument("--strict", action="store_true")
         command.add_argument("--registry", type=Path, action="append", default=[])
         command.add_argument("--draft", default="")
-        if name == "encode":
-            for flag in (
-                "inline-lists",
-                "inline-maps",
-                "markers",
-                "tables",
-                "flat-brackets",
-            ):
-                command.add_argument(
-                    "--" + flag, action=argparse.BooleanOptionalAction, default=False
-                )
-            command.add_argument(
-                "--key-colon", choices=("omit", "maps", "prefer"), default="omit"
-            )
-            command.add_argument(
-                "--boolean-style",
-                choices=("true-false", "yes-no", "on-off"),
-                default="true-false",
-            )
-            command.add_argument(
-                "--list-separator", choices=("auto", "space", "comma"), default="auto"
-            )
-            command.add_argument("--header", dest="schema_ref", nargs="?", const=True)
+        if name != "decode":
+            _add_writer_flags(command)
     args = parser.parse_args()
     try:
         registry = _registry(args.registry)
-        schema = _schema_value(args.schema, registry)
-        source = _read(args.file)
+        schema: Schema | Value
+        if args.file is None:
+            source = _read(args.schema)
+            schema = _format_schema(args.schema, source, registry)
+        else:
+            schema = _schema_value(args.schema, registry)
+            source = _read(args.file)
         if args.command == "decode":
             decoded = decode(
                 source, schema, DecodeOptions(registry, args.draft, args.strict)
             )
             print(stringify_json(decoded))
         else:
-            options = EncodeOptions(
-                registry=registry,
-                draft=args.draft,
-                strict=args.strict,
-                key_colon=args.key_colon,
-                boolean_style=args.boolean_style,
-                list_separator=args.list_separator,
-                inline_lists=args.inline_lists,
-                inline_maps=args.inline_maps,
-                markers=args.markers,
-                tables=args.tables,
-                flat_brackets=args.flat_brackets,
-                schema_ref=args.schema.name
-                if args.schema_ref is True
-                else args.schema_ref,
-            )
-            sys.stdout.write(encode(parse_json(source), schema, options))
+            options = _writer_options(args, registry)
+            if args.command == "format":
+                assert isinstance(options, FormatterOptions)
+                sys.stdout.write(format(source, schema, options))
+            else:
+                sys.stdout.write(encode(parse_json(source), schema, options))
     except (OSError, ValueError, TacitError) as error:
         print(error, file=sys.stderr)
         return 1
