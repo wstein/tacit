@@ -86,8 +86,9 @@ export class Decoder {
       throw error;
     } finally {
       for (const [index, raw] of this.source.split("\n").entries()) {
-        if (index >= Math.min(lastLine, (this.rawControl?.line ?? Infinity) - 1)) break;
+        if (index >= lastLine || index + 1 > (this.rawControl?.line ?? Infinity)) break;
         const tab = raw.indexOf("\t");
+        if (index + 1 === this.rawControl?.line && tab > this.rawControl.offset) break;
         if (tab < 0 || this.textBlockLines.has(index + 1) || tab >= (lineCommentOffset(raw) ?? Infinity)) continue;
         const column = [...raw.slice(0, tab)].length + 1;
         throw new TacitError("Tab is not allowed here. Use a space. Column " + column + ".", index + 1, "syntax", column);

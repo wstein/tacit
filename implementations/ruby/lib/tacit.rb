@@ -1027,7 +1027,7 @@ module Tacit
           body = checked_bracketed(data, s)
         end
       end
-      ((preamble + [body]).join("\n") + "\n").gsub("\x7f") { "\\u007f" }
+      ((preamble + [body]).join("\n") + "\n").gsub(/[\x00-\x08\x0b-\x1f\x7f]/) { |char| "\\u%04x" % char.ord }
     end
 
     private
@@ -1720,8 +1720,9 @@ module Tacit
       raise
     ensure
       src.each_line.with_index(1) do |raw, line|
-        break if (control && line >= control[0]) || (last_line && line > last_line)
+        break if (control && line > control[0]) || (last_line && line > last_line)
         tab = raw.index("\t")
+        break if control && line == control[0] && tab && tab > control[1]
         next unless tab && !@text_block_lines[line] && tab < (Tacit.line_comment_offset(raw) || raw.length)
         raise TabError.new(line, tab + 1)
       end

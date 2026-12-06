@@ -32,10 +32,18 @@ defmodule Tacit.Typer do
         control
       rescue
         error in Error ->
-          if error.line == control.line and error.column == control.column and
-               String.starts_with?(error.detail, "control character U+"),
-             do: error,
-             else: control
+          cond do
+            error.line == control.line and error.column == control.column and
+                String.starts_with?(error.detail, "control character U+") ->
+              error
+
+            error.detail == "Tab is not allowed here. Use a space." and
+                {error.line, error.column} < {control.line, control.column} ->
+              error
+
+            true ->
+              control
+          end
       end
 
     raise diagnostic

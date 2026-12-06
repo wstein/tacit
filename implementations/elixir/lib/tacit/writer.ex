@@ -17,7 +17,9 @@ defmodule Tacit.Writer do
       end
 
     Enum.join(schema_header(schema, options) ++ notes(schema, 0, options) ++ body, "\n")
-    |> String.replace(<<127>>, "\\u007f")
+    |> String.replace(~r/[\x00-\x08\x0B-\x1F\x7F]/, fn <<point>> ->
+      "\\u" <> (point |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(4, "0"))
+    end)
     |> Kernel.<>("\n")
   end
 

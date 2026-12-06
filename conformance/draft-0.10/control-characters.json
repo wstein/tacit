@@ -15,5 +15,6 @@
   {"name": "Tab remains valid in a text block", "schema": {"type": "object", "properties": {"a": {"type": "string"}}}, "input": "a\n  x\ty\n  z\n", "value": {"a": "x\ty\nz"}},
   {"name": "CRLF remains valid", "schema": {"type": "object", "properties": {"a": {"type": "string"}}}, "input": "a x\r\n", "value": {"a": "x"}},
   {"name": "Escaped SOH and DEL round-trip", "schema": {"type": "object", "properties": {"a": {"type": "string"}}}, "input": "a \"x\\u0001\\u007fy\"\n", "value": {"a": "x\u0001\u007fy"}, "text": "a \"x\\u0001\\u007fy\"\n"},
-  {"name": "A multiline string containing controls stays quoted", "schema": {"type": "object", "properties": {"a": {"type": "string"}}}, "input": "a \"x\\n\\u007fy\"\n", "value": {"a": "x\n\u007fy"}, "text": "a \"x\\n\\u007fy\"\n"}
+  {"name": "A multiline string containing controls stays quoted", "schema": {"type": "object", "properties": {"a": {"type": "string"}}}, "input": "a \"x\\n\\u007fy\"\n", "value": {"a": "x\n\u007fy"}, "text": "a \"x\\n\\u007fy\"\n"},
+  {"name": "Generated schema comments escape forbidden controls", "schema": {"type": "object", "title": "one\u0001two\u007f", "properties": {"a": {"type": "string"}}}, "input": "a x\n", "value": {"a": "x"}, "writerTier": "formatter", "options": {"comments": true}, "text": "# one\\u0001two\\u007f\na x\n"}
 ]
