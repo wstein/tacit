@@ -14,6 +14,7 @@ public final class Generated {
   public static final Set<String> SCHEMA_FORMS = Set.of("subschema", "type", "enum");
   public static final Set<String> ANNOTATIONS = Set.of("x-tacit-positional", "x-tacit-profile", "x-tacit-schema-syntax", "x-tacit-format");
   public static final Set<String> LAYOUTS = Set.of("auto", "inline", "block", "groups", "table", "nested-table", "markers", "rows", "positional", "named");
+  public static final Set<String> LOCAL_SETTINGS = Set.of("positional", "positionalSeparator");
   public static final Set<String> PROFILES = Set.of("default", "compact");
   public static final String DEFAULT_PROFILE = "default";
   public static final Map<String, Option> OPTIONS = Map.ofEntries(
