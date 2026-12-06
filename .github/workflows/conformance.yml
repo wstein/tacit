@@ -123,6 +123,31 @@ jobs:
       - run: mix test
       - run: mix dialyzer
 
+  java:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: implementations/java
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: implementations/typescript/package-lock.json
+      - run: node ../../scripts/generate-tacit.ts --check
+      - run: mvn -B verify
+      - run: npm ci --prefix ../typescript
+      - run: npm run build --prefix ../typescript
+      - run: node ../../conformance/cross-language.mjs
+        env:
+          TACIT_CORE_DRIVER: '["java", "-cp", "implementations/java/target/classes", "io.github.wstein.tacit.internal.ConformanceDriver"]'
+
   grammar:
     runs-on: ubuntu-latest
     steps:
