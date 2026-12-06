@@ -71,7 +71,8 @@ class Number:
         magnitude = exponent.lstrip("+-").lstrip("0") or "0"
         if len(magnitude) > len(str(abs(shift))) + 1:
             return not exponent.startswith("-")
-        return int(exponent or "0") >= shift
+        normalized = int(magnitude)
+        return (-normalized if exponent.startswith("-") else normalized) >= shift
 
 
 Value: TypeAlias = "None | bool | Number | str | list[Value] | dict[str, Value]"

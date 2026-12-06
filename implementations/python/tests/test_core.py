@@ -48,6 +48,15 @@ def test_integer_conversion_uses_exact_lexeme():
     assert int(value) == 123456789012345678901234567890
 
 
+def test_integer_check_uses_normalized_exponent():
+    zeros = "0" * 4800
+    assert Number("1e" + zeros + "1").is_integer()
+    assert Number("0.1e+" + zeros + "1").is_integer()
+    assert Number("10e-" + zeros + "1").is_integer()
+    assert not Number("1e-" + zeros + "1").is_integer()
+    assert Number("1e-" + zeros).is_integer()
+
+
 def test_twenty_thousand_keys_preserve_order_and_reject_duplicate():
     count = 20_000
     source = "".join(f"k{index} v\n" for index in range(count))
