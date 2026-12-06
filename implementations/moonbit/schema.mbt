@@ -43,30 +43,6 @@ fn same_resource(uri : String) -> String {
 }
 
 ///|
-fn resolve_uri(base : String, reference : String) -> String {
-  if reference.has_prefix("#") { return same_resource(base) + reference }
-  if reference.contains(":") || base == "" { return reference }
-  let chars = same_resource(base).to_array()
-  if reference.has_prefix("/") && base.contains("://") {
-    let mut scheme = 0
-    while scheme < chars.length() && chars[scheme] != ':' { scheme += 1 }
-    let mut end = scheme + 3
-    while end < chars.length() && chars[end] != '/' { end += 1 }
-    return slice(chars, 0, end) + reference
-  }
-  let mut end = chars.length()
-  while end > 0 && chars[end - 1] != '/' { end -= 1 }
-  let directory = slice(chars, 0, end)
-  let parts = (directory + reference).split("/").map(piece => piece.to_owned()).collect()
-  let normalized = []
-  for part in parts {
-    if part == ".." && !normalized.is_empty() { ignore(normalized.pop()) }
-    else if part != "." { normalized.push(part) }
-  }
-  normalized.join("/")
-}
-
-///|
 fn SchemaLocation::child(self : SchemaLocation, node : Value, path : String) -> SchemaLocation {
   let draft = draft_version(node.get("$schema").text().unwrap_or(""), self.draft)
   let id_keyword = if draft >= 3 && draft <= 4 { "id" } else { "$id" }
@@ -184,9 +160,15 @@ fn pointer_child(node : Value, key : String) -> Value {
 ///|
 fn schema_reference(context : SchemaContext, from : SchemaLocation, reference : String, dynamic : Bool) -> SchemaLocation? {
   let address = resolve_uri(from.resource, reference)
-  let parts = address.split("#").map(piece => piece.to_owned()).collect()
-  let uri = parts[0]
-  match parts.get(1) {
+  let (uri, encoded) = split_uri_part(address, '#')
+  let fragment = match encoded {
+    Some(value) => {
+      guard decode_uri_fragment(value) is Some(decoded) else { return None }
+      Some(decoded)
+    }
+    None => None
+  }
+  match fragment {
     Some(fragment) if fragment.has_prefix("/") => {
       guard context.resources.get(uri) is Some(root) else { return None }
       let mut current = root

@@ -1,0 +1,8 @@
+[
+  {"name": "schema reference URI decodes a percent-escaped pointer segment", "schema": {"type": "object", "properties": {"p": {"$ref": "#/$defs/a%20b"}}, "$defs": {"a b": {"type": "string"}}}, "input": "p 123\n", "value": {"p": "123"}},
+  {"name": "schema reference URI decodes UTF-8 before JSON Pointer escapes", "schema": {"type": "object", "properties": {"p": {"$ref": "#/$defs/caf%C3%A9~1x%2By"}}, "$defs": {"café/x+y": {"type": "string"}}}, "input": "p 123\n", "value": {"p": "123"}},
+  {"name": "schema reference URI resolves a relative path from a bare authority", "schema": {"$id": "https://example.test", "type": "object", "properties": {"p": {"$ref": "field"}}}, "options": {"registry": [{"$id": "https://example.test/field", "type": "string"}]}, "input": "p 123\n", "value": {"p": "123"}},
+  {"name": "schema reference URI keeps a colon in a relative path segment", "schema": {"$id": "https://example.test/root", "type": "object", "properties": {"p": {"$ref": "./field:1"}}}, "options": {"registry": [{"$id": "https://example.test/field:1", "type": "string"}]}, "input": "p 123\n", "value": {"p": "123"}},
+  {"name": "schema reference URI clamps dot segments at the authority root", "schema": {"$id": "https://example.test/nested/root", "type": "object", "properties": {"p": {"$ref": "../../../field"}}}, "options": {"registry": [{"$id": "https://example.test/field", "type": "string"}]}, "input": "p 123\n", "value": {"p": "123"}},
+  {"name": "schema reference URI resolves a query relative to the same path", "schema": {"$id": "https://example.test/root?old=1", "type": "object", "properties": {"p": {"$ref": "?new=2"}}}, "options": {"registry": [{"$id": "https://example.test/root?new=2", "type": "string"}]}, "input": "p 123\n", "value": {"p": "123"}}
+]
