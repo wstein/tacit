@@ -79,7 +79,6 @@ or reinterpret input:
 Use the [language guide](language-guide.md) for Tacit examples and the
 [formatting hints guide](format-config.md) for formatter settings.
 
-
 ### Invalid positional declarations
 
 An invalid `x-tacit-positional` declaration now raises a schema error
