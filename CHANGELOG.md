@@ -10,6 +10,16 @@
 - All reference ports preserve a lone `:` as a block or inline map key.
   For example, `: hello` reads as `{":":"hello"}`.
 
+- Add Python and Java reference ports. Python, Java, and MoonBit now
+  include full formatters with schema and path options, display-width
+  alignment, and source comment preservation. (#120, #121, #124–#126)
+- Align formatter output across the six ports. Empty root objects use
+  an empty line when implicit output applies. Packed records indent
+  continuation fields, and marked empty objects use `- {}`. (#127)
+- Check formatter byte parity with seeded scalar mutations. (#128)
+- Quote a lone opening delimiter at the start of a root scalar list so
+  it can be read back as data.
+
 ## v0.10.0-rc1
 
 This release follows [v0.8.0](#v080). See the
