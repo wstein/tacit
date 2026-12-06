@@ -203,6 +203,9 @@ Numbers retain their kind. An integer remains an integer, and a floating-point n
 
 ### Bracketed containers
 
+The [D7 proposal](d7-container-syntax.md) describes the planned split
+between brace maps and parenthesized argument lists.
+
 A bracketed list uses `[ ]`. A bracketed map uses `{ }`. Containers can
 nest, and empty containers `[]` and `{}` retain their types. Keys
 are strings. The decoder MUST check each container and descendant
