@@ -2,10 +2,12 @@ package io.github.wstein.tacit.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import io.github.wstein.tacit.Bool;
 import io.github.wstein.tacit.EncodeOptions;
 import io.github.wstein.tacit.FormatOptions;
 import io.github.wstein.tacit.Num;
 import io.github.wstein.tacit.Schema;
+import io.github.wstein.tacit.Str;
 import io.github.wstein.tacit.Tacit;
 import org.junit.jupiter.api.Test;
 
@@ -77,5 +79,26 @@ class WriterTest {
     String text = Tacit.encode(value, schema, options);
     assertEquals("row\n  a \"hello\"\n", text);
     assertEquals(value, Tacit.decode(text, schema));
+  }
+
+  @Test
+  void tableFallbackQuotesKeyWithStructuralLookingQuote() {
+    var schema =
+        Schema.fromValue(
+            Tacit.parseJson(
+                """
+        {"type":"array","items":{"type":"object","additionalProperties":{"type":"string"}}}
+        """));
+    var options = FormatOptions.builder().option("tables", new Bool(true)).build();
+    for (String opener : new String[] {"(", "[", "{"}) {
+      String key = Tacit.writeJson(new Str("a" + opener + "\"b"));
+      var value = Tacit.parseJson("[{" + key + ":\"r\",\"zz\":\"q\"}]");
+      String expected = key + " r\nzz q\n";
+      String formatted = Tacit.encode(value, schema, options);
+      assertEquals(expected, formatted);
+      assertEquals(value, Tacit.decode(formatted, schema));
+      assertEquals(
+          expected, Tacit.encode(value, schema, EncodeOptions.builder().tables(true).build()));
+    }
   }
 }

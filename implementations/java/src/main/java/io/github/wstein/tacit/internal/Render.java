@@ -59,6 +59,10 @@ final class Render {
             || List.of("-", "$schema").contains(key)
             || (key.length() > 1 && key.endsWith(":"))
             || "#\"[{(".indexOf(key.charAt(0)) >= 0
+            // The token scanner treats a quote immediately after an opener as structural.
+            || key.contains("(\"")
+            || key.contains("[\"")
+            || key.contains("{\"")
             || key.codePoints().anyMatch(c -> protectedSpace(c) || Generated.control(c) || c == '=')
         ? Json.quote(key)
         : key;
