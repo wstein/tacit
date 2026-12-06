@@ -441,6 +441,10 @@ fn check_schema(
         )
       }
       if target is Some(location) {
+        if !visited.contains(location.resource + "#" + location.path) {
+          let document = same_resource(resolve_uri(source.resource, reference))
+          index_resources(context, location, document, false)
+        }
         check_schema(context, location, visited)
       }
     }
@@ -450,7 +454,7 @@ fn check_schema(
 ///|
 fn check_schema_context(context : SchemaContext) -> Unit raise TacitError {
   let visited : Set[String] = Set::new()
-  for value in context.resources.values() {
+  for value in context.resources.values().collect() {
     check_schema(context, value, visited)
   }
 }
