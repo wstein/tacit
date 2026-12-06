@@ -127,9 +127,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
-        with:
-          version: latest
+      - name: Install MoonBit 1.0.0-rc1+3c0520448
+        env:
+          MOONBIT_VERSION: 1.0.0-rc1+3c0520448
+        run: |
+          installer="$RUNNER_TEMP/moonbit-install.sh"
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh -o "$installer"
+          bash "$installer" "$MOONBIT_VERSION"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - run: moon version --all
       - run: moon check --target js
         working-directory: implementations/moonbit
