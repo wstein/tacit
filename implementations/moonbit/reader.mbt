@@ -1,6 +1,7 @@
 ///|
 priv struct Reader {
   lines : Array[SourceLine]
+  trace : ReadTrace?
 }
 
 ///|
@@ -58,6 +59,11 @@ fn Reader::fold(
     pending_brackets(body, stack, line.number)
     parts.push(body)
     if stack.is_empty() {
+      if self.trace is Some(trace) {
+        for j in (index + 1)..<(i + 1) {
+          trace.owners[self.lines[j].number] = line.number
+        }
+      }
       return (parts.join("\n"), i + 1)
     }
   }
@@ -581,6 +587,9 @@ fn Reader::text_block(
     if raw_control(chars, self.lines[i].number, true) is Some(error) {
       raise error
     }
+    if self.trace is Some(trace) {
+      trace.literal.add(self.lines[i].number)
+    }
     out.push(slice(chars, Int32::min(indent, chars.length()), chars.length()))
   }
   Text(out.join("\n"))
@@ -594,7 +603,9 @@ fn Reader::read_member(
   first : Int32,
   last : Int32,
   line : Int32,
+  path~ : String = "",
 ) -> Value raise TacitError {
+  trace_anchor(self.trace, "value", path, line)
   ignore(schema.positions(line))
   let child = self.next(first, last)
   if text == "" {
@@ -606,14 +617,14 @@ fn Reader::read_member(
       !schema.allows("array") {
       return self.text_block(first, last)
     }
-    return self.block(schema, child, last)
+    return self.block(schema, child, last, path~)
   }
   let value = member_atom(text, schema, line)
   if child == last {
     return value
   }
   if value is Object(entries) && !is_open(text) {
-    return self.object(schema, child, last, entries, record=true)
+    return self.object(schema, child, last, entries, record=true, path~)
   }
   raise Diagnostic(Syntax, line, None, "value and indented block")
 }
@@ -626,6 +637,7 @@ fn Reader::object(
   last : Int32,
   initial : Array[(String, Value)],
   record~ : Bool = false,
+  path~ : String = "",
 ) -> Value raise TacitError {
   let result = initial.copy()
   let seen : Set[String] = Set::new()
@@ -685,9 +697,15 @@ fn Reader::object(
         let pairs = if child == stop {
           pairs
         } else {
-          self.object(schema, child, stop, pairs, record=true).entries()
+          self.object(schema, child, stop, pairs, record=true, path~).entries()
         }
         for pair in pairs {
+          trace_anchor(
+            self.trace,
+            "value",
+            trace_child(path, pair.0),
+            line.number,
+          )
           if seen.contains(pair.0) {
             syntax(line.number, "duplicate key " + pair.0)
           }
@@ -704,17 +722,32 @@ fn Reader::object(
       result.push(
         (
           key,
-          self.read_member(text, schema.nested(key), next, stop, line.number),
+          self.read_member(
+            text,
+            schema.nested(key),
+            next,
+            stop,
+            line.number,
+            path=trace_child(path, key),
+          ),
         ),
       )
     } else {
       let head = named_atom(packed, schema, line.number).entries()
+      for pair in head {
+        trace_anchor(
+          self.trace,
+          "value",
+          trace_child(path, pair.0),
+          line.number,
+        )
+      }
       let child = self.next(next, stop)
       if child < stop && !record {
         syntax(line.number, "value and indented block")
       }
       let pairs = if child < stop {
-        self.object(schema, child, stop, head, record=true).entries()
+        self.object(schema, child, stop, head, record=true, path~).entries()
       } else {
         head
       }
@@ -743,6 +776,7 @@ fn Reader::array(
   first : Int32,
   last : Int32,
   marked : Bool,
+  path~ : String = "",
 ) -> Value raise TacitError {
   let indent = self.lines[first].indent
   let item = schema.item()
@@ -767,6 +801,8 @@ fn Reader::array(
       syntax(line.number, "inconsistent list indentation or marker")
     }
     let stop = self.children(next, last, indent)
+    let row_path = trace_child(path, result.length().to_string())
+    trace_anchor(self.trace, "value", row_path, line.number)
     if marked {
       let chars = body.to_array()
       let payload = trim_spaces(slice(chars, 1, chars.length()))
@@ -776,7 +812,9 @@ fn Reader::array(
         quote_end(payload.to_array(), 0, line.number) ==
         payload.to_array().length()
       if payload == "" {
-        result.push(self.read_member("", item, next, stop, line.number))
+        result.push(
+          self.read_member("", item, next, stop, line.number, path=row_path),
+        )
       } else if !quoted &&
         !literal_for(payload, item) &&
         !is_open(payload) &&
@@ -791,7 +829,14 @@ fn Reader::array(
             if child == stop {
               value
             } else {
-              self.object(item, child, stop, value.entries(), record=true)
+              self.object(
+                item,
+                child,
+                stop,
+                value.entries(),
+                record=true,
+                path=row_path,
+              )
             },
           )
         } else {
@@ -811,12 +856,13 @@ fn Reader::array(
           }
           let record_lines = [marked_head, ..self.lines[next:stop]]
           result.push(
-            Reader::{ lines: record_lines, }.object(
+            Reader::{ lines: record_lines, trace: self.trace, }.object(
               item,
               0,
               record_lines.length(),
               [],
               record=true,
+              path=row_path,
             ),
           )
         }
@@ -837,10 +883,18 @@ fn Reader::array(
       !item.allows("object") &&
       !is_open(body) {
       for token in words(body, ' ', 1, line.number) {
+        trace_anchor(
+          self.trace,
+          "value",
+          trace_child(path, result.length().to_string()),
+          line.number,
+        )
         result.push(inline_value(token, item, line.number))
       }
     } else {
-      result.push(self.read_member(body, item, next, stop, line.number))
+      result.push(
+        self.read_member(body, item, next, stop, line.number, path=row_path),
+      )
     }
     i = self.next(stop, last)
   }
@@ -853,6 +907,7 @@ fn Reader::records(
   schema : Resolved,
   first : Int32,
   last : Int32,
+  path~ : String = "",
 ) -> Value raise TacitError {
   let heading = self.lines[first]
   let columns = words(structural(heading), ' ', 2, heading.number)
@@ -864,6 +919,7 @@ fn Reader::records(
     .get(1)
     .map(token => !token.to_array().get(0).map(protected_space).unwrap_or(true))
     .unwrap_or(false) {
+    trace_anchor(self.trace, "table", path, heading.number)
     let keys = []
     let seen : Set[String] = Set::new()
     for col in columns {
@@ -904,12 +960,29 @@ fn Reader::records(
       for index, cell in cells {
         pairs.push((keys[index], cell))
       }
+      let row_path = trace_child(path, result.length().to_string())
+      trace_anchor(self.trace, "value", row_path, line.number)
+      for pair in pairs {
+        trace_anchor(
+          self.trace,
+          "value",
+          trace_child(row_path, pair.0),
+          line.number,
+        )
+      }
       let head = named_atom(pairs, schema, line.number)
       result.push(
         if child == stop {
           head
         } else {
-          self.object(schema, child, stop, head.entries(), record=true)
+          self.object(
+            schema,
+            child,
+            stop,
+            head.entries(),
+            record=true,
+            path=row_path,
+          )
         },
       )
       i = self.next(stop, last)
@@ -931,7 +1004,11 @@ fn Reader::records(
           trim_spaces(self.lines[i - 1].body) == "" ||
           names.any(name => seen.contains(name))
         ) {
-        result.push(self.object(schema, start, i, [], record=true))
+        let row_path = trace_child(path, result.length().to_string())
+        trace_anchor(self.trace, "value", row_path, self.lines[start].number)
+        result.push(
+          self.object(schema, start, i, [], record=true, path=row_path),
+        )
         start = i
         seen = Set::new()
       }
@@ -940,7 +1017,11 @@ fn Reader::records(
       }
       i = self.next(self.children(i + 1, last, indent), last)
     }
-    result.push(self.object(schema, start, last, [], record=true))
+    let row_path = trace_child(path, result.length().to_string())
+    trace_anchor(self.trace, "value", row_path, self.lines[start].number)
+    result.push(
+      self.object(schema, start, last, [], record=true, path=row_path),
+    )
   }
   List(result)
 }
@@ -953,17 +1034,18 @@ fn Reader::block(
   schema : Resolved,
   first : Int32,
   last : Int32,
+  path~ : String = "",
 ) -> Value raise TacitError {
   let line = self.lines[first]
   let body = structural(line)
   if schema.allows("array") && (marker(body) || !schema.allows("object")) {
     if schema.item().only("object") && !marker(body) {
-      return self.records(schema.item(), first, last)
+      return self.records(schema.item(), first, last, path~)
     }
-    return self.array(schema, first, last, marker(body))
+    return self.array(schema, first, last, marker(body), path~)
   }
   if schema.allows("object") {
-    return self.object(schema, first, last, [])
+    return self.object(schema, first, last, [], path~)
   }
   if schema.allows("string") {
     return self.text_block(first, last)
@@ -980,8 +1062,20 @@ pub fn decode(
   draft~ : String = "",
   strict~ : Bool = false,
 ) -> Result[Value, TacitError] {
+  decode_checked(source, schema, registry, draft, strict, None)
+}
+
+///|
+fn decode_checked(
+  source : String,
+  schema : Value,
+  registry : Array[Value],
+  draft : String,
+  strict : Bool,
+  trace : ReadTrace?,
+) -> Result[Value, TacitError] {
   let control = first_raw_control(source)
-  let result = decode_document(source, schema, registry, draft, strict)
+  let result = decode_document(source, schema, registry, draft, strict, trace~)
   match (control, result) {
     (
       Some(Diagnostic(_, line, column, _)),
@@ -1007,6 +1101,7 @@ fn decode_document(
   registry : Array[Value],
   draft : String,
   strict : Bool,
+  trace~ : ReadTrace? = None,
 ) -> Result[Value, TacitError] {
   try {
     let context = schema_context(schema, registry, draft~)
@@ -1015,7 +1110,7 @@ fn decode_document(
     }
     let resolved = effective(context, schema)
     ignore(resolved.positions(1))
-    let reader = Reader::{ lines: physical_lines(source), }
+    let reader = Reader::{ lines: physical_lines(source), trace, }
     let last = reader.lines.length()
     let mut first = reader.next(0, last)
     if first < last &&
@@ -1031,6 +1126,10 @@ fn decode_document(
           token
         }
         check_profile_header(context, reference)
+        trace_anchor(trace, "header", "", line.number)
+        if trace is Some(trace) {
+          trace.header.val = Some(reference)
+        }
         first = reader.next(first + 1, last)
       }
     }
@@ -1067,6 +1166,7 @@ fn decode_document(
         ) ||
         (!resolved.allows("array") && !resolved.allows("object"))
       ) {
+      trace_anchor(trace, "value", "", line.number)
       Ok(inline_value(body, resolved, line.number))
     } else {
       Ok(reader.block(resolved, first, last))
