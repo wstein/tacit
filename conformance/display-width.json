@@ -30,5 +30,6 @@
   {"name": "skin tone after emoji base", "text": "👍🏽", "width": 2},
   {"name": "skin tone without emoji base", "text": "x🏽", "width": 3},
   {"name": "skin tone in ZWJ sequence", "text": "👩🏽‍💻", "width": 2},
-  {"name": "VS16 after non-emoji", "text": "x️", "width": 1}
+  {"name": "VS16 after non-emoji", "text": "x️", "width": 1},
+  {"name": "VS15 narrows a non-emoji wide base", "text": "界\ufe0e", "width": 1}
 ]

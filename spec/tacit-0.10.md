@@ -459,7 +459,7 @@ The following adjustments apply as code points are read.
 
 1. U+FE0F (VS16) sets the width of an immediately preceding character
    with the Unicode Emoji property to 2.
-   U+FE0E (VS15) sets it to 1.
+   U+FE0E (VS15) sets the last visible base character’s width to 1.
 2. U+200D (ZWJ) following a base suppresses the width of an immediately
    following Extended_Pictographic character. Variation selectors
    do not restore width to a suppressed character.
