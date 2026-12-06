@@ -117,7 +117,9 @@ non-ASCII whitespace or U+FEFF as part of the key.
 - Key line: key or key value. The key extends up to the first space. The separator includes all consecutive ASCII spaces after the key or its optional colon. The value starts after the separator. Use a quoted string to preserve leading spaces in a value.
 - Marker line: a line whose text is exactly "-" or begins with "- ".
 - Cells: two or more spaces separate cells in table and row lines.
-- Quoted string: a JSON string literal (RFC 8259), including escape sequences, for example "a  b". It can appear as a value, a cell or a key. A quoted string is always a string.
+- Quoted string: a JSON string literal (RFC 8259), including escape sequences, for example "a  b". It can appear as a value, a cell or a key. A quoted string is always a string. A high-surrogate escape must be
+  followed immediately by a low-surrogate escape. An unpaired surrogate is
+  a syntax error in a quoted key or value.
 - Bracketed containers: a value beginning with `[`, `{` or `(` starts a bracketed container where a container is allowed.
 - Number: a JSON number matching `-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?`.
 
@@ -1370,7 +1372,10 @@ Equals = "="
 Reserved = Bracket / '"' / WhiteSpace / [\u0000-\u001f\u007f]
 Bracket = "[" / "]" / "{" / "}" / "(" / ")"
 Quoted = '"' (Escape / [^"\\\u0000-\u001f\u007f])* '"'
-Escape = "\\" (["\\/bfnrt] / "u" Hex Hex Hex Hex)
+Escape = "\\" (["\\/bfnrt] / "u" (HighSurrogate "\\u" LowSurrogate / !SurrogatePrefix Hex Hex Hex Hex))
+HighSurrogate = [dD] [89aAbB] Hex Hex
+LowSurrogate = [dD] [c-fC-F] Hex Hex
+SurrogatePrefix = [dD] [89a-fA-F]
 Hex = [0-9a-fA-F]
 
 RawText = LineChar+

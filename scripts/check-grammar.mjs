@@ -39,6 +39,11 @@ for (const char of ["\u00a0", "\ufeff"]) {
   assert.doesNotThrow(() => parser.parse(key, { startRule: "Key" }));
 }
 
+assert.doesNotThrow(() => parser.parse(String.raw`["\uD83D\uDE00"]`, { startRule: "List" }));
+for (const value of [String.raw`["\uD83D"]`, String.raw`["\uDE00"]`]) {
+  assert.throws(() => parser.parse(value, { startRule: "List" }), parser.SyntaxError);
+}
+
 function fixtureTextIndents(source, value) {
   const values = new Map();
   function collect(node) {
