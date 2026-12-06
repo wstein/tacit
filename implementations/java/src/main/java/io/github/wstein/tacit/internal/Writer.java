@@ -416,6 +416,14 @@ public final class Writer {
                 key -> keyToken(key).equals(key) && !key.contains(":") && !key.contains("\""));
   }
 
+  private String scalarRowToken(Value value, Resolved schema) {
+    if (layouts != null
+        && layouts.compact()
+        && value instanceof Str str
+        && str.value().contains(" ")) return Json.quote(str.value());
+    return emit(value, schema, options, Position.CELL);
+  }
+
   List<List<String>> flatTableCells(List<Value> rows, Resolved item) {
     List<String> keys = new ArrayList<>(SchemaResolver.entries(rows.getFirst()).keySet());
     if (!validHeading(keys)) return null;
@@ -619,8 +627,7 @@ public final class Writer {
       for (Value value : items) {
         List<Value> row = ((Arr) value).values();
         var tokens =
-            new ArrayList<>(
-                row.stream().map(entry -> emit(entry, cell, options, Position.CELL)).toList());
+            new ArrayList<>(row.stream().map(entry -> scalarRowToken(entry, cell)).toList());
         if (headerLike(tokens.getFirst() + " ") && row.getFirst() instanceof Str str)
           tokens.set(0, Json.quote(str.value()));
         rows.add(tokens);
