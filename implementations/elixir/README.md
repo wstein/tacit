@@ -1,10 +1,11 @@
 # Tacit for Elixir
 
 This native Draft 0.10 implementation runs on Elixir 1.18 or newer and
-Erlang/OTP 27 or newer. It uses OTP's JSON parser and has no Hex dependencies.
+Erlang/OTP 27 or newer. It uses OTP's JSON parser and has no runtime Hex dependencies.
 
 ```sh
 cd implementations/elixir
+mix deps.get
 mix test
 iex -S mix
 ```
@@ -119,3 +120,7 @@ exceed the width. Unsupported settings raise `ArgumentError`.
 Display-width ranges come from the versioned Unicode Character Database
 used by all ports. The source data and Unicode licence are in
 [data/unicode](../../data/unicode). See [code generation](../../docs/code-generation.md).
+
+The Elixir code uses the [MIT License](LICENSE), this README uses
+[CC BY 4.0](LICENSE-CC-BY-4.0), and the generated display-width data
+includes the [Unicode licence notice](priv/licenses/unicode-data.txt).
