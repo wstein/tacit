@@ -62,9 +62,15 @@ defmodule Tacit.FormatComments do
   def restore(output, value, %{comments: comments}, schema) do
     {_, target} = decode!(output, schema, true)
     lines = String.split(output, "\n")
-    reusable = Enum.frequencies_by(target.comments, fn {anchor, _, text} -> {anchor, text} end)
 
-    with {:ok, insertions} <- insertions(comments, target, reusable, length(lines)) do
+    reusable =
+      target.comment_lines
+      |> Map.keys()
+      |> Enum.sort()
+      |> Enum.zip(target.comments)
+      |> Enum.group_by(fn {_, {anchor, _, text}} -> {anchor, text} end, &elem(&1, 0))
+
+    with {:ok, insertions, replaced} <- insertions(comments, target, reusable, length(lines)) do
       {candidate, expected} =
         lines
         |> Enum.with_index(1)
@@ -72,13 +78,17 @@ defmodule Tacit.FormatComments do
           added = Enum.reverse(Map.get(insertions, offset, []))
           expected = Enum.reduce(added, expected, &[String.trim_leading(&1, " ") | &2])
 
-          expected =
-            case Map.fetch(target.comment_lines, offset) do
-              {:ok, text} -> [text | expected]
-              :error -> expected
-            end
+          if MapSet.member?(replaced, offset) do
+            {added, expected}
+          else
+            expected =
+              case Map.fetch(target.comment_lines, offset) do
+                {:ok, text} -> [text | expected]
+                :error -> expected
+              end
 
-          {added ++ [line], expected}
+            {added ++ [line], expected}
+          end
         end)
 
       candidate = candidate |> List.flatten() |> Enum.join("\n")
@@ -112,31 +122,36 @@ defmodule Tacit.FormatComments do
   end
 
   defp insertions(comments, target, reusable, eof) do
-    Enum.reduce_while(comments, {:ok, %{}, 0, reusable}, fn {key, indent, text},
-                                                            {:ok, acc, previous, copies} ->
-      case Map.get(copies, {key, text}, 0) do
-        count when count > 0 ->
-          {:cont, {:ok, acc, previous, Map.put(copies, {key, text}, count - 1)}}
+    Enum.reduce_while(comments, {:ok, %{}, 0, reusable, MapSet.new()}, fn
+      {key, indent, text}, {:ok, acc, previous, copies, replaced} ->
+        offset = nearest(key, target.anchors, eof)
 
-        _ ->
-          offset = nearest(key, target.anchors, eof)
+        if offset && offset >= previous do
+          spaces =
+            case target.lines[offset] do
+              nil -> indent
+              line -> line.indent
+            end
 
-          if offset && offset >= previous do
-            spaces =
-              case target.lines[offset] do
-                nil -> indent
-                line -> line.indent
-              end
+          {copies, replaced} =
+            case Map.get(copies, {key, text}, []) do
+              [line | remaining] ->
+                {Map.put(copies, {key, text}, remaining), MapSet.put(replaced, line)}
 
-            comment = String.duplicate(" ", spaces) <> text
-            {:cont, {:ok, Map.update(acc, offset, [comment], &[comment | &1]), offset, copies}}
-          else
-            {:halt, :error}
-          end
-      end
+              [] ->
+                {copies, replaced}
+            end
+
+          comment = String.duplicate(" ", spaces) <> text
+
+          {:cont,
+           {:ok, Map.update(acc, offset, [comment], &[comment | &1]), offset, copies, replaced}}
+        else
+          {:halt, :error}
+        end
     end)
     |> case do
-      {:ok, result, _, _} -> {:ok, result}
+      {:ok, result, _, _, replaced} -> {:ok, result, replaced}
       :error -> :error
     end
   end
