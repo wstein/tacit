@@ -777,7 +777,13 @@ class Formatter(Writer):
         return self.marked(value, item, indent)
 
     def rows(self, value: list[Value], schema: Effective, indent: int) -> list[str]:
-        return _aligned([self.row_tokens(row, schema) for row in value], indent)
+        return _aligned(
+            [
+                self.row_tokens(row, schema, compact=self.config.compact)
+                for row in value
+            ],
+            indent,
+        )
 
     def table(self, value: Value, schema: Effective, indent: int) -> list[str] | None:
         layout = self.config.layout()
