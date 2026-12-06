@@ -320,6 +320,8 @@ defmodule Tacit.Schema do
   def only?(schema, kind), do: types(schema) == [kind]
   def container?(schema), do: allows?(schema, "object") || allows?(schema, "array")
 
+  def header_is_data?(schema), do: declared_property?(schema, "$schema")
+
   def positional_fields(schema) do
     fields = get(schema, "x-tacit-positional")
 

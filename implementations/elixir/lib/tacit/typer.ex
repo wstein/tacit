@@ -62,7 +62,7 @@ defmodule Tacit.Typer do
          schema
        ) do
     if Lexer.header?(text) and
-         Schema.get(Schema.get(schema, "properties"), "$schema", :absent) == :absent do
+         not Schema.header_is_data?(schema) do
       check_tab!(text, n, 0)
       nested ++ rest
     else

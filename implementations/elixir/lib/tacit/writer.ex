@@ -7,7 +7,7 @@ defmodule Tacit.Writer do
     validate!(value, schema)
 
     body =
-      if options[:nested_brackets] == true and (is_list(value) or is_struct(value, Object)),
+      if nested_brackets?(value, options),
         do: [nested_bracket(value, options)],
         else: value |> write(schema, 0, options) |> root_layout(value, schema)
 
@@ -18,7 +18,7 @@ defmodule Tacit.Writer do
     reference = options[:schema_ref]
 
     if is_binary(reference) and
-         Schema.get(Schema.get(schema, "properties"), "$schema", :absent) == :absent do
+         not Schema.header_is_data?(schema) do
       key = if options[:key_colon] == :prefer, do: "$schema:", else: "$schema"
 
       token =
@@ -310,6 +310,11 @@ defmodule Tacit.Writer do
     end)
   end
 
+  defp nested_brackets?(value, options) do
+    options[:nested_brackets] == true and options[:comments] != true and
+      (is_list(value) or is_struct(value, Object))
+  end
+
   defp nested_bracket(list, options) when is_list(list) do
     separator = if options[:list_separator] == :comma, do: ", ", else: " "
     "[" <> Enum.map_join(list, separator, &nested_bracket(&1, options)) <> "]"
@@ -345,7 +350,7 @@ defmodule Tacit.Writer do
   end
 
   defp bracketed(value, schema, opts) when is_list(value) or is_struct(value, Object) do
-    if opts[:nested_brackets],
+    if nested_brackets?(value, opts),
       do: nested_bracket(value, opts),
       else: flat_bracketed(value, schema, opts)
   end

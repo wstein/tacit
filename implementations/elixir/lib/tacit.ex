@@ -13,8 +13,14 @@ defmodule Tacit do
 
   @doc "Decode and format a Tacit document, retaining its schema header."
   def format!(source, schema \\ nil, options \\ []) when is_binary(source) do
-    value = decode!(source, schema, options)
-    options = Keyword.put_new_lazy(options, :schema_ref, fn -> schema_reference(source) end)
+    effective = Schema.root(schema, options)
+    value = Typer.decode!(Parser.document(source), effective)
+
+    options =
+      if Schema.header_is_data?(effective),
+        do: options,
+        else: Keyword.put_new_lazy(options, :schema_ref, fn -> schema_reference(source) end)
+
     encode!(value, schema, options)
   end
 
