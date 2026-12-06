@@ -843,9 +843,13 @@ class Formatter(Writer):
         for index, (key, value) in enumerate(row.items()):
             token = scalar(value, schema.property(key), self.options, "cell")
             if isinstance(value, str) and (
-                nested
-                and token == value
-                and (" " in value or '"' in value or needs_boundary_quote(value, False))
+                token == value
+                and (
+                    (nested or self.config.compact)
+                    and " " in value
+                    or nested
+                    and ('"' in value or needs_boundary_quote(value, False))
+                )
                 or index == 0
                 and header_like(token + " ")
             ):
