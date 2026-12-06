@@ -82,7 +82,11 @@ module Tacit
 
     def advance
       match = TOKEN.match(@text, @offset)
-      invalid unless match
+      unless match
+        char = @text[@offset]
+        hint = "quote words containing Unicode whitespace" if char && char.ord > 127 && /\p{White_Space}/u.match?(char)
+        invalid(hint)
+      end
       token = Token.new(@offset, match.end(0), match[0])
       @offset = token.end
       token

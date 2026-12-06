@@ -79,7 +79,6 @@ Goal: For every schema S and every JSON value v that the encoder accepts under S
 
 A document is UTF-8 text with lines separated by LF. The decoder removes trailing spaces from lines before processing them. An encoder MUST NOT emit meaningful trailing spaces.
 
-
 **Whitespace.** Structural spacing uses U+0020. Only ASCII spaces
 count towards indentation, separate cells and delimit ordinary
 unquoted words. In a bracketed container, a bare word cannot include a
@@ -333,6 +332,7 @@ ASCII space still belongs to the token when the input parses, as in
 | --- | --- |
 | `{a: x y}` | Quote values containing spaces or use comma-space between map entries. |
 | `{a: 1,b: 2}` | Use `, ` between entries. |
+| `[a<NBSP>b]` (with a literal U+00A0) | Quote words containing Unicode whitespace. |
 | `[a, b, ]` | Remove the trailing comma or add an entry after it. |
 | `[ , a]` | Expected an entry before the comma. |
 | `{a: }` | Expected a value after the map key. |

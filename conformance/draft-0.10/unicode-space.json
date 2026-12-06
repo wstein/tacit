@@ -90,7 +90,7 @@
     "diagnostic": {
       "kind": "syntax",
       "line": 1,
-      "includes": "invalid bracketed Tacit"
+      "includes": "quote words containing Unicode whitespace"
     }
   },
   {
@@ -105,7 +105,7 @@
     "diagnostic": {
       "kind": "syntax",
       "line": 1,
-      "includes": "invalid bracketed Tacit"
+      "includes": "quote words containing Unicode whitespace"
     }
   },
   {
@@ -164,6 +164,29 @@
     "diagnostic": {
       "kind": "syntax",
       "line": 1
+    }
+  },
+  {
+    "name": "A protected heading key falls back to key lines with tables enabled",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      }
+    },
+    "value": [
+      {
+        "a\u00a0b": "left",
+        "next": "right"
+      }
+    ],
+    "input": "a\u00a0b  left\nnext right\n",
+    "text": "\"a\u00a0b\" left\nnext right\n",
+    "options": {
+      "tables": true
     }
   }
 ]
