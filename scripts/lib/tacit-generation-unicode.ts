@@ -87,6 +87,16 @@ export const unicodeWidth: Renderer = ({ unicodeWidth }): Artifact[] => {
       "  end",
       "end",
     ].join("\n") },
+    { path: "implementations/python/src/tacit/_width_data.py", text: [
+      `# ${license("the package's license files")}`,
+      `# ${header}`,
+      "# fmt: off",
+      ...entries.map(([key, ranges]) =>
+        `
+${key.replace(/[A-Z]/g, letter => "_" + letter).toUpperCase()} = (
+` +
+        ranges.map(([first, last]) => `    (${hex(first)}, ${hex(last)}),`).join("\n") + "\n)"),
+    ].join("\n") },
     { path: "implementations/elixir/lib/tacit/generated_width.ex", text: [
       `# ${license("priv/licenses/unicode-data.txt")}`,
       `# ${header}`,
