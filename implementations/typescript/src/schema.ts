@@ -153,7 +153,7 @@ function pointerChild(node: Schema, key: string): Schema {
 
 export class Resolver {
   private readonly context = new WeakMap<JsonObject, { base: string; draft?: number; path: string[] }>();
-  private readonly referencePaths = new WeakMap<JsonObject, string[]>();
+  private readonly referenceContexts = new WeakMap<JsonObject, { path: string[]; base: string }>();
   private readonly documents = new Map<string, Schema>();
   private readonly anchors = new Map<string, JsonObject>();
   private readonly effective = new WeakMap<JsonObject, Effective>();
@@ -190,6 +190,11 @@ export class Resolver {
       if (canonical !== undefined) this.register(uri(this.rootBase, entry[0]).split("#")[0], canonical);
     }
     if (this.profile && root instanceof Map) this.installProfile(root);
+    if (this.strict) {
+      const visited = new WeakSet<JsonObject>();
+      this.checkReferences(root, visited);
+      for (const entry of registry) this.checkReferences(Array.isArray(entry) ? entry[1] : entry, visited);
+    }
   }
 
   assertProfileSelection(reference: string): void {
@@ -322,16 +327,16 @@ export class Resolver {
     }
   }
 
-  private indexReferencePaths(node: Schema, path: string[]): void {
-    if (!(node instanceof Map) || this.context.has(node) || this.referencePaths.has(node)) return;
+  private indexReferencePaths(node: Schema, path: string[], base: string): void {
+    if (!(node instanceof Map) || this.context.has(node) || this.referenceContexts.has(node)) return;
     if (this.strict) this.checkAnnotations(node, path);
-    this.referencePaths.set(node, path);
+    this.referenceContexts.set(node, { path, base });
     try {
       for (const [child, segments] of schemaChildren(node)) {
-        this.indexReferencePaths(child, [...path, ...segments]);
+        this.indexReferencePaths(child, [...path, ...segments], base);
       }
     } catch (error) {
-      this.referencePaths.delete(node);
+      this.referenceContexts.delete(node);
       throw error;
     }
   }
@@ -347,8 +352,25 @@ export class Resolver {
     }
   }
 
+  private checkReferences(node: Schema, visited: WeakSet<JsonObject>): void {
+    if (!(node instanceof Map) || visited.has(node)) return;
+    visited.add(node);
+    const path = this.context.get(node)?.path ?? this.referenceContexts.get(node)?.path ?? [];
+    for (const keyword of ["$ref", "$dynamicRef"] as const) {
+      const reference = node.get(keyword);
+      if (typeof reference !== "string") continue;
+      const target = this.target(reference, node, keyword === "$dynamicRef");
+      if (reference.startsWith("#") && !(target instanceof Map) && typeof target !== "boolean") {
+        throw new SchemaError(pointer([...path, keyword]), `unresolved local schema reference ${JSON.stringify(reference)}`);
+      }
+      this.checkReferences(target, visited);
+    }
+    for (const [child] of schemaChildren(node)) this.checkReferences(child, visited);
+  }
+
   private target(reference: string, from: JsonObject, dynamic: boolean): Schema {
-    const { base } = this.context.get(from) ?? { base: this.rootBase };
+    const base = this.context.get(from)?.base ??
+      (this.strict ? this.referenceContexts.get(from)?.base : undefined) ?? this.rootBase;
     const [document, encoded = ""] = uri(base, reference).split("#", 2);
     let fragment: string;
     try { fragment = decodeURIComponent(encoded); }
@@ -360,7 +382,7 @@ export class Resolver {
       const segments = pointerSegments(fragment);
       node = segments.reduce<Schema>(pointerChild, node);
       // An explicit pointer may traverse containers outside the schema keyword index.
-      this.indexReferencePaths(node, [...resourcePath, ...segments]);
+      this.indexReferencePaths(node, [...resourcePath, ...segments], document);
       return node;
     }
     node = this.anchors.get(document + "#" + fragment);
@@ -418,7 +440,7 @@ export class Resolver {
     const syntax = node.get("x-tacit-schema-syntax");
     if (schemaForms.includes(syntax as (typeof schemaForms)[number])) own.schemaSyntax = syntax as (typeof schemaForms)[number];
     if (node.has("x-tacit-positional")) {
-      const path = this.context.get(node)?.path ?? this.referencePaths.get(node) ?? [];
+      const path = this.context.get(node)?.path ?? this.referenceContexts.get(node)?.path ?? [];
       own.positional = {
         value: node.get("x-tacit-positional")!,
         pointer: pointer([...path, "x-tacit-positional"]),

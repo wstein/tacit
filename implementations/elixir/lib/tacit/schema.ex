@@ -51,27 +51,36 @@ defmodule Tacit.Schema do
     profile? = Object.get(node, "x-tacit-profile", :absent) != :absent
     {documents, anchors} = index(root, {%{root.base => root}, %{}}, options[:strict], profile?)
 
-    {documents, anchors} =
+    {documents, anchors, registry_roots} =
       options
       |> Keyword.get(:registry, [])
       |> Enum.with_index()
-      |> Enum.reduce({documents, anchors}, fn {entry, position}, acc ->
-        {alias_uri, node} =
-          case entry do
-            [name, value] when is_binary(name) -> {document(uri(root.base, name)), value}
-            _ -> {nil, entry}
-          end
+      |> Enum.reduce({documents, anchors, []}, fn
+        {[name, target], _}, acc when is_binary(name) and is_binary(target) ->
+          acc
 
-        base = alias_uri || "tacit-internal://schema/registry/#{position}"
-        registry_root = child(%{initial | base: base}, node)
-        {documents, anchors} = index(registry_root, acc, options[:strict], profile?)
+        {entry, position}, {documents, anchors, roots} ->
+          {alias_uri, node} =
+            case entry do
+              [name, value] when is_binary(name) -> {document(uri(root.base, name)), value}
+              _ -> {nil, entry}
+            end
 
-        if alias_uri && not is_binary(node) do
-          canonical = Map.get(documents, registry_root.base, registry_root)
-          {register(documents, alias_uri, canonical, profile?), anchors}
-        else
-          {documents, anchors}
-        end
+          base = alias_uri || "tacit-internal://schema/registry/#{position}"
+          registry_root = child(%{initial | base: base}, node)
+
+          {documents, anchors} =
+            index(registry_root, {documents, anchors}, options[:strict], profile?)
+
+          documents =
+            if alias_uri do
+              canonical = Map.get(documents, registry_root.base, registry_root)
+              register(documents, alias_uri, canonical, profile?)
+            else
+              documents
+            end
+
+          {documents, anchors, [registry_root | roots]}
       end)
 
     documents =
@@ -95,7 +104,17 @@ defmodule Tacit.Schema do
       strict: options[:strict]
     }
 
-    if profile?, do: install_profile(schema, root), else: schema
+    schema = if profile?, do: install_profile(schema, root), else: schema
+
+    if schema.strict do
+      Enum.reduce(
+        [root | Enum.reverse(registry_roots)],
+        MapSet.new(),
+        &check_references!(&1, schema, &2)
+      )
+    end
+
+    schema
   end
 
   defp index(location, {documents, anchors}, strict, profile?) do
@@ -561,19 +580,62 @@ defmodule Tacit.Schema do
   end
 
   defp resolve_target(environment, source, reference, dynamic, seen) do
+    target = reference_target(environment, source, reference, dynamic)
+    if target, do: resolve(target, environment, seen), else: []
+  end
+
+  defp reference_target(environment, source, reference, dynamic) do
     address = uri(source.base, reference)
     base = document(address)
+
     fragment = URI.parse(address).fragment || ""
-    fragment = URI.decode(fragment)
+    decoded = URI.decode(fragment)
 
-    target =
-      case fragment do
-        "" -> environment.documents[base]
-        "/" <> path -> pointer_target(environment, base, path)
-        name -> anchor(environment, base, name, dynamic)
-      end
+    if !environment.strict or not String.starts_with?(reference, "#") or
+         (String.valid?(decoded) and not Regex.match?(~r/%(?![0-9A-Fa-f]{2})/, fragment)) do
+      fragment_target(environment, base, decoded, dynamic)
+    end
+  end
 
-    if target, do: resolve(target, environment, seen), else: []
+  defp fragment_target(environment, base, fragment, dynamic) do
+    case fragment do
+      "" -> environment.documents[base]
+      "/" <> path -> pointer_target(environment, base, path)
+      name -> anchor(environment, base, name, dynamic)
+    end
+  end
+
+  defp check_references!(location, schema, visited) do
+    if MapSet.member?(visited, location) do
+      visited
+    else
+      visited = MapSet.put(visited, location)
+
+      visited =
+        Enum.reduce(["$ref", "$dynamicRef"], visited, fn keyword, result ->
+          case Object.get(location.node, keyword, nil) do
+            reference when is_binary(reference) ->
+              target = reference_target(schema, location, reference, keyword == "$dynamicRef")
+
+              if String.starts_with?(reference, "#") and
+                   (is_nil(target) or not (object_node?(target.node) or is_boolean(target.node))) do
+                Tacit.Error.schema!(
+                  schema_pointer(location.path ++ [keyword]),
+                  "unresolved local schema reference " <> Tacit.JSON.encode!(reference)
+                )
+              end
+
+              if target, do: check_references!(target, schema, result), else: result
+
+            _ ->
+              result
+          end
+        end)
+
+      Enum.reduce(children(location.node), visited, fn {segments, node}, result ->
+        check_references!(child(location, node, segments), schema, result)
+      end)
+    end
   end
 
   defp pointer_target(environment, base, path) do

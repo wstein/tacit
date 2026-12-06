@@ -323,6 +323,13 @@ module Tacit
         register_schema(name, @docs[target]) if @docs.key?(target)
       end
       install_profile(schema) if @profile
+      if strict
+        visited = {}.compare_by_identity
+        check_references(schema, [], visited)
+        registry.each do |entry|
+          check_references(entry.is_a?(Array) ? entry[1] : entry, [], visited)
+        end
+      end
     end
 
     SCHEMA_MAPS = %w[properties patternProperties $defs definitions dependentSchemas dependencies].freeze
@@ -550,21 +557,47 @@ module Tacit
       ref
     end
 
+    def check_references(node, path, visited)
+      return unless node.is_a?(Hash) && !visited.key?(node)
+
+      visited[node] = true
+      %w[$ref $dynamicRef].each do |keyword|
+        ref = node[keyword]
+        next unless ref.is_a?(String)
+
+        target = lookup_reference(ref, node)
+        if ref.start_with?("#") && !target.is_a?(Hash) && target != true && target != false
+          raise SchemaError.new(schema_pointer(path + [keyword]), "unresolved local schema reference #{JSON.generate(ref)}")
+        end
+        check_references(target, @schema_paths.fetch(target, []), visited)
+      end
+      each_schema_child(node) { |child, segments| check_references(child, path + segments, visited) }
+    end
+
     def deref(ref, from)
       # $ref next to $id changes the base in 2019-09+, but not in older drafts.
       # Draft unknown: don't guess, any type is always lossless.
       return {} if @draft[from].nil? && from.key?("$id") && from.key?("$ref") && !ref.start_with?("#/")
+      lookup_reference(ref, from)
+    end
+
+    def lookup_reference(ref, from)
       uri = join_uri(@base[from] || "", ref)
       doc_uri, frag = uri.split("#", 2)
       doc = doc_uri.to_s.empty? ? @root : @docs[doc_uri]
-      return {} unless doc
+      return unless doc
       return doc if frag.nil? || frag.empty?
       frag = decode_uri_fragment(frag)
-      return {} unless frag
-      return @anchors["#{doc_uri}##{frag}"] || {} unless frag.start_with?("/")
+      return unless frag
+      return @anchors["#{doc_uri}##{frag}"] unless frag.start_with?("/")
       segments = pointer_segments(frag)
       target = segments.reduce(doc) { |node, key| pointer_child(node, key) }
-      check_annotations(target, @schema_paths.fetch(doc, []) + segments) if @checked_annotations
+      if @checked_annotations && target.is_a?(Hash)
+        path = @schema_paths.fetch(doc, []) + segments
+        @schema_paths[target] ||= path
+        @base[target] ||= doc_uri.to_s
+        check_annotations(target, path)
+      end
       target
     end
 
