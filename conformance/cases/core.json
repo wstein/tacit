@@ -2663,5 +2663,13 @@
     "options": {"compact": true, "tables": true},
     "value": [{"id": 1, "note": "gift wrap"}],
     "text": "id  note\n1   \"gift wrap\"\n"
+  },
+  {
+    "name": "formatter aligns uneven scalar rows by column width",
+    "writerTier": "formatter",
+    "schema": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}}},
+    "options": {"listWidth": 9},
+    "value": [[100, 2], [3, 4]],
+    "text": "100  2\n3    4\n"
   }
 ]
