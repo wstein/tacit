@@ -13,6 +13,9 @@ defmodule Tacit.FormatComments do
   def literal(%{format_trace: nil}, _), do: :ok
   def literal(%{format_trace: trace}, line), do: :ets.insert(trace, {{:literal, line}, true})
 
+  def multiline(%{format_trace: nil}, _), do: :ok
+  def multiline(%{format_trace: trace}, line), do: :ets.insert(trace, {{:multiline, line}, true})
+
   def decode!(source, schema, trace? \\ false) do
     document = Parser.document(source)
     raw = Lexer.lines(source)
@@ -32,6 +35,7 @@ defmodule Tacit.FormatComments do
         comment_owners =
           for %Lexer.Line{number: number, physical: [_ | continuation]} <-
                 Parser.lines(document.nodes),
+              :ets.member(trace, {:multiline, number}),
               line <- continuation,
               into: %{},
               do: {line.number, number}

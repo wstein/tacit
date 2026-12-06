@@ -1358,7 +1358,7 @@ module Tacit
     # text = nil for blank and comment lines; comment = line starts with "#"
     Line = Struct.new(:no, :indent, :text, :raw, :comment, :inline_comment, :comment_owner)
 
-    attr_reader :schema_ref, :comments, :layout_anchors
+    attr_reader :schema_ref, :comments, :layout_anchors, :multiline_values
 
     def initialize(schema, registry: [], draft: nil, track_layout: false, exact_numbers: false, strict: false)
       init_schema(schema, registry, draft, strict: strict)
@@ -1373,6 +1373,7 @@ module Tacit
       if @track_layout
         @comments = {}
         @layout_anchors = {}
+        @multiline_values = {}
         @path = []
       end
       s = resolve(@root)
@@ -2082,7 +2083,9 @@ module Tacit
     def inline_value(tok, s, l, root: false, exact_numbers: @exact_numbers)
       return JSON.parse(tok) if tok.start_with?('"')
       if tok.start_with?("[", "{", "(") && container?(s)
-        value = Bracketed.new(tok.tr("\n", " "), l&.no).parse
+        normalized = tok.tr("\n", " ")
+        value = Bracketed.new(normalized, l&.no).parse
+        @multiline_values[l.no] = true if @multiline_values && tok != normalized
         return check_container(type_bracketed(value, s, l, "", root), s, l&.no, root: root)
       end
       raise Error, "line #{l.no}: value and indented block" if tok.include?("\n")

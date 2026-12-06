@@ -20,8 +20,10 @@ function* commentAttachments(layout: DocumentLayout) {
   const anchors = [...layout.anchors].sort((a, b) => a[1].start - b[1].start);
   let cursor = 0;
   for (const comment of layout.comments.values()) {
-    while (cursor < anchors.length && (comment.commentOwner !== undefined || comment.inlineComment !== undefined
-      ? anchors[cursor][1].number < (comment.commentOwner ?? comment.number)
+    const owner = comment.commentOwner !== undefined && layout.multilineValues.has(comment.commentOwner)
+      ? comment.commentOwner : undefined;
+    while (cursor < anchors.length && (owner !== undefined || comment.inlineComment !== undefined
+      ? anchors[cursor][1].number < (owner ?? comment.number)
       : anchors[cursor][1].start <= comment.start)) cursor++;
     yield { comment, path: anchors[cursor]?.[0] };
   }

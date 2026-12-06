@@ -3,5 +3,7 @@
   "text": "$schema person.schema.json\n# draft\n# first name\nname Anna\n# addr\naddress\n  # city note\n  city Berlin\nbio\n  Intro\n  # literal text\n  End\n# end note\n",
   "fallbackInput": "# keep trailing whitespace  \r\nname: Anna",
   "multilineInput": "name Anna\ntags [\n  admin # access\n  # list context\n  dev\n] # end list\nage 34\n",
-  "multilineText": "name Anna\n# access\n# list context\n# end list\ntags\n  admin\n  dev\nage 34\n"
+  "multilineText": "name Anna\n# access\n# list context\n# end list\ntags\n  admin\n  dev\nage 34\n",
+  "scalarRowsInput": "name Anna\ntags\n  [\n  ] # second value\nage 34\n",
+  "scalarRowsText": "name Anna\ntags\n  [\n  # second value\n  ]\nage 34\n"
 }

@@ -181,6 +181,7 @@ test("CLI formatting preserves document comments and literal hashes", () => {
   for (const [input, text] of [
     [fixture.input, fixture.text], [fixture.text, fixture.text],
     [fixture.multilineInput, fixture.multilineText], [fixture.multilineText, fixture.multilineText],
+    [fixture.scalarRowsInput, fixture.scalarRowsText], [fixture.scalarRowsText, fixture.scalarRowsText],
   ]) {
     const result = spawnSync(process.execPath, args, { encoding: "utf8", input });
     assert.equal(result.status, 0, result.stderr);

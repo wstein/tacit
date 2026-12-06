@@ -17,7 +17,11 @@ defmodule Tacit.FormatCommentsTest do
         "bio":{"type":"string"}
       }}))
 
-    for {input_key, text_key} <- [{"input", "text"}, {"multilineInput", "multilineText"}] do
+    for {input_key, text_key} <- [
+          {"input", "text"},
+          {"multilineInput", "multilineText"},
+          {"scalarRowsInput", "scalarRowsText"}
+        ] do
       input = Object.get(fixture, input_key, nil)
       expected = Object.get(fixture, text_key, nil)
       assert Tacit.format!(input, schema) == expected

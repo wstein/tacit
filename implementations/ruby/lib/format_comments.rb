@@ -9,7 +9,8 @@ module Tacit
       anchors = decoder.layout_anchors.sort_by { |_path, line| line.no }
       cursor = 0
       decoder.comments.values.map do |comment|
-        minimum = comment.comment_owner || (comment.inline_comment ? comment.no : comment.no + 1)
+        owner = comment.comment_owner if decoder.multiline_values.key?(comment.comment_owner)
+        minimum = owner || (comment.inline_comment ? comment.no : comment.no + 1)
         cursor += 1 while cursor < anchors.length && anchors[cursor][1].no < minimum
         [comment, anchors[cursor]&.first]
       end

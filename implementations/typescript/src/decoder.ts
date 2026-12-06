@@ -12,6 +12,7 @@ export interface DocumentLayout {
   comments: Map<number, Line>;
   anchors: Map<string, Line>;
   tableColumns: Map<string, Map<string, SourceRange>>;
+  multilineValues: Set<number>;
 }
 
 export class Decoder {
@@ -48,6 +49,7 @@ export class Decoder {
         })),
         anchors: new Map(),
         tableColumns: new Map(),
+        multilineValues: new Set(),
       };
     }
   }
@@ -133,6 +135,7 @@ export class Decoder {
       let value: BracketedValue;
       try { value = parseBracketed(normalized); }
       catch (error) { throw new TacitError((error as Error).message, line); }
+      if (text !== normalized) this.layout?.multilineValues.add(line);
       this.observeBracketed?.(normalized, line);
       return this.checkContainer(this.typeBracketed(value, schema, line, "", root), schema, line, root);
     }
