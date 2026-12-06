@@ -129,6 +129,11 @@ nor separates objects. Comment-only lines are included in a block only if a
 more deeply indented content line follows. Text blocks preserve their literal
 content under Section 4. Decoding to JSON omits structural comments.
 
+If a key expects a scalar and the comment leaves it without an inline
+value or indented value block, the reader reports a syntax error. Quote
+a hash-prefixed value such as `color "# red"`, or write `color "" # empty`
+for an explicitly empty string.
+
 ```tacit
 # Master data
 name Anna

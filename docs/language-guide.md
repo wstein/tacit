@@ -145,6 +145,11 @@ On a syntax line, an unquoted `#` starts a comment only when it has an
 ASCII space on both sides. Hash-prefixed values, URL fragments, and quoted
 hashes remain data. Text blocks keep their literal content.
 
+If a key expects a scalar and the comment leaves it without an inline
+value or indented value block, the reader reports a syntax error. Quote
+a hash-prefixed value such as `color "# red"`, or write `color "" # empty`
+for an explicitly empty string.
+
 ```tacit
 # Product translations are keyed by language code.
 labels
