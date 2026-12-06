@@ -1,7 +1,6 @@
-import { TacitError } from "../implementations/typescript/src/syntax.ts";
 import metaLightSchema from "../implementations/typescript/assets/meta_light.schema.json" with { type: "json" };
 import readablePreset from "../examples/readable.format.json" with { type: "json" };
-import { FormatConfig, parseJson } from "../implementations/typescript/src/codec.ts";
+import { FormatConfig, parseJson, TacitError } from "../implementations/typescript/src/codec.ts";
 import { createPlayground, PlaygroundSchemaError } from "../implementations/typescript/src/playground.ts";
 
 const readable = new FormatConfig(parseJson(JSON.stringify(readablePreset)));
