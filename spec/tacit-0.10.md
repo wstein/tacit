@@ -690,9 +690,11 @@ An object schema may declare x-tacit-positional as an array of at least two
 distinct property names. Every name must occur in the effective properties
 map, and each named property's schema must disallow containers. The effective
 schema of the positional object must allow only object. A declaration that
-does not meet these requirements is a schema error. Implementations MUST
-report it when loading the schema or when first using the declaration, with
-a JSON Pointer to the annotation in the schema that declares it.
+does not meet these requirements is a schema error. In default mode,
+implementations MUST report it when first using the effective schema for
+that object, even if the object is written with named fields. Report a
+JSON Pointer to the annotation in the schema that declares it. Loading a
+schema does not check positional declarations on unused nested objects.
 
 A keyed object may start with positional tokens, followed by named
 assignments, in the way function calls combine positional and named

@@ -10,7 +10,6 @@ This release follows [v0.8.0](#v080). See the
 
 - Invalid `x-tacit-positional` declarations raise a schema error with a
   pointer to the annotation.
-
 - Bare bracketed values follow the effective schema. Untyped tokens
   retain their JSON literal types.
 - Spaced assignments such as `note = draft` are syntax errors. Write
