@@ -1,6 +1,7 @@
 """Generate a portable MoonBit test driver from the shared Tacit corpus."""
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -153,7 +154,14 @@ def driver(root, match=None):
             ]
             calls.append("  run_case(" + ", ".join(call) + ")")
     assert calls, "No shared cases match"
-    return TEST_HELPERS + "\nfn main {\n  let lite = meta_light()\n" + "\n".join(calls) + "\n}\n"
+    reference = (root / "implementations/elixir/priv/meta_light.schema.json").read_text(encoding="utf-8")
+    expected = json.dumps(json.loads(reference), ensure_ascii=False, separators=(",", ":"))
+    meta_check = (
+        '  let lite = meta_light()\n'
+        f'  if lite.json() == {string(expected)} {{ println("OK bundled lite meta-schema bytes") }} '
+        'else { println("FAIL bundled lite meta-schema bytes") }\n'
+    )
+    return TEST_HELPERS + "\nfn main {\n" + meta_check + "\n".join(calls) + "\n}\n"
 
 
 def main():
@@ -178,6 +186,12 @@ def main():
         if result.stderr:
             print(result.stderr, end="")
         if result.returncode:
+            if result.stdout:
+                print(result.stdout, end="")
+            if os.environ.get("GITHUB_ACTIONS"):
+                diagnostics = (result.stderr or result.stdout).strip()
+                summary = diagnostics[:3000].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+                print(f"::error title=MoonBit conformance driver::{summary}")
             raise SystemExit(result.returncode)
         print(result.stdout, end="")
         passed = sum(line.startswith("OK ") for line in result.stdout.splitlines())
