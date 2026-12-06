@@ -336,8 +336,8 @@ defmodule Tacit.Lexer do
     end
   end
 
-  defp bracket_prefix(<<" ", _::binary>> = source) do
-    {token, rest} = split_while(source, &(&1 == 32))
+  defp bracket_prefix(<<point, _::binary>> = source) when point in [32, 10] do
+    {token, rest} = split_while(source, &(&1 in [32, 10]))
     {:ok, :space, token, rest}
   end
 
@@ -346,7 +346,7 @@ defmodule Tacit.Lexer do
 
   defp bracket_prefix(<<point, rest::binary>>)
        when conditional_separator(point) and
-              (rest == "" or binary_part(rest, 0, 1) in [" ", "]", "}", ")"]),
+              (rest == "" or binary_part(rest, 0, 1) in [" ", "\n", "]", "}", ")"]),
        do: {:ok, :punctuation, <<point>>, rest}
 
   defp bracket_prefix(source), do: bracket_word(source, source, 0)
@@ -367,7 +367,7 @@ defmodule Tacit.Lexer do
   defp bracket_word(_, source, length), do: finish_word(source, length)
 
   defp punctuation_boundary?(rest),
-    do: rest == "" or String.starts_with?(rest, [" ", "]", "}", ")"])
+    do: rest == "" or String.starts_with?(rest, [" ", "\n", "]", "}", ")"])
 
   defp finish_word(_, 0), do: :error
 

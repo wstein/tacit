@@ -12,7 +12,7 @@ priv enum Part {
   Comma
   Colon
   Equals
-  Item(Tree)
+  Item(Tree, String)
 }
 
 ///|
@@ -78,16 +78,15 @@ fn bracket_parts(
       while i < chars.length() && (chars[i] == ' ' || chars[i] == '\n') {
         i += 1
       }
-      result.push(
-        Gap(slice(chars, beginning, i).replace_all(old="\n", new=" ")),
-      )
+      result.push(Gap(slice(chars, beginning, i)))
     } else if opening(c) {
       let (node, next) = bracket_tree(chars, i, line)
-      result.push(Item(node))
+      result.push(Item(node, slice(chars, i, next)))
       i = next
     } else if c == '"' {
       let next = quote_end(chars, i, line)
-      result.push(Item(Word(slice(chars, i, next))))
+      let raw = slice(chars, i, next)
+      result.push(Item(Word(raw), raw))
       i = next
     } else if punctuation(chars, i) is Some(part) {
       result.push(part)
@@ -111,7 +110,8 @@ fn bracket_parts(
         }
         raise bracket_error(line, detail)
       }
-      result.push(Item(Word(slice(chars, beginning, i))))
+      let raw = slice(chars, beginning, i)
+      result.push(Item(Word(raw), raw))
     }
   }
   raise bracket_error(line, "unclosed container")
@@ -127,6 +127,49 @@ fn skip_gap(parts : Array[Part], i : Int32) -> Int32 {
 }
 
 ///|
+fn pair_hint(
+  parts : Array[Part],
+  key : String,
+  separator : Int32,
+  comma : Bool,
+  map : Bool,
+) -> String {
+  let mut start = separator + 1
+  let mut raw = ""
+  if parts.get(start) is Some(Gap(padding)) {
+    let chars = padding.to_array()
+    raw = if !map && chars.get(0) == Some(' ') {
+      slice(chars, 1, chars.length())
+    } else {
+      padding
+    }
+    start += 1
+  }
+  for i in start..<parts.length() {
+    if (comma && parts[i] is Comma) || (!comma && parts[i] is Gap(_)) {
+      break
+    }
+    let spelling = match parts[i] {
+      Gap(space) | Item(_, space) => space
+      Comma => ","
+      Colon => ":"
+      Equals => "="
+    }
+    raw += spelling
+  }
+  let value = if raw == "" || raw.contains("\n") || raw.to_array().length() > 20 {
+    "…"
+  } else {
+    raw
+  }
+  if map {
+    "use `{" + key + ": " + value + "}` or `(" + key + "=" + value + ")`"
+  } else {
+    "use `" + key + "=" + value + "`"
+  }
+}
+
+///|
 fn entry(
   parts : Array[Part],
   start : Int32,
@@ -136,19 +179,19 @@ fn entry(
 ) -> (Tree, Int32) raise TacitError {
   let list_colon = "use `{a: 1}` for a map or quote `\"a: 1\"`"
   match parts.get(start) {
-    Some(Item(Word(word))) if comma_mode && !starts(word, '"') => {
+    Some(Item(Word(word), _)) if comma_mode && !starts(word, '"') => {
       let mut i = start + 1
       let mut result = word
       while i < parts.length() && !(parts[i] is Comma) {
         match parts[i] {
-          Gap(space) => result = result + space
-          Item(Word(token)) if !starts(token, '"') => result = result + token
+          Gap(space) => result = result + space.replace_all(old="\n", new=" ")
+          Item(Word(token), _) if !starts(token, '"') => result = result + token
           Colon => {
             if form == '[' {
               raise bracket_error(line, list_colon)
             }
             if form == '(' {
-              raise bracket_error(line, "use `country=DE`")
+              raise bracket_error(line, "use `key=value` for named arguments")
             }
             if result.contains(",") {
               raise bracket_error(line, "use `, ` between entries")
@@ -163,7 +206,7 @@ fn entry(
       }
       (Word(trim_spaces(result)), i)
     }
-    Some(Item(node)) => {
+    Some(Item(node, _)) => {
       if form == '[' && parts.get(start + 1) is Some(Colon) {
         raise bracket_error(line, list_colon)
       }
@@ -202,7 +245,7 @@ fn bracket_tree(
       let after_key = skip_gap(parts, i + 1)
       if form == '{' || parts.get(after_key) is Some(Equals) {
         match parts.get(i) {
-          Some(Item(Word(spelling))) => {
+          Some(Item(Word(spelling), _)) => {
             name = Some(
               if starts(spelling, '"') {
                 unquote(spelling, line)
@@ -213,7 +256,9 @@ fn bracket_tree(
             let after_separator = skip_gap(parts, after_key + 1)
             if form == '{' {
               if !(parts.get(after_key) is Some(Colon)) {
-                let detail = if members.is_empty() {
+                let detail = if parts.get(after_key) is Some(Equals) {
+                  pair_hint(parts, spelling, after_key, in_comma_mode, true)
+                } else if members.is_empty() {
                   "use `{a: 1}` or `(a=1)`"
                 } else {
                   "quote values containing spaces or use comma-space between map entries"
@@ -225,7 +270,10 @@ fn bracket_tree(
                 raise bracket_error(line, "expected a value after the map key")
               }
               if after_separator == after_key + 1 {
-                raise bracket_error(line, "use `{a: 1}` or `(a=1)`")
+                raise bracket_error(
+                  line,
+                  pair_hint(parts, spelling, after_key, in_comma_mode, true),
+                )
               }
             } else if after_key != i + 1 || after_separator != after_key + 1 {
               raise bracket_error(
@@ -237,8 +285,12 @@ fn bracket_tree(
           _ =>
             raise bracket_error(line, "expected a map key before the separator")
         }
-      } else if parts.get(after_key) is Some(Colon) {
-        raise bracket_error(line, "use `country=DE`")
+      } else if parts.get(after_key) is Some(Colon) &&
+        parts.get(i) is Some(Item(Word(spelling), _)) {
+        raise bracket_error(
+          line,
+          pair_hint(parts, spelling, after_key, in_comma_mode, false),
+        )
       }
     }
     let (value, next) = entry(parts, i, form, in_comma_mode, line)

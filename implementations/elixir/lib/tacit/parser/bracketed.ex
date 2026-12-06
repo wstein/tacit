@@ -5,7 +5,7 @@ defmodule Tacit.Parser.Bracketed do
   @equals_hint "remove the spaces around `=` or use `: `"
   @list_colon ~s(use `{a: 1}` for a map or quote `"a: 1"`)
   @map_colon "use `{a: 1}` or `(a=1)`"
-  @argument_colon "use `country=DE`"
+  @argument_colon "use `key=value` for named arguments"
   @map_value "expected a value after the map key"
   @map_spaces "quote values containing spaces or use comma-space between map entries"
   @map_colon_value "quote values containing colon-space or use comma-space between map entries"
@@ -53,7 +53,8 @@ defmodule Tacit.Parser.Bracketed do
 
           opening when opening in ["[", "{", "("] ->
             {value, tail, after_child} = container(rest, kind(opening), line, next_column)
-            parts(tail, close, line, after_child, [{:nested, value} | acc])
+            raw = opening <> binary_part(rest, 0, byte_size(rest) - byte_size(tail))
+            parts(tail, close, line, after_child, [{:nested, value, raw} | acc])
 
           text ->
             value = if token.type == :punctuation, do: Map.fetch!(@punctuation, text), else: text
@@ -75,6 +76,36 @@ defmodule Tacit.Parser.Bracketed do
 
   defp advance(nil, _), do: nil
   defp advance(column, text), do: column + length(String.codepoints(text))
+
+  defp pair_hint(key, tokens, comma, map?) do
+    {padding, rest} =
+      case tokens do
+        [head | tail] -> if space?(head), do: {head, tail}, else: {"", tokens}
+        [] -> {"", []}
+      end
+
+    first = if map?, do: padding, else: String.replace_prefix(padding, " ", "")
+
+    parts =
+      Enum.take_while(rest, fn token -> if comma, do: token != :comma, else: not space?(token) end)
+
+    raw =
+      first <>
+        Enum.map_join(parts, fn
+          {:nested, _, text} -> text
+          :colon -> ":"
+          :equals -> "="
+          :comma -> ","
+          text -> text
+        end)
+
+    value =
+      if raw == "" or String.contains?(raw, "\n") or length(String.codepoints(raw)) > 20,
+        do: "…",
+        else: raw
+
+    if map?, do: "use `{#{key}: #{value}}` or `(#{key}=#{value})`", else: "use `#{key}=#{value}`"
+  end
 
   defp entries(tokens, kind, comma, line, acc, mode) do
     case skip(tokens) do
@@ -143,11 +174,14 @@ defmodule Tacit.Parser.Bracketed do
       [:colon | tail] ->
         values = skip(tail)
         if values == [] or match?([:comma | _], values), do: invalid(line, @map_value)
-        if values == tail, do: invalid(line, @map_colon)
+        if values == tail, do: invalid(line, pair_hint(token, tail, comma, true))
         {value, remaining} = entry(values, :map, comma, line)
         {{key, value}, remaining, nil}
 
-      [separator | _] when separator in [:equals, ":"] ->
+      [:equals | tail] ->
+        invalid(line, pair_hint(token, tail, comma, true))
+
+      [":" | _] ->
         invalid(line, @map_colon)
 
       _ ->
@@ -167,8 +201,8 @@ defmodule Tacit.Parser.Bracketed do
         {value, remaining} = entry(values, :arguments, comma, line)
         {{key(token), value}, remaining, true}
 
-      [:colon | _] ->
-        invalid(line, @argument_colon)
+      [:colon | tail] when is_binary(token) ->
+        invalid(line, pair_hint(token, tail, comma, false))
 
       _ ->
         if named, do: invalid(line, "positional argument after a named argument")
@@ -181,7 +215,7 @@ defmodule Tacit.Parser.Bracketed do
     if String.starts_with?(token, "\""), do: JSON.decode!(token), else: token
   end
 
-  defp entry([{:nested, value} | rest], _, _, _), do: {value, rest}
+  defp entry([{:nested, value, _raw} | rest], _, _, _), do: {value, rest}
 
   defp entry([:colon | _], kind, _, line),
     do: invalid(line, if(kind == :list, do: @list_colon, else: @map_value))
@@ -207,7 +241,11 @@ defmodule Tacit.Parser.Bracketed do
           invalid(line, "expected a separator between entries")
 
         true ->
-          {{:scalar, String.trim_trailing(Enum.join([token | tail]), " ")}, remaining}
+          {{:scalar,
+            [token | tail]
+            |> Enum.join()
+            |> String.replace("\n", " ")
+            |> String.trim_trailing(" ")}, remaining}
       end
     else
       {{:scalar, token}, rest}
@@ -216,7 +254,7 @@ defmodule Tacit.Parser.Bracketed do
 
   defp entry(_, _, _, line), do: invalid(line, "expected an entry")
 
-  defp space?(value), do: is_binary(value) and String.starts_with?(value, " ")
+  defp space?(value), do: is_binary(value) and String.starts_with?(value, [" ", "\n"])
   defp skip([head | rest] = tokens), do: if(space?(head), do: rest, else: tokens)
   defp skip([]), do: []
 
