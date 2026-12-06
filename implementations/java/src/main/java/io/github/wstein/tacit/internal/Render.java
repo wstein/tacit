@@ -100,6 +100,7 @@ final class Render {
       boolean quote =
           text.isEmpty()
               || text.equals("-")
+              || text.startsWith("- ")
               || edgeSpace(text)
               || "\"=#".indexOf(text.charAt(0)) >= 0
               || text.contains(" #")
@@ -109,10 +110,6 @@ final class Render {
               || (opener(text) && schema.containers())
               || (position == Position.MEMBER && boundaryQuote(text, true))
               || (schema.allows("object") && packedString(text))
-              || ((position == Position.LINE
-                      || position == Position.CELL
-                      || position == Position.INLINE)
-                  && text.startsWith("- "))
               || (position == Position.LINE && headerLike(text))
               || (position == Position.CELL && (text.contains("  ") || boundaryQuote(text, false)))
               || (position == Position.BRACKET && !bareToken(text))

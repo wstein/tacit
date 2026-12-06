@@ -2703,5 +2703,10 @@
     "schema": {"type": "array", "items": {"type": "string"}},
     "value": ["[draft", "New York"],
     "text": "\"[draft\"\nNew York\n"
+  },
+  {
+    "name": "untyped marked lists quote marker-like and comment-like strings",
+    "value": ["- x", "-", "[x", "# x", "a # b"],
+    "text": "- \"- x\"\n- \"-\"\n- \"[x\"\n- \"# x\"\n- \"a # b\"\n"
   }
 ]

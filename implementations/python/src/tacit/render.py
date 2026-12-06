@@ -109,7 +109,7 @@ def scalar(
     should_quote = (
         text in ("", "-")
         or edge_space(text)
-        or text.startswith(('"', "=", "#"))
+        or text.startswith(('"', "=", "#", "- "))
         or " #" in text
         or any(map(control, text))
         or not schema.allows("string")
@@ -117,7 +117,6 @@ def scalar(
         or (opening(text) and schema.container())
         or (position == "member" and needs_boundary_quote(text, True))
         or (schema.allows("object") and _packed_string(text))
-        or (position in ("line", "cell", "inline") and text.startswith("- "))
         or (position == "line" and header_like(text))
         or (position == "cell" and ("  " in text or needs_boundary_quote(text, False)))
         or (position == "bracket" and not bare_token(text))

@@ -198,6 +198,7 @@ fn emit_scalar(
     Text(text) => {
       let container = schema.allows("array") || schema.allows("object")
       let quote = ["", "-"].contains(text) ||
+        text.has_prefix("- ") ||
         edge_space(text) ||
         text
         .to_array()
@@ -211,10 +212,6 @@ fn emit_scalar(
         (is_open(text) && container) ||
         (position == Member && needs_boundary_quote(text, true)) ||
         (schema.allows("object") && packed_string(text)) ||
-        (
-          (position == Line || position == Cell || position == Inline) &&
-          text.has_prefix("- ")
-        ) ||
         (position == Line && header_like(text)) ||
         (
           position == Cell &&
