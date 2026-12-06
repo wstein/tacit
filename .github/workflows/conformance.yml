@@ -150,6 +150,9 @@ jobs:
       - run: node ../../conformance/cross-language.mjs
         env:
           TACIT_CORE_DRIVER: '["java", "-cp", "implementations/java/target/classes", "io.github.wstein.tacit.internal.ConformanceDriver"]'
+      - run: node ../../conformance/check-display-width.mjs
+        env:
+          TACIT_WIDTH_DRIVER: '["java", "-cp", "implementations/java/target/classes", "io.github.wstein.tacit.internal.DisplayWidthDriver"]'
 
   grammar:
     runs-on: ubuntu-latest
