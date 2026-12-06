@@ -4,21 +4,23 @@ module Tacit
   class Bracketed
     RESERVED = [GeneratedSyntax::WHITE_SPACE, GeneratedSyntax::BRACKET_RESERVED, GeneratedSyntax::CONTROLS]
       .map { |pattern| pattern.source[1...-1] }.join
+    DELIMITERS = { "[" => "]", "{" => "}", "(" => ")" }.freeze
     WORD = /[^#{RESERVED}"]+/u
-    TOKEN = /\G(?: +|#{JSON_STRING_TOKEN}|#{GeneratedSyntax::BRACKET_DELIMITERS}|#{GeneratedSyntax::CONDITIONAL_SEPARATORS}(?= |[\]}]|\z)|(?:#{WORD}|#{GeneratedSyntax::CONDITIONAL_SEPARATORS}(?! |[\]}]|\z))+)/
-
+    QUOTED = %r{"(?:[^"\\\x00-\x1f\x7f]|\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}))*"}
+    TOKEN = /\G(?: +|#{QUOTED}|#{GeneratedSyntax::BRACKET_DELIMITERS}|#{GeneratedSyntax::CONDITIONAL_SEPARATORS}(?= |[\]})]|\z)|(?:#{WORD}|#{GeneratedSyntax::CONDITIONAL_SEPARATORS}(?! |[\]})]|\z))+)/
 
     # Find the end of one bracketed token without interpreting its contents.
     def self.boundary(text, start = 0)
-      return unless ["[", "{"].include?(text[start])
+      return unless DELIMITERS.keys.include?(text[start])
       delimiters = []
       cursor = start
-      while (match = /#{JSON_STRING_TOKEN}|["\[\]{}\r\n]/.match(text, cursor))
+      while (match = /#{JSON_STRING_TOKEN}|["\[\]{}()\r\n]/.match(text, cursor))
         cursor = match.end(0)
         case match[0]
         when "[" then delimiters << "]"
         when "{" then delimiters << "}"
-        when "]", "}"
+        when "(" then delimiters << ")"
+        when "]", "}", ")"
           return unless delimiters.pop == match[0]
           return cursor if delimiters.empty?
         when '"', "\r", "\n" then return
@@ -27,28 +29,33 @@ module Tacit
       nil
     end
 
-    def self.dump(value, separator = "equals", comma_lists = false)
+    def self.dump(value, comma_lists = false)
       case value
       when Array
-        "[" + value.map { |item| dump(item, separator, comma_lists) }.join(comma_lists ? ", " : " ") + "]"
+        "[" + value.map { |item| dump(item, comma_lists) }.join(comma_lists ? ", " : " ") + "]"
       when Hash
-        glue = { "space" => " ", "colon" => ": " }.fetch(separator, "=")
         entries = value.map do |key, child|
-          name = !key.include?("\uFEFF") && key.match?(/\A#{WORD}\z/) ? key : JSON.generate(key)
-          name + glue + dump(child, separator, comma_lists)
+          name = !key.include?("\uFEFF") && key.match?(/\A#{WORD}\z/) ? key : quote(key)
+          name + ": " + dump(child, comma_lists)
         end
-        "{" + entries.join(" ") + "}"
+        "{" + entries.join(", ") + "}"
       when String
         !value.include?("\uFEFF") && value.match?(/\A#{WORD}\z/) && !value.match?(NUM) && !value.match?(/\A-?0[0-9]/) &&
-          !%w[true false null].include?(value) ? value : JSON.generate(value)
+          !%w[true false null].include?(value) ? value : quote(value)
       else
         JSON.generate(value)
       end
     end
 
+    def self.quote(value)
+      JSON.generate(value).gsub("\u007f", '\u007f')
+    end
+    private_class_method :quote
+
     SPACED_EQUALS_HINT = "remove the spaces around `=` or use `: `"
     LIST_COLON_HINT = 'use `{a: 1}` for a map or quote `"a: 1"`'
-    MAP_COLON_HINT = "use `a: 1` or `a=1`"
+    MAP_COLON_HINT = "use `{a: 1}` or `(a=1)`"
+    ARGUMENT_COLON_HINT = "use `country=DE`"
     MAP_VALUE_SPACE_HINT = "quote values containing spaces or use comma-space between map entries"
     MAP_VALUE_COLON_HINT = "quote values containing colon-space or use comma-space between map entries"
     MISSING_COMMA_SPACE_HINT = "use `, ` between entries."
@@ -57,6 +64,7 @@ module Tacit
     EMPTY_ENTRY_HINT = "expected an entry before the comma"
     TRAILING_COMMA_HINT = "remove the trailing comma or add an entry after it"
 
+    Arguments = Struct.new(:entries)
     Token = Struct.new(:start, :end, :text)
     Part = Struct.new(:token, :child)
 
@@ -68,7 +76,7 @@ module Tacit
 
     def parse
       open = advance
-      invalid(nil, open.start) unless ["[", "{"].include?(open.text)
+      invalid(nil, open.start) unless DELIMITERS.keys.include?(open.text)
       result = container(open)
       invalid unless @offset == @text.length
       result
@@ -96,14 +104,15 @@ module Tacit
 
     def container(open)
       list = open.text == "["
-      closing = list ? "]" : "}"
+      arguments = open.text == "("
+      closing = DELIMITERS.fetch(open.text)
       parts = []
       comma = false
       loop do
         token = advance
         break if token.text == closing
-        invalid(nil, token.start) if ["]", "}"].include?(token.text)
-        if ["[", "{"].include?(token.text)
+        invalid(nil, token.start) if DELIMITERS.values.include?(token.text)
+        if DELIMITERS.keys.include?(token.text)
           parts << Part.new(token, container(token))
         else
           parts << Part.new(token)
@@ -130,49 +139,57 @@ module Tacit
           index += 1
           next child
         end
-        error.call(list ? LIST_COLON_HINT : MAP_COLON_HINT) if peek.call == ":"
+        error.call(list ? LIST_COLON_HINT : arguments ? ARGUMENT_COLON_HINT : MAP_COLON_HINT) if peek.call == ":"
         first = word.call
         next first if !comma || first.text.start_with?('"')
         ending = first.end
         while index < parts.length && peek.call != ","
           if peek.call == ":"
-            error.call(list ? LIST_COLON_HINT : MAP_VALUE_COLON_HINT)
+            error.call(list ? LIST_COLON_HINT : arguments ? ARGUMENT_COLON_HINT : MAP_VALUE_COLON_HINT)
           end
-          error.call(list ? nil : MISSING_COMMA_SPACE_HINT) if peek.call == "="
+          error.call(list || arguments ? nil : MISSING_COMMA_SPACE_HINT) if peek.call == "="
           error.call if parts[index].child || peek.call.start_with?('"')
           ending = word.call.end unless space.call
         end
         Token.new(first.start, ending, @text[first.start...ending])
       end
-      result = list ? [] : {}
-      explicit_map = nil
+      result = list || arguments ? [] : {}
+      named = false
       space.call
       while index < parts.length
         error.call(EMPTY_ENTRY_HINT) if peek.call == ","
         if list
           result << entry.call
           error.call(LIST_COLON_HINT) if peek.call == ":"
+        elsif arguments
+          part = parts[index]
+          next_index = index + (parts[index + 1]&.token&.text&.start_with?(" ") ? 2 : 1)
+          separator = parts[next_index]&.token&.text
+          error.call(ARGUMENT_COLON_HINT) if separator == ":"
+          if !part.child && separator == "="
+            previous = index
+            index = next_index + 1
+            error.call(SPACED_EQUALS_HINT) if next_index != previous + 1 || space.call
+            name = part.token.text
+            key = name.start_with?('"') ? JSON.parse(name) : name
+            result << [key, entry.call]
+            named = true
+          else
+            error.call("positional argument after a named argument") if named
+            result << [nil, entry.call]
+            error.call(ARGUMENT_COLON_HINT) if peek.call == ":"
+          end
         else
           error.call(MISSING_MAP_KEY_HINT) if ["=", ":"].include?(peek.call)
           name = word.call
           key = name.text.start_with?('"') ? JSON.parse(name.text) : name.text
           error.call(nil, name) if result.key?(key)
-          before = space.call
-          explicit = ["=", ":"].include?(peek.call)
-          unless explicit_map.nil? || explicit_map == explicit
-            error.call(explicit_map ? MAP_VALUE_SPACE_HINT : nil, name)
+          space.call
+          unless peek.call == ":"
+            error.call(peek.call == "=" || result.empty? ? MAP_COLON_HINT : MAP_VALUE_SPACE_HINT, name)
           end
-          explicit_map = explicit
-          case peek.call
-          when "="
-            index += 1
-            error.call(SPACED_EQUALS_HINT) if before || space.call
-          when ":"
-            index += 1
-            error.call(index == parts.length ? MISSING_MAP_VALUE_HINT : MAP_COLON_HINT) unless space.call
-          else
-            error.call(MAP_COLON_HINT, name) unless before
-          end
+          index += 1
+          error.call(MISSING_MAP_VALUE_HINT) unless space.call
           error.call(MISSING_MAP_VALUE_HINT) if index == parts.length || peek.call == ","
           result[key] = entry.call
         end
@@ -191,7 +208,7 @@ module Tacit
           error.call(missing_comma_space ? MISSING_COMMA_SPACE_HINT : nil)
         end
       end
-      result
+      arguments ? Arguments.new(result) : result
     end
   end
 end

@@ -10,7 +10,7 @@ export class TacitError extends Error {
 }
 export const marker = (text: string) => text === "-" || text.startsWith("- ");
 export const compact = (s: Effective) => allows(s, "object") && !allows(s, "string");
-export const bracketedContainer = (text: string) => text.startsWith("[") || text.startsWith("{");
+export const bracketedContainer = (text: string) => text.startsWith("[") || text.startsWith("{") || text.startsWith("(");
 const protectedClass = whiteSpaceClass + bomClass;
 export const protectedWhitespace = new RegExp(`[${protectedClass}]`, "u");
 const tableHeading = new RegExp(`^[^${protectedClass}=]+ {2,}[^${protectedClass}]`, "u");
@@ -66,7 +66,7 @@ export function simpleListTokens(text: string, line: number, allowBracketedConta
   return tokens;
 }
 
-export const schemaRefWord = (word: string) => !/^["[{]/.test(word) && /[#/:]/.test(word);
+export const schemaRefWord = (word: string) => !/^["[{(]/.test(word) && /[#/:]/.test(word);
 
 export const simpleMapKey = (text: string) =>
   simpleListWord(text) && !protectedWhitespace.test(text) && !text.startsWith("#") &&
@@ -167,7 +167,7 @@ export function assignmentPairs(text: string, minimum: number, line?: number, di
       try { end = valueStart + quotedLength(text, valueStart); }
       catch { return; }
       if (end < text.length && text[end] !== " ") return;
-    } else if (text[valueStart] === "[" || text[valueStart] === "{") {
+    } else if (bracketedContainer(text.slice(valueStart))) {
       const boundary = bracketedEnd(text, valueStart) ?? jsonContainerAt(text, valueStart)?.end;
       if (boundary === undefined || (boundary < text.length && text[boundary] !== " ")) return;
       end = boundary;
@@ -264,9 +264,10 @@ export interface Line {
 const jsonTokenOpenings = /"(?:[^"\\\x00-\x1f]|\\.)*"|[\[{]/g;
 
 export function openJsonToken(text: string): boolean {
-  for (const match of text.matchAll(/(?:^|[ =])[\[{]/g)) {
+  for (const match of text.matchAll(/(?:^|[ =])[\[{(]/g)) {
     const start = match.index + match[0].length - 1;
-    if (!jsonContainerAt(text, start)) return true;
+    const boundary = text[start] === "(" ? bracketedEnd(text, start) : jsonContainerAt(text, start);
+    if (!boundary) return true;
   }
   return false;
 }

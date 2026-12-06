@@ -60,7 +60,7 @@ defmodule Tacit.Writer do
   end
 
   defp ambiguous_root?([line], schema) do
-    json?(line) or boolean_alias?(line, schema) or String.starts_with?(line, ["[", "{"])
+    json?(line) or boolean_alias?(line, schema) or String.starts_with?(line, ["[", "{", "("])
   end
 
   defp ambiguous_root?(lines, _) do
@@ -91,8 +91,8 @@ defmodule Tacit.Writer do
 
   defp bracket_form(%Object{entries: pairs}, schema) do
     "{" <>
-      Enum.map_join(pairs, " ", fn {key, value} ->
-        bracket_key(key) <> "=" <> bracket_form(value, Schema.property(schema, key))
+      Enum.map_join(pairs, ", ", fn {key, value} ->
+        bracket_key(key) <> ": " <> bracket_form(value, Schema.property(schema, key))
       end) <> "}"
   end
 
@@ -106,8 +106,8 @@ defmodule Tacit.Writer do
   defp bracket_form(value, schema), do: scalar(value, schema, [], :bracket_token)
 
   defp bracket_key(key) do
-    if Chars.any?(key, &(Chars.space_or_bom?(&1) or &1 in ~c( []{}=,:" ) or &1 == 127)),
-      do: JSON.encode!(key),
+    if Chars.any?(key, &(Chars.space_or_bom?(&1) or &1 in ~c| []{}()=,:" | or &1 == 127)),
+      do: bracket_quote(key),
       else: render_key(key)
   end
 
@@ -377,9 +377,9 @@ defmodule Tacit.Writer do
         %Object{entries: [_ | _] = pairs} ->
           if flat_map?(pairs, schema) do
             "{" <>
-              Enum.map_join(pairs, " ", fn {key, child} ->
+              Enum.map_join(pairs, ", ", fn {key, child} ->
                 bracket_key(key) <>
-                  "=" <> scalar(child, Schema.property(schema, key), options, :bracket_token)
+                  ": " <> scalar(child, Schema.property(schema, key), options, :bracket_token)
               end) <> "}"
           end
 

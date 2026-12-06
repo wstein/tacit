@@ -2,7 +2,7 @@
   "whiteSpace": [[9, 13], [32, 32], [133, 133], [160, 160], [5760, 5760], [8192, 8202], [8232, 8233], [8239, 8239], [8287, 8287], [12288, 12288]],
   "controls": [[0, 31], [127, 127]],
   "bom": 65279,
-  "bracketDelimiters": "[]{}=",
+  "bracketDelimiters": "[]{}()=",
   "conditionalSeparators": ",:",
   "schemaTypes": ["null", "boolean", "object", "array", "number", "string", "integer"],
   "schemaForms": ["subschema", "type", "enum"]

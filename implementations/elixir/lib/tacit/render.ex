@@ -3,7 +3,8 @@ defmodule Tacit.Render do
   alias Tacit.{Chars, JSON, Number, Object, Schema}
 
   def bracket_start_at_boundary?(value) do
-    String.starts_with?(value, ["[", "{"]) or String.contains?(value, [" [", " {", "=[", "={"])
+    String.starts_with?(value, ["[", "{", "("]) or
+      String.contains?(value, [" [", " {", " (", "=[", "={", "=("])
   end
 
   def leading_zero?("-" <> rest), do: leading_unsigned_zero?(rest)
@@ -21,20 +22,22 @@ defmodule Tacit.Render do
   end
 
   def simple_word?(text) do
-    text != "" and not String.starts_with?(text, ["\"", "[", "{"]) and
+    text != "" and not String.starts_with?(text, ["\"", "[", "{", "("]) and
       not String.contains?(text, " ") and not Chars.any?(text, &Chars.control?/1)
   end
 
   def bare_assignment_key?(text), do: render_key(text) == text and simple_word?(text)
 
   def open_bracket_token?(text) do
-    ~r/(?:^|[ =])(?=[\[{])/u
+    ~r/(?:^|[ =])(?=[\[{(])/u
     |> Regex.scan(text, return: :index)
     |> Enum.any?(fn [{offset, size}] ->
       start = offset + size
       is_nil(Tacit.Lexer.bracket_boundary(binary_part(text, start, byte_size(text) - start)))
     end)
   end
+
+  def bracket_quote(value), do: value |> JSON.encode!() |> String.replace(<<127>>, "\\u007f")
 
   def scalar?(%Object{}), do: false
   def scalar?(value), do: not is_list(value)
@@ -55,7 +58,7 @@ defmodule Tacit.Render do
     quote? =
       value == "" or value == "-" or Chars.space_at_edge?(value) or
         String.starts_with?(value, ["\"", "="]) or
-        (Schema.container?(schema) and String.starts_with?(value, ["[", "{"])) or
+        (Schema.container?(schema) and String.starts_with?(value, ["[", "{", "("])) or
         (context == :value and open_bracket_token?(value)) or
         Chars.any?(value, &Chars.control?/1) or not Schema.allows?(schema, "string") or
         literal?(value, schema) or
@@ -69,12 +72,16 @@ defmodule Tacit.Render do
            (String.starts_with?(value, ",") or String.ends_with?(value, ",") or
               String.contains?(value, [", ", "=", "\""]))) or
         (context in [:token, :bracket_token] and
-           Chars.any?(value, &(&1 in ~c( []{}=,:" )))) or
+           Chars.any?(value, &(&1 in ~c| []{}()=,:" |))) or
         (context == :bracket_token and Chars.any?(value, &Chars.space_or_bom?/1)) or
         (context == :assignment and
            (String.contains?(value, [" ", "\""]) or bracket_start_at_boundary?(value)))
 
-    if quote?, do: JSON.encode!(value), else: value
+    cond do
+      quote? and context == :bracket_token -> bracket_quote(value)
+      quote? -> JSON.encode!(value)
+      true -> value
+    end
   end
 
   def scalar(value, _, _, _), do: JSON.encode!(value)
@@ -88,7 +95,7 @@ defmodule Tacit.Render do
   def pad(indent, text), do: String.duplicate(" ", indent) <> text
 
   def render_key(key) do
-    if key in ["", "-", "$schema"] or String.starts_with?(key, ["#", "\"", "[", "{"]) or
+    if key in ["", "-", "$schema"] or String.starts_with?(key, ["#", "\"", "[", "{", "("]) or
          String.ends_with?(key, ":") or
          Chars.any?(key, &(Chars.space_or_bom?(&1) or Chars.control?(&1) or &1 == ?=)) do
       JSON.encode!(key)

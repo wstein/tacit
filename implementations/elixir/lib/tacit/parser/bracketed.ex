@@ -4,7 +4,8 @@ defmodule Tacit.Parser.Bracketed do
 
   @equals_hint "remove the spaces around `=` or use `: `"
   @list_colon ~s(use `{a: 1}` for a map or quote `"a: 1"`)
-  @map_colon "use `a: 1` or `a=1`"
+  @map_colon "use `{a: 1}` or `(a=1)`"
+  @argument_colon "use `country=DE`"
   @map_value "expected a value after the map key"
   @map_spaces "quote values containing spaces or use comma-space between map entries"
   @map_colon_value "quote values containing colon-space or use comma-space between map entries"
@@ -12,16 +13,16 @@ defmodule Tacit.Parser.Bracketed do
 
   defdelegate boundary(source), to: Lexer, as: :bracket_boundary
 
-  def parse!(<<open, rest::binary>>, line, column \\ nil) when open in [?[, ?{] do
+  def parse!(<<open, rest::binary>>, line, column \\ nil) when open in [?[, ?{, ?(] do
     {tree, remainder, next_column} =
-      container(rest, if(open == ?[, do: :list, else: :map), line, advance(column, "["))
+      container(rest, kind(<<open>>), line, advance(column, "["))
 
     if remainder != "", do: invalid(line, "unexpected text after closing bracket", next_column)
     tree
   end
 
   defp container(source, kind, line, column) do
-    close = if kind == :list, do: "]", else: "}"
+    close = %{list: "]", map: "}", arguments: ")"}[kind]
     {reversed, remaining, next_column} = parts(source, close, line, column, [])
     tokens = Enum.reverse(reversed)
 
@@ -30,6 +31,10 @@ defmodule Tacit.Parser.Bracketed do
 
     {entries(tokens, kind, comma, line, [], nil), remaining, next_column}
   end
+
+  defp kind("["), do: :list
+  defp kind("{"), do: :map
+  defp kind("("), do: :arguments
 
   defp parts(source, close, line, column, acc) do
     case Lexer.bracket_token(source, line, column) do
@@ -40,12 +45,11 @@ defmodule Tacit.Parser.Bracketed do
           ^close ->
             {acc, rest, next_column}
 
-          closing when closing in ["]", "}"] ->
+          closing when closing in ["]", "}", ")"] ->
             invalid(token.line, "unexpected closing bracket", token.column)
 
-          opening when opening in ["[", "{"] ->
-            kind = if opening == "[", do: :list, else: :map
-            {value, tail, after_child} = container(rest, kind, line, next_column)
+          opening when opening in ["[", "{", "("] ->
+            {value, tail, after_child} = container(rest, kind(opening), line, next_column)
             parts(tail, close, line, after_child, [{:nested, value} | acc])
 
           text ->
@@ -78,12 +82,17 @@ defmodule Tacit.Parser.Bracketed do
 
       tokens ->
         {value, rest, mode} =
-          if kind == :list do
-            {value, rest} = entry(tokens, kind, comma, line)
-            if match?([":" | _], rest), do: invalid(line, @list_colon)
-            {value, rest, nil}
-          else
-            member(tokens, comma, line, mode, acc)
+          case kind do
+            :list ->
+              {value, rest} = entry(tokens, kind, comma, line)
+              if match?([":" | _], rest), do: invalid(line, @list_colon)
+              {value, rest, nil}
+
+            :map ->
+              member(tokens, comma, line, acc)
+
+            :arguments ->
+              argument(tokens, comma, line, mode)
           end
 
         case skip(rest) do
@@ -119,43 +128,51 @@ defmodule Tacit.Parser.Bracketed do
 
   defp missing_comma?(_), do: false
 
-  defp member([separator | _], _, line, _, _) when separator in [":", "="],
+  defp member([separator | _], _, line, _) when separator in [":", "="],
     do: invalid(line, "expected a map key before the separator")
 
-  defp member([token | rest], comma, line, mode, acc) when is_binary(token) do
-    key = if String.starts_with?(token, "\""), do: JSON.decode!(token), else: token
+  defp member([token | rest], comma, line, acc) when is_binary(token) do
+    key = key(token)
     if List.keymember?(acc, key, 0), do: invalid(line, "duplicate map key")
-    after_space = skip(rest)
-    spaced = rest != after_space
 
-    {style, values} =
-      case after_space do
-        ["=" | tail] ->
-          if spaced or skip(tail) != tail, do: invalid(line, @equals_hint)
-          {:explicit, tail}
+    case skip(rest) do
+      [":" | tail] ->
+        values = skip(tail)
+        if values == [] or match?(["," | _], values), do: invalid(line, @map_value)
+        if values == tail, do: invalid(line, @map_colon)
+        {value, remaining} = entry(values, :map, comma, line)
+        {{key, value}, remaining, nil}
 
-        [":" | tail] ->
-          if tail == [], do: invalid(line, @map_value)
-          if skip(tail) == tail, do: invalid(line, @map_colon)
-          {:explicit, skip(tail)}
+      ["=" | _] ->
+        invalid(line, @map_colon)
 
-        _ when not spaced ->
-          invalid(
-            line,
-            if(mode == :explicit and after_space == [], do: @map_spaces, else: @map_colon)
-          )
-
-        _ ->
-          {:implicit, after_space}
-      end
-
-    if mode && style != mode, do: invalid(line, @map_spaces)
-    if values == [] or match?(["," | _], values), do: invalid(line, @map_value)
-    {value, remaining} = entry(values, :map, comma, line)
-    {{key, value}, remaining, style}
+      _ ->
+        invalid(line, if(acc == [], do: @map_colon, else: @map_spaces))
+    end
   end
 
-  defp member(_, _, line, _, _), do: invalid(line, "expected a map key")
+  defp member(_, _, line, _), do: invalid(line, "expected a map key")
+
+  defp argument([token | rest] = tokens, comma, line, named) do
+    case skip(rest) do
+      ["=" | values] when is_binary(token) ->
+        if rest != skip(rest) or values != skip(values), do: invalid(line, @equals_hint)
+        {value, remaining} = entry(values, :arguments, comma, line)
+        {{key(token), value}, remaining, true}
+
+      [":" | _] ->
+        invalid(line, @argument_colon)
+
+      _ ->
+        if named, do: invalid(line, "positional argument after a named argument")
+        {value, remaining} = entry(tokens, :arguments, comma, line)
+        {{nil, value}, remaining, nil}
+    end
+  end
+
+  defp key(token) do
+    if String.starts_with?(token, "\""), do: JSON.decode!(token), else: token
+  end
 
   defp entry([{:nested, value} | rest], _, _, _), do: {value, rest}
 
@@ -170,6 +187,9 @@ defmodule Tacit.Parser.Bracketed do
       cond do
         ":" in tail and kind == :list ->
           invalid(line, @list_colon)
+
+        ":" in tail and kind == :arguments ->
+          invalid(line, @argument_colon)
 
         ":" in tail and missing_comma?({nil, {:scalar, token}}) ->
           invalid(line, @comma_space)

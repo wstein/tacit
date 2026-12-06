@@ -158,8 +158,11 @@ defmodule Tacit.Lexer do
 
   defp bracket_prefix(<<34, _::binary>> = source) do
     case quoted_prefix(source) do
-      {:ok, token, rest} -> {:ok, :quoted, token, rest}
-      :error -> :error
+      {:ok, token, rest} ->
+        if String.contains?(token, <<127>>), do: :error, else: {:ok, :quoted, token, rest}
+
+      :error ->
+        :error
     end
   end
 
@@ -173,7 +176,7 @@ defmodule Tacit.Lexer do
 
   defp bracket_prefix(<<point, rest::binary>>)
        when conditional_separator(point) and
-              (rest == "" or binary_part(rest, 0, 1) in [" ", "]", "}"]),
+              (rest == "" or binary_part(rest, 0, 1) in [" ", "]", "}", ")"]),
        do: {:ok, :punctuation, <<point>>, rest}
 
   defp bracket_prefix(source), do: bracket_word(source, source, 0)
@@ -193,7 +196,8 @@ defmodule Tacit.Lexer do
 
   defp bracket_word(_, source, length), do: finish_word(source, length)
 
-  defp punctuation_boundary?(rest), do: rest == "" or String.starts_with?(rest, [" ", "]", "}"])
+  defp punctuation_boundary?(rest),
+    do: rest == "" or String.starts_with?(rest, [" ", "]", "}", ")"])
 
   defp finish_word(_, 0), do: :error
 
@@ -202,7 +206,7 @@ defmodule Tacit.Lexer do
     {:ok, :bare, token, rest}
   end
 
-  def bracket_boundary(<<open, rest::binary>>) when open in [?[, ?{],
+  def bracket_boundary(<<open, rest::binary>>) when open in [?[, ?{, ?(],
     do: bracket_boundary(rest, [closing(open)], 1)
 
   def bracket_boundary(_), do: nil
@@ -214,7 +218,7 @@ defmodule Tacit.Lexer do
     end
   end
 
-  defp bracket_boundary(<<open, rest::binary>>, stack, offset) when open in [?[, ?{],
+  defp bracket_boundary(<<open, rest::binary>>, stack, offset) when open in [?[, ?{, ?(],
     do: bracket_boundary(rest, [closing(open) | stack], offset + 1)
 
   defp bracket_boundary(<<close, _::binary>>, [close], offset), do: offset + 1
@@ -222,7 +226,7 @@ defmodule Tacit.Lexer do
   defp bracket_boundary(<<close, rest::binary>>, [close | stack], offset),
     do: bracket_boundary(rest, stack, offset + 1)
 
-  defp bracket_boundary(<<point, _::binary>>, _, _) when point in [?], ?}, 10, 13], do: nil
+  defp bracket_boundary(<<point, _::binary>>, _, _) when point in [?], ?}, ?), 10, 13], do: nil
 
   defp bracket_boundary(<<_, rest::binary>>, stack, offset),
     do: bracket_boundary(rest, stack, offset + 1)
@@ -231,4 +235,5 @@ defmodule Tacit.Lexer do
 
   defp closing(?[), do: ?]
   defp closing(?{), do: ?}
+  defp closing(?(), do: ?)
 end
