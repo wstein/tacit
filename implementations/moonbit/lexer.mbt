@@ -97,6 +97,83 @@ fn physical_lines(source : String) -> Array[SourceLine] {
 }
 
 ///|
+fn raw_control(
+  chars : Array[Char],
+  line : Int32,
+  literal : Bool,
+) -> TacitError? {
+  let mut quoted = false
+  let mut comment = false
+  let mut first = true
+  let mut escaped = false
+  for i, c in chars {
+    if control(c) && c != '\t' {
+      let hex = "0123456789ABCDEF".to_array()
+      let point = c.to_int()
+      let code = "00" +
+        hex[point / 16].to_string() +
+        hex[point % 16].to_string()
+      let hint = if literal || comment {
+        ""
+      } else {
+        "; use an escape such as \"\\u" + code + "\" in a quoted string"
+      }
+      return Some(
+        Diagnostic(
+          Syntax,
+          line,
+          Some(i + 1),
+          "control character U+" + code + " is not allowed" + hint,
+        ),
+      )
+    }
+    if !comment {
+      if quoted {
+        if escaped {
+          escaped = false
+        } else if c == '\\' {
+          escaped = true
+        } else if c == '"' {
+          quoted = false
+        }
+      } else if c == '#' &&
+        (
+          first ||
+          (i > 0 && chars[i - 1] == ' ' && chars.get(i + 1) == Some(' '))
+        ) {
+        comment = true
+      } else if c == '"' &&
+        (first || [' ', '=', '[', '{', '('].contains(chars[i - 1])) {
+        quoted = true
+      }
+    }
+    if c != ' ' {
+      first = false
+    }
+  }
+  None
+}
+
+///|
+fn first_raw_control(source : String) -> TacitError? {
+  let mut line = 0
+  let mut start = 0
+  let all = source.to_array()
+  for i, c in all {
+    if c == '\n' {
+      line += 1
+      let end = if i > start && all[i - 1] == '\r' { i - 1 } else { i }
+      if raw_control(slice(all, start, end).to_array(), line, false)
+        is Some(error) {
+        return Some(error)
+      }
+      start = i + 1
+    }
+  }
+  raw_control(slice(all, start, all.length()).to_array(), line + 1, false)
+}
+
+///|
 /// Strip whole-line comments and inline hashes surrounded by ASCII spaces.
 fn structural(line : SourceLine) -> String raise TacitError {
   structural_parts(line).0

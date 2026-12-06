@@ -18,6 +18,7 @@ export interface DocumentLayout {
 export class Decoder {
   private readonly lines: Line[];
   private path = "";
+  private readonly rawControl?: { raw: string; line: number; offset: number };
   private readonly textBlockLines = new Set<number>();
   private examinedThrough = 0;
   readonly layout?: DocumentLayout;
@@ -28,6 +29,15 @@ export class Decoder {
     trackLayout = false,
     private readonly observeBracketed?: (text: string, line: number) => void,
   ) {
+    const physical = source.split("\n");
+    for (const [index, raw] of physical.entries()) {
+      const end = index < physical.length - 1 && raw.endsWith("\r") ? -1 : raw.length;
+      const offset = raw.slice(0, end).search(/[\x00-\x08\x0b-\x1f\x7f]/);
+      if (offset >= 0) {
+        this.rawControl = { raw, line: index + 1, offset };
+        break;
+      }
+    }
     this.lines = scan(source, true);
     if (trackLayout) {
       const commentOwners = new Map<number, number>();
@@ -76,11 +86,19 @@ export class Decoder {
       throw error;
     } finally {
       for (const [index, raw] of this.source.split("\n").entries()) {
-        if (index >= lastLine) break;
+        if (index >= Math.min(lastLine, (this.rawControl?.line ?? Infinity) - 1)) break;
         const tab = raw.indexOf("\t");
         if (tab < 0 || this.textBlockLines.has(index + 1) || tab >= (lineCommentOffset(raw) ?? Infinity)) continue;
         const column = [...raw.slice(0, tab)].length + 1;
-        throw new TacitError("Tab is not allowed here. Use a space. Column " + column + ".", index + 1);
+        throw new TacitError("Tab is not allowed here. Use a space. Column " + column + ".", index + 1, "syntax", column);
+      }
+      if (this.rawControl) {
+        const { raw, line, offset } = this.rawControl;
+        const column = [...raw.slice(0, offset)].length + 1;
+        const hex = raw.charCodeAt(offset).toString(16).padStart(4, "0").toUpperCase();
+        const literal = this.textBlockLines.has(line) || offset >= (lineCommentOffset(raw) ?? Infinity);
+        const hint = literal ? "" : `; use an escape such as "\\u${hex}" in a quoted string`;
+        throw new TacitError(`control character U+${hex} is not allowed${hint}`, line, "syntax", column);
       }
     }
   }

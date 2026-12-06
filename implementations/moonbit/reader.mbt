@@ -561,7 +561,11 @@ fn member_atom(
 }
 
 ///|
-fn Reader::text_block(self : Reader, first : Int32, last : Int32) -> Value {
+fn Reader::text_block(
+  self : Reader,
+  first : Int32,
+  last : Int32,
+) -> Value raise TacitError {
   let mut end = last
   while end > first && trivia(self.lines[end - 1]) {
     end -= 1
@@ -573,6 +577,9 @@ fn Reader::text_block(self : Reader, first : Int32, last : Int32) -> Value {
       continue
     }
     let chars = self.lines[i].raw.to_array()
+    if raw_control(chars, self.lines[i].number, true) is Some(error) {
+      raise error
+    }
     out.push(slice(chars, Int32::min(indent, chars.length()), chars.length()))
   }
   Text(out.join("\n"))
@@ -971,6 +978,28 @@ pub fn decode(
   registry~ : Array[Value] = [],
   draft~ : String = "",
   strict~ : Bool = false,
+) -> Result[Value, TacitError] {
+  let control = first_raw_control(source)
+  let result = decode_document(source, schema, registry, draft, strict)
+  match (control, result) {
+    (
+      Some(Diagnostic(_, line, column, _)),
+      Err(Diagnostic(Syntax, actual_line, actual_column, detail)),
+    ) if line == actual_line &&
+      column == actual_column &&
+      detail.has_prefix("control character U+") => result
+    (Some(error), _) => Err(error)
+    (None, _) => result
+  }
+}
+
+///|
+fn decode_document(
+  source : String,
+  schema : Value,
+  registry : Array[Value],
+  draft : String,
+  strict : Bool,
 ) -> Result[Value, TacitError] {
   try {
     let context = schema_context(schema, registry, draft~)

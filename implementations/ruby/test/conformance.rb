@@ -41,6 +41,7 @@ class Conformance < Minitest::Test
           error = assert_raises(Tacit::Error) { Tacit.load(input, schema, **decode_opts) }
           assert_match(/\Aline #{line}:/, error.message)
           assert_equal kind, error.kind
+          assert_equal diagnostic["column"], error.column if diagnostic.key?("column")
           assert_includes(error.message, diagnostic["includes"]) if diagnostic.key?("includes")
           assert(error.message.end_with?(diagnostic["suffix"]), error.message) if diagnostic.key?("suffix")
         else

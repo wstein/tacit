@@ -438,7 +438,7 @@ fn text_block(value : Value, schema : Resolved) -> Array[String]? {
   if value is Text(text) &&
     schema.only("string") &&
     !edge_space(text) &&
-    !text.contains("\r") {
+    !text.to_array().any(c => control(c) && c != '\t' && c != '\n') {
     let lines = text.split("\n").map(line => line.to_owned()).collect()
     if lines.length() > 1 &&
       !starts(lines[0], '#') &&

@@ -9,7 +9,7 @@ defmodule Tacit.Parser do
   defmodule Document do
     @moduledoc false
     @enforce_keys [:nodes]
-    defstruct [:nodes]
+    defstruct [:nodes, :control]
   end
 
   defmodule Node do
@@ -18,7 +18,10 @@ defmodule Tacit.Parser do
     defstruct [:line, children: []]
   end
 
-  def document(source), do: %Document{nodes: source |> Lexer.logical_lines() |> structure()}
+  def document(source) do
+    control = Lexer.first_control(source)
+    %Document{nodes: source |> Lexer.logical_lines() |> structure(), control: control}
+  end
 
   defp structure([]), do: []
 

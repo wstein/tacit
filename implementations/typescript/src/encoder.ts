@@ -122,7 +122,7 @@ export class Encoder {
     const reference = this.options.schemaRef;
     if (reference !== undefined && !this.resolver.schemaKeyIsData()) {
       const key = this.formatConfig?.keyColon === "prefer" ? "$schema:" : "$schema";
-      const token = !reference || protectedWhitespace.test(reference) || (reference.startsWith('"') || reference.startsWith("#")) ? JSON.stringify(reference) : reference;
+      const token = !reference || protectedWhitespace.test(reference) || control.test(reference) || (reference.startsWith('"') || reference.startsWith("#")) ? JSON.stringify(reference) : reference;
       header.push(`${key} ${token}`);
     }
     const preamble = [...header, ...this.notes(schema, 0, true)];
@@ -136,7 +136,7 @@ export class Encoder {
         body = this.checkedBracketed(data, schema);
       }
     }
-    return [...preamble, body].join("\n") + "\n";
+    return ([...preamble, body].join("\n") + "\n").replace(/\x7f/g, "\\u007f");
   }
 
   private checkLocalFormat(value: Json, schema: Effective, path: string): void {

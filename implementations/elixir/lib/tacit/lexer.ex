@@ -11,6 +11,64 @@ defmodule Tacit.Lexer do
 
   def lines(source), do: source |> String.split("\n") |> Enum.with_index(1) |> Enum.map(&line/1)
 
+  def first_control(source) do
+    {_, found} =
+      source
+      |> String.split("\n")
+      |> Enum.with_index(1)
+      |> Enum.reduce_while({1, nil}, fn {raw, number}, {remaining, nil} ->
+        next = remaining + byte_size(raw) + 1
+
+        line =
+          if next <= byte_size(source) + 1 and String.ends_with?(raw, "\r"),
+            do: binary_part(raw, 0, byte_size(raw) - 1),
+            else: raw
+
+        case first_line_control(line, number, false) do
+          nil -> {:cont, {next, nil}}
+          error -> {:halt, {next, error}}
+        end
+      end)
+
+    found
+  end
+
+  def first_line_control(line, number, text_block) do
+    line
+    |> String.to_charlist()
+    |> Enum.with_index(1)
+    |> Enum.find_value(fn {point, column} ->
+      if point != 9 and Chars.control?(point) do
+        stripped = String.trim_leading(line, " ")
+        offset = inline_comment_offset(stripped)
+
+        comment =
+          String.starts_with?(stripped, "#") or
+            (offset != nil and
+               column >
+                 length(
+                   String.codepoints(
+                     binary_part(line, 0, byte_size(line) - byte_size(stripped) + offset)
+                   )
+                 ))
+
+        hex = point |> Integer.to_string(16) |> String.pad_leading(4, "0")
+
+        hint =
+          if text_block or comment,
+            do: "",
+            else: ~s(; use an escape such as "\\u#{hex}" in a quoted string)
+
+        %Tacit.Error{
+          kind: :syntax,
+          line: number,
+          column: column,
+          detail: "control character U+#{hex} is not allowed" <> hint
+        }
+      end
+    end)
+  end
+
   @closers %{"[" => "]", "{" => "}", "(" => ")"}
   @container_tokens ~r/(?<![^ =\[{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|[\[\]{}()]/
 

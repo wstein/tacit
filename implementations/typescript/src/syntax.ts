@@ -4,7 +4,7 @@ import { bracketedEnd, spacedEqualsHint } from "./bracketed.js";
 import { allows, container, emptyType, type Effective } from "./schema.js";
 
 export class TacitError extends Error {
-  constructor(message: string, readonly line?: number, readonly kind: "syntax" | "type" = "syntax") {
+  constructor(message: string, readonly line?: number, readonly kind: "syntax" | "type" = "syntax", readonly column?: number) {
     super(line === undefined ? message : `line ${line}: ${message}`);
   }
 }
