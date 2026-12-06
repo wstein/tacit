@@ -145,3 +145,21 @@ and [§5.8](../spec/tacit-0.10.md#section-5-8).
 See [§5.4](../spec/tacit-0.10.md#section-5-4) and
 [§8](../spec/tacit-0.10.md#section-8). The array checks uniform use of
 markers at the selected indentation.
+
+## Writer tiers
+
+[Tacit.Writer](../implementations/elixir/lib/tacit/writer.ex) implements
+Base and Core from [#71](https://github.com/wstein/tacit/issues/71).
+Its tables use exactly two spaces between cells.
+[Tacit.Formatter](../implementations/elixir/lib/tacit/formatter.ex)
+adds width and alignment, packing, positional output, path rules, and
+comments through the Core writer's layout hook.
+
+A Core-only port runs the shared value, diagnostic, and round-trip
+assertions. For byte assertions without writer options and with Core
+options, compare against `baseText` when present, otherwise `text`.
+`baseTextReason` explains any difference. Cases marked
+`writerTier: "formatter"` still exercise decoding and round trips in
+Core, with exact layout bytes asserted by full ports against `text`.
+
+Detect duplicate keys with a set. Ordered objects keep their entry list separately.
