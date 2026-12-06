@@ -20,7 +20,7 @@ const parser = generate(grammar, { cache: true, allowedStartRules: ["Document", 
 for (const value of ['["x,y" z]', "[[1, 2] 3]", "[[1 2], 3 4]", "[1,2]", '["a: 1", b]', "[".repeat(32) + "1" + "]".repeat(32)]) {
   assert.doesNotThrow(() => parser.parse(value, { startRule: "List" }), value);
 }
-for (const value of ["[a,]", "[a, ]", "[a: 1, b]", "[a: 1]", "[1,\t2]", "[a\x00b]", "[a\x1fb]", "[a\x7fb]"]) {
+for (const value of ["[a,]", "[a, ]", "[a: 1, b]", "[a: 1]", "[1,\t2]", "[a\x00b]", "[a\x1fb]", "[a\x7fb]", "[a\u00a0b]", "[a\u0085b]"]) {
   assert.throws(() => parser.parse(value, { startRule: "List" }), parser.SyntaxError, value);
 }
 for (const value of ['{a: 1 b: 2}', '{a: 1, b: x y}', '{url: http://x}', '{"a: b"=1}', '{a x, b y}', '{xml:lang de}', '{a,b x}']) {
