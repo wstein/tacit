@@ -177,6 +177,7 @@
   },
   {
     "name": "table rows with nested fields and an omitted trailing column",
+    "writerTier": "formatter",
     "schema": {"type":"object","properties":{"orders":{"type":"array","items":{"type":"object","required":["id","total","items"],"properties":{"id":{"type":"integer"},"total":{"type":"number"},"note":{"type":"string"},"items":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string"},"qty":{"type":"integer"}}}}}}}}},
     "options": {"tables":true},
     "value": {"orders":[{"id":1,"total":19.9,"note":"gift wrap","items":[{"sku":"A-1","qty":2},{"sku":"B-7","qty":1}]},{"id":2,"total":5,"items":[]}]},
@@ -677,6 +678,7 @@
   },
   {
     "name": "packed order summaries coexist with nested tables",
+    "writerTier": "formatter",
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"inlineMaps": true, "tables": true},
     "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
@@ -685,6 +687,7 @@
   },
   {
     "name": "packed order summaries can omit equals and use optional colons",
+    "writerTier": "formatter",
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"inlineMaps": true, "tables": true},
     "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
@@ -693,6 +696,7 @@
   },
   {
     "name": "packed order summaries can use explicit markers",
+    "writerTier": "formatter",
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"inlineMaps": true, "tables": true},
     "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
@@ -701,6 +705,7 @@
   },
   {
     "name": "packed order summaries can use one key per line as input",
+    "writerTier": "formatter",
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"inlineMaps": true, "tables": true},
     "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
@@ -709,6 +714,7 @@
   },
   {
     "name": "quoted assignment null stays a string",
+    "writerTier": "formatter",
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"inlineMaps": true, "tables": true},
     "value": {"orders": [{"id": 2, "note": "null", "items": []}]},
@@ -731,6 +737,7 @@
   },
   {
     "name": "markers option emits order markers and retains nested tables",
+    "writerTier": "formatter",
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"inlineMaps": true, "tables": true, "markers": true},
     "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
@@ -811,6 +818,7 @@
   },
   {
     "name": "compact order summaries continue with indented members",
+    "writerTier": "formatter",
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"compact": true, "tables": true},
     "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
@@ -819,6 +827,7 @@
   },
   {
     "name": "repeated summary keys separate orders without blank lines",
+    "writerTier": "formatter",
     "schema": {"type": "object", "properties": {"orders": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "total": {"type": "number"}, "note": {"type": ["string", "null"]}, "items": {"type": "array", "items": {"type": "object", "properties": {"sku": {"type": "string"}, "qty": {"type": "integer"}}}}}}}}},
     "options": {"inlineMaps": true, "tables": true},
     "value": {"orders": [{"id": 1, "total": 19.9, "note": "gift wrap", "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-7", "qty": 1}]}, {"id": 2, "total": 5, "note": null, "items": []}]},
@@ -1301,6 +1310,8 @@
   },
   {
     "name": "table cells preserve comma space as content",
+    "baseText": "name  score\nBerlin, Germany  1\n",
+    "baseTextReason": "Core tables separate cells with exactly two spaces. Display-width alignment is a formatter assertion.",
     "schema": {
       "type": "array",
       "items": {
@@ -1672,6 +1683,7 @@
   },
   {
     "name": "sidecar writes on off in typed table cells",
+    "writerTier": "formatter",
     "schema": {"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"active":{"type":"boolean"}}}},
     "options": {"tables":true,"formatConfig":{"defaults":{"booleanStyle":"on-off"}}},
     "value": [{"id":"one","active":true},{"id":"two","active":false}],
@@ -1952,6 +1964,7 @@
   },
   {
     "name": "named paths keep targeted array records out of tables",
+    "writerTier": "formatter",
     "schema": {"type":"object","properties":{"rows":{"type":"array","items":{"type":"object","x-tacit-positional":["first","second"],"properties":{"first":{"type":"string"},"second":{"type":"string"}}}}}},
     "options": {"tables":true,"formatConfig":{"profile":"compact","paths":{"/rows/0":"named"}}},
     "value": {"rows":[{"first":"a","second":"b"}]},
@@ -1994,6 +2007,7 @@
   },
   {
     "name": "explicit formatter flags enable both features over false sidecar defaults",
+    "writerTier": "formatter",
     "schema": {"type":"object","title":"Inventory","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"sku":{"type":"string","title":"Item code"},"qty":{"type":"integer"}}}}},"x-tacit-format":{"defaults":{"tables":true,"comments":true}}},
     "options": {"schemaFormat":true,"tables":true,"comments":true,"formatConfig":{"defaults":{"tables":false,"comments":false}}},
     "value": {"rows":[{"sku":"A","qty":2},{"sku":"B","qty":4}]},
@@ -2231,6 +2245,8 @@
   },
   {
     "name": "table encoders quote JSON-like openings in string cells",
+    "baseText": "label  value\n\"[\"  1\n]  2\n",
+    "baseTextReason": "Core tables separate cells with exactly two spaces. Display-width alignment is a formatter assertion.",
     "schema": {"type":"array","items":{"type":"object","properties":{"label":{"type":"string"},"value":{"type":"string"}}}},
     "options": {"tables":true},
     "value": [{"label":"[","value":"1"},{"label":"]","value":"2"}],
