@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -17,7 +18,11 @@ def parse(path):
 
 
 def string(value):
-    return json.dumps(value, ensure_ascii=False).replace("\\/", "/").replace("\\b", "\\u0008").replace("\\f", "\\u000c")
+    # MoonBit requires escapes for Unicode line separators and uses explicit
+    # Unicode escapes for backspace and form feed. Keep escaped backslashes intact.
+    literal = json.dumps(value, ensure_ascii=False).replace("\u2028", r"\u2028").replace("\u2029", r"\u2029")
+    controls = {r"\b": r"\u0008", r"\f": r"\u000c"}
+    return re.sub(r"\\\\|\\[bf]", lambda match: controls.get(match[0], match[0]), literal)
 
 
 def moon_value(value):
