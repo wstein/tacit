@@ -241,8 +241,11 @@ defmodule Tacit.Lexer do
     end
   end
 
+  defp assignment_key(<<opening, _::binary>> = text) when opening in [?[, ?{, ?(],
+    do: {"", text}
+
   defp assignment_key(text) do
-    split_while(text, &(&1 not in [?=, 34, ?[, ?], ?{, ?}] and not Chars.space_or_bom?(&1)))
+    split_while(text, &(&1 not in [?=, 34] and not Chars.space_or_bom?(&1)))
   end
 
   def assignment_offset(text), do: assignment_offset(text, 0)

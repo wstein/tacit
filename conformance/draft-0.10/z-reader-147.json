@@ -1,0 +1,16 @@
+[
+  {
+    "name": "Preserve brackets inside assignment keys beside multiline values",
+    "schema": {},
+    "input": "b[efore=[1] x=[\n  2\n] after=3\n",
+    "value": {
+      "b[efore": [
+        1
+      ],
+      "x": [
+        2
+      ],
+      "after": 3
+    }
+  }
+]
