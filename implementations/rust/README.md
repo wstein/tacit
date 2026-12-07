@@ -1,37 +1,47 @@
 # Tacit for Rust
 
-This crate is the foundation of the Draft 0.10 Rust port, based on
-`v0.10.0-rc1`. It targets Rust 1.85 and has no runtime dependencies.
+A dependency-free Rust implementation of Tacit Draft 0.10 Core. It targets
+Rust 1.85 and builds for `wasm32-unknown-unknown`.
 
+```rust
+use tacit::{DecodeOptions, EncodeOptions, Schema, SchemaOptions, Value, decode, encode};
+
+fn main() -> Result<(), tacit::Error> {
+    let schema = Schema::from_value(
+        Value::parse_json(r#"{"type":"object","properties":{"zip":{"type":"string"}}}"#)?,
+        &SchemaOptions::default(),
+    )?;
+    let value = decode("zip 01234\n", &schema, &DecodeOptions::default())?;
+    assert_eq!(value.to_json(), r#"{"zip":"01234"}"#);
+    assert_eq!(encode(&value, &schema, &EncodeOptions::default())?, "zip 01234\n");
+    Ok(())
+}
+```
+
+- `Schema::default()` selects untyped input. `Schema::meta_light()` loads the
+  bundled Meta-Light resource. Set `SchemaOptions::registry` to resolve references
+  from application-supplied resources. The library performs no I/O.
 - `Value::parse_json` and `Value::to_json` preserve object order and numeric
   lexemes. `Number::to_f64` is an explicit lossy conversion.
-- `Error` distinguishes syntax, type, and schema diagnostics. Source
-  columns count Unicode code points. Schema diagnostics carry a JSON Pointer.
-- The generator supplies Core writer options and character predicates.
-  The crate includes its own Meta-Light resource.
-- Internal tests exercise physical source positions and bracket trees.
-  The fixture test validates the **JSON fixture representation**.
+- `Error` distinguishes syntax, type, and schema diagnostics. Source columns
+  count Unicode code points. Schema diagnostics carry a JSON Pointer.
+- `EncodeOptions` covers the Core layouts, including tables with two spaces
+  between cells. Aligned tables and the full formatter are a separate tier.
+- `patternProperties` matching supports literal patterns and simple character
+  classes. Applications needing arbitrary regular expressions should use a
+  JSON Schema validator with suitable regular-expression support.
 
-The internal reader now selects several native forms, including scalar
-lists, marked lists, named fields, bracket trees, grouped objects, tables,
-and positional fields. It resolves local pointers and registry IDs,
-including relative references, and combines effective type constraints.
-The reader also checks strict annotations and local references and expands
-Meta-Light shorthand. The public codec API, complete resource and draft
-evaluation, profiles, and Core writer remain pending.
-
-Run the work-in-progress reader audit with
-`cargo test rc1_reader_audit -- --ignored --nocapture`. It evaluates all
-reader fixtures and reports any mismatches. Registry values are supplied
-from the fixture options, as is the strict-mode flag. Full draft selection
-is still pending. The audit fails until all reader fixtures match.
-
-The formatter follows once the Core tier passes the shared corpus and is
-merged. Optional Serde conversions and crate publication remain open.
+The shared corpus checks decoded values, diagnostics, round trips, and Core
+writer bytes. Formatter fixtures participate in the reader and round-trip
+checks. The cross-language driver compares generated Core cases against
+TypeScript and Ruby.
 
 ```sh
 cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-cargo build --target wasm32-unknown-unknown
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --locked --target wasm32-unknown-unknown
 ```
+
+See the [porting guide](../../docs/porting.md) for codec layers and conformance
+tiers.
