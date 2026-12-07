@@ -1,6 +1,6 @@
 //! Form selection over the schema-independent document candidates.
 
-use crate::lexer::{Line, LogicalLine, logical_lines, physical_lines};
+use crate::lexer::{Line, LogicalLine, logical_lines, physical_lines, protected_space};
 use crate::parser::{
     Candidate, bracketed, candidates,
     line::{Separator, assignment, cells, inline_items, key_line},
@@ -18,6 +18,11 @@ pub(crate) fn read(
         crate::schema::strict::validate(schema, registry)?;
     }
     let physical = physical_lines(source)?;
+    for line in &physical {
+        if line.indent == 0 && line.text.starts_with('\t') {
+            line.check_syntax_tab()?;
+        }
+    }
     let logical = logical_lines(&physical);
     let roots = candidates(&logical, &physical);
     let schema = Effective::root(schema, registry);
@@ -43,7 +48,7 @@ pub(crate) fn read(
             && types.allows(Types::OBJECT.union(Types::ARRAY))
             && !(types == Types::ARRAY
                 && schema.item().types() == Types::ARRAY
-                && cells(text, Separator::Cell).len() > 1)
+                && cells(text, Separator::ScalarCell).len() > 1)
             && bracketed::parse(text).is_err()
         {
             reader.check(first)?;
@@ -65,7 +70,7 @@ pub(crate) fn read(
                     .is_ok_and(|value| !matches!(value, Value::String(_))))
             && !(types == Types::ARRAY
                 && schema.item().types() == Types::ARRAY
-                && cells(text, Separator::Cell).len() > 1)
+                && cells(text, Separator::ScalarCell).len() > 1)
         {
             reader.check(root)?;
             return inline(text, &schema, reader.line(root).number);
@@ -163,7 +168,7 @@ impl Reader<'_, '_> {
                 ));
             }
             self.check(node)?;
-            self.member(self.text(node), node, schema, object, false)?;
+            self.member(self.text(node), line, &node.children, schema, object, false)?;
         }
         Ok(())
     }
@@ -171,12 +176,12 @@ impl Reader<'_, '_> {
     fn member(
         &self,
         text: &str,
-        node: &Candidate,
+        line: &Line<'_>,
+        children: &[Candidate],
         schema: &Effective<'_>,
         object: &mut Object,
         grouped: bool,
     ) -> Result<(), Error> {
-        let line = self.line(node);
         let number = line.number;
         if marker(text) {
             return Err(error(ErrorKind::Syntax, number, "list item in object"));
@@ -188,10 +193,10 @@ impl Reader<'_, '_> {
             .collect::<Option<Vec<_>>>()
         {
             self.pairs(pairs, schema, object, number)?;
-            if !grouped && !node.children.is_empty() {
+            if !grouped && !children.is_empty() {
                 return Err(error(ErrorKind::Syntax, number, "value and indented block"));
             }
-            return self.members(&node.children, schema, object);
+            return self.members(children, schema, object);
         }
         let (name, value) =
             key_line(text).ok_or_else(|| error(ErrorKind::Syntax, number, "invalid key line"))?;
@@ -218,12 +223,12 @@ impl Reader<'_, '_> {
                 for (key, value) in record.iter() {
                     insert(object, key.to_owned(), value.clone(), number)?;
                 }
-                return self.members(&node.children, schema, object);
+                return self.members(children, schema, object);
             }
         }
         let decoded = if value.is_empty() {
             if line.comment.is_some()
-                && node.children.is_empty()
+                && children.is_empty()
                 && !types.allows(Types::OBJECT.union(Types::ARRAY))
             {
                 let detail = if types.allows(Types::STRING) {
@@ -233,13 +238,13 @@ impl Reader<'_, '_> {
                 };
                 return Err(error(ErrorKind::Syntax, number, detail));
             }
-            self.block(&node.children, &child, number)?
+            self.block(children, &child, number)?
         } else {
             let mut decoded = self.member_value(value, &child, number)?;
-            if !node.children.is_empty() {
+            if !children.is_empty() {
                 if let Value::Object(object) = &mut decoded {
                     if !opens(value) {
-                        self.members(&node.children, &child, object)?;
+                        self.members(children, &child, object)?;
                     } else {
                         return Err(error(ErrorKind::Syntax, number, "value and indented block"));
                     }
@@ -261,15 +266,18 @@ impl Reader<'_, '_> {
     ) -> Result<(), Error> {
         for (name, token) in pairs {
             let key = key(name, line)?;
-            let child = schema.property(&key);
-            let value = if child.shorthand() == Some("subschema") {
-                self.member_value(token, &child, line)?
-            } else {
-                inline(token, &child, line)?
-            };
+            let value = self.pair_value(token, &schema.property(&key), line)?;
             insert(object, key, value, line)?;
         }
         Ok(())
+    }
+
+    fn pair_value(&self, token: &str, schema: &Effective<'_>, line: u32) -> Result<Value, Error> {
+        if schema.shorthand() == Some("subschema") {
+            self.member_value(token, schema, line)
+        } else {
+            inline(token, schema, line)
+        }
     }
 
     fn member_value(&self, value: &str, schema: &Effective<'_>, line: u32) -> Result<Value, Error> {
@@ -339,7 +347,7 @@ impl Reader<'_, '_> {
             return inline(value, schema, line);
         }
         let comma = cells(value, Separator::Comma);
-        let words = if comma.len() > 1 { comma } else { words };
+        let comma_mode = comma.len() > 1;
         if let Some(positions) = schema.positions()?.filter(|_| {
             words
                 .first()
@@ -347,7 +355,21 @@ impl Reader<'_, '_> {
         }) {
             let mut next = 0;
             let mut named = false;
-            for token in words {
+            let selected = if comma_mode {
+                inline_items(value).ok_or_else(|| {
+                    error(ErrorKind::Syntax, line, "invalid inline list separator")
+                })?
+            } else {
+                words
+            };
+            for token in selected {
+                if comma_mode && !token.starts_with('"') && token.contains('=') {
+                    return Err(error(
+                        ErrorKind::Syntax,
+                        line,
+                        "comma positional values cannot use named assignments",
+                    ));
+                }
                 if let Some((name, value)) = assignment(token) {
                     self.pairs([(name, value)], schema, &mut object, line)?;
                     named = true;
@@ -383,12 +405,36 @@ impl Reader<'_, '_> {
                     "expected key and value pairs",
                 ));
             }
-            self.pairs(
-                words.chunks_exact(2).map(|pair| (pair[0], pair[1])),
-                schema,
-                &mut object,
-                line,
-            )?;
+            for pair in words.chunks_exact(2) {
+                let name = if pair[0].len() > 1 && !pair[0].starts_with('"') {
+                    pair[0].strip_suffix(':').unwrap_or(pair[0])
+                } else {
+                    pair[0]
+                };
+                if !name.starts_with('"') && name.chars().any(protected_space) {
+                    return Err(error(
+                        ErrorKind::Syntax,
+                        line,
+                        "quote keys containing Unicode whitespace",
+                    ));
+                }
+                if pair[1].starts_with('=') {
+                    return Err(error(
+                        ErrorKind::Syntax,
+                        line,
+                        "remove the spaces around `=` or use `: `",
+                    ));
+                }
+                if !pair[1].starts_with('"') && pair[1].contains('=') {
+                    return Err(error(ErrorKind::Syntax, line, "quote values containing ="));
+                }
+                if schema.shorthand() == Some("subschema")
+                    && !schema.has_named_property(&key(name, line)?)
+                {
+                    return Err(error(ErrorKind::Syntax, line, "unknown schema keyword"));
+                }
+                self.pairs([(name, pair[1])], schema, &mut object, line)?;
+            }
             return Ok(Value::Object(object));
         }
         inline(value, schema, line)
@@ -452,12 +498,65 @@ impl Reader<'_, '_> {
         Ok(Some(Value::Object(object)))
     }
 
+    fn marked_member(
+        &self,
+        payload: &str,
+        node: &Candidate,
+        item: &Effective<'_>,
+        record: &mut Object,
+    ) -> Result<(), Error> {
+        let indent = self.line(node).indent + 2;
+        // A marker's first key is two columns to the right of the marker.
+        // Its own block precedes any remaining fields in the same record.
+        let (children, siblings) = node.children.split_at(
+            node.children
+                .partition_point(|child| self.line(child).indent > indent),
+        );
+        self.member(payload, self.line(node), children, item, record, true)?;
+        self.members(siblings, item, record)
+    }
+
     fn array(&self, nodes: &[Candidate], item: &Effective<'_>) -> Result<Value, Error> {
         let mut values = Vec::new();
         let marked = marker(self.text(&nodes[0]));
         let item_type = item.types();
         if !marked && item_type == Types::OBJECT {
             return self.records(nodes, item);
+        }
+        let cell = item.item();
+        // String items and scalar rows use physical line boundaries even
+        // when their text resembles the opening of a multiline container.
+        if !marked
+            && (item_type == Types::STRING
+                || item_type == Types::ARRAY
+                    && !cell.types().allows(Types::OBJECT.union(Types::ARRAY)))
+        {
+            for node in nodes {
+                for physical in &self.physical[self.logical[node.head].physical.clone()] {
+                    if physical.text.is_empty() {
+                        continue;
+                    }
+                    physical.check_syntax_tab()?;
+                    if marker(physical.text) {
+                        return Err(error(
+                            ErrorKind::Syntax,
+                            physical.number,
+                            "mixed marked and unmarked list items",
+                        ));
+                    }
+                    if item_type == Types::STRING {
+                        values.push(inline(physical.text, item, physical.number)?);
+                    } else {
+                        values.push(Value::Array(
+                            cells(physical.text, Separator::ScalarCell)
+                                .into_iter()
+                                .map(|token| inline(token, &cell, physical.number))
+                                .collect::<Result<_, _>>()?,
+                        ));
+                    }
+                }
+            }
+            return Ok(Value::Array(values));
         }
         for node in nodes {
             self.check(node)?;
@@ -491,13 +590,15 @@ impl Reader<'_, '_> {
                             return Err(error(ErrorKind::Syntax, line, "unknown schema keyword"));
                         }
                         let mut record = Object::default();
-                        self.member(payload, node, item, &mut record, true)?;
+                        self.marked_member(payload, node, item, &mut record)?;
                         Value::Object(record)
                     }
-                } else if item_type == Types::OBJECT && !opens(payload) && !payload.starts_with('"')
+                } else if item_type == Types::OBJECT
+                    && !opens(payload)
+                    && crate::parser::line::quoted_end(payload) != Some(payload.len())
                 {
                     let mut record = Object::default();
-                    self.member(payload, node, item, &mut record, true)?;
+                    self.marked_member(payload, node, item, &mut record)?;
                     Value::Object(record)
                 } else {
                     inline(payload, item, line)?
@@ -546,7 +647,14 @@ impl Reader<'_, '_> {
                 .iter()
                 .any(|line| line.physical.is_empty());
             let mut next = Object::default();
-            self.member(self.text(node), node, item, &mut next, true)?;
+            self.member(
+                self.text(node),
+                self.line(node),
+                &node.children,
+                item,
+                &mut next,
+                true,
+            )?;
             if record.iter().len() > 0
                 && (blank || next.iter().any(|(key, _)| record.get(key).is_some()))
             {
@@ -608,12 +716,10 @@ impl Reader<'_, '_> {
                 return Err(error(ErrorKind::Syntax, line, "incorrect number of cells"));
             }
             let mut row = Object::default();
-            self.pairs(
-                keys.iter().map(String::as_str).zip(tokens),
-                item,
-                &mut row,
-                line,
-            )?;
+            for (key, token) in keys.iter().zip(tokens) {
+                let value = self.pair_value(token, &item.property(key), line)?;
+                insert(&mut row, key.clone(), value, line)?;
+            }
             self.members(&node.children, item, &mut row)?;
             result.push(Value::Object(row));
         }
@@ -626,7 +732,10 @@ fn inline(text: &str, schema: &Effective<'_>, line: u32) -> Result<Value, Error>
     let types = schema.types();
     if opens(text) && types.allows(Types::ARRAY.union(Types::OBJECT)) {
         let tree = bracketed::parse(text).map_err(|mut error| {
-            error.line += line - 1;
+            if error.line != 1 {
+                error.column = None;
+            }
+            error.line = line;
             error
         })?;
         return typer::bracketed(tree, schema, line);

@@ -78,7 +78,9 @@ pub(crate) fn cells(source: &str, separator: Separator) -> Vec<&str> {
             '(' => Some(')'),
             _ => None,
         } {
-            if offset == start || !stack.is_empty() || source.as_bytes()[offset - 1] == b'=' {
+            if !matches!(separator, Separator::ScalarCell)
+                && (offset == start || !stack.is_empty() || source.as_bytes()[offset - 1] == b'=')
+            {
                 stack.push(close);
             }
         } else if stack.last() == Some(&ch) {
@@ -89,7 +91,9 @@ pub(crate) fn cells(source: &str, separator: Separator) -> Vec<&str> {
         }
         let split = match separator {
             Separator::Word => ch == ' ',
-            Separator::Cell => ch == ' ' && cursor.peek().is_some_and(|(_, next)| *next == ' '),
+            Separator::Cell | Separator::ScalarCell => {
+                ch == ' ' && cursor.peek().is_some_and(|(_, next)| *next == ' ')
+            }
             Separator::Comma => ch == ',' && cursor.peek().is_some_and(|(_, next)| *next == ' '),
         };
         if split {
@@ -108,6 +112,7 @@ pub(crate) fn cells(source: &str, separator: Separator) -> Vec<&str> {
 pub(crate) enum Separator {
     Word,
     Cell,
+    ScalarCell,
     Comma,
 }
 
@@ -122,7 +127,7 @@ pub(crate) fn assignment(source: &str) -> Option<(&str, &str)> {
     if key.is_empty()
         || value.is_empty()
         || value.starts_with(' ')
-        || (!key.starts_with('"') && key.contains(' '))
+        || (!key.starts_with('"') && key.chars().any(crate::lexer::protected_space))
     {
         return None;
     }
@@ -142,8 +147,7 @@ pub(crate) fn inline_items(source: &str) -> Option<Vec<&str>> {
         if part.is_empty() || part.starts_with(',') || part.ends_with(',') {
             return None;
         }
-        let edge =
-            |ch| crate::generated::syntax::white_space(ch) || crate::generated::syntax::bom(ch);
+        let edge = crate::lexer::protected_space;
         if part.chars().next().is_some_and(edge) || part.chars().next_back().is_some_and(edge) {
             return None;
         }

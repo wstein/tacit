@@ -3,6 +3,10 @@
 use crate::generated::syntax::control;
 use crate::{Error, ErrorKind};
 
+pub(crate) fn protected_space(ch: char) -> bool {
+    crate::generated::syntax::white_space(ch) || crate::generated::syntax::bom(ch)
+}
+
 /// A physical source line with comment trivia retained for text blocks.
 #[derive(Clone, Debug)]
 pub(crate) struct Line<'a> {
