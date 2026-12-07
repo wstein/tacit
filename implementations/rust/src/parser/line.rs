@@ -127,7 +127,9 @@ pub(crate) fn assignment(source: &str) -> Option<(&str, &str)> {
     if key.is_empty()
         || value.is_empty()
         || value.starts_with(' ')
-        || (!key.starts_with('"') && key.chars().any(crate::lexer::protected_space))
+        || (!key.starts_with('"')
+            && (key.starts_with(['[', '{', '('])
+                || key.chars().any(crate::lexer::protected_space)))
     {
         return None;
     }
