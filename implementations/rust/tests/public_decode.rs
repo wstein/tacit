@@ -111,3 +111,20 @@ fn rejects_dedented_grouped_record_entries() {
     let error = decode("tags\n    a\n   b\n", &schema, &DecodeOptions::default()).unwrap_err();
     assert_eq!((error.kind, error.line), (ErrorKind::Syntax, 3));
 }
+
+#[test]
+fn scalar_list_diagnostics_follow_physical_lines() {
+    for (item_type, source, line) in [
+        ("\"integer\"", "tags\n  -\n    x 1\n", 2),
+        ("\"integer\"", "tags\n  [a\n    b]\n", 3),
+        ("[\"string\",\"null\"]", "tags\n  [a\n    b]\n", 3),
+    ] {
+        let schema = Value::parse_json(&format!(
+            r#"{{"properties":{{"tags":{{"type":"array","items":{{"type":{item_type}}}}}}}}}"#
+        ))
+        .unwrap();
+        let schema = Schema::from_value(schema, &SchemaOptions::default()).unwrap();
+        let error = decode(source, &schema, &DecodeOptions::default()).unwrap_err();
+        assert_eq!((error.kind, error.line), (ErrorKind::Syntax, line));
+    }
+}

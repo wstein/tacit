@@ -144,7 +144,6 @@ impl Reader<'_, '_> {
         let Some(first) = nodes.first() else {
             return empty(ty, fallback);
         };
-        let line = self.line(first).number;
         let indent = self.line(first).indent;
         if ty.allows(Types::ARRAY) && (marker(self.text(first)) || !ty.allows(Types::OBJECT)) {
             return self.array(nodes, &schema.item());
@@ -176,9 +175,9 @@ impl Reader<'_, '_> {
             return Ok(Value::String(lines.join("\n")));
         }
         Err(error(
-            ErrorKind::Type,
-            line,
-            "block does not match schema type",
+            ErrorKind::Syntax,
+            fallback,
+            "block not allowed for this schema",
         ))
     }
 
@@ -631,6 +630,20 @@ impl Reader<'_, '_> {
                     line,
                     "mixed marked and unmarked list items",
                 ));
+            }
+            if !marked && !item_type.allows(Types::OBJECT.union(Types::ARRAY)) {
+                let span = self.logical[node.head].physical.clone();
+                if let Some(continuation) = self.physical[span]
+                    .iter()
+                    .skip(1)
+                    .find(|line| !line.text.is_empty() && line.indent != indent)
+                {
+                    return Err(error(
+                        ErrorKind::Syntax,
+                        continuation.number,
+                        "inconsistent indentation",
+                    ));
+                }
             }
             if marked {
                 let payload = text[1..].trim_start_matches(' ');
