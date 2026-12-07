@@ -131,6 +131,8 @@ impl Expr {
 
 struct Parser<'a> {
     chars: Peekable<Chars<'a>>,
+    captures: usize,
+    named: bool,
 }
 
 impl Parser<'_> {
@@ -168,7 +170,12 @@ impl Parser<'_> {
             '[' => Expr::Character(self.class()?),
             '(' => {
                 if self.take('?') && !self.take(':') {
-                    return Err(Unsupported("unsupported group extension"));
+                    return Err(match self.chars.peek() {
+                        Some('=' | '!' | '<' | 'i' | 'm' | 's' | '-') => {
+                            Unsupported("unsupported group extension")
+                        }
+                        _ => Invalid,
+                    });
                 }
                 let group = self.expression(depth + 1)?;
                 if !self.take(')') {
@@ -202,7 +209,7 @@ impl Parser<'_> {
                     Some(minimum)
                 };
                 if !self.take('}') || maximum.is_some_and(|max| max < minimum) {
-                    return Err(Unsupported("invalid or nonstandard repetition range"));
+                    return Err(Invalid);
                 }
                 (minimum, maximum)
             }
@@ -219,7 +226,7 @@ impl Parser<'_> {
         let mut value = self
             .chars
             .next_if(|ch| ch.is_ascii_digit())
-            .ok_or(Unsupported("nonstandard repetition"))?
+            .ok_or(Invalid)?
             .to_digit(10)
             .unwrap() as usize;
         while let Some(digit) = self.chars.next_if(|ch| ch.is_ascii_digit()) {
@@ -243,7 +250,7 @@ impl Parser<'_> {
                 }
                 let hi = self.class_char()?;
                 let (Class::Range(lo, _), Class::Range(hi, _)) = (lo, hi) else {
-                    return Err(Unsupported("class ranges require two literal endpoints"));
+                    return Err(Invalid);
                 };
                 if lo > hi {
                     return Err(Invalid);
@@ -294,32 +301,133 @@ impl Parser<'_> {
             'v' => '\u{000b}',
             'b' if in_class => '\u{0008}',
             '0' if !self.chars.peek().is_some_and(char::is_ascii_digit) => '\0',
-            'x' | 'u' => {
-                let count = if ch == 'x' { 2 } else { 4 };
-                let mut point = 0;
-                for _ in 0..count {
-                    point = point * 16
-                        + self
-                            .chars
-                            .next()
-                            .and_then(|ch| ch.to_digit(16))
-                            .ok_or(Unsupported("invalid hexadecimal escape"))?;
-                }
-                char::from_u32(point).ok_or(Unsupported("surrogate code units are unsupported"))?
+            'c' => {
+                let letter = self
+                    .chars
+                    .next_if(char::is_ascii_alphabetic)
+                    .ok_or(Invalid)?;
+                char::from((letter as u8) & 31)
             }
-            ch if !ch.is_ascii_alphanumeric() => ch,
-            _ => return Err(Unsupported("unsupported escape or backreference")),
+            'x' | 'u' => self.hex_escape(ch)?,
+            '1'..='9' if !in_class => {
+                let mut reference = ch.to_digit(10).unwrap() as usize;
+                while let Some(digit) = self.chars.next_if(char::is_ascii_digit) {
+                    reference = reference
+                        .saturating_mul(10)
+                        .saturating_add(digit.to_digit(10).unwrap() as usize);
+                }
+                return Err(if reference <= self.captures {
+                    Unsupported("backreferences are unsupported")
+                } else {
+                    Invalid
+                });
+            }
+            'k' if !in_class && self.named && self.take('<') => {
+                return Err(Unsupported("named backreferences are unsupported"));
+            }
+            'p' | 'P' if self.take('{') => {
+                let mut parts = 0;
+                let mut start = true;
+                for ch in self.chars.by_ref() {
+                    if ch == '}' && !start {
+                        return Err(Unsupported("Unicode property escapes are unsupported"));
+                    }
+                    match ch {
+                        'a'..='z' | 'A'..='Z' | '_' => start = false,
+                        '0'..='9' if !start => {}
+                        '=' if !start && parts == 0 => {
+                            parts += 1;
+                            start = true;
+                        }
+                        _ => return Err(Invalid),
+                    }
+                }
+                return Err(Invalid);
+            }
+            '^' | '$' | '\\' | '.' | '*' | '+' | '?' | '(' | ')' | '[' | ']' | '{' | '}' | '|'
+            | '/' => ch,
+            '-' if in_class => ch,
+            _ => return Err(Invalid),
         };
         Ok(Class::literal(literal))
     }
+
+    fn hex_escape(&mut self, kind: char) -> Parsed<char> {
+        let mut point = 0;
+        if kind == 'u' && self.take('{') {
+            let first = self
+                .chars
+                .next()
+                .and_then(|ch| ch.to_digit(16))
+                .ok_or(Invalid)?;
+            point = first;
+            while !self.take('}') {
+                let digit = self
+                    .chars
+                    .next()
+                    .and_then(|ch| ch.to_digit(16))
+                    .ok_or(Invalid)?;
+                point = point
+                    .checked_mul(16)
+                    .and_then(|value| value.checked_add(digit))
+                    .ok_or(Invalid)?;
+            }
+        } else {
+            for _ in 0..if kind == 'x' { 2 } else { 4 } {
+                let digit = self
+                    .chars
+                    .next()
+                    .and_then(|ch| ch.to_digit(16))
+                    .ok_or(Invalid)?;
+                point = point * 16 + digit;
+            }
+        }
+        if point > 0x10ffff {
+            return Err(Invalid);
+        }
+        char::from_u32(point).ok_or(Unsupported("surrogate code units are unsupported"))
+    }
+}
+
+// A decimal escape is a backreference in Unicode mode only if that group
+// exists. Count all groups first because forward references are legal.
+fn capture_count(pattern: &str) -> (usize, bool) {
+    let mut chars = pattern.chars().peekable();
+    let mut in_class = false;
+    let mut captures = 0;
+    let mut named = false;
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\\' => {
+                chars.next();
+            }
+            '[' if !in_class => in_class = true,
+            ']' if in_class => in_class = false,
+            '(' if !in_class => {
+                if chars.next_if_eq(&'?').is_none() {
+                    captures += 1;
+                } else if chars.next_if_eq(&'<').is_some()
+                    && !matches!(chars.peek(), Some('=' | '!'))
+                {
+                    captures += 1;
+                    named = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    (captures, named)
 }
 
 fn compile(pattern: &str) -> Parsed<Expr> {
     if pattern.chars().count() > 4096 {
         return Err(Unsupported("pattern exceeds 4096 characters"));
     }
+    let (captures, named) = capture_count(pattern);
     let mut parser = Parser {
         chars: pattern.chars().peekable(),
+        captures,
+        named,
     };
     let expression = parser.expression(0)?;
     if parser.chars.next().is_some() {
@@ -406,6 +514,81 @@ mod tests {
                 "{pattern:?} on {value:?}"
             );
         }
+    }
+
+    #[test]
+    fn distinguishes_invalid_unicode_mode_syntax_from_unsupported_features() {
+        for pattern in [
+            r"^tag\!$",
+            r"\-",
+            r"[\!]",
+            r"[\B]",
+            r"\å",
+            r"\y",
+            r"\x",
+            r"\xzz",
+            r"\u",
+            r"\u{110000}",
+            r"\1",
+            r"\k",
+            r"[\1]",
+            r"[\d-a]",
+            "}",
+            "]",
+            "{",
+            "a{b}",
+            "a{}",
+            "a{2,1}",
+            "a**",
+            "^?",
+        ] {
+            assert!(matches!(compile(pattern), Err(Invalid)), "{pattern:?}");
+        }
+        for (pattern, value) in [
+            (r"[\-]", "-"),
+            (r"[\b]", "\x08"),
+            (r"\]", "]"),
+            (r"\/", "/"),
+            (r"[\/]", "/"),
+            (r"\u{61}", "a"),
+            (r"\cA", "\x01"),
+            (r"[\cA]", "\x01"),
+            ("[[]", "["),
+        ] {
+            assert!(matches(pattern, value), "{pattern:?}");
+        }
+        for pattern in [
+            r"(a)\1",
+            r"\p{Letter}",
+            "a{999999999999999999999999}",
+            "(?=x)",
+        ] {
+            assert!(
+                matches!(compile(pattern), Err(Unsupported(_))),
+                "{pattern:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn malformed_identity_escape_cannot_choose_the_property_type() {
+        let schema = Schema::from_value(
+            Value::parse_json(
+                r#"{"type":"object","patternProperties":{"^tag\\!$":{"type":"string"}}}"#,
+            )
+            .unwrap(),
+            &SchemaOptions::default(),
+        )
+        .unwrap();
+        let value = Value::parse_json(r#"{"tag!":true}"#).unwrap();
+        assert_eq!(
+            decode("tag! true", &schema, &DecodeOptions::default()).unwrap(),
+            value
+        );
+        assert_eq!(
+            encode(&value, &schema, &EncodeOptions::default()).unwrap(),
+            "tag! true\n"
+        );
     }
 
     #[test]
