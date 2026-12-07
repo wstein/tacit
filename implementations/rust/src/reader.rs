@@ -639,6 +639,7 @@ impl Reader<'_, '_> {
         }
         if !marked {
             for node in nodes {
+                self.check(node)?;
                 if marker(self.text(node)) {
                     return Err(error(
                         ErrorKind::Syntax,

@@ -2,7 +2,7 @@
 
 # zzzzzz-reader-diagnostic-lines
 
-2 cases · [Source JSON](../../../conformance/draft-0.10/zzzzzz-reader-diagnostic-lines.json)
+5 cases · [Source JSON](../../../conformance/draft-0.10/zzzzzz-reader-diagnostic-lines.json)
 
 **Visible characters:** `␠` significant space, `␉` tab, `␍` carriage return, `⍽` non-breaking space, `[U+XXXX]` control or other invisible character, `⏎̸` missing final LF.
 
@@ -50,3 +50,71 @@ mixed
 ```
 
 **Diagnostic** `syntax, line 3`
+
+## A tab in an earlier array item takes precedence over a later marker
+
+**Schema**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "mixed": {
+      "type": "array"
+    }
+  }
+}
+```
+
+**Input**
+
+```tacit
+mixed
+␠␠a␉b
+␠␠- x
+```
+
+**Diagnostic** `syntax, line 2, column 4`
+
+## A tab on an unexpected marker line keeps its source column
+
+**Schema**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "mixed": {
+      "type": "array"
+    }
+  }
+}
+```
+
+**Input**
+
+```tacit
+mixed
+␠␠x
+␠␠- a␉b
+```
+
+**Diagnostic** `syntax, line 3, column 6`
+
+## A folded root with a quoted brace reports its physical tab
+
+**Schema**
+
+```json
+{}
+```
+
+**Input**
+
+```tacit
+{
+␉"x}": 1
+}
+```
+
+**Diagnostic** `syntax, line 2, column 1`

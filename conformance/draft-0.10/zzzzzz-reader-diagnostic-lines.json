@@ -24,5 +24,49 @@
       "kind": "syntax",
       "line": 3
     }
+  },
+  {
+    "name": "A tab in an earlier array item takes precedence over a later marker",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "mixed": {
+          "type": "array"
+        }
+      }
+    },
+    "input": "mixed\n  a\tb\n  - x\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 2,
+      "column": 4
+    }
+  },
+  {
+    "name": "A tab on an unexpected marker line keeps its source column",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "mixed": {
+          "type": "array"
+        }
+      }
+    },
+    "input": "mixed\n  x\n  - a\tb\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 3,
+      "column": 6
+    }
+  },
+  {
+    "name": "A folded root with a quoted brace reports its physical tab",
+    "schema": {},
+    "input": "{\n\t\"x}\": 1\n}\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 2,
+      "column": 1
+    }
   }
 ]

@@ -135,9 +135,7 @@ defmodule Tacit.Typer do
       end)
 
     if json_document?(source) do
-      Enum.each(lines, fn %Line{number: line, indent: indent, text: text} ->
-        check_tab!(text, line, indent)
-      end)
+      Enum.each(lines, &Parser.check_tabs!/1)
 
       true
     else
