@@ -642,7 +642,7 @@ mixed text 42 "42"
 ```
 
 A bare token must be non-empty, contain no spaces or control characters, and
-must not start with ", [ or {. A quoted token is a JSON string literal. Spaces
+must not start with `"`, `[`, `{`, or `(`. A quoted token is a JSON string literal. Spaces
 and escapes inside it belong to the item. A closing quote before another
 token must be followed by an ASCII space.
 
@@ -655,7 +655,7 @@ types. Commas without following spaces inside an item are literal, as in
 
 In comma mode a bare item cannot start or end with a comma, a Unicode
 White_Space code point, or U+FEFF. Exactly one ASCII space follows a
-separator comma. A bare item cannot contain double quotes or control characters, or begin with [ or {. Empty
+separator comma. A bare item cannot contain double quotes or control characters, or begin with `[`, `{`, or `(`. Empty
 items, leading or trailing commas, and text after a closing quote without
 an intervening separator are errors. Quote literal leading or trailing
 commas in either mode. A single multiword item still needs an indented
@@ -675,7 +675,7 @@ Under that schema, required id name is a list, required true is a Boolean,
 and required ["true"] is a list containing the string "true".
 
 Encoders MAY offer an option to emit this form for eligible non-empty arrays.
-They MUST quote an item if its bare form has spaces, starts with [ or {, or
+They MUST quote an item if its bare form has spaces, starts with `[`, `{`, or `(`, or
 would otherwise be read differently. Use the normal array rules when the
 option is disabled or any item is ineligible.
 
