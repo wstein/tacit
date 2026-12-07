@@ -3,8 +3,8 @@
 ## Unreleased
 
 - Define portable ECMAScript Unicode matching for schema property names.
-  Invalid or unsupported patterns now raise a schema error. Strict mode
-  also rejects patterns outside the portable subset.
+  Invalid patterns and patterns outside the portable subset raise a schema
+  error in both standard and strict modes.
 
 - Reject unpaired Unicode surrogate escapes in quoted keys and values.
   Valid surrogate pairs still decode to the corresponding Unicode character.

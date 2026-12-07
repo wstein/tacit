@@ -218,5 +218,84 @@
       "kind": "schema",
       "schemaPointer": "/patternProperties/\\b?"
     }
+  },
+  {
+    "name": "default mode rejects pattern lookbehind",
+    "schema": {
+      "patternProperties": {
+        "(?<=a)b": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "{}\n",
+    "diagnostic": {
+      "kind": "schema",
+      "schemaPointer": "/patternProperties/(?<=a)b"
+    }
+  },
+  {
+    "name": "default mode rejects pattern backreferences",
+    "schema": {
+      "patternProperties": {
+        "(a)\\1": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "{}\n",
+    "diagnostic": {
+      "kind": "schema",
+      "schemaPointer": "/patternProperties/(a)\\1"
+    }
+  },
+  {
+    "name": "default mode rejects pattern Unicode property escapes",
+    "schema": {
+      "patternProperties": {
+        "\\p{L}": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "{}\n",
+    "diagnostic": {
+      "kind": "schema",
+      "schemaPointer": "/patternProperties/\\p{L}"
+    }
+  },
+  {
+    "name": "default mode rejects pattern oversized repeats",
+    "schema": {
+      "patternProperties": {
+        "a{65536}": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "{}\n",
+    "diagnostic": {
+      "kind": "schema",
+      "schemaPointer": "/patternProperties/a{65536}"
+    }
+  },
+  {
+    "name": "lazy property-pattern quantifiers preserve Boolean match semantics",
+    "schema": {
+      "patternProperties": {
+        "^a??b*?c+?$": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "input": "abbcc 7\na 7\nc 7\n",
+    "value": {
+      "abbcc": 7,
+      "a": "7",
+      "c": 7
+    }
   }
 ]
