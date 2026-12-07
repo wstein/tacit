@@ -93,6 +93,82 @@ function verifyConformance() {
   }
 }
 
+function resolveInsideRoot(...parts) {
+  const target = resolve(root, ...parts);
+  const rel = relative(root, target);
+  if (rel.startsWith("..") || rel === "") throw new Error(`Path escapes repository root: ${target}`);
+  return target;
+}
+
+function parseFormattingFixture(file, source) {
+  const normalized = source.replace(/\r\n/g, "\n");
+  const match = /^---\n([\s\S]+?)\n---\n/.exec(normalized);
+  if (!match) throw new Error(`Missing fixture metadata in ${file}`);
+  const metadata = JSON.parse(match[1]);
+  const status = metadata.status ?? "pass";
+  if (!["pass", "error", "todo"].includes(status)) throw new Error(`Unknown fixture status in ${file}`);
+  const sectionName = status === "error" ? "Diagnostic" : "Output";
+  const language = status === "error" ? "text" : "tacit";
+  const body = normalized.slice(match[0].length).trim();
+  const blocks = new RegExp(
+    "^## Input\\n\\n```tacit\\n([\\s\\S]*?)\\n```\\n\\n## " + sectionName + "\\n\\n```" + language + "\\n([\\s\\S]*?)\\n```$",
+  ).exec(body);
+  if (!blocks) throw new Error(`Invalid fixture blocks in ${file}`);
+
+  const schema = readFileSync(resolveInsideRoot(metadata.schema), "utf8");
+  const rawOptions = metadata.options ?? {};
+  const options = {};
+  for (const [prettierKey, optionKey] of [
+    ["tacitCompact", "compact"],
+    ["tacitPositional", "positional"],
+    ["tacitTables", "tables"],
+    ["tacitComments", "comments"],
+    ["tacitMarkers", "markers"],
+    ["tacitInlineLists", "inlineLists"],
+    ["tacitInlineMaps", "inlineMaps"],
+    ["tacitSchemaFormat", "schemaFormat"],
+  ]) {
+    if (typeof rawOptions[prettierKey] === "boolean") options[optionKey] = rawOptions[prettierKey];
+  }
+  if (typeof rawOptions.tacitListWidth === "number") options.listWidth = rawOptions.tacitListWidth;
+  if (typeof rawOptions.printWidth === "number") options.printWidth = rawOptions.printWidth;
+  if (typeof rawOptions.tacitDraft === "string") options.draft = rawOptions.tacitDraft;
+  let formatConfigObj;
+  if (typeof rawOptions.tacitFormatConfig === "string") {
+    options.formatConfig = readFileSync(
+      resolveInsideRoot("implementations/typescript", rawOptions.tacitFormatConfig),
+      "utf8",
+    );
+    formatConfigObj = JSON.parse(options.formatConfig);
+  }
+  if (options.listWidth === undefined && options.printWidth !== undefined &&
+      ((options.inlineLists ?? formatConfigObj?.inlineLists) || options.compact || formatConfigObj?.profile === "compact")) {
+    options.listWidth = options.printWidth;
+  }
+  return {
+    metadata,
+    body: normalized.slice(match[0].length),
+    payload: { title: metadata.title, status, schema, input: blocks[1] + "\n", options },
+  };
+}
+
+function verifyFixtures() {
+  for (const file of fixtureFiles) {
+    const route = routes.get(file);
+    const fixtureId = route.slice("fixtures/".length);
+    const json = JSON.parse(readFileSync(join(site, "public/fixtures", fixtureId + ".json"), "utf8"));
+    if (typeof json.title !== "string" || typeof json.schema !== "string" ||
+        typeof json.input !== "string" || typeof json.options !== "object" || json.options === null) {
+      throw new Error(`Invalid static fixture payload for ${file}`);
+    }
+    const html = readFileSync(join(site, "public", route, "index.html"), "utf8");
+    const playgroundHref = relative(route, "playground") + "/?fixture=" + fixtureId;
+    if (!html.includes(`href="${playgroundHref}"`)) {
+      throw new Error(`Missing fixture playground link /${route}/ -> ${playgroundHref}`);
+    }
+  }
+}
+
 function rewriteLinks(markdown, source, route) {
   return markdown.replace(/\]\(([^\s)]+)\)/g, (original, href) => {
     if (/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(href)) return original;
@@ -189,18 +265,22 @@ try {
           index + "\n\nSee also the [formatting fixtures](../../fixtures/).");
       }
     } else if (file.startsWith(fixtureRoot + "/")) {
-      const match = /^---\n([\s\S]+?)\n---\n/.exec(source);
-      if (!match) throw new Error(`Missing fixture metadata in ${file}`);
-      const metadata = JSON.parse(match[1]);
+      const { metadata, body, payload } = parseFormattingFixture(file, source);
+      const fixtureId = route.slice("fixtures/".length);
+      const staticFixture = join(project, "static/fixtures", fixtureId + ".json");
+      mkdirSync(dirname(staticFixture), { recursive: true });
+      writeFileSync(staticFixture, JSON.stringify(payload, null, 2) + "\n");
       const category = route.split("/")[1];
       if (!fixtureCategories.has(category)) {
         page(project, `fixtures/${category}/`, category[0].toUpperCase() + category.slice(1), "");
         fixtureCategories.add(category);
       }
+      const playgroundHref = relative(route, "playground") + "/?fixture=" + fixtureId;
       const context = ["**Schema:** `" + metadata.schema + "`"];
       if (metadata.options) context.push("**Options:** `" + JSON.stringify(metadata.options) + "`");
       if (metadata.reason) context.push(metadata.reason);
-      page(project, route, metadata.title, context.join("\n\n") + "\n\n" + source.slice(match[0].length), {
+      context.push(`[Open in playground](${playgroundHref})`);
+      page(project, route, metadata.title, context.join("\n\n") + "\n\n" + body, {
         source: file,
         fixtureStatus: metadata.status === "error" ? "Expected diagnostic" : metadata.status === "todo" ? "Proposed" : "Verified layout",
       });
@@ -234,6 +314,7 @@ try {
   if (result.status === 0) {
     verifySpecification();
     verifyConformance();
+    verifyFixtures();
   }
 } finally {
   rmSync(project, { recursive: true, force: true });

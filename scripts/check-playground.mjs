@@ -129,10 +129,10 @@ assert.match(response.error, /^Schema:/);
 assert.equal(response.line, undefined);
 
 for (const id of [
-  "playground-case-banner", "playground-advanced-panel", "playground-strict",
+  "playground-case-banner", "playground-case-label", "playground-advanced-panel", "playground-strict",
   "playground-schema-format", "playground-draft", "playground-inline-lists",
   "playground-inline-maps", "playground-markers", "playground-list-width",
-  "playground-schema-ref", "playground-format-config", "playground-registry",
+  "playground-print-width", "playground-schema-ref", "playground-format-config", "playground-registry",
 ]) {
   assert.match(page, new RegExp(`id="${id}"`));
 }
@@ -202,3 +202,46 @@ onMessage({ data: {
 } });
 assert.equal(response.error, undefined);
 assert.equal(response.result, unicodeSpaceCase.text);
+
+async function runBuiltFixture(fixtureId) {
+  const fixture = JSON.parse(await readFile(new URL("../site/public/fixtures/" + fixtureId + ".json", import.meta.url), "utf8"));
+  onMessage({
+    data: {
+      id: 200,
+      mode: "format",
+      schemaSyntax: "json",
+      schema: fixture.schema,
+      input: fixture.input,
+      ...fixture.options,
+    },
+  });
+  return response;
+}
+
+const sidecarResult = await runBuiltFixture("options/format-sidecar");
+assert.equal(sidecarResult.error, undefined);
+assert.match(sidecarResult.result, /items \[\]/);
+assert.match(sidecarResult.result, /sku\s+qty/);
+
+const printWidthResult = await runBuiltFixture("options/print-width");
+assert.equal(printWidthResult.error, undefined);
+assert.equal(printWidthResult.result, "nums\n  11 22 33\n  44 55 66\n");
+
+const wideMapResult = await runBuiltFixture("options/wide-map");
+assert.equal(wideMapResult.error, undefined);
+assert.equal(wideMapResult.result, "meta\n  source import\n  version 3\n");
+
+const wideTableResult = await runBuiltFixture("options/wide-table");
+assert.equal(wideTableResult.error, undefined);
+assert.match(wideTableResult.result, /sku short\n  qty 1/);
+
+const wrappedCommentResult = await runBuiltFixture("comments/wrapped-list-boundary");
+assert.equal(wrappedCommentResult.error, undefined);
+assert.equal(wrappedCommentResult.result, "nums\n  1 2\n  # Group two\n  3 4\n");
+
+const arrayMarkersResult = await runBuiltFixture("arrays/groups-tables-markers");
+assert.equal(arrayMarkersResult.error, undefined);
+assert.match(arrayMarkersResult.result, /items/);
+
+const dupErrorResult = await runBuiltFixture("errors/duplicate-continuation");
+assert.match(dupErrorResult.error, /line 2: duplicate key "city"/);
