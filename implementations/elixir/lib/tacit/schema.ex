@@ -640,14 +640,12 @@ defmodule Tacit.Schema do
         end
 
         if target && not MapSet.member?(visited, target) do
-          profile? = schema.overlays != nil
-
-          {documents, anchors} =
-            index(target, {schema.documents, schema.anchors}, schema.strict, profile?)
+          schema = index_pointer_resources(schema, location, reference)
+          schema = index_resource(schema, target)
 
           index_reference_targets(
             target,
-            {%{schema | documents: documents, anchors: anchors}, visited}
+            {schema, visited}
           )
         else
           state
@@ -656,6 +654,38 @@ defmodule Tacit.Schema do
       _ ->
         state
     end
+  end
+
+  # A pointer can cross an embedded resource before reaching its target. Its
+  # local references need that resource indexed even if no reference selects
+  # the resource root itself.
+  defp index_pointer_resources(schema, source, ref) do
+    address = uri(source.base, ref)
+    fragment = URI.parse(address).fragment || ""
+
+    case {schema.documents[document(address)], URI.decode(fragment)} do
+      {%Location{} = root, "/" <> path} ->
+        path
+        |> pointer_segments()
+        |> Enum.scan(root, fn key, current ->
+          child(current, dereference(current.node, key), [key])
+        end)
+        |> Enum.reduce(schema, fn location, current ->
+          if identifier(location) && not Map.has_key?(current.documents, location.base),
+            do: index_resource(current, location),
+            else: current
+        end)
+
+      _ ->
+        schema
+    end
+  end
+
+  defp index_resource(schema, location) do
+    {documents, anchors} =
+      index(location, {schema.documents, schema.anchors}, schema.strict, schema.overlays != nil)
+
+    %{schema | documents: documents, anchors: anchors}
   end
 
   defp pointer_target(environment, base, path) do
@@ -677,13 +707,12 @@ defmodule Tacit.Schema do
 
   defp pointer(nil, _), do: nil
 
-  defp pointer(root, path) do
-    segments =
-      path
-      |> String.split("/")
-      |> Enum.map(&(&1 |> String.replace("~1", "/") |> String.replace("~0", "~")))
+  defp pointer(root, path), do: pointer_location(root, pointer_segments(path))
 
-    pointer_location(root, segments)
+  defp pointer_segments(path) do
+    path
+    |> String.split("/")
+    |> Enum.map(&(&1 |> String.replace("~1", "/") |> String.replace("~0", "~")))
   end
 
   defp pointer_location(root, segments) do

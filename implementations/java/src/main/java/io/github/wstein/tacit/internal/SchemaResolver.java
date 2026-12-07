@@ -5,6 +5,7 @@ import static io.github.wstein.tacit.internal.SchemaUri.resourceAddress;
 
 import io.github.wstein.tacit.*;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -58,7 +59,13 @@ final class SchemaResolver {
 
   private record Alias(String name, Value target) {}
 
-  private record Location(Value node, String resource, String path, int draft) {
+  private record PointerReference(Location source, String reference, long depth) {}
+
+  private record Location(Value node, String resource, String path, int draft, String document) {
+    static Location start(String resource, int draft) {
+      return new Location(Null.INSTANCE, resource, "", draft, resource);
+    }
+
     LocationKey key() {
       return new LocationKey(resource, path);
     }
@@ -72,12 +79,12 @@ final class SchemaResolver {
           && !(version > 0 && version <= 7 && get(value, "$ref") instanceof Str)) {
         nextResource = resourceAddress(resolveUri(resource, id));
       }
-      return new Location(value, nextResource, path + suffix, version);
+      return new Location(value, nextResource, path + suffix, version, document);
     }
   }
 
   private final Map<String, Pattern> patterns = new LinkedHashMap<>();
-  private final Set<LocationKey> indexedTargets = new HashSet<>();
+  private final Map<LocationKey, Location> sites = new LinkedHashMap<>();
 
   SchemaResolver(Schema schema) {
     var options = schema.options();
@@ -89,7 +96,7 @@ final class SchemaResolver {
         break;
       }
     }
-    Location initial = new Location(Null.INSTANCE, retrieval, "", version(options.draft(), 0));
+    Location initial = Location.start(retrieval, version(options.draft(), 0));
     root = initial.child(schema.value(), "");
     dynamicRoot = root.resource;
     index(root, "", true);
@@ -100,8 +107,7 @@ final class SchemaResolver {
       Alias alias = alias(entry);
       if (alias == null) {
         index(
-            new Location(Null.INSTANCE, "tacit-internal://schema/registry/" + i, "", initial.draft)
-                .child(entry, ""),
+            Location.start("tacit-internal://schema/registry/" + i, initial.draft).child(entry, ""),
             "",
             true);
       } else if (alias.target instanceof Str) {
@@ -111,7 +117,7 @@ final class SchemaResolver {
         Location located =
             alias.target.equals(root.node)
                 ? root
-                : new Location(Null.INSTANCE, address, "", initial.draft).child(alias.target, "");
+                : Location.start(address, initial.draft).child(alias.target, "");
         if (located != root) index(located, "", true);
         register(address, resources.getOrDefault(located.resource, located));
       }
@@ -122,6 +128,7 @@ final class SchemaResolver {
       if (location != null)
         register(resourceAddress(resolveUri(root.resource, alias.name)), location);
     }
+    discoverPointerTargets();
     installProfile();
     if (options.strict()) {
       Set<LocationKey> visited = new HashSet<>();
@@ -232,6 +239,7 @@ final class SchemaResolver {
   }
 
   private void index(Location source, String parent, boolean top) {
+    sites.put(new LocationKey(source.document, source.path), source);
     if (top || !source.resource.equals(parent)) register(source.resource, source);
     for (String keyword : List.of("$anchor", "$dynamicAnchor")) {
       String anchor = string(get(source.node, keyword));
@@ -257,16 +265,56 @@ final class SchemaResolver {
     return Null.INSTANCE;
   }
 
-  private static Location follow(Location node, String pointer) {
+  private Location follow(Location node, String pointer) {
     int start = 1;
     while (start <= pointer.length()) {
       int next = pointer.indexOf('/', start);
       if (next < 0) next = pointer.length();
       String segment = pointer.substring(start, next);
-      node = node.child(pointerChild(node.node, unescape(segment)), "/" + segment);
+      Value child = pointerChild(node.node, unescape(segment));
+      String path = node.path + "/" + segment;
+      Location known = sites.get(new LocationKey(node.document, path));
+      if (known != null) node = known;
+      else if (next == pointer.length()) node = node.child(child, "/" + segment);
+      else node = new Location(child, node.resource, path, node.draft, node.document);
       start = next + 1;
     }
     return node;
+  }
+
+  private void discoverPointerTargets() {
+    // Explicitly targeted containers establish their scope before descendants.
+    while (true) {
+      var pending = new ArrayList<PointerReference>();
+      for (Location source : sites.values()) {
+        for (String keyword : REF_KEYWORDS) {
+          String ref = string(get(source.node, keyword));
+          if (ref == null) continue;
+          String address = resolveUri(source.resource, ref);
+          String resource = resourceAddress(address);
+          if (address.length() <= resource.length() + 1) continue;
+          String fragment = SchemaUri.decodeFragment(address.substring(resource.length() + 1));
+          if (fragment == null || !fragment.startsWith("/")) continue;
+          Location base = resources.get(resource);
+          long depth = (base == null ? "" : base.path).chars().filter(ch -> ch == '/').count();
+          pending.add(
+              new PointerReference(
+                  source, ref, depth + fragment.chars().filter(ch -> ch == '/').count()));
+        }
+      }
+      int before = sites.size();
+      pending.sort(Comparator.comparingLong(PointerReference::depth));
+      for (PointerReference request : pending) {
+        Location target = reference(request.source, request.reference, false);
+        if (target != null && !sites.containsKey(new LocationKey(target.document, target.path))) {
+          index(
+              target,
+              resourceAddress(resolveUri(request.source.resource, request.reference)),
+              false);
+        }
+      }
+      if (before == sites.size()) return;
+    }
   }
 
   private Location reference(Location from, String reference, boolean dynamic) {
@@ -298,7 +346,7 @@ final class SchemaResolver {
       if (ref != null) {
         Location target = reference(source, ref, keyword.equals("$dynamicRef"));
         if (target != null) {
-          if (indexedTargets.add(target.key()))
+          if (!sites.containsKey(new LocationKey(target.document, target.path)))
             index(target, resourceAddress(resolveUri(source.resource, ref)), false);
           targets.add(target);
         }
@@ -316,7 +364,7 @@ final class SchemaResolver {
       var list = new ArrayList<Location>();
       if (!legacy) list.add(source);
       else if (overlays.containsKey(source.key()))
-        list.add(new Location(EMPTY, source.resource, source.path, source.draft));
+        list.add(new Location(EMPTY, source.resource, source.path, source.draft, source.document));
       for (Location target : references(source)) list.addAll(sources(target, active));
       if (!legacy) {
         List<Value> allOf = list(get(source.node, "allOf"));
@@ -385,7 +433,8 @@ final class SchemaResolver {
             source.path + "/" + keyword, "unresolved local schema reference " + Json.quote(ref));
       }
       if (target != null && !visited.contains(target.key())) {
-        index(target, resourceAddress(resolveUri(source.resource, ref)), false);
+        if (!sites.containsKey(new LocationKey(target.document, target.path)))
+          index(target, resourceAddress(resolveUri(source.resource, ref)), false);
         checkSchema(target, visited);
       }
     }

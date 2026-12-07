@@ -171,6 +171,23 @@ For each value, the encoder and decoder compute the same effective schema E. It 
 6. References: $id sets the base URI, and $anchor and $dynamicAnchor register anchors. Additional documents come from a registry keyed by $id. $dynamicRef follows the root resource only when its static target declares the same $dynamicAnchor. Otherwise it behaves like $ref.
 7. Safe fallback: treat anything that cannot be resolved unambiguously as untyped. This includes unknown targets, cycles through $ref or allOf, and $ref with a sibling $id when the draft is unknown. An untyped schema can represent every value, so the representation remains lossless.
 
+A JSON Pointer can select a schema outside the standard schema keywords.
+If an explicit reference also selects an ancestor of that target, establish
+the ancestor's schema scope before resolving references at the descendant.
+The declaration order of the references does not change the result.
+
+Drafts: $ref semantics depend on the draft. The draft applies per schema resource and is identified by the $schema URI (draft-03 through draft-07, 2019-09 or 2020-12). Without $schema, a resource inherits its enclosing resource's draft. At the root, use a configured default draft if available. Otherwise the draft is unknown.
+
+```text
+Draft             $ref and sibling keywords                                     Identifier
+03, 04            $ref replaces the entire schema. Siblings, including id, are ignored.  id
+06, 07            As in 03 and 04. $id: "#name" declares an anchor.             $id
+2019-09, 2020-12  Siblings also apply (Rule 2). A sibling $id sets the $ref base.  $id
+Unknown           As in 2020-12, except $ref with a sibling $id is untyped (Rule 7).  $id
+```
+
+A $schema value that cannot be mapped to a draft leaves the inherited draft in effect.
+
 ### Pattern properties
 
 A `patternProperties` name is a regular expression. The portable subset
@@ -199,18 +216,6 @@ Other modes may evaluate additional ECMAScript features when the port
 supports them. Invalid patterns and patterns the port cannot evaluate
 raise a schema error at the pattern's JSON Pointer. A port must never
 silently skip such a pattern or use its host engine's different meaning.
-
-Drafts: $ref semantics depend on the draft. The draft applies per schema resource and is identified by the $schema URI (draft-03 through draft-07, 2019-09 or 2020-12). Without $schema, a resource inherits its enclosing resource's draft. At the root, use a configured default draft if available. Otherwise the draft is unknown.
-
-```text
-Draft             $ref and sibling keywords                                     Identifier
-03, 04            $ref replaces the entire schema. Siblings, including id, are ignored.  id
-06, 07            As in 03 and 04. $id: "#name" declares an anchor.             $id
-2019-09, 2020-12  Siblings also apply (Rule 2). A sibling $id sets the $ref base.  $id
-Unknown           As in 2020-12, except $ref with a sibling $id is untyped (Rule 7).  $id
-```
-
-A $schema value that cannot be mapped to a draft leaves the inherited draft in effect.
 
 <a id="section-3-strict-schema-mode"></a>
 

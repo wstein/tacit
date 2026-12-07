@@ -262,7 +262,56 @@ impl<'a> Context<'a> {
                 context.register(uri::resolve(Some(&context.root.base), alias), scope);
             }
         }
+        context.discover_pointer_targets();
         context
+    }
+
+    fn discover_pointer_targets(&self) {
+        let mut visited = std::collections::HashSet::new();
+        loop {
+            let scopes: Vec<_> = self.index.borrow().scopes.values().cloned().collect();
+            let mut pointers = Vec::new();
+            for scope in &scopes {
+                for keyword in ["$ref", "$dynamicRef"] {
+                    if let Some(reference) = text(scope.node, keyword) {
+                        let Some((id, fragment)) = reference.split_once('#') else {
+                            continue;
+                        };
+                        let Some(fragment) = decode_fragment(fragment) else {
+                            continue;
+                        };
+                        if fragment.starts_with('/')
+                            && self
+                                .resource(&uri::resolve(Some(&scope.base), id))
+                                .is_some()
+                            && visited.insert((ptr::from_ref(scope.node), keyword))
+                        {
+                            pointers.push((
+                                fragment.bytes().filter(|&b| b == b'/').count(),
+                                scope,
+                                reference,
+                            ));
+                        }
+                    }
+                }
+            }
+            if pointers.is_empty() {
+                break;
+            }
+            // Index schema-bearing ancestors before caching descendant references.
+            pointers.sort_by(
+                |(depth, scope, reference), (other_depth, other_scope, other_reference)| {
+                    (depth, &scope.base, reference).cmp(&(
+                        other_depth,
+                        &other_scope.base,
+                        other_reference,
+                    ))
+                },
+            );
+            for (_, scope, reference) in pointers {
+                self.resolve(scope, reference, false);
+            }
+        }
     }
 
     fn register(&self, address: String, scope: Scope<'a>) {

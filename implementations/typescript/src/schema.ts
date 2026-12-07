@@ -190,10 +190,11 @@ export class Resolver {
       const canonical = this.documents.get(uri(this.rootBase, entry[1]).split("#")[0]);
       if (canonical !== undefined) this.register(uri(this.rootBase, entry[0]).split("#")[0], canonical);
     }
+    const documents = [root, ...registry.map(entry => Array.isArray(entry) ? entry[1] : entry)];
+    this.discoverPointerTargets(documents);
     if (this.profile && root instanceof Map) this.installProfile(root);
     const visited = new WeakSet<JsonObject>();
-    this.checkReferences(root, visited);
-    for (const entry of registry) this.checkReferences(Array.isArray(entry) ? entry[1] : entry, visited);
+    for (const document of documents) this.checkReferences(document, visited);
   }
 
   assertProfileSelection(reference: string): void {
@@ -350,6 +351,49 @@ export class Resolver {
     }
   }
 
+  private discoverPointerTargets(documents: Schema[]): void {
+    const visited = new WeakSet<JsonObject>();
+    let pending = documents;
+    while (pending.length) {
+      const pointers: { source: JsonObject; reference: string; depth: number }[] = [];
+      const collect = (node: Schema) => {
+        if (!(node instanceof Map) || visited.has(node)) return;
+        visited.add(node);
+        for (const keyword of ["$ref", "$dynamicRef"]) {
+          const reference = node.get(keyword);
+          if (typeof reference !== "string") continue;
+          const destination = this.pointerTarget(reference, node);
+          if (destination) pointers.push({ source: node, reference, depth: destination.path.length });
+        }
+        for (const [child] of schemaChildren(node)) collect(child);
+      };
+      for (const document of pending) collect(document);
+      // A reference to an ancestor makes it a schema location. Establish its
+      // scope before following references into the same subtree.
+      pointers.sort((left, right) => left.depth - right.depth);
+      pending = pointers.map(({ reference, source }) => this.target(reference, source, false));
+    }
+  }
+
+  private pointerTarget(reference: string, from: JsonObject): {
+    node: Schema; base: string; draft?: number; path: string[];
+  } | undefined {
+    const [document, encoded = ""] = uri(this.context.get(from)?.base ?? this.rootBase, reference).split("#", 2);
+    let fragment: string;
+    try { fragment = decodeURIComponent(encoded); }
+    catch { return; }
+    if (!fragment.startsWith("/")) return;
+    let node = this.documents.get(document);
+    const resource = node instanceof Map ? this.context.get(node) : undefined;
+    const segments = pointerSegments(fragment);
+    let context = resource;
+    for (const key of segments) {
+      node = pointerChild(node, key);
+      if (node instanceof Map) context = this.context.get(node) ?? context;
+    }
+    return { node, base: context?.base ?? document, draft: context?.draft, path: [...(resource?.path ?? []), ...segments] };
+  }
+
   private checkReferences(node: Schema, visited: WeakSet<JsonObject>): void {
     if (!(node instanceof Map) || visited.has(node)) return;
     visited.add(node);
@@ -375,17 +419,10 @@ export class Resolver {
     let node = this.documents.get(document);
     if (!fragment) return node;
     if (fragment.startsWith("/")) {
-      const resource = node instanceof Map ? this.context.get(node) : undefined;
-      const segments = pointerSegments(fragment);
-      let context = resource;
-      for (const key of segments) {
-        node = pointerChild(node, key);
-        if (node instanceof Map) context = this.context.get(node) ?? context;
-      }
+      const destination = this.pointerTarget(reference, from)!;
       // A pointer can establish a schema-bearing location outside the keyword walk.
-      const path = [...(resource?.path ?? []), ...segments];
-      this.index(node, context?.base ?? document, context?.draft, path);
-      return node;
+      this.index(destination.node, destination.base, destination.draft, destination.path);
+      return destination.node;
     }
     node = this.anchors.get(document + "#" + fragment);
     if (dynamic && node instanceof Map && node.get("$dynamicAnchor") === fragment) {

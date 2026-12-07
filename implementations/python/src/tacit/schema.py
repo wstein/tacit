@@ -105,6 +105,11 @@ class _Location:
     resource: str
     path: str
     draft: int
+    document: str
+
+    @classmethod
+    def start(cls, resource: str, draft: int) -> "_Location":
+        return cls(None, resource, "", draft, resource)
 
     @property
     def key(self) -> tuple[str, str]:
@@ -122,7 +127,7 @@ class _Location:
             and not legacy_ref
         ):
             resource = _resource(_address(resource, identifier))
-        return _Location(node, resource, self.path + path, draft)
+        return _Location(node, resource, self.path + path, draft, self.document)
 
     def children(self) -> Iterator["_Location"]:
         schema = _mapping(self.node)
@@ -138,21 +143,6 @@ class _Location:
                 for i, child in enumerate(node):
                     if isinstance(child, dict):
                         yield self.child(child, f"/{keyword}/{i}")
-
-    def follow(self, pointer: str) -> "_Location":
-        current = self
-        for segment in pointer.split("/")[1:]:
-            key = segment.replace("~1", "/").replace("~0", "~")
-            node = current.node
-            if isinstance(node, list):
-                value = next(
-                    (child for index, child in enumerate(node) if str(index) == key),
-                    None,
-                )
-            else:
-                value = _mapping(node).get(key)
-            current = current.child(value, "/" + segment)
-        return current
 
 
 class Schema:
@@ -171,11 +161,11 @@ class Schema:
             ):
                 retrieval = _resource(_address(_ROOT, item[0]))
                 break
-        initial = _Location(None, retrieval, "", _draft(draft))
+        initial = _Location.start(retrieval, _draft(draft))
         self._root = initial.child(value, "")
         self._resources: dict[str, _Location] = {}
         self._anchors: dict[str, _Location] = {}
-        self._indexed_targets: set[tuple[str, str]] = set()
+        self._sites: dict[tuple[str, str], _Location] = {}
         self._overlays: dict[tuple[str, str], tuple[Value, str]] = {}
         self._dynamic_root = self._root.resource
         self._reading = _PROFILE in _mapping(value)
@@ -198,7 +188,7 @@ class Schema:
                 location = (
                     self._root
                     if document == value
-                    else _Location(None, address, "", initial.draft).child(document, "")
+                    else _Location.start(address, initial.draft).child(document, "")
                 )
                 if location is not self._root:
                     self._index(location, None)
@@ -206,13 +196,12 @@ class Schema:
                     address, self._resources.get(location.resource, location)
                 )
             else:
-                location = _Location(
-                    None, f"{_ROOT}/registry/{index}", "", initial.draft
-                )
+                location = _Location.start(f"{_ROOT}/registry/{index}", initial.draft)
                 self._index(location.child(entry, ""), None)
         for alias, address in deferred:
             if address in self._resources:
                 self._register(alias, self._resources[address])
+        self._discover_pointer_targets()
         if self._reading:
             self._install_profile()
         if strict:
@@ -269,6 +258,7 @@ class Schema:
             self._resources[address] = location
 
     def _index(self, location: _Location, parent_resource: str | None) -> None:
+        self._sites[location.document, location.path] = location
         base = location.resource
         if parent_resource != base:
             self._register(base, location)
@@ -286,6 +276,63 @@ class Schema:
             self._anchors[base + identifier] = location
         for child in location.children():
             self._index(child, base)
+
+    def _follow(self, root: _Location, pointer: str) -> _Location:
+        current = root
+        segments = pointer.split("/")[1:]
+        for index, segment in enumerate(segments):
+            key = segment.replace("~1", "/").replace("~0", "~")
+            node = current.node
+            if isinstance(node, list):
+                value = next(
+                    (child for offset, child in enumerate(node) if str(offset) == key),
+                    None,
+                )
+            else:
+                value = _mapping(node).get(key)
+            suffix = "/" + segment
+            path = current.path + suffix
+            known = self._sites.get((root.document, path))
+            if known is not None:
+                current = known
+            elif index + 1 == len(segments):
+                current = current.child(value, suffix)
+            else:
+                current = _Location(
+                    value, current.resource, path, current.draft, root.document
+                )
+        return current
+
+    def _discover_pointer_targets(self) -> None:
+        # A pointer can make an otherwise arbitrary value a schema site.
+        # Index explicitly referenced containers before resolving their descendants.
+        while True:
+            pending = []
+            for source in self._sites.values():
+                for keyword in ("$ref", "$dynamicRef"):
+                    reference = _mapping(source.node).get(keyword)
+                    if isinstance(reference, str):
+                        uri, fragment = urldefrag(_address(source.resource, reference))
+                        pointer = unquote(fragment)
+                        if pointer.startswith("/"):
+                            depth = (
+                                self._resources[uri].path.count("/")
+                                if uri in self._resources
+                                else 0
+                            )
+                            pending.append(
+                                (depth + pointer.count("/"), source, reference)
+                            )
+            size = len(self._sites)
+            for _, source, reference in sorted(pending, key=lambda entry: entry[0]):
+                target = self._reference(source, reference)
+                if (
+                    target is not None
+                    and (target.document, target.path) not in self._sites
+                ):
+                    self._index(target, _resource(_address(source.resource, reference)))
+            if len(self._sites) == size:
+                return
 
     def _reference(
         self, source: _Location, reference: str, dynamic: bool = False
@@ -305,7 +352,7 @@ class Schema:
             return None
         if fragment.startswith("/"):
             resource = self._resources.get(uri)
-            target = resource.follow(fragment) if resource is not None else None
+            target = self._follow(resource, fragment) if resource is not None else None
             return (
                 target
                 if target is not None and isinstance(target.node, (dict, bool))
@@ -333,8 +380,7 @@ class Schema:
             if isinstance(reference, str):
                 target = self._reference(source, reference, keyword == "$dynamicRef")
                 if target is not None:
-                    if target.key not in self._indexed_targets:
-                        self._indexed_targets.add(target.key)
+                    if (target.document, target.path) not in self._sites:
                         self._index(
                             target, _resource(_address(source.resource, reference))
                         )
@@ -356,7 +402,11 @@ class Schema:
         if not legacy:
             sources = [source]
         elif source.key in self._overlays:
-            sources = [_Location({}, source.resource, source.path, source.draft)]
+            sources = [
+                _Location(
+                    {}, source.resource, source.path, source.draft, source.document
+                )
+            ]
         else:
             sources = []
         for target in self._references(source):
@@ -422,7 +472,7 @@ class Schema:
                     "unresolved local schema reference " + quote(reference),
                 )
             if target is not None:
-                if target.key not in visited:
+                if (target.document, target.path) not in self._sites:
                     self._index(target, _resource(_address(source.resource, reference)))
                 self._check_strict(target, visited)
 
@@ -485,7 +535,7 @@ class Schema:
             for target in self._references(location):
                 if target.path.startswith(imported.path + "/"):
                     pointer = target.path[len(imported.path) :]
-                    if imported.follow(pointer) == target:
+                    if self._follow(imported, pointer) == target:
                         pending.append(target)
         overlays = []
         for path, overlay in reading.items():

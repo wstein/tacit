@@ -450,15 +450,10 @@ module Tacit
       return unless path.take(imported_path.length) == imported_path
 
       relative = path.drop(imported_path.length)
-      context = document
-      target = segments.reduce(document) do |node, key|
-        child = pointer_child(node, key)
-        context = child if @base.key?(child)
-        child
-      end
+      target = segments.reduce(document) { |node, key| pointer_child(node, key) }
       return unless target.is_a?(Hash) && target.equal?(relative.reduce(imported) { |node, key| pointer_child(node, key) })
 
-      index(target, @base.fetch(context), @draft[context], path) unless @base.key?(target)
+      index_pointer_target(document, segments, target)
       [target, relative]
     end
 
@@ -620,14 +615,33 @@ module Tacit
       segments = pointer_segments(frag)
       target = segments.reduce(doc) { |node, key| pointer_child(node, key) }
       if target.is_a?(Hash)
-        path = @schema_paths.fetch(doc, []) + segments
-        @schema_paths[target] ||= path
-        if @checked_annotations
-          @base[target] ||= doc_uri.to_s
-          check_annotations(target, path)
-        end
+        index_pointer_target(doc, segments, target)
+        check_annotations(target, @schema_paths.fetch(target, [])) if @checked_annotations
       end
       target
+    end
+
+    # A pointer can select a schema below an unindexed embedded resource.
+    # Index resource roots along the path before assigning the target's scope.
+    def index_pointer_target(document, segments, target)
+      return if @base.key?(target)
+
+      context = document
+      node = document
+      path = @schema_paths.fetch(document, []).dup
+      segments.each do |key|
+        path << key
+        node = pointer_child(node, key)
+        next unless node.is_a?(Hash)
+
+        unless @base.key?(node)
+          draft = @draft[context]
+          draft = detect_draft(node["$schema"]) || draft if node["$schema"].is_a?(String)
+          id = node[draft && draft <= 4 ? "id" : "$id"]
+          index(node, @base.fetch(context, ""), @draft[context], path.dup) if node.equal?(target) || id.is_a?(String)
+        end
+        context = node if @base.key?(node)
+      end
     end
 
     def resolve(s)
