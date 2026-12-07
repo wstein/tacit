@@ -1,4 +1,4 @@
-import type { Artifact, Renderer } from "./tacit-generation-targets.ts";
+import type { Artifact, Renderer } from "./tacit-generation-model.ts";
 
 type Separator = "space" | "comma";
 type NamedCase = { name: string; input: string } & (

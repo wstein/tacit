@@ -1,9 +1,9 @@
-import { portable, type Renderer } from "./tacit-generation-targets.ts";
+import type { Renderer } from "./tacit-generation-model.ts";
+import { renderMetaLight } from "./tacit-generation-portable.ts";
 
 export const java: Renderer = model => {
   const { syntax, format, annotations } = model;
-  const meta = portable(model).find(artifact => artifact.path === "implementations/ruby/lib/meta_light.schema.json");
-  if (!meta) throw new Error("Missing generated lite meta-schema");
+  const meta = renderMetaLight(model);
   const quoted = (value: string) => JSON.stringify(value);
   const set = (values: string[]) => "Set.of(" + values.map(quoted).join(", ") + ")";
   const coalesced = (ranges: [number, number][]) => ranges.map(([first, last]) =>
@@ -46,7 +46,7 @@ export const java: Renderer = model => {
       "  public static String defaultString(String option) { return (String) OPTIONS.get(option).defaultValue(); }",
       "  public static boolean defaultBoolean(String option) { return Boolean.TRUE.equals(OPTIONS.get(option).defaultValue()); }",
       "  public static final String META_LIGHT =",
-      "      " + meta.text.split("\n").map(line => quoted(line + "\n")).join(" +\n      ") + ";",
+      "      " + meta.split("\n").map(line => quoted(line + "\n")).join(" +\n      ") + ";",
       "}",
     ].join("\n"),
   }, {

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import type { Artifact, Renderer } from "./tacit-generation-targets.ts";
+import type { Artifact, Renderer } from "./tacit-generation-model.ts";
 
 type Range = [number, number];
 type SourceFile = { file: string; sha256: string };

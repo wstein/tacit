@@ -1,9 +1,9 @@
-import { portable, type Renderer } from "./tacit-generation-targets.ts";
+import type { Renderer } from "./tacit-generation-model.ts";
+import { renderMetaLight } from "./tacit-generation-portable.ts";
 
 export const moonbit: Renderer = model => {
   const { syntax, annotations } = model;
-  const meta = portable(model).find(artifact => artifact.path === "implementations/elixir/priv/meta_light.schema.json");
-  if (!meta) throw new Error("Missing generated lite meta-schema");
+  const meta = renderMetaLight(model);
   const ranges = (items: [number, number][]) => items.map(([start, end]) =>
     start === end ? `point == ${start}` : `(point >= ${start} && point <= ${end})`
   ).join(" ||\n  ");
@@ -63,7 +63,7 @@ export const moonbit: Renderer = model => {
       "/// Return the bundled lite meta-schema used to read Tacit schema documents.",
       "pub fn meta_light() -> Value {",
       "  let source =",
-      ...meta.text.split("\n").map(line => "    #|" + line),
+      ...meta.split("\n").map(line => "    #|" + line),
       "  let schema = @json.parse(source) catch {",
       '    _ => abort("invalid generated lite meta-schema")',
       "  }",
