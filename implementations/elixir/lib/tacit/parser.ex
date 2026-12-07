@@ -54,7 +54,7 @@ defmodule Tacit.Parser do
     structure([%Line{line | indent: line.indent + 2, text: token} | lines(nested)])
   end
 
-  def records(nodes, indent, bare_keys) do
+  def records(nodes, indent, bare_keys \\ fn text, line -> [elem(key_line(text, line), 0)] end) do
     Stream.unfold(nodes, &next_record(&1, indent, MapSet.new(), [], bare_keys))
   end
 

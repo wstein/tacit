@@ -681,6 +681,8 @@ class Typer:
         seen: set[str] = set()
         while index < end:
             line = self.lines[index]
+            if line.indent != indent:
+                raise syntax(line.number, "inconsistent indentation")
             packed = assignments(line.text, line.number) or _bare_record_pairs(
                 line.text, item, line.number
             )

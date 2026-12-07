@@ -456,20 +456,27 @@ fn bare_record_pairs(
   if tokens.length() < 4 || tokens.length() % 2 != 0 {
     return []
   }
+  let (first, _) = key_value(tokens[0], line)
+  let slot = schema.nested(first)
+  if !schema.has_property(first) ||
+    slot.allows("string") ||
+    slot.allows("object") ||
+    slot.allows("array") {
+    return []
+  }
   let pairs = []
   for i in 0..<(tokens.length() / 2) {
-    let (key, _) = key_value(tokens[2 * i], line)
+    let token = tokens[2 * i]
+    if starts(token, '"') || token.contains("=") {
+      return []
+    }
+    let (key, _) = key_value(token, line)
     if !schema.has_property(key) {
       return []
     }
     pairs.push((key, tokens[2 * i + 1]))
   }
-  let slot = schema.nested(pairs[0].0)
-  if slot.allows("string") || slot.allows("object") || slot.allows("array") {
-    []
-  } else {
-    pairs
-  }
+  pairs
 }
 
 ///|
