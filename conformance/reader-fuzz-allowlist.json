@@ -523,6 +523,12 @@
   },
   {
     "port": "moonbit",
+    "name": "reader fuzz S1-corpus draft-0.10/z-reader-148.json:1 syntax-edit",
+    "sha256": "acd23c0ff01bb8d9f6260df7f1a40fcf862a67767641d4a04edb93d26381ef2d",
+    "issue": "https://github.com/wstein/tacit/issues/143"
+  },
+  {
+    "port": "moonbit",
     "name": "reader fuzz S2-corpus cases/core.json:126 syntax-edit",
     "sha256": "808e8ea8d8a84355008dfb04a990fbc1dd4726ad730c7cfcdf31a714e4dddadf",
     "issue": "https://github.com/wstein/tacit/issues/143"
