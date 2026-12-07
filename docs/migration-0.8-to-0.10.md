@@ -99,6 +99,11 @@ property names whose effective schemas exclude arrays and objects.
 The annotated schema must allow only objects. Remove the annotation
 if the object should use named fields only.
 
+## Spaces after list markers
+
+ASCII spaces following a list marker are padding. Write `- "  x y"` to
+preserve leading spaces in a string item.
+
 ## Verified migrations
 
 The [shared migration cases](../conformance/draft-0.10/migration-0.8.json)

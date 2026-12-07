@@ -382,13 +382,16 @@ the tab is preserved. Elsewhere, including indentation, a tab is a syntax
 error. Report it at the tab with the hint “Tab is not allowed here. Use a
 space.” A double-quoted string can represent a tab with the escape `\t`.
 
-#### D5. Edge spaces in comma mode
+#### D5. Edge spaces in comma mode and after list markers
 
 In comma mode, remove leading and trailing ASCII spaces (U+0020) from
 each entry, key, and value. Preserve interior spaces exactly. Spaces
 directly inside the brackets are padding. Quote a value to preserve an
 edge space. The formatter MUST quote such values and emit
 `, ` between entries when it writes a comma-mode container.
+
+After a list marker, remove all following ASCII spaces before interpreting
+the item. Spaces inside a quoted item remain part of the value.
 
 | Input | Result |
 | --- | --- |

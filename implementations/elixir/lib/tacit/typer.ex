@@ -862,7 +862,7 @@ defmodule Tacit.Typer do
               member(nil, nested, schema, n, spaces)
 
             marked ->
-              token = String.replace_prefix(text, "- ", "")
+              token = text |> String.replace_prefix("- ", "") |> String.trim_leading(" ")
 
               cond do
                 Schema.syntax(schema) == "subschema" and
