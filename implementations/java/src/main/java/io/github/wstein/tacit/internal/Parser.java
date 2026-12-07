@@ -38,7 +38,12 @@ final class Parser {
   static Span fold(String text, List<Line> lines, int start, int end, boolean root) {
     Line opening = lines.get(start);
     var stack = new ArrayDeque<Character>();
-    if (!pending(text, stack, opening.number())) return new Span(text, start + 1);
+    if (!pending(text, stack, opening.number())) {
+      if (root && lines.subList(start + 1, end).stream().anyMatch(line -> !line.trivia())) {
+        throw syntax(opening.number(), "invalid or unclosed multiline container");
+      }
+      return new Span(text, start + 1);
+    }
     if (stack.isEmpty()) return new Span(text, start + 1);
     var result = new StringBuilder(text);
     for (int index = start + 1; index < end; index++) {
