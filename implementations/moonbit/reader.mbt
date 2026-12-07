@@ -647,6 +647,9 @@ fn Reader::read_member(
       }
       return self.text_block(start, last)
     }
+    if !schema.allows("object") && !schema.allows("array") {
+      syntax(line, "block not allowed for this schema")
+    }
     return self.block(schema, child, last, path~)
   }
   let value = member_atom(text, schema, line)
@@ -834,7 +837,8 @@ fn Reader::array(
       syntax(line.number, "inconsistent list indentation or marker")
     }
     let stop = self.children(next, last, indent)
-    if !marked && !item.allows("array") && !item.allows("object") {
+    if !marked &&
+      (item.only("array") || (!item.allows("array") && !item.allows("object"))) {
       let child = self.next(next, stop)
       if child < stop {
         syntax(self.lines[child].number, "inconsistent indentation")

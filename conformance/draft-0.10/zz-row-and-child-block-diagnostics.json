@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Report an over-indented matrix row on the offending line",
+    "schema": {"type":"object","properties":{"matrix":{"type":"array","items":{"type":"array","items":{"type":"integer"}}}}},
+    "input": "matrix\n  1  2\n    3  4\n",
+    "diagnostic": {"kind":"syntax","line":3}
+  },
+  {
+    "name": "Report a child block under an integer on the key line",
+    "schema": {"type":"object","properties":{"p":{"type":"integer"}}},
+    "input": "p\n  1\n",
+    "diagnostic": {"kind":"syntax","line":1}
+  }
+]

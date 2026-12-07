@@ -340,6 +340,7 @@ public final class Typer {
         }
         return textBlock(first, last);
       }
+      if (!schema.containers()) throw syntax(line, "block not allowed for this schema");
       return block(schema, child, last);
     }
     Value value = memberAtom(text, schema, line);
@@ -456,7 +457,7 @@ public final class Typer {
         throw syntax(line.number(), "inconsistent list indentation or marker");
       }
       int stop = children(span.next(), last, indent);
-      if (!marked && !item.containers()) {
+      if (!marked && (!item.containers() || item.only("array"))) {
         int child = next(span.next(), stop);
         if (child < stop) throw syntax(lines.get(child).number(), "inconsistent indentation");
       }

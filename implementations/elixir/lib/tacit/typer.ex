@@ -460,8 +460,14 @@ defmodule Tacit.Typer do
     case Enum.drop_while(rows, fn %Node{line: line} ->
            trivia?(line) and (not literal or line.text == "" or line.indent <= indent)
          end) do
-      [] -> empty(schema, n)
-      content -> block(content, schema)
+      [] ->
+        empty(schema, n)
+
+      content ->
+        if not literal and not Schema.container?(schema),
+          do: Error.syntax!(n, "block is not a valid " <> Enum.join(Schema.types(schema), "|"))
+
+        block(content, schema)
     end
   end
 

@@ -422,6 +422,8 @@ class Typer:
                         break
                     first += 1
                 return self.text(first, end)
+            if not schema.container():
+                raise syntax(line, "block not allowed for this schema")
             return self.block(schema, child, end)
         value = _member_atom(text, schema, line)
         if isinstance(value, dict) and not opening(text):
@@ -583,7 +585,7 @@ class Typer:
             if line.indent != indent or marker(body) != marked:
                 raise syntax(line.number, "inconsistent list indentation or marker")
             stop = doc.children(following, end, indent)
-            if not marked and not item.container():
+            if not marked and (not item.container() or item.only("array")):
                 child = doc.next(following, stop)
                 if child < stop:
                     raise syntax(self.lines[child].number, "inconsistent indentation")
