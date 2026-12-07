@@ -243,9 +243,13 @@ impl Reader<'_, '_> {
                 "remove the spaces around `=` or use `: `",
             ));
         }
-        if grouped
-            && words.len() >= 4
+        if words.len() >= 4
             && words.len() % 2 == 0
+            && !text.starts_with('"')
+            && !text[words[0].len()..].starts_with("  ")
+            && words
+                .chunks_exact(2)
+                .all(|pair| schema.has_named_property(pair[0].strip_suffix(':').unwrap_or(pair[0])))
             && !types.allows(Types::STRING.union(Types::OBJECT).union(Types::ARRAY))
         {
             let mut record = Object::default();
@@ -253,6 +257,9 @@ impl Reader<'_, '_> {
                 .chunks_exact(2)
                 .map(|pair| (pair[0].strip_suffix(':').unwrap_or(pair[0]), pair[1]));
             if self.pairs(pairs, schema, &mut record, number).is_ok() {
+                if !grouped && !children.is_empty() {
+                    return Err(error(ErrorKind::Syntax, number, "value and indented block"));
+                }
                 for (key, value) in record.iter() {
                     insert(object, key.to_owned(), value.clone(), number)?;
                 }
@@ -407,6 +414,13 @@ impl Reader<'_, '_> {
                     self.pairs([(name, value)], schema, &mut object, line)?;
                     named = true;
                 } else {
+                    if !token.starts_with('"') && token.contains('=') {
+                        return Err(error(
+                            ErrorKind::Syntax,
+                            line,
+                            "positional value contains an unquoted =",
+                        ));
+                    }
                     if named {
                         return Err(error(
                             ErrorKind::Syntax,
@@ -545,7 +559,16 @@ impl Reader<'_, '_> {
             node.children
                 .partition_point(|child| self.line(child).indent > indent),
         );
-        self.member(payload, self.line(node), children, item, record, true)?;
+        self.member(payload, self.line(node), children, item, record, false)?;
+        if let Some(first) = siblings.first() {
+            if self.line(first).indent != indent {
+                return Err(error(
+                    ErrorKind::Syntax,
+                    self.line(first).number,
+                    "inconsistent indentation",
+                ));
+            }
+        }
         self.members(siblings, item, record)
     }
 
@@ -713,9 +736,11 @@ impl Reader<'_, '_> {
         let header = cells(heading, Separator::Cell);
         if header.len() > 1
             && !header[0].starts_with('"')
-            && !header[0]
+            && !header[0].chars().any(|ch| protected_space(ch) || ch == '=')
+            && header[1]
                 .chars()
-                .any(|ch| crate::generated::syntax::white_space(ch) || ch == '=')
+                .next()
+                .is_some_and(|ch| !protected_space(ch))
         {
             return self.table(nodes, item, header);
         }

@@ -1,0 +1,7 @@
+[
+  {"name": "marked scalar cannot discard a nested field", "schema": {}, "input": "a\n  - x\n    y 1\n", "diagnostic": {"kind": "syntax", "line": 2}},
+  {"name": "dedented comments are excluded from string blocks", "schema": {"properties": {"t": {"type": "string"}}}, "input": "t\n  one\n# mid\n  two\n", "value": {"t": "one\ntwo"}},
+  {"name": "unmarked scalar list rejects a partial dedent", "schema": {"properties": {"tags": {"type": "array", "items": {"type": "string"}}}}, "input": "tags\n    one\n   two\n", "diagnostic": {"kind": "syntax", "line": 3}},
+  {"name": "comma separated list rejects a partial quote", "schema": {"properties": {"tags": {"type": "array", "items": {"type": "string"}}}}, "input": "tags a, b\"c\n", "diagnostic": {"kind": "syntax", "line": 1}},
+  {"name": "a heading with NBSP starts grouped records instead of a table", "schema": {"properties": {"tags": {"type": "array", "items": {"type": "object"}}}}, "input": "tags\n  a  \u00a0b\n  x  y\n", "value": {"tags": [{"a": "\u00a0b", "x": "y"}]}}
+]

@@ -128,3 +128,95 @@ fn scalar_list_diagnostics_follow_physical_lines() {
         assert_eq!((error.kind, error.line), (ErrorKind::Syntax, line));
     }
 }
+
+#[test]
+fn marked_record_members_follow_the_virtual_indent() {
+    let schema = Schema::from_value(
+        Value::parse_json(r#"{"properties":{"tags":{"type":"array","items":{"type":"object"}}}}"#)
+            .unwrap(),
+        &SchemaOptions::default(),
+    )
+    .unwrap();
+    let options = DecodeOptions::default();
+    for (source, line) in [
+        ("tags\n  - x one\n   y two\n", 3),
+        ("tags\n  - a=1 b=2\n      c 3\n", 2),
+    ] {
+        let error = decode(source, &schema, &options).unwrap_err();
+        assert_eq!((error.kind, error.line), (ErrorKind::Syntax, line));
+    }
+    let source = "tags\n  - x\n      k one\n    y two\n";
+    assert_eq!(
+        decode(source, &schema, &options).unwrap().to_json(),
+        r#"{"tags":[{"x":{"k":"one"},"y":"two"}]}"#
+    );
+}
+
+#[test]
+fn positional_words_require_adjacent_equals_for_named_values() {
+    let schema = Schema::from_value(
+        Value::parse_json(
+            r#"{"properties":{"p":{"type":"object","properties":{
+            "a":{"type":"string"},"b":{"type":"string"},"c":{"type":"string"},"d":{"type":"string"}
+        },"x-tacit-positional":["a","b","c","d"]}}}"#,
+        )
+        .unwrap(),
+        &SchemaOptions::default(),
+    )
+    .unwrap();
+    let options = DecodeOptions::default();
+    for source in ["p before x= tail", "p before x =tail", "p before x = tail"] {
+        let error = decode(source, &schema, &options).unwrap_err();
+        assert_eq!((error.kind, error.line), (ErrorKind::Syntax, 1));
+    }
+    assert_eq!(
+        decode(r#"p before "=" x=tail"#, &schema, &options)
+            .unwrap()
+            .to_json(),
+        r#"{"p":{"a":"before","b":"=","x":"tail"}}"#
+    );
+}
+
+#[test]
+fn protected_space_at_a_table_heading_boundary_selects_groups() {
+    let schema = Schema::from_value(
+        Value::parse_json(r#"{"properties":{"tags":{"type":"array","items":{"type":"object"}}}}"#)
+            .unwrap(),
+        &SchemaOptions::default(),
+    )
+    .unwrap();
+    for space in ['\u{a0}', '\u{feff}'] {
+        for (heading, fields) in [
+            (format!("a  {space}b"), format!(r#""a":"{space}b""#)),
+            (format!("{space}a  b"), format!(r#""{space}a":"b""#)),
+        ] {
+            let source = format!("tags\n  {heading}\n  x  y\n");
+            let expected = format!(r#"{{"tags":[{{{fields},"x":"y"}}]}}"#);
+            assert_eq!(
+                decode(&source, &schema, &DecodeOptions::default())
+                    .unwrap()
+                    .to_json(),
+                expected
+            );
+        }
+    }
+}
+
+#[test]
+fn named_arguments_distinguish_comma_keys_from_bare_equals() {
+    let schema = Schema::default();
+    let options = DecodeOptions::default();
+    assert_eq!(
+        decode("(,=1)", &schema, &options).unwrap().to_json(),
+        r#"{",":1}"#
+    );
+    for source in ["(==1)", "[(==1)]"] {
+        let error = decode(source, &schema, &options).unwrap_err();
+        assert_eq!((error.kind, error.line), (ErrorKind::Syntax, 1));
+        assert!(
+            error
+                .detail
+                .contains("expected an argument key before the separator")
+        );
+    }
+}

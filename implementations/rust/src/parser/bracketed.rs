@@ -187,6 +187,11 @@ impl<'a> Parser<'a> {
                 let key = match token {
                     Token::Word(key) => key.to_owned(),
                     Token::Quoted(key) => key,
+                    Token::Equals if opener == '(' => {
+                        return Err(
+                            self.error_at(at, "expected an argument key before the separator")
+                        );
+                    }
                     _ => return Err(self.error_at(at, "expected a map key")),
                 };
                 if !names.insert(key.clone()) {
