@@ -759,7 +759,9 @@ fn Reader::object(
         }
         if child < stop {
           let count = result.length()
-          let continued = self.object(schema, child, stop, result, record=true, path~).entries()
+          let continued = self
+            .object(schema, child, stop, result, record=true, path~)
+            .entries()
           for index in count..<continued.length() {
             let pair = continued[index]
             seen.add(pair.0)
@@ -809,7 +811,9 @@ fn Reader::object(
       }
       if child < stop {
         let count = result.length()
-        let continued = self.object(schema, child, stop, result, record=true, path~).entries()
+        let continued = self
+          .object(schema, child, stop, result, record=true, path~)
+          .entries()
         for index in count..<continued.length() {
           let pair = continued[index]
           seen.add(pair.0)

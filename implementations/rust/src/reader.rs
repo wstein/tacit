@@ -111,7 +111,12 @@ pub(crate) fn read_with_draft(
             return inline(text, &schema, reader.line(root).number);
         }
     }
-    reader.block(&roots, &schema, 1)
+    let fallback = if schema.types().allows(Types::STRING) {
+        1
+    } else {
+        roots.first().map_or(1, |first| reader.line(first).number)
+    };
+    reader.block(&roots, &schema, fallback)
 }
 
 struct Reader<'a, 'source> {
