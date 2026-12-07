@@ -1,7 +1,7 @@
 import { spacedEqualsHint } from "./bracketed.js";
 import { TacitError } from "./errors.js";
 import { jsonContainerAt, parseJson, quotedLength } from "./json.js";
-import { bracketedContainer, bracketedEnd, controlCharacter, edgeWhitespace, protectedWhitespace, type Line } from "./lexer.js";
+import { bracketedContainer, bracketedEnd, controlCharacter, edgeWhitespace, marker, protectedWhitespace, type Line } from "./lexer.js";
 
 export const simpleListWord = (text: string) =>
   text.length > 0 && !text.startsWith('"') && !bracketedContainer(text) && !text.includes(" ") && !controlCharacter.test(text);
@@ -223,4 +223,85 @@ export function splitKey(line: Line): [string, string | undefined] {
   if (/^ +=/.test(rest) || /^= +/.test(rest)) throw new TacitError(spacedEqualsHint, line.number);
   if (rest && !rest.startsWith(" ")) throw new TacitError("expected space after key", line.number);
   return [key, rest ? rest.replace(/^ +/, "") : undefined];
+}
+
+export function requireIndent(line: Line, indent: number): void {
+  if (line.indent !== indent) throw new TacitError(`expected indent ${indent}, got ${line.indent}`, line.number);
+}
+
+export function tableKeys(line: Line): string[] {
+  const keys = tableCells(line).map(key => {
+    if (key.startsWith('"')) return splitKey({ ...line, text: key })[0];
+    if (key.includes("=")) throw new TacitError("quote object keys containing =", line.number);
+    return key;
+  });
+  if (new Set(keys).size !== keys.length) throw new TacitError("duplicate table key", line.number);
+  return keys;
+}
+
+export function tableCells(line: Line): string[] {
+  let text = line.text;
+  const result: string[] = [];
+  while (text) {
+    let size: number;
+    if (text.startsWith('"')) {
+      try { size = quotedLength(text); }
+      catch { throw new TacitError("unterminated quoted cell", line.number); }
+      if (size < text.length && !text.startsWith("  ", size)) {
+        throw new TacitError("expected two spaces between cells", line.number);
+      }
+    } else {
+      const boundary = bracketedEnd(text) ?? jsonContainerAt(text)?.end;
+      if (boundary !== undefined && (boundary === text.length || text.startsWith("  ", boundary))) {
+        size = boundary;
+      } else {
+        const gap = text.search(/ {2,}/);
+        size = gap < 0 ? text.length : gap;
+      }
+    }
+    result.push(text.slice(0, size));
+    text = text.slice(size).replace(/^ +/, "");
+  }
+  return result;
+}
+
+export function tableRow(line: Line, columnCount: number): string[] {
+  const tokens = tableCells(line);
+  if (tokens.length !== columnCount) {
+    throw new TacitError(`expected ${columnCount} cells, got ${tokens.length}`, line.number);
+  }
+  return tokens;
+}
+
+export function extendedTableRow(line: Line, columnCount: number): string[] {
+  const tokens = simpleListTokens(line.text, line.number);
+  if (marker(line.text) || !tokens || tokens.length > columnCount) {
+    throw new TacitError("invalid table row", line.number);
+  }
+  return tokens;
+}
+
+/** Yield each record before scanning the next so decoding errors retain their precedence. */
+export function* groupedRecordRanges(
+  lines: Line[], start: number, end: number, indent: number, keysAt: (line: Line) => string[],
+): Generator<[number, number]> {
+  let group = start;
+  const seen = new Set<string>();
+  for (let index = start; index < end; index++) {
+    const line = lines[index];
+    if (!line.text || line.indent > indent) continue;
+    requireIndent(line, indent);
+    if (marker(line.text)) throw new TacitError("marker in an unmarked array", line.number);
+    const keys = keysAt(line);
+    let previous = index - 1;
+    while (previous >= group && lines[previous].comment) previous--;
+    const blank = previous >= group && !lines[previous].text;
+    if (index > group && (blank || keys.some(key => seen.has(key)))) {
+      yield [group, index];
+      group = index;
+      seen.clear();
+    }
+    for (const key of keys) seen.add(key);
+  }
+  yield [group, end];
 }
