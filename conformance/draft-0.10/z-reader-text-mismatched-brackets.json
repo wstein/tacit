@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Preserve mismatched brackets inside untyped scalar text",
+    "schema": {},
+    "input": "x a {b]\n",
+    "value": {"x": "a {b]"}
+  },
+  {
+    "name": "Reject a mismatched closer in a keyed container",
+    "schema": {},
+    "input": "x {a]\n",
+    "diagnostic": {"kind": "syntax", "line": 1}
+  }
+]

@@ -264,7 +264,7 @@ fn pending_brackets(
   text : String,
   stack : Array[Char],
   line : Int32,
-) -> Unit raise TacitError {
+) -> Bool raise TacitError {
   let chars = text.to_array()
   let mut i = 0
   while i < chars.length() {
@@ -279,12 +279,13 @@ fn pending_brackets(
     }
     if closing(c) && !stack.is_empty() {
       if stack.last() != Some(c) {
-        syntax(line, "mismatched container closer")
+        return false
       }
       ignore(stack.pop())
     }
     i += 1
   }
+  true
 }
 
 ///|

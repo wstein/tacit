@@ -41,8 +41,7 @@ fn Reader::fold(
 ) -> (String, Int32) raise TacitError {
   let line = self.lines[index]
   let stack = []
-  pending_brackets(text, stack, line.number)
-  if stack.is_empty() {
+  if !pending_brackets(text, stack, line.number) || stack.is_empty() {
     return (text, index + 1)
   }
   let parts = [text]
@@ -56,7 +55,9 @@ fn Reader::fold(
       !body.to_array().get(0).map(closing).unwrap_or(false) {
       break
     }
-    pending_brackets(body, stack, line.number)
+    if !pending_brackets(body, stack, line.number) {
+      break
+    }
     parts.push(body)
     if stack.is_empty() {
       if self.trace is Some(trace) {
