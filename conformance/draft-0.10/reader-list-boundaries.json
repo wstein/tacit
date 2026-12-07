@@ -9,5 +9,6 @@
   {"name": "quoted key requires a separator before punctuation", "schema": {}, "input": "\"42\", x\n", "diagnostic": {"kind": "syntax", "line": 1}},
   {"name": "a comment alone does not split a grouped record", "schema": {"properties": {"rows": {"type": "array", "items": {"type": "object"}}}}, "input": "rows\n  id 1\n  # comment\n  name x\n", "value": {"rows": [{"id": 1, "name": "x"}]}},
   {"name": "an intervening comment is not a table row", "schema": {"properties": {"rows": {"type": "array", "items": {"type": "object"}}}}, "input": "rows\n  id  name\n  1  x\n  # comment\n  2  y\n", "value": {"rows": [{"id": 1, "name": "x"}, {"id": 2, "name": "y"}]}},
-  {"name": "a leading indented hash belongs to a string block", "schema": {"properties": {"bio": {"type": "string"}}}, "input": "bio\n\n  # note\n  a\n", "value": {"bio": "# note\na"}}
+  {"name": "a leading indented hash belongs to a string block", "schema": {"properties": {"bio": {"type": "string"}}}, "input": "bio\n\n  # note\n  a\n", "value": {"bio": "# note\na"}},
+  {"name": "list markers trim all following ASCII spaces before reading items", "schema": {}, "input": "-  x\n-   x y\n-  = \"[x\"\n-  \"  x y\"\n", "value": ["x", "x y", "= \"[x\"", "  x y"]}
 ]

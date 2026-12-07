@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Migration
+
+- ASCII spaces immediately after a list marker are now padding. Quote the
+  item to preserve leading spaces, for example `- "  x y"`.
+
+### Changes
+
 - Define portable ECMAScript Unicode matching for schema property names.
   Invalid patterns and patterns outside the portable subset raise a schema
   error in both standard and strict modes.

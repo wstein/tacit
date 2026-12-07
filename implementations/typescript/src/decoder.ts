@@ -508,7 +508,7 @@ export class Decoder {
       this.requireIndent(line, indent);
       if (!marker(line.text)) throw new TacitError("expected list marker", line.number);
       const next = this.blockEnd(index + 1, end, indent);
-      const token = line.text === "-" ? undefined : line.text.slice(2);
+      const token = line.text === "-" ? undefined : line.text.slice(2).replace(/^ +/, "");
       result.push(this.at(result.length, line, () => {
         if (token && item.schemaSyntax === "subschema" && !literal(token, item)) {
           const prefix = token.split(" ", 1)[0];

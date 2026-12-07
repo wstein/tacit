@@ -1968,7 +1968,7 @@ module Tacit
         raise Error, "line #{l.no}: expected indent #{ind}, got #{l.indent}" unless l.indent == ind
         raise Error, "line #{l.no}: expected list item \"- \"" unless marker?(l.text)
         cend = block_end(i + 1, ind)
-        rest = l.text == "-" ? nil : l.text[2..]
+        rest = l.text == "-" ? nil : l.text[2..].sub(/\A +/, "")
         shorthand = nil
         if rest && is["x-tacit-schema-syntax"] == "subschema" && !literal_for?(rest, is)
           prefix = rest.partition(" ").first
