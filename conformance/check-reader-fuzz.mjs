@@ -65,12 +65,30 @@ function expectedFixture(name, schema, input, options = new Map()) {
   return fixture;
 }
 
-function generate(seed) {
+function seededPick(seed) {
   let state = Number(seed);
-  const pick = limit => {
+  return limit => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     return Math.floor(state / 0x100000000 * limit);
   };
+}
+
+const syntaxEdits = ['"', "#", ", ", "=", "[", "]", "{", "}", "(", ")", "- ", "\u00a0", "\n  "];
+
+function editSyntax(input, pick) {
+  const characters = [...input];
+  if (characters.length && pick(2)) {
+    const start = pick(characters.length);
+    characters.splice(start, 1 + pick(3));
+  } else {
+    characters.splice(pick(characters.length + 1), 0, syntaxEdits[pick(syntaxEdits.length)]);
+  }
+  return characters.join("");
+}
+
+function generate(seed) {
+  const pick = seededPick(seed);
+  const pickEdit = seededPick(Number(seed) ^ 0x9e3779b9);
   const out = [];
   for (let index = 0; index < 8; index++) {
     const indent = " ".repeat(2 + pick(3));
@@ -115,6 +133,8 @@ function generate(seed) {
     const inserted = [...lines.slice(0, line), separator, ...lines.slice(line)].join("\n");
     const ending = input.includes("\n") ? input.replace(/\r?\n/g, input.includes("\r\n") ? "\n" : "\r\n") : input + "\n";
     const variants = new Map([[padded, "padding"], [inserted, "trivia"], [ending, "line-ending"]]);
+    const edited = editSyntax(input, pickEdit);
+    if (!variants.has(edited)) variants.set(edited, "syntax-edit");
     variants.delete(input);
     for (const [source, mutation] of variants) {
       out.push(expectedFixture(`reader fuzz S${seed}-corpus ${id} ${mutation}`, schema, source, options));
@@ -123,6 +143,7 @@ function generate(seed) {
   return out;
 }
 
+const failedBatches = [];
 for (const seed of seeds) {
   const cases = generate(seed).filter(fixture => {
     const name = fixture.get("name");
@@ -149,12 +170,15 @@ for (const seed of seeds) {
           const json = stringifyJson(fixture);
           return `${createHash("sha256").update(json).digest("hex")} ${json}`;
         }).join("\n"));
-        throw new Error(`${port} reader comparison failed (seed ${seed}, status ${result.status ?? result.signal})`);
+        failedBatches.push(`seed ${seed}, batch offset ${offset}, status ${result.status ?? result.signal}`);
       }
     } finally {
       unlinkSync(path);
     }
   }
+}
+if (failedBatches.length) {
+  throw new Error(`${port} reader comparison failed: ${failedBatches.join("; ")}`);
 }
 for (const exception of exceptions.values()) {
   if (exception.port === port && (corpusMode || !exception.name.includes("-corpus ")) && seeds.some(seed => exception.name.startsWith(`reader fuzz S${seed}-`))) {
