@@ -42,4 +42,4 @@ Readable views of the shared JSON corpus. See the [conformance guide](../../conf
 | [draft-0.10/zz-row-and-child-block-diagnostics](draft-0.10/zz-row-and-child-block-diagnostics.md) | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
 | [draft-0.10/zz-schema-header-content](draft-0.10/zz-schema-header-content.md) | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | [draft-0.10/zzz-marked-schema-keywords](draft-0.10/zzz-marked-schema-keywords.md) | 5 | 5 | 5 | 3 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
-| [draft-0.10/zzzz-reader-bracket-keys](draft-0.10/zzzz-reader-bracket-keys.md) | 8 | 8 | 8 | 4 | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 0 |
+| [draft-0.10/zzzz-reader-bracket-keys](draft-0.10/zzzz-reader-bracket-keys.md) | 10 | 10 | 10 | 6 | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 0 |

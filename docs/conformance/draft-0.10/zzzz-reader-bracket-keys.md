@@ -2,7 +2,7 @@
 
 # zzzz-reader-bracket-keys
 
-8 cases · [Source JSON](../../../conformance/draft-0.10/zzzz-reader-bracket-keys.json)
+10 cases · [Source JSON](../../../conformance/draft-0.10/zzzz-reader-bracket-keys.json)
 
 **Visible characters:** `␠` significant space, `␉` tab, `␍` carriage return, `⍽` non-breaking space, `[U+XXXX]` control or other invisible character, `⏎̸` missing final LF.
 
@@ -169,3 +169,56 @@ x 1
 ```
 
 **Diagnostic** `syntax, line 1`
+
+## Equal indentation preserves adjacent bracket keys
+
+**Schema**
+
+```json
+{}
+```
+
+**Input**
+
+```tacit
+d
+␠␠[␠␠1
+␠␠]␠␠2
+```
+
+**Expected value**
+
+```json
+{
+  "d": {
+    "[": 1,
+    "]": 2
+  }
+}
+```
+
+## A standalone closer still ends a multiline keyed list
+
+**Schema**
+
+```json
+{}
+```
+
+**Input**
+
+```tacit
+d [
+␠␠1
+]
+```
+
+**Expected value**
+
+```json
+{
+  "d": [
+    1
+  ]
+}
+```

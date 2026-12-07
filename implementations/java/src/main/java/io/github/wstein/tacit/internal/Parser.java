@@ -54,6 +54,11 @@ final class Parser {
       String body = next.body();
       if (body.isEmpty()) continue;
       if (next.indent() <= opening.indent() && !closing(body.charAt(0))) break;
+      if (stack.size() == 1
+          && result.length() == text.length()
+          && next.indent() == opening.indent()
+          && body.startsWith(stack.peek() + " ")
+          && !body.contains("=")) break;
       if (!pending(body, stack, opening.number())) break;
       result.append('\n').append(body);
       if (stack.isEmpty()) return new Span(result.toString(), index + 1);
