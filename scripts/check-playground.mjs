@@ -256,6 +256,11 @@ const defaultTacitInput = await readFile(new URL("../site/public/examples/readme
 const defaultPerson = JSON.parse(await readFile(new URL("../site/public/examples/readme/person.json", import.meta.url), "utf8"));
 assert.match(page, /<option value="decode" selected>/);
 assert.match(page, /<option value="person-readme" selected>/);
+const exampleOptions = /<select id="playground-example">([\s\S]*?)<\/select>/.exec(page)[1];
+assert.deepEqual(
+  Array.from(exampleOptions.matchAll(/<option value="([^"]+)"/g), match => match[1]),
+  ["person-readme", "address-d7", "catalog"],
+);
 assert.ok(page.includes(defaultTacitInput));
 assert.ok(page.includes(defaultTacitSchema));
 

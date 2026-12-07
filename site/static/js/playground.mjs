@@ -8,12 +8,6 @@ const modes = {
 };
 const examples = {
   "person-readme": { tacit: "readme/person.tacit", json: "readme/person.json", schema: "readme/person.schema", preset: "compact", positional: true },
-  person: { tacit: "person.intro.tacit", json: "person.intro.json", schema: "person.schema", preset: "readable" },
-  "person-compact": { tacit: "person.intro.compact.tacit", json: "person.intro.json", schema: "person.schema", preset: "compact" },
-  "person-full": { tacit: "person.a.tacit", json: "person.json", schema: "person.schema" },
-  "person-positional": { tacit: "person.intro.positional.tacit", json: "person.intro.json", schema: "person.schema", preset: "compact", positional: true },
-  "person-multiline": { tacit: "readme/person.multiline.tacit", json: "readme/person.json", schema: "readme/person.schema", preset: "readable" },
-  "person-table": { tacit: "person.b.tacit", json: "person.json", schema: "person.schema" },
   "address-d7": { tacit: "d7/address.tacit", json: "d7/address.json", schema: "d7/address.schema", preset: "readable", positional: true },
   catalog: { tacit: "catalog/catalog.tacit", json: "catalog/catalog.json", schema: "catalog/catalog.schema" },
 };
