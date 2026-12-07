@@ -192,10 +192,13 @@ fn key_value(text : String, line : Int32) -> (String, String) raise TacitError {
   if chars.get(end) == Some(':') {
     end += 1
   }
-  let value = trim_spaces(slice(chars, end, chars.length()))
   if key.contains("=") && chars[0] != '"' {
     syntax(line, "quote object keys containing =")
   }
+  if end < chars.length() && chars[end] != ' ' {
+    syntax(line, "expected space after key")
+  }
+  let value = trim_spaces(slice(chars, end, chars.length()))
   (key, value)
 }
 
@@ -209,6 +212,9 @@ fn assignment(
   while i < chars.length() && chars[i] != '=' {
     if i == 0 && chars[i] == '"' {
       i = quote_end(chars, i, line)
+      if chars.get(i) != Some('=') {
+        return None
+      }
     } else {
       i += 1
     }
@@ -590,7 +596,11 @@ fn Reader::text_block(
     if self.trace is Some(trace) {
       trace.literal.add(self.lines[i].number)
     }
-    out.push(slice(chars, Int32::min(indent, chars.length()), chars.length()))
+    let mut finish = chars.length()
+    while finish > 0 && chars[finish - 1] == ' ' {
+      finish -= 1
+    }
+    out.push(slice(chars, Int32::min(indent, finish), finish))
   }
   Text(out.join("\n"))
 }
@@ -615,7 +625,7 @@ fn Reader::read_member(
     if schema.allows("string") &&
       !schema.allows("object") &&
       !schema.allows("array") {
-      return self.text_block(first, last)
+      return self.text_block(child, last)
     }
     return self.block(schema, child, last, path~)
   }
