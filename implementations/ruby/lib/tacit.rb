@@ -86,6 +86,7 @@ module Tacit
   require_relative "lexer"
   require_relative "parser"
   private_constant :Lexer, :Parser
+  require_relative "pattern_properties"
 
   # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
   # comments:   write title/description from the schema as comment lines above keys.
