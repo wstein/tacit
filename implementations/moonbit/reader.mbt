@@ -600,6 +600,9 @@ fn Reader::text_block(
     while finish > 0 && chars[finish - 1] == ' ' {
       finish -= 1
     }
+    if finish > 0 && self.lines[i].indent < indent {
+      syntax(self.lines[i].number, "text block dedented")
+    }
     out.push(slice(chars, Int32::min(indent, finish), finish))
   }
   Text(out.join("\n"))
@@ -625,7 +628,16 @@ fn Reader::read_member(
     if schema.allows("string") &&
       !schema.allows("object") &&
       !schema.allows("array") {
-      return self.text_block(child, last)
+      let parent_indent = self.lines[first - 1].indent
+      let mut start = first
+      while start < child {
+        if starts(self.lines[start].body, '#') &&
+          self.lines[start].indent > parent_indent {
+          break
+        }
+        start += 1
+      }
+      return self.text_block(start, last)
     }
     return self.block(schema, child, last, path~)
   }

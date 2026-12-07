@@ -308,8 +308,11 @@ public final class Typer {
       if (line.body().startsWith("#") && line.indent() < indent) continue;
       TacitException invalid = rawControl(line, true);
       if (invalid != null) throw invalid;
+      String raw = trimEnd(line.raw());
+      if (!raw.isEmpty() && line.indent() < indent)
+        throw syntax(line.number(), "text block dedented");
       if (trace != null) trace.literal.add(line.number());
-      content.add(trimEnd(line.raw().substring(Math.min(indent, line.raw().length()))));
+      content.add(raw.substring(Math.min(indent, raw.length())));
     }
     return new Str(String.join("\n", content));
   }
@@ -320,7 +323,15 @@ public final class Typer {
     int child = next(first, last);
     if (text.isEmpty()) {
       if (child == last) return empty(schema, line);
-      if (schema.allows("string") && !schema.containers()) return textBlock(child, last);
+      if (schema.allows("string") && !schema.containers()) {
+        int parentIndent = lines.get(first - 1).indent();
+        while (first < child) {
+          Line candidate = lines.get(first);
+          if (candidate.body().startsWith("#") && candidate.indent() > parentIndent) break;
+          first++;
+        }
+        return textBlock(first, last);
+      }
       return block(schema, child, last);
     }
     Value value = memberAtom(text, schema, line);

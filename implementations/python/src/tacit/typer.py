@@ -388,6 +388,8 @@ class Typer:
         for line in self.document.content(first, end):
             if line.raw.startswith(" " * line.indent + "#") and line.indent < indent:
                 continue
+            if line.raw and line.indent < indent:
+                raise syntax(line.number, "text block dedented")
             self.text_lines.add(line.number)
             result.append(line.raw[indent:])
         return "\n".join(result)
@@ -402,7 +404,16 @@ class Typer:
             if child == end:
                 return _empty(schema, line)
             if schema.allows("string") and not schema.container():
-                return self.text(child, end)
+                parent_indent = self.lines[first - 1].indent
+                while first < child:
+                    candidate = self.lines[first]
+                    if (
+                        candidate.comment is not None
+                        and candidate.indent > parent_indent
+                    ):
+                        break
+                    first += 1
+                return self.text(first, end)
             return self.block(schema, child, end)
         value = _member_atom(text, schema, line)
         if isinstance(value, dict) and not opening(text):

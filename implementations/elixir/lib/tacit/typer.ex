@@ -415,7 +415,7 @@ defmodule Tacit.Typer do
                   Error.syntax!(n, hint)
                 end
 
-                [{key, member(token, nested, property, n)}]
+                [{key, member(token, nested, property, n, spaces)}]
               end
           end
 
@@ -446,17 +446,23 @@ defmodule Tacit.Typer do
     end
   end
 
-  defp member(nil, rows, schema, n) do
+  defp member(token, rows, schema, n, indent \\ 0)
+
+  defp member(nil, rows, schema, n, indent) do
     Schema.positional_fields(schema)
     FormatComments.anchor(schema, n)
 
-    case Enum.drop_while(rows, &trivia?/1) do
+    literal = Schema.allows?(schema, "string") and not Schema.container?(schema)
+
+    case Enum.drop_while(rows, fn %Node{line: line} ->
+           trivia?(line) and (not literal or line.text == "" or line.indent <= indent)
+         end) do
       [] -> empty(schema, n)
       content -> block(content, schema)
     end
   end
 
-  defp member(text, rows, schema, n) do
+  defp member(text, rows, schema, n, _indent) do
     positions = Schema.positional_fields(schema)
     FormatComments.anchor(schema, n)
     nested = Enum.drop_while(rows, &trivia?/1)
@@ -853,7 +859,7 @@ defmodule Tacit.Typer do
         value =
           cond do
             text == "-" ->
-              member(nil, nested, schema, n)
+              member(nil, nested, schema, n, spaces)
 
             marked ->
               token = String.replace_prefix(text, "- ", "")
