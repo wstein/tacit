@@ -326,7 +326,11 @@
     },
     "options": {
       "inlineLists": true,
-      "listSeparator": "comma"
+      "formatConfig": {
+        "defaults": {
+          "listSeparator": "comma"
+        }
+      }
     },
     "text": "tags one, x(a, b)\n"
   }

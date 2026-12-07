@@ -471,4 +471,4 @@ tags one, x(a, b)
 | Option | Value |
 | --- | --- |
 | `inlineLists` | `true` |
-| `listSeparator` | `"comma"` |
+| `formatConfig` | `{"defaults":{"listSeparator":"comma"}}` |

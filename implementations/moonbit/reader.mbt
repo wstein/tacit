@@ -130,7 +130,8 @@ fn words(
       i = quote_end(chars, i, line)
       continue
     }
-    if opening(c) && (separator != ',' || positional) &&
+    if opening(c) &&
+      (separator != ',' || positional) &&
       (i == start || chars[i - 1] == '=' || (positional && chars[i - 1] == ' ')) {
       if bracket_at(chars, i, line) is Some(end) {
         i = end
@@ -302,7 +303,10 @@ fn inline_tokens(
       token.has_prefix(",") ||
       token.has_suffix(",") ||
       is_open(token) ||
-      (comma.length() > 1 && (token.contains("\"") || token.contains(", ") || edge_space(token))) {
+      (
+        comma.length() > 1 &&
+        (token.contains("\"") || token.contains(", ") || edge_space(token))
+      ) {
       syntax(line, "invalid bare inline list item")
     }
   }
