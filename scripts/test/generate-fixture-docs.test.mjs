@@ -39,3 +39,14 @@ test("preserves source key order, numeric spelling and lone surrogates", () => {
   assert.match(page, /"2": 1\.0,\n  "1": 900719925474099300001/);
   assert.match(page, /a \[U\+D800\]⏎̸/);
 });
+
+test("escapes invisible characters in JSON keys and values", () => {
+  const invisibles = "\u007f\u0085\u00a0\u180e\u2028\ufeff\u{e0100}";
+  const value = new Map([[invisibles, "visible " + invisibles]]);
+  const page = renderCases("sample", [{ name: "One", value }], "conformance/cases/sample.json");
+  const block = /```json\n([\s\S]*?)\n```/.exec(page)[1];
+  assert.ok([...invisibles].every(character => !block.includes(character)));
+  assert.match(block, /\\u007f\\u0085\\u00a0\\u180e\\u2028\\ufeff\\udb40\\udd00/);
+  assert.deepEqual(JSON.parse(block), Object.fromEntries(value));
+  assert.match(page, /\n1 case ·/);
+});

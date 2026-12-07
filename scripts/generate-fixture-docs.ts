@@ -96,7 +96,7 @@ export function renderCases(title: string, fixtures: Fixture[], source: string):
         ? "Expected output" : Object.hasOwn(values, "diagnostic") ? "Input" : "Input and expected output"))].join("\n\n");
   });
   const link = "../".repeat(source.split("/").length) + source;
-  return [generated, "# " + title, `${fixtures.length} cases · [Source JSON](${link})`, legend, ...cases].join("\n\n") + "\n";
+  return [generated, "# " + title, `${fixtures.length} ${fixtures.length === 1 ? "case" : "cases"} · [Source JSON](${link})`, legend, ...cases].join("\n\n") + "\n";
 }
 
 function corpusFiles(section: string): string[] {

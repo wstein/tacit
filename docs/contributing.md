@@ -12,6 +12,16 @@ npm test --prefix implementations/typescript
 See the [conformance guide](../conformance/README.md) for Ruby and for running
 only the shared cases.
 
+## Update conformance fixtures
+
+Edit the source JSON, then regenerate the readable Markdown before committing.
+Use the same check as CI to verify that the generated files are current.
+
+```sh
+node scripts/generate-fixture-docs.ts --write
+node scripts/generate-fixture-docs.ts --check
+```
+
 ## Documentation site
 
 The Hugo site includes the language specification, formatting guide, and
