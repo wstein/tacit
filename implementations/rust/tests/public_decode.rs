@@ -37,3 +37,44 @@ fn public_api_preserves_schema_error_details() {
     assert_eq!(error.kind, ErrorKind::Schema);
     assert_eq!(error.schema_pointer.as_deref(), Some("/$ref"));
 }
+
+#[test]
+fn rejects_a_marked_scalar_with_an_indented_block() {
+    let error = decode(
+        "a\n  - x\n    y 1\n",
+        &Schema::default(),
+        &DecodeOptions::default(),
+    )
+    .unwrap_err();
+    assert_eq!((error.kind, error.line), (ErrorKind::Syntax, 2));
+}
+
+#[test]
+fn ignores_dedented_comments_between_text_block_lines() {
+    let schema = Schema::from_value(
+        Value::parse_json(r#"{"properties":{"t":{"type":"string"}}}"#).unwrap(),
+        &SchemaOptions::default(),
+    )
+    .unwrap();
+    let value = decode(
+        "t\n  one\n# mid\n  two\n",
+        &schema,
+        &DecodeOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(value.to_json(), r#"{"t":"one\ntwo"}"#);
+}
+
+#[test]
+fn rejects_dedented_scalar_list_entries_and_partial_quotes() {
+    let schema = Schema::from_value(
+        Value::parse_json(r#"{"properties":{"tags":{"type":"array","items":{"type":"string"}}}}"#)
+            .unwrap(),
+        &SchemaOptions::default(),
+    )
+    .unwrap();
+    for (source, line) in [("tags\n    one\n   two\n", 3), ("tags a, b\"c\n", 1)] {
+        let error = decode(source, &schema, &DecodeOptions::default()).unwrap_err();
+        assert_eq!((error.kind, error.line), (ErrorKind::Syntax, line));
+    }
+}

@@ -147,6 +147,9 @@ pub(crate) fn inline_items(source: &str) -> Option<Vec<&str>> {
         if part.is_empty() || part.starts_with(',') || part.ends_with(',') {
             return None;
         }
+        if part.contains('"') && quoted_end(part) != Some(part.len()) {
+            return None;
+        }
         let edge = crate::lexer::protected_space;
         if part.chars().next().is_some_and(edge) || part.chars().next_back().is_some_and(edge) {
             return None;

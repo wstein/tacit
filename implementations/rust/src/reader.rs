@@ -164,6 +164,7 @@ impl Reader<'_, '_> {
             let end = self.logical[end - 1].physical.end;
             let mut lines: Vec<&str> = self.physical[start..end]
                 .iter()
+                .filter(|line| line.comment.is_none() || line.indent >= indent)
                 .map(|line| line.physical.get(indent..).unwrap_or(""))
                 .collect();
             while lines
@@ -551,6 +552,7 @@ impl Reader<'_, '_> {
 
     fn array(&self, nodes: &[Candidate], item: &Effective<'_>) -> Result<Value, Error> {
         let mut values = Vec::new();
+        let indent = self.line(&nodes[0]).indent;
         let marked = marker(self.text(&nodes[0]));
         let item_type = item.types();
         if !marked && item_type == Types::OBJECT {
@@ -568,6 +570,13 @@ impl Reader<'_, '_> {
                 for physical in &self.physical[self.logical[node.head].physical.clone()] {
                     if physical.text.is_empty() {
                         continue;
+                    }
+                    if physical.indent != indent {
+                        return Err(error(
+                            ErrorKind::Syntax,
+                            physical.number,
+                            "inconsistent indentation",
+                        ));
                     }
                     physical.check_syntax_tab()?;
                     if marker(physical.text) {
@@ -595,6 +604,9 @@ impl Reader<'_, '_> {
             self.check(node)?;
             let line = self.line(node).number;
             let text = self.text(node);
+            if self.line(node).indent != indent {
+                return Err(error(ErrorKind::Syntax, line, "inconsistent indentation"));
+            }
             if marked != marker(text) {
                 return Err(error(
                     ErrorKind::Syntax,
@@ -634,6 +646,9 @@ impl Reader<'_, '_> {
                     self.marked_member(payload, node, item, &mut record)?;
                     Value::Object(record)
                 } else {
+                    if !node.children.is_empty() {
+                        return Err(error(ErrorKind::Syntax, line, "value and indented block"));
+                    }
                     inline(payload, item, line)?
                 };
                 values.push(value);
