@@ -442,6 +442,8 @@ class Typer:
             if line.indent != indent:
                 raise syntax(line.number, "inconsistent indentation")
             body = line.text
+            if marker(body):
+                raise syntax(line.number, "list item in object")
             try:
                 head, _ = key_line(body, line.number)
             except TacitError:

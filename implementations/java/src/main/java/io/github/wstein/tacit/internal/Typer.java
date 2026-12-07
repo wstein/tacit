@@ -349,6 +349,7 @@ public final class Typer {
       Line line = structural(lines.get(index));
       int number = line.number();
       if (line.indent() != indent) throw syntax(number, "inconsistent indentation");
+      if (marker(line.body())) throw syntax(number, "list item in object");
       String key = "";
       try {
         if (!line.body().startsWith("\"") || !line.body().contains("="))
@@ -488,8 +489,10 @@ public final class Typer {
           packed.isEmpty()
               ? List.of(keyValue(line.body(), line.number()).key())
               : packed.stream().map(Pair::key).toList();
-      if (index > start
-          && (lines.get(index - 1).body().isEmpty() || keys.stream().anyMatch(seen::contains))) {
+      int previous = index - 1;
+      while (previous >= start && lines.get(previous).body().startsWith("#")) previous--;
+      boolean blank = previous >= start && lines.get(previous).body().isEmpty();
+      if (index > start && (blank || keys.stream().anyMatch(seen::contains))) {
         Typer row = at(rows.size());
         row.anchor(lines.get(start).number());
         rows.add(row.object(schema, start, index, Map.of(), true));
