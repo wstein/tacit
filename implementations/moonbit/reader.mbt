@@ -77,7 +77,7 @@ fn Reader::fold(
       return (parts.join("\n"), i + 1)
     }
   }
-  if root {
+  if root && bracket_at(text.to_array(), 0, line.number) is None {
     syntax(line.number, "invalid or unclosed multiline container")
   }
   // A failed continuation is tentative until the typer selects a value form.

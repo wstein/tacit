@@ -2,7 +2,7 @@
 
 # zzzz-reader-bracket-keys
 
-5 cases · [Source JSON](../../../conformance/draft-0.10/zzzz-reader-bracket-keys.json)
+7 cases · [Source JSON](../../../conformance/draft-0.10/zzzz-reader-bracket-keys.json)
 
 **Visible characters:** `␠` significant space, `␉` tab, `␍` carriage return, `⍽` non-breaking space, `[U+XXXX]` control or other invisible character, `⏎̸` missing final LF.
 
@@ -104,3 +104,51 @@ a 1
 ```
 
 **Diagnostic** `syntax, line 1`
+
+## An unclosed bracket after a closed prefix stays in the raw value
+
+**Schema**
+
+```json
+{}
+```
+
+**Input**
+
+```tacit
+{a: 1} {
+x 1
+```
+
+**Expected value**
+
+```json
+{
+  "{a": "1} {",
+  "x": 1
+}
+```
+
+## A mismatched bracket after a closed prefix stays in the raw value
+
+**Schema**
+
+```json
+{}
+```
+
+**Input**
+
+```tacit
+{a: 1} {]
+x 1
+```
+
+**Expected value**
+
+```json
+{
+  "{a": "1} {]",
+  "x": 1
+}
+```
