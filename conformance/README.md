@@ -133,3 +133,19 @@ node conformance/check-formatter-fuzz.mjs python 2
 The runner accepts `ruby`, `python`, `elixir`, `java`, and `moonbit`.
 Run it once at a time in a checkout. It temporarily places generated
 fixtures in the shared corpus and removes them when the runner exits.
+
+### Reader comparisons with mutated inputs
+
+CI runs `node conformance/check-reader-fuzz.mjs PORT 1 2` for Ruby, Python,
+Elixir, Java, MoonBit and Rust after building TypeScript. The fixed seeds
+vary spaces, indentation, tokens and Unicode values around reader boundaries.
+Each port's shared runner checks the generated outcomes against TypeScript's
+decoded value or structured source diagnostic. A mismatch fails CI and prints
+the seed, fixtures and their SHA-256 fingerprints.
+
+TypeScript supplies the automatic comparison baseline. Settle new differences
+against the specification and add an ordinary shared regression case recording
+the decision. To temporarily exempt a known mismatch, add its `port`, fixture
+`name`, printed `sha256` and GitHub `issue` URL to
+`reader-fuzz-allowlist.json`. Remove that entry once the shared fix lands.
+Changed fingerprints and unused entries for a requested seed fail the run.
