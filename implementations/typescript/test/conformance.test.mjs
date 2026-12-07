@@ -49,6 +49,7 @@ for (const file of files) {
       const value = fixture.get("value");
       const decoded = decode(input, schema, options);
       assert.equal(stringifyJson(decoded), stringifyJson(value));
+      if (fixture.get("readerOnly") === true) return;
       if (fixture.has("text")) {
         assert.equal(encode(value, schema, options), fixture.get("text"));
       } else {

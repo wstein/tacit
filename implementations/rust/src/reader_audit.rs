@@ -53,6 +53,9 @@ fn shared_core_corpus() {
             continue;
         }
         read_count += 1;
+        if fixture.reader_only() {
+            continue;
+        }
         if let Expected::Value(value) = expected {
             let schema = schema.unwrap();
             let output = match encode(value, &schema, &fixture.encode_options()) {

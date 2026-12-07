@@ -16,6 +16,10 @@ impl Fixture {
         Self { name, data }
     }
 
+    pub(crate) fn reader_only(&self) -> bool {
+        self.data.get("readerOnly") == Some(&Value::Bool(true))
+    }
+
     pub(crate) fn label(&self) -> &str {
         &self.name
     }

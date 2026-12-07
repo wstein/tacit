@@ -72,6 +72,7 @@ class ConformanceTest {
     assertTrue(fixture.entries().containsKey("value"), "missing expected value");
     Value expected = get(fixture, "value");
     assertEquals(Json.write(expected), Json.write(Tacit.decode(input, schema)));
+    if (new Bool(true).equals(get(fixture, "readerOnly"))) return;
     String output = Tacit.encode(expected, schema, options.encode());
     if (bytes != null) assertEquals(bytes, output);
     assertEquals(Json.write(expected), Json.write(Tacit.decode(output, schema)), output);

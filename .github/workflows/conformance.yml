@@ -91,7 +91,7 @@ jobs:
       - if: matrix.python == '3.13'
         run: node ../../conformance/check-formatter-fuzz.mjs python $FORMATTER_FUZZ_SEEDS
       - if: matrix.python == '3.13'
-        run: node ../../conformance/check-reader-fuzz.mjs python $READER_FUZZ_SEEDS
+        run: node ../../conformance/check-reader-fuzz.mjs python --corpus $READER_FUZZ_SEEDS
 
   cross-language:
     runs-on: ubuntu-latest
@@ -116,7 +116,7 @@ jobs:
       - if: matrix.ruby == '4.0'
         run: node conformance/check-formatter-fuzz.mjs ruby $FORMATTER_FUZZ_SEEDS
       - if: matrix.ruby == '4.0'
-        run: node conformance/check-reader-fuzz.mjs ruby $READER_FUZZ_SEEDS
+        run: node conformance/check-reader-fuzz.mjs ruby --corpus $READER_FUZZ_SEEDS
   elixir:
     runs-on: ubuntu-latest
     defaults:
@@ -147,7 +147,7 @@ jobs:
       - run: npm ci --prefix ../typescript
       - run: npm run build --prefix ../typescript
       - run: node ../../conformance/check-formatter-fuzz.mjs elixir $FORMATTER_FUZZ_SEEDS
-      - run: node ../../conformance/check-reader-fuzz.mjs elixir $READER_FUZZ_SEEDS
+      - run: node ../../conformance/check-reader-fuzz.mjs elixir --corpus $READER_FUZZ_SEEDS
 
   java:
     runs-on: ubuntu-latest
@@ -177,7 +177,7 @@ jobs:
         env:
           TACIT_WIDTH_DRIVER: '["java", "-cp", "implementations/java/target/classes", "io.github.wstein.tacit.internal.DisplayWidthDriver"]'
       - run: node ../../conformance/check-formatter-fuzz.mjs java $FORMATTER_FUZZ_SEEDS
-      - run: node ../../conformance/check-reader-fuzz.mjs java $READER_FUZZ_SEEDS
+      - run: node ../../conformance/check-reader-fuzz.mjs java --corpus $READER_FUZZ_SEEDS
 
   grammar:
     runs-on: ubuntu-latest
@@ -243,7 +243,7 @@ jobs:
           TACIT_WIDTH_PORT: MoonBit
           TACIT_WIDTH_DRIVER: '["python3","implementations/moonbit/check_width.py"]'
       - run: node conformance/check-formatter-fuzz.mjs moonbit $FORMATTER_FUZZ_SEEDS
-      - run: node conformance/check-reader-fuzz.mjs moonbit $READER_FUZZ_SEEDS
+      - run: node conformance/check-reader-fuzz.mjs moonbit --corpus $READER_FUZZ_SEEDS
 
   rust:
     runs-on: ubuntu-latest
@@ -281,7 +281,7 @@ jobs:
           node scripts/generate-tacit.ts --check
           cargo build --locked --release --example tacit-core-driver --manifest-path implementations/rust/Cargo.toml
           node conformance/cross-language.mjs
-          node conformance/check-reader-fuzz.mjs rust $READER_FUZZ_SEEDS
+          node conformance/check-reader-fuzz.mjs rust --corpus $READER_FUZZ_SEEDS
         working-directory: .
         env:
           TACIT_CORE_DRIVER: '["implementations/rust/target/release/examples/tacit-core-driver"]'

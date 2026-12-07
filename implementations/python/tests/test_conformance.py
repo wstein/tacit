@@ -49,6 +49,8 @@ def test_shared_fixture(case: Object):
     expected_value = stringify_json(case["value"])
     decoded = decode(source, schema, options)
     assert stringify_json(decoded) == expected_value
+    if case.get("readerOnly") is True:
+        return
     output = encode(case["value"], schema, options)
     assert stringify_json(decode(output, schema, options)) == expected_value
     text = core_text(case, settings)
