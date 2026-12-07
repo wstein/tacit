@@ -433,9 +433,7 @@ impl Reader<'_, '_> {
                     self.pairs([(name, value)], schema, &mut object, line)?;
                     named = true;
                 } else {
-                    if token.starts_with(['[', '{'])
-                        || (!token.starts_with('"') && token.contains('='))
-                    {
+                    if opens(token) || (!token.starts_with('"') && token.contains('=')) {
                         return Err(error(
                             ErrorKind::Syntax,
                             line,

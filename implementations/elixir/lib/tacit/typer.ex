@@ -651,6 +651,9 @@ defmodule Tacit.Typer do
       if comma? do
         tokens = inline_list(text, n)
 
+        if Enum.any?(tokens, &String.starts_with?(&1, "(")),
+          do: Error.syntax!(n, "invalid bare positional value")
+
         if Enum.any?(tokens, fn token ->
              not String.starts_with?(token, "\"") and String.contains?(token, "=")
            end) do
@@ -662,7 +665,7 @@ defmodule Tacit.Typer do
         {tokens, named} = Parser.positional_tokens(text)
 
         if Enum.any?(tokens, fn token ->
-             String.starts_with?(token, ["[", "{"]) or
+             String.starts_with?(token, ["[", "{", "("]) or
                (not String.starts_with?(token, <<34>>) and String.contains?(token, "="))
            end) do
           Error.syntax!(n, "invalid bare positional value")

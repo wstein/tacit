@@ -470,7 +470,7 @@ fn object_atom(
         named = true
         pairs.push(pair)
       } else {
-        if starts(token, '[') || starts(token, '{') {
+        if is_open(token) {
           syntax(line, "quote a positional string starting with a bracket")
         }
         if named || (!starts(token, '"') && token.contains("=")) {

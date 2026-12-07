@@ -235,7 +235,7 @@ public final class Typer {
           pairs.add(assignment);
           named = true;
         } else {
-          if (token.startsWith("[") || token.startsWith("{"))
+          if (opener(token))
             throw syntax(line, "quote a positional string starting with a bracket");
           if (named || !quoted && token.contains("="))
             throw syntax(line, "positional value after a named value");

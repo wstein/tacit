@@ -1,0 +1,126 @@
+[
+  {
+    "name": "Reject bare parenthesized city in space-separated positions",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "object",
+          "properties": {
+            "zip": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "x-tacit-positional": [
+            "zip",
+            "city"
+          ]
+        }
+      }
+    },
+    "input": "address 10115 (Berlin)\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
+  },
+  {
+    "name": "Preserve quoted parenthesized city in space-separated positions",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "object",
+          "properties": {
+            "zip": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "x-tacit-positional": [
+            "zip",
+            "city"
+          ]
+        }
+      }
+    },
+    "input": "address 10115 \"(Berlin)\"\n",
+    "value": {
+      "address": {
+        "zip": "10115",
+        "city": "(Berlin)"
+      }
+    },
+    "options": {
+      "positional": true
+    },
+    "text": "address 10115 \"(Berlin)\"\n"
+  },
+  {
+    "name": "Reject bare parenthesized city in comma-separated positions",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "object",
+          "properties": {
+            "zip": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "x-tacit-positional": [
+            "zip",
+            "city"
+          ]
+        }
+      }
+    },
+    "input": "address 10115, (Berlin)\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
+  },
+  {
+    "name": "Preserve quoted parenthesized city in comma-separated positions",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "object",
+          "properties": {
+            "zip": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "x-tacit-positional": [
+            "zip",
+            "city"
+          ]
+        }
+      }
+    },
+    "input": "address 10115, \"(Berlin)\"\n",
+    "value": {
+      "address": {
+        "zip": "10115",
+        "city": "(Berlin)"
+      }
+    },
+    "options": {
+      "positional": true
+    },
+    "text": "address 10115 \"(Berlin)\"\n"
+  }
+]
