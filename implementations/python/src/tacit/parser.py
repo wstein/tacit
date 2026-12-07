@@ -231,7 +231,11 @@ class Document:
         line = self.lines[start]
         stack: list[str] = []
         if _balanced(text, 0, stack, line.number, False) < 0:
-            if root and self.next(start + 1, end) < end:
+            if (
+                root
+                and self.next(start + 1, end) < end
+                and boundary(text, 0, line.number) is None
+            ):
                 raise syntax(line.number, "invalid or unclosed multiline container")
             return text, start + 1
         if not stack:
