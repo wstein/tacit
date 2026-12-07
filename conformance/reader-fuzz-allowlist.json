@@ -31,12 +31,6 @@
   },
   {
     "port": "elixir",
-    "name": "reader fuzz S1-corpus cases/core.json:112 syntax-edit",
-    "sha256": "f8be6ae07508879976cbd105e8c206d2dc8624a40d4b41593bcc3c2ad4b28457",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "elixir",
     "name": "reader fuzz S1-corpus draft-0.10/d7.json:40 syntax-edit",
     "sha256": "f099bb69d73e7fbcf15df19e0db32753e87889cc7c7b881b66d89e011d9aff9f",
     "issue": "https://github.com/wstein/tacit/issues/143"
@@ -277,12 +271,6 @@
   },
   {
     "port": "java",
-    "name": "reader fuzz S1-corpus cases/core.json:112 syntax-edit",
-    "sha256": "f8be6ae07508879976cbd105e8c206d2dc8624a40d4b41593bcc3c2ad4b28457",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "java",
     "name": "reader fuzz S1-corpus cases/core.json:131 syntax-edit",
     "sha256": "c35ed803f06c574357a9364df77ed87ab27e390aad4b5fe10b4be242ef48c43c",
     "issue": "https://github.com/wstein/tacit/issues/143"
@@ -487,12 +475,6 @@
   },
   {
     "port": "moonbit",
-    "name": "reader fuzz S1-corpus cases/core.json:112 syntax-edit",
-    "sha256": "f8be6ae07508879976cbd105e8c206d2dc8624a40d4b41593bcc3c2ad4b28457",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "moonbit",
     "name": "reader fuzz S1-corpus cases/core.json:131 syntax-edit",
     "sha256": "c35ed803f06c574357a9364df77ed87ab27e390aad4b5fe10b4be242ef48c43c",
     "issue": "https://github.com/wstein/tacit/issues/143"
@@ -693,12 +675,6 @@
     "port": "python",
     "name": "reader fuzz S1-corpus cases/core.json:109 syntax-edit",
     "sha256": "19ab0afc295f5a4b3098602a282402b7accae3b68810beff6de80e3dd1b0c4df",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "python",
-    "name": "reader fuzz S1-corpus cases/core.json:112 syntax-edit",
-    "sha256": "f8be6ae07508879976cbd105e8c206d2dc8624a40d4b41593bcc3c2ad4b28457",
     "issue": "https://github.com/wstein/tacit/issues/143"
   },
   {

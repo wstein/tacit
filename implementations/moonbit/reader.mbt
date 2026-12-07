@@ -465,7 +465,7 @@ fn object_atom(
         named = true
         pairs.push(pair)
       } else {
-        if named {
+        if named || (!starts(token, '"') && token.contains("=")) {
           syntax(line, "positional value after a named value")
         }
         if positions.get(index) is Some(name) {
