@@ -161,15 +161,43 @@ orders
 
 ## 3 Schema evaluation
 
-For each value, the encoder and decoder compute the same effective schema E. It contains only the information needed for reading: the type set, properties, patternProperties, additionalProperties, items, whether prefixItems exists, and the positional declaration if present ([Section 5.8](#section-5-8)). Schema evaluation performs no validation.
+For each value, the encoder and decoder compute the same effective schema E. It contains only the information needed for reading: the type set, properties, patternProperties, additionalProperties, items, whether prefixItems exists, and the positional declaration if present ([Section 5.8](#section-5-8)). Schema evaluation checks the syntax used for type resolution. Full JSON Schema validation is a separate capability.
 
 1. Types: type is a string or a list of strings. "any" (draft-03) or a non-string entry makes the schema untyped. In the absence of type, derive types from const or from all enum values. A whole number counts as integer.
 2. $ref and allOf: merge the schema itself, the targets of $ref and $dynamicRef, and all allOf branches. Intersect the type sets (integer ⊆ number). Take the union of properties and patternProperties. If a key occurs more than once, apply allOf to both definitions. Combine additionalProperties and items with allOf in the same way.
 3. anyOf and oneOf: take the union of the type sets. If any branch is untyped, the result is untyped. Inherit properties and related keywords only when exactly one branch allows object. Inherit items only when exactly one branch allows array. Intersect the resulting types with the schema's own types.
 4. Contradiction: if an intersection is empty, E is untyped.
-5. Property schema for key k: use properties[k] if present, otherwise the first matching patternProperties entry (ECMAScript regular expression), otherwise additionalProperties, otherwise untyped. For the item schema, use items if it is a schema object and prefixItems is absent. Otherwise the item schema is untyped.
+5. Property schema for key k: use properties[k] if present, otherwise the first matching patternProperties entry (see [Pattern properties](#pattern-properties)), otherwise additionalProperties, otherwise untyped. For the item schema, use items if it is a schema object and prefixItems is absent. Otherwise the item schema is untyped.
 6. References: $id sets the base URI, and $anchor and $dynamicAnchor register anchors. Additional documents come from a registry keyed by $id. $dynamicRef follows the root resource only when its static target declares the same $dynamicAnchor. Otherwise it behaves like $ref.
 7. Safe fallback: treat anything that cannot be resolved unambiguously as untyped. This includes unknown targets, cycles through $ref or allOf, and $ref with a sibling $id when the draft is unknown. An untyped schema can represent every value, so the representation remains lossless.
+
+### Pattern properties
+
+A `patternProperties` name is a regular expression. The portable subset
+includes literals, character classes and ranges (including negated classes),
+alternation, capturing and noncapturing groups, the anchors `^` and `$`,
+dot, and the quantifiers `?`, `*`, `+`, `{n}`, `{n,}` and `{n,m}`.
+Lazy quantifiers have the same matching result as their greedy forms.
+Common ECMAScript escapes include `\d`, `\w`, `\s` and their complements,
+word boundaries, escaped syntax characters, and character escapes for
+ASCII controls and hexadecimal Unicode scalars. Lookaround, backreferences,
+named groups, inline flags, and Unicode property escapes are outside the
+subset.
+
+Evaluate portable patterns as ECMAScript regular expressions with the
+`u` flag and no other flags. Search anywhere in the key unless the pattern
+anchors the match. `^` matches the start and `$` matches the actual end,
+including when the last character is a line terminator. `\d` is `[0-9]`
+and `\w` is `[A-Za-z0-9_]`. `\s` matches U+0009–U+000D, U+0020,
+U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F,
+U+3000 and U+FEFF. Dot consumes one Unicode scalar except LF, CR,
+U+2028 and U+2029.
+
+In strict mode, a pattern outside the portable subset is a schema error.
+Other modes may evaluate additional ECMAScript features when the port
+supports them. Invalid patterns and patterns the port cannot evaluate
+raise a schema error at the pattern's JSON Pointer. A port must never
+silently skip such a pattern or use its host engine's different meaning.
 
 Drafts: $ref semantics depend on the draft. The draft applies per schema resource and is identified by the $schema URI (draft-03 through draft-07, 2019-09 or 2020-12). Without $schema, a resource inherits its enclosing resource's draft. At the root, use a configured default draft if available. Otherwise the draft is unknown.
 

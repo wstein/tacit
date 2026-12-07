@@ -3,20 +3,183 @@
     "name": "a declared property takes precedence over a schema pattern",
     "schema": {
       "type": "object",
-      "properties": {"lang-fixed": {"type": "string"}},
-      "patternProperties": {"^lang-[a-z]+$": {"type": "integer"}},
-      "additionalProperties": {"type": "boolean"}
+      "properties": {
+        "lang-fixed": {
+          "type": "string"
+        }
+      },
+      "patternProperties": {
+        "^lang-[a-z]+$": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": {
+        "type": "boolean"
+      }
     },
     "input": "lang-fixed 1\nlang-de 2\nextra yes\n",
-    "value": {"lang-fixed": "1", "lang-de": 2, "extra": true}
+    "value": {
+      "lang-fixed": "1",
+      "lang-de": 2,
+      "extra": true
+    }
   },
   {
-    "name": "an invalid schema pattern does not mask a later pattern",
+    "name": "an invalid schema pattern is reported before falling back",
     "schema": {
       "type": "object",
-      "patternProperties": {"[": {"type": "string"}, "^n": {"type": "integer"}}
+      "patternProperties": {
+        "[": {
+          "type": "string"
+        },
+        "^n": {
+          "type": "integer"
+        }
+      }
     },
     "input": "number 9\n",
-    "value": {"number": 9}
+    "diagnostic": {
+      "kind": "schema",
+      "schemaPointer": "/patternProperties/["
+    }
+  },
+  {
+    "name": "patterns end at the absolute end and digits are ASCII",
+    "schema": {
+      "patternProperties": {
+        "^lang-[a-z]+$": {
+          "type": "integer"
+        },
+        "^\\d+$": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "input": "\"lang-x\\n\" 7\n١٢ 7\nlang-x 7\n12 7\n",
+    "value": {
+      "lang-x\n": "7",
+      "١٢": "7",
+      "lang-x": 7,
+      "12": 7
+    }
+  },
+  {
+    "name": "pattern dot counts Unicode scalars and excludes ECMAScript line terminators",
+    "schema": {
+      "patternProperties": {
+        "^.$": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "input": "😀 7\n\"\\u2028\" 7\n\"\\n\" 7\n",
+    "value": {
+      "😀": 7,
+      " ": "7",
+      "\n": "7"
+    }
+  },
+  {
+    "name": "pattern whitespace uses ECMAScript and word characters are ASCII",
+    "schema": {
+      "patternProperties": {
+        "^\\s$": {
+          "type": "integer"
+        },
+        "^\\w$": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "input": "\"\\uFEFF\" 7\n\"\\u0085\" 7\né 7\n_ 7\n",
+    "value": {
+      "﻿": 7,
+      "": "7",
+      "é": "7",
+      "_": 7
+    }
+  },
+  {
+    "name": "patterns search without implicit anchors and first match wins",
+    "schema": {
+      "patternProperties": {
+        "a": {
+          "type": "integer"
+        },
+        "xay": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "input": "xay 7\n",
+    "value": {
+      "xay": 7
+    }
+  },
+  {
+    "name": "portable patterns support groups, alternatives and counted repeats",
+    "schema": {
+      "patternProperties": {
+        "^(?:one|two)[0-9]{2}$": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "input": "two42 7\none9 7\n",
+    "value": {
+      "two42": 7,
+      "one9": "7"
+    }
+  },
+  {
+    "name": "strict mode rejects pattern lookaround",
+    "schema": {
+      "patternProperties": {
+        "(?=x)x": {
+          "type": "integer"
+        }
+      }
+    },
+    "input": "{}\n",
+    "options": {
+      "strict": true
+    },
+    "diagnostic": {
+      "kind": "schema",
+      "schemaPointer": "/patternProperties/(?=x)x"
+    }
+  },
+  {
+    "name": "strict mode rejects pattern backreferences",
+    "schema": {
+      "patternProperties": {
+        "(x)\\1": {
+          "type": "integer"
+        }
+      }
+    },
+    "input": "{}\n",
+    "options": {
+      "strict": true
+    },
+    "diagnostic": {
+      "kind": "schema",
+      "schemaPointer": "/patternProperties/(x)\\1"
+    }
   }
 ]

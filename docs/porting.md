@@ -190,13 +190,13 @@ schema after compact JSON serialization.
 
 Detect duplicate keys with a set. Ordered objects keep their entry list separately.
 
-
 ### Pattern properties
 
-Schema typing uses the first matching `patternProperties` expression when
-there is no declared property. Rust evaluates a dependency-free subset of
-ECMAScript Unicode-mode expressions. A pattern that requires an unsupported
-feature, such as lookaround or a backreference, raises a schema diagnostic
-at the pattern's JSON Pointer. Other ports currently use their host regex
-engines. Portable schemas should use simple anchored literals and explicit
-ASCII ranges until the shared regex contract defines the portable subset.
+Apply the [portable regex contract](../spec/tacit-0.10.md#pattern-properties)
+when selecting a property schema. Preserve declared-property precedence
+and pattern order. With a host regex engine, translate syntax tokens in
+context so escaped punctuation and character classes retain their meaning.
+Use absolute anchors, ASCII digit and word classes, and the spec's whitespace
+and line-terminator sets. Match Unicode scalars, including supplementary
+characters. Report invalid or unsupported patterns as schema diagnostics at
+their JSON Pointers. Strict mode also rejects extensions the host supports.
