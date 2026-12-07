@@ -14,6 +14,7 @@ priv struct SchemaContext {
   anchors : Map[String, SchemaLocation]
   dynamic_root : String
   overlays : Map[String, (Value, String)]
+  patterns : Map[String, @string.Regex]
 }
 
 ///|
@@ -186,6 +187,7 @@ fn schema_context(
     anchors: {},
     dynamic_root: root.resource,
     overlays: {},
+    patterns: {},
   }
   index_resources(context, root, "", true)
   register_resource(context, retrieval, root)
@@ -225,7 +227,10 @@ fn schema_context(
       register_resource(context, name, location)
     }
   }
-  install_reading_profile(context)
+  index_explicit_schema_targets(context)
+  let context = install_reading_profile(context)
+  prepare_schema_patterns(context)
+  context
 }
 
 ///|
@@ -240,6 +245,24 @@ fn pointer_child(node : Value, key : String) -> Value {
   } else {
     node.get(key)
   }
+}
+
+///|
+fn pointer_locations(
+  root : SchemaLocation,
+  fragment : String,
+) -> Array[SchemaLocation] {
+  let mut current = root
+  let locations = []
+  let segments = fragment.split("/").map(piece => piece.to_owned()).collect()
+  for i in 1..<segments.length() {
+    let key = segments[i]
+      .replace_all(old="~1", new="/")
+      .replace_all(old="~0", new="~")
+    current = current.child(pointer_child(current.node, key), "/" + segments[i])
+    locations.push(current)
+  }
+  locations
 }
 
 ///|
@@ -261,22 +284,9 @@ fn schema_reference(
   match fragment {
     Some(fragment) if fragment.has_prefix("/") => {
       guard context.resources.get(uri) is Some(root) else { return None }
-      let mut current = root
-      let segments = fragment
-        .split("/")
-        .map(piece => piece.to_owned())
-        .collect()
-      for i in 1..<segments.length() {
-        let key = segments[i]
-          .replace_all(old="~1", new="/")
-          .replace_all(old="~0", new="~")
-        current = current.child(
-          pointer_child(current.node, key),
-          "/" + segments[i],
-        )
-      }
-      if current.node is Object(_) || current.node is Bool(_) {
-        Some(current)
+      let target = pointer_locations(root, fragment).last().unwrap_or(root)
+      if target.node is Object(_) || target.node is Bool(_) {
+        Some(target)
       } else {
         None
       }
@@ -441,11 +451,95 @@ fn check_schema(
         )
       }
       if target is Some(location) {
-        if !visited.contains(location.resource + "#" + location.path) {
-          let document = same_resource(resolve_uri(source.resource, reference))
-          index_resources(context, location, document, false)
-        }
         check_schema(context, location, visited)
+      }
+    }
+  }
+}
+
+///|
+// A JSON Pointer may identify a schema below an extension keyword. Such
+// targets do not appear in the ordinary schema-children traversal.
+fn index_explicit_schema_targets(
+  context : SchemaContext,
+) -> Unit raise TacitError {
+  let pending = context.resources.values().collect()
+  let visited : Set[String] = Set::new()
+  while pending.pop() is Some(source) {
+    let identity = source.resource + "#" + source.path
+    if visited.contains(identity) {
+      continue
+    }
+    visited.add(identity)
+    pending.append(schema_children(source))
+    for keyword in ["$ref", "$dynamicRef"] {
+      if source.node.get(keyword).text() is Some(reference) &&
+        schema_reference(context, source, reference, keyword == "$dynamicRef")
+        is Some(target) {
+        let identity = target.resource + "#" + target.path
+        if !visited.contains(identity) {
+          index_pointer_resources(context, source, reference)
+          pending.push(target)
+        }
+      }
+    }
+  }
+}
+
+///|
+fn index_pointer_resources(
+  context : SchemaContext,
+  source : SchemaLocation,
+  reference : String,
+) -> Unit raise TacitError {
+  let (uri, encoded) = split_uri_part(
+    resolve_uri(source.resource, reference),
+    '#',
+  )
+  guard encoded is Some(encoded) &&
+    decode_uri_fragment(encoded) is Some(fragment) &&
+    fragment.has_prefix("/") &&
+    context.resources.get(uri) is Some(root) else {
+    return
+  }
+  let mut prior = root.resource
+  for location in pointer_locations(root, fragment) {
+    if location.resource != prior {
+      index_resources(context, location, prior, false)
+      prior = location.resource
+    }
+  }
+  // An explicitly referenced schema can declare anchors even when it shares
+  // its containing resource's ID.
+  if schema_reference(context, source, reference, false) is Some(target) {
+    index_resources(context, target, target.resource, false)
+  }
+}
+
+///|
+fn prepare_schema_patterns(context : SchemaContext) -> Unit raise TacitError {
+  let pending = context.resources.values().collect()
+  let visited : Set[String] = Set::new()
+  while pending.pop() is Some(source) {
+    let identity = source.resource + "#" + source.path
+    if visited.contains(identity) {
+      continue
+    }
+    visited.add(identity)
+    for pair in source.node.get("patternProperties").entries() {
+      if !context.patterns.contains(pair.0) {
+        let pointer = source.path +
+          "/patternProperties/" +
+          escape_pointer(pair.0)
+        context.patterns[pair.0] = compile_schema_pattern(pair.0, pointer)
+      }
+    }
+    pending.append(schema_children(source))
+    for keyword in ["$ref", "$dynamicRef"] {
+      if source.node.get(keyword).text() is Some(reference) &&
+        schema_reference(context, source, reference, keyword == "$dynamicRef")
+        is Some(target) {
+        pending.push(target)
       }
     }
   }
@@ -576,10 +670,8 @@ fn Resolved::nested(self : Resolved, key : String) -> Resolved {
   if sources.is_empty() {
     for source in object_sources {
       for pair in source.node.get("patternProperties").entries() {
-        let matches = try (@string.Regex(pair.0[:]).execute(key[:]) is Some(_)) catch {
-          _ => false
-        }
-        if matches {
+        if self.context.patterns.get(pair.0) is Some(pattern) &&
+          pattern.execute(key[:]) is Some(_) {
           let path = "/patternProperties/" + escape_pointer(pair.0)
           return at_location(self.context, source.child(pair.1, path))
         }
