@@ -4,6 +4,7 @@ use crate::Value;
 
 /// Decode a URI fragment before splitting it into JSON Pointer segments.
 /// Unescape JSON Pointer after splitting, so escaped slashes stay in keys.
+#[cfg(test)]
 pub(crate) fn fragment_pointer<'a>(resource: &'a Value, fragment: &str) -> Option<&'a Value> {
     let decoded = decode_fragment(fragment)?;
     pointer(resource, &decoded)
