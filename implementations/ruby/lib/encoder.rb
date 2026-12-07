@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "table_layout"
+
 module Tacit
   class Encoder
     include SchemaUtil
@@ -512,7 +514,7 @@ module Tacit
         if ind.zero? && cells.first.join("  ").match?(SCHEMA_HEADER_PREFIX)
           cells.first[0] = JSON.generate(arr.first.first)
         end
-        rows = row_lines(cells, ind)
+        rows = TableLayout.render(cells, pad(ind))
         rows if rows.all? { |line| fits?(line) }
       elsif arr.all? { |v| scalar?(v) }
         words = arr.map { |v| scalar(v, is, line_start: true) }
@@ -558,7 +560,7 @@ module Tacit
     def table_lines(arr, is, ind)
       keys = arr.first.keys
       rows = arr.map { |o| keys.map { |k| scalar(o[k], prop_schema(is, k.to_s), cell: true) } }
-      column_notes(keys, is, ind) + row_lines([keys.map(&:to_s), *rows], ind)
+      column_notes(keys, is, ind) + TableLayout.render([keys.map(&:to_s), *rows], pad(ind))
     end
 
     def nested_table_lines(arr, schema, ind)
@@ -583,19 +585,11 @@ module Tacit
           end
         end
       end
-      header, *rows = row_lines([keys, *tokens], ind)
+      header, *rows = TableLayout.render([keys, *tokens], pad(ind))
       groups = arr.each_with_index.map do |row, i|
         [rows[i], *quietly(i.positive?) { object_lines(row, schema, ind + INDENT, skip: prefixes[i].size) }]
       end
       column_notes(keys, schema, ind) + [header] + separated(groups)
-    end
-
-    # Cells separated by 2+ spaces, columns aligned by display width.
-    def row_lines(rows, ind)
-      widths = Array.new(rows.map(&:size).max) { |c| rows.map { |r| Tacit.width(r[c].to_s) }.max }
-      rows.map do |r|
-        pad(ind) + r.each_with_index.map { |c, i| c + " " * (widths[i] - Tacit.width(c)) }.join("  ").rstrip
-      end
     end
 
     # ---- scalars
