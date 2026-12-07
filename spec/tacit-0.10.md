@@ -182,7 +182,8 @@ Common ECMAScript escapes include `\d`, `\w`, `\s` and their complements,
 word boundaries, escaped syntax characters, and character escapes for
 ASCII controls and hexadecimal Unicode scalars. Lookaround, backreferences,
 named groups, inline flags, and Unicode property escapes are outside the
-subset.
+subset. Portable patterns contain at most 4,096 Unicode scalars and 64
+nested groups. Each explicit repetition bound is at most 65,535.
 
 Evaluate portable patterns as ECMAScript regular expressions with the
 `u` flag and no other flags. Search anywhere in the key unless the pattern

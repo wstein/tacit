@@ -45,8 +45,9 @@ String formatted = Tacit.format("# score sheet\nname Ada\nscore 1.20e3\n", schem
   writes a value. `Tacit.format(source, schema, layout)` also preserves schema headers
   and source comments. If comments cannot be placed without changing the value
   or their order, formatting returns the original source.
-- `patternProperties` uses Java's regular expression engine for
-  schema patterns.
+- `patternProperties` implements the portable ECMAScript Unicode-mode
+  subset. Invalid patterns and expressions outside that subset report a
+  schema diagnostic at the pattern's JSON Pointer.
 
 ## Verification
 

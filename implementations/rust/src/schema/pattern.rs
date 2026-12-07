@@ -9,6 +9,8 @@ use std::{
 use super::{Context, location, strict};
 use crate::{Error, ErrorKind, Value};
 
+const MAX_REPEAT: usize = 65_535;
+
 type Positions = BTreeSet<usize>;
 type Parsed<T> = Result<T, Failure>;
 
@@ -210,6 +212,9 @@ impl Parser<'_> {
                 };
                 if !self.take('}') || maximum.is_some_and(|max| max < minimum) {
                     return Err(Invalid);
+                }
+                if minimum > MAX_REPEAT || maximum.is_some_and(|max| max > MAX_REPEAT) {
+                    return Err(Unsupported("repetition count exceeds 65,535"));
                 }
                 (minimum, maximum)
             }
@@ -458,17 +463,20 @@ pub(crate) fn validate(context: &Context<'_>) -> Result<(), Error> {
         };
         if let Some(Value::Object(patterns)) = schema.get("patternProperties") {
             for (pattern, target) in patterns.iter() {
-                if let Err(Unsupported(detail)) = compile(pattern) {
-                    return Err(Error {
-                        kind: ErrorKind::Schema,
-                        line: 0,
-                        column: None,
-                        schema_pointer: location(scope.document, target),
-                        detail: format!(
-                            "unsupported patternProperties expression {pattern:?}: {detail}"
-                        ),
-                    });
-                }
+                let detail = match compile(pattern) {
+                    Ok(_) => continue,
+                    Err(Invalid) => format!("invalid patternProperties expression {pattern:?}"),
+                    Err(Unsupported(detail)) => {
+                        format!("unsupported patternProperties expression {pattern:?}: {detail}")
+                    }
+                };
+                return Err(Error {
+                    kind: ErrorKind::Schema,
+                    line: 0,
+                    column: None,
+                    schema_pointer: location(scope.document, target),
+                    detail,
+                });
             }
         }
         for keyword in ["$ref", "$dynamicRef"] {
@@ -505,7 +513,7 @@ mod tests {
             (r"^a{2,}[^a-c]\s\w$", "aaz x", true),
             (r"^\x61\u00df$", "aß", true),
             (r"^x.$", "x\u{2028}", false),
-            (r"^(?:){1000000000}$", "", true),
+            (r"^(?:){65535}$", "", true),
             ("a*", "", true),
         ] {
             assert_eq!(
@@ -560,6 +568,7 @@ mod tests {
         for pattern in [
             r"(a)\1",
             r"\p{Letter}",
+            "a{65536,}",
             "a{999999999999999999999999}",
             "(?=x)",
         ] {
@@ -571,7 +580,7 @@ mod tests {
     }
 
     #[test]
-    fn malformed_identity_escape_cannot_choose_the_property_type() {
+    fn malformed_identity_escape_fails_with_a_schema_pointer() {
         let schema = Schema::from_value(
             Value::parse_json(
                 r#"{"type":"object","patternProperties":{"^tag\\!$":{"type":"string"}}}"#,
@@ -581,14 +590,21 @@ mod tests {
         )
         .unwrap();
         let value = Value::parse_json(r#"{"tag!":true}"#).unwrap();
-        assert_eq!(
-            decode("tag! true", &schema, &DecodeOptions::default()).unwrap(),
-            value
-        );
-        assert_eq!(
-            encode(&value, &schema, &EncodeOptions::default()).unwrap(),
-            "tag! true\n"
-        );
+        for error in [
+            decode("tag! true", &schema, &DecodeOptions::default()).unwrap_err(),
+            encode(&value, &schema, &EncodeOptions::default()).unwrap_err(),
+        ] {
+            assert_eq!(error.kind, ErrorKind::Schema);
+            assert_eq!(
+                error.schema_pointer.as_deref(),
+                Some(r"/patternProperties/^tag\!$")
+            );
+            assert!(
+                error
+                    .detail
+                    .contains("invalid patternProperties expression")
+            );
+        }
     }
 
     #[test]

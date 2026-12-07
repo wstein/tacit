@@ -1,3 +1,4 @@
+import { outsidePortablePattern } from "./schema-pattern.js";
 import { JsonNumber, stringifyJson, type Json, type JsonObject } from "./json.js";
 
 import { schemaAnnotations, schemaForms, schemaTypes } from "./generated-syntax.js";
@@ -153,7 +154,6 @@ function pointerChild(node: Schema, key: string): Schema {
 
 export class Resolver {
   private readonly context = new WeakMap<JsonObject, { base: string; draft?: number; path: string[] }>();
-  private readonly referencePaths = new WeakMap<JsonObject, string[]>();
   private readonly documents = new Map<string, Schema>();
   private readonly anchors = new Map<string, JsonObject>();
   private readonly effective = new WeakMap<JsonObject, Effective>();
@@ -162,6 +162,7 @@ export class Resolver {
   private dynamicRootBase: string;
   private readonly overlays = new WeakMap<JsonObject, NonNullable<Effective["positional"]>>();
   private readonly profile: boolean;
+  private readonly patterns = new Map<string, RegExp>();
 
   constructor(readonly root: Schema, registry: Json[] = [], draft?: string, private readonly localFormat?: LocalFormat, private readonly strict = false) {
     this.profile = root instanceof Map && root.has("x-tacit-profile");
@@ -190,11 +191,9 @@ export class Resolver {
       if (canonical !== undefined) this.register(uri(this.rootBase, entry[0]).split("#")[0], canonical);
     }
     if (this.profile && root instanceof Map) this.installProfile(root);
-    if (this.strict) {
-      const visited = new WeakSet<JsonObject>();
-      this.checkReferences(root, visited);
-      for (const entry of registry) this.checkReferences(Array.isArray(entry) ? entry[1] : entry, visited);
-    }
+    const visited = new WeakSet<JsonObject>();
+    this.checkReferences(root, visited);
+    for (const entry of registry) this.checkReferences(Array.isArray(entry) ? entry[1] : entry, visited);
   }
 
   assertProfileSelection(reference: string): void {
@@ -322,22 +321,21 @@ export class Resolver {
       }
     }
     this.context.set(node, { base, draft, path });
+    const patterns = node.get("patternProperties");
+    if (patterns instanceof Map) {
+      for (const pattern of patterns.keys()) {
+        if (this.patterns.has(pattern)) continue;
+        const location = pointer([...path, "patternProperties", pattern]);
+        let expression: RegExp;
+        try { expression = new RegExp(pattern, "u"); }
+        catch { throw new SchemaError(location, `invalid patternProperties expression ${JSON.stringify(pattern)}`); }
+        const unsupported = this.strict ? outsidePortablePattern(pattern) : undefined;
+        if (unsupported) throw new SchemaError(location, `unsupported patternProperties expression ${JSON.stringify(pattern)}: ${unsupported}`);
+        this.patterns.set(pattern, expression);
+      }
+    }
     for (const [child, segments] of schemaChildren(node)) {
       this.index(child, base, draft, [...path, ...segments]);
-    }
-  }
-
-  private indexReferencePaths(node: Schema, path: string[]): void {
-    if (!(node instanceof Map) || this.context.has(node) || this.referencePaths.has(node)) return;
-    if (this.strict) this.checkAnnotations(node, path);
-    this.referencePaths.set(node, path);
-    try {
-      for (const [child, segments] of schemaChildren(node)) {
-        this.indexReferencePaths(child, [...path, ...segments]);
-      }
-    } catch (error) {
-      this.referencePaths.delete(node);
-      throw error;
     }
   }
 
@@ -355,12 +353,12 @@ export class Resolver {
   private checkReferences(node: Schema, visited: WeakSet<JsonObject>): void {
     if (!(node instanceof Map) || visited.has(node)) return;
     visited.add(node);
-    const path = this.context.get(node)?.path ?? this.referencePaths.get(node) ?? [];
+    const path = this.context.get(node)?.path ?? [];
     for (const keyword of ["$ref", "$dynamicRef"] as const) {
       const reference = node.get(keyword);
       if (typeof reference !== "string") continue;
       const target = this.target(reference, node, keyword === "$dynamicRef");
-      if (reference.startsWith("#") && !(target instanceof Map) && typeof target !== "boolean") {
+      if (this.strict && reference.startsWith("#") && !(target instanceof Map) && typeof target !== "boolean") {
         throw new SchemaError(pointer([...path, keyword]), `unresolved local schema reference ${JSON.stringify(reference)}`);
       }
       this.checkReferences(target, visited);
@@ -386,8 +384,7 @@ export class Resolver {
       }
       // A pointer can establish a schema-bearing location outside the keyword walk.
       const path = [...(resource?.path ?? []), ...segments];
-      if (this.strict) this.index(node, context?.base ?? document, context?.draft, path);
-      else this.indexReferencePaths(node, path);
+      this.index(node, context?.base ?? document, context?.draft, path);
       return node;
     }
     node = this.anchors.get(document + "#" + fragment);
@@ -445,7 +442,7 @@ export class Resolver {
     const syntax = node.get("x-tacit-schema-syntax");
     if (schemaForms.includes(syntax as (typeof schemaForms)[number])) own.schemaSyntax = syntax as (typeof schemaForms)[number];
     if (node.has("x-tacit-positional")) {
-      const path = this.context.get(node)?.path ?? this.referencePaths.get(node) ?? [];
+      const path = this.context.get(node)?.path ?? [];
       own.positional = {
         value: node.get("x-tacit-positional")!,
         pointer: pointer([...path, "x-tacit-positional"]),
@@ -493,10 +490,7 @@ export class Resolver {
   property(s: Effective, key: string): Effective {
     if (s.properties?.has(key)) return this.resolve(s.properties.get(key));
     for (const [pattern, schema] of s.patternProperties ?? []) {
-      let expression: RegExp;
-      try { expression = new RegExp(pattern, "u"); }
-      catch { continue; }
-      if (expression.test(key)) return this.resolve(schema);
+      if (this.patterns.get(pattern)!.test(key)) return this.resolve(schema);
     }
     return this.resolve(s.additionalProperties);
   }

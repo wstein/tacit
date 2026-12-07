@@ -27,7 +27,7 @@ for (const file of files) {
           assert.throws(() => decode(input, schema, options), error => {
             assert.ok(error instanceof SchemaError);
             assert.equal(error.schemaPointer, diagnostic.get("schemaPointer"));
-            assert.ok(error.message.includes(diagnostic.get("includes")), error.message);
+            if (diagnostic.has("includes")) assert.ok(error.message.includes(diagnostic.get("includes")), error.message);
             return true;
           });
           return;

@@ -86,5 +86,6 @@ Run `python -m pip install -e '.[dev]'`, `ruff check`, `ruff format
 --check`, `mypy --strict src`, and `pytest` from this directory. The shared
 tests assert every decoded value and diagnostic, round-trip every success
 case, and compare exact bytes for applicable Base, Core, and full formatter fixtures.
-`patternProperties` uses Python's regular expression engine, whose
-syntax differs from JavaScript's for some patterns.
+`patternProperties` implements the portable ECMAScript Unicode-mode
+subset. Invalid patterns and expressions outside that subset report a
+schema diagnostic at the pattern's JSON Pointer.

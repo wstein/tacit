@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 
 final class SchemaResolver {
   private static final String SCHEME_ROOT = "tacit-internal://schema/root";
@@ -77,6 +76,9 @@ final class SchemaResolver {
     }
   }
 
+  private final Map<String, Pattern> patterns = new LinkedHashMap<>();
+  private final Set<LocationKey> indexedTargets = new HashSet<>();
+
   SchemaResolver(Schema schema) {
     var options = schema.options();
     String retrieval = SCHEME_ROOT;
@@ -125,6 +127,8 @@ final class SchemaResolver {
       Set<LocationKey> visited = new HashSet<>();
       for (Location resource : List.copyOf(resources.values())) checkSchema(resource, visited);
     }
+    Set<LocationKey> visited = new HashSet<>();
+    for (Location resource : List.copyOf(resources.values())) checkPatterns(resource, visited);
   }
 
   private static Alias alias(Value value) {
@@ -293,7 +297,11 @@ final class SchemaResolver {
       String ref = string(get(source.node, keyword));
       if (ref != null) {
         Location target = reference(source, ref, keyword.equals("$dynamicRef"));
-        if (target != null) targets.add(target);
+        if (target != null) {
+          if (indexedTargets.add(target.key()))
+            index(target, resourceAddress(resolveUri(source.resource, ref)), false);
+          targets.add(target);
+        }
       }
     }
     return targets;
@@ -332,6 +340,25 @@ final class SchemaResolver {
 
   private Resolved untyped() {
     return new Resolved(List.of());
+  }
+
+  private Pattern pattern(Location source, String expression) {
+    try {
+      return patterns.computeIfAbsent(expression, SchemaPattern::compile);
+    } catch (IllegalArgumentException error) {
+      throw schema(
+          source.path + "/patternProperties/" + escape(expression),
+          "invalid or unsupported patternProperties expression: " + error.getMessage());
+    }
+  }
+
+  private void checkPatterns(Location source, Set<LocationKey> visited) {
+    if (!visited.add(source.key())) return;
+    for (String expression : entries(get(source.node, "patternProperties")).keySet()) {
+      pattern(source, expression);
+    }
+    for (Location child : children(source)) checkPatterns(child, visited);
+    for (Location target : references(source)) checkPatterns(target, visited);
   }
 
   private void checkSchema(Location source, Set<LocationKey> visited) {
@@ -611,13 +638,9 @@ final class SchemaResolver {
       if (result.isEmpty()) {
         for (Location source : object) {
           for (var entry : entries(get(source.node, "patternProperties")).entrySet()) {
-            try {
-              if (Pattern.compile(entry.getKey()).matcher(key).find()) {
-                return at(
-                    source.child(entry.getValue(), "/patternProperties/" + escape(entry.getKey())));
-              }
-            } catch (PatternSyntaxException ignored) {
-              // Unsupported or invalid schema patterns do not supply a type.
+            if (pattern(source, entry.getKey()).matcher(key).find()) {
+              return at(
+                  source.child(entry.getValue(), "/patternProperties/" + escape(entry.getKey())));
             }
           }
         }

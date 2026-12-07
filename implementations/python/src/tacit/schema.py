@@ -1,13 +1,14 @@
 """Schema resource resolution and Tacit annotations."""
 
-import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from re import Pattern
 from urllib.parse import unquote, urldefrag, urljoin, urlsplit, urlunsplit
 
 from ._meta_light import META_LIGHT
 from .chars import SCHEMA_ANNOTATIONS, SCHEMA_FORMS, SCHEMA_TYPES
 from .errors import schema_error
+from .pattern import compile_pattern
 from .value import Number, Object, Value, parse_json, quote
 
 _ROOT = "https://tacit.invalid/__schema/root"
@@ -174,6 +175,7 @@ class Schema:
         self._root = initial.child(value, "")
         self._resources: dict[str, _Location] = {}
         self._anchors: dict[str, _Location] = {}
+        self._indexed_targets: set[tuple[str, str]] = set()
         self._overlays: dict[tuple[str, str], tuple[Value, str]] = {}
         self._dynamic_root = self._root.resource
         self._reading = _PROFILE in _mapping(value)
@@ -217,6 +219,10 @@ class Schema:
             visited: set[tuple[str, str]] = set()
             for location in list(self._resources.values()):
                 self._check_strict(location, visited)
+
+        visited_patterns: set[tuple[str, str]] = set()
+        for location in list(self._resources.values()):
+            self._check_patterns(location, visited_patterns)
 
     @classmethod
     def from_value(
@@ -327,6 +333,11 @@ class Schema:
             if isinstance(reference, str):
                 target = self._reference(source, reference, keyword == "$dynamicRef")
                 if target is not None:
+                    if target.key not in self._indexed_targets:
+                        self._indexed_targets.add(target.key)
+                        self._index(
+                            target, _resource(_address(source.resource, reference))
+                        )
                     yield target
 
     def _sources(
@@ -359,6 +370,27 @@ class Schema:
 
     def _effective(self, source: _Location) -> "Effective":
         return Effective(self, self._sources(source))
+
+    @staticmethod
+    def _pattern(source: _Location, expression: str) -> Pattern[str]:
+        try:
+            return compile_pattern(expression)
+        except ValueError as error:
+            pointer = source.path + "/patternProperties/" + pointer_escape(expression)
+            raise schema_error(
+                pointer, f"invalid or unsupported patternProperties expression: {error}"
+            ) from error
+
+    def _check_patterns(self, source: _Location, visited: set[tuple[str, str]]) -> None:
+        if source.key in visited:
+            return
+        visited.add(source.key)
+        for expression in _mapping(_mapping(source.node).get("patternProperties")):
+            self._pattern(source, expression)
+        for child in source.children():
+            self._check_patterns(child, visited)
+        for target in self._references(source):
+            self._check_patterns(target, visited)
 
     def _check_strict(self, source: _Location, visited: set[tuple[str, str]]) -> None:
         if source.key in visited:
@@ -586,11 +618,7 @@ class Effective:
                 for pattern, value in _mapping(
                     _mapping(source.node).get("patternProperties")
                 ).items():
-                    try:
-                        matched = re.search(pattern, key) is not None
-                    except re.error:
-                        matched = False
-                    if matched:
+                    if self.schema._pattern(source, pattern).search(key) is not None:
                         return self.schema._effective(
                             source.child(
                                 value, "/patternProperties/" + pointer_escape(pattern)
