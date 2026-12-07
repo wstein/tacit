@@ -1,0 +1,31 @@
+[
+  {
+    "name": "Unterminated quoted key cannot become a bare key",
+    "schema": {
+      "type": "object"
+    },
+    "input": "\"note reads a=1 b =2\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
+  },
+  {
+    "name": "Lone quote after a property cannot become a bare key",
+    "schema": {},
+    "input": "a: 1\n\"\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 2
+    }
+  },
+  {
+    "name": "Unterminated quoted dash is not an object key",
+    "schema": {},
+    "input": "a 1\n\"- b\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 2
+    }
+  }
+]
