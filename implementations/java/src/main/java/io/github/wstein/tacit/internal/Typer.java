@@ -440,10 +440,18 @@ public final class Typer {
         && !item.literal(payload)
         && !opener(payload)
         && (subschema || (item.allows("object") && !item.allows("string")))) {
-      Obj head = subschema ? schemaHead(payload, item, number) : null;
-      if (head != null)
-        return child == last ? head : object(item, child, last, head.entries(), true);
       if (subschema && assignments(payload, number).isEmpty()) {
+        String prefix = payload.split(" ", 2)[0];
+        if (!prefix.startsWith("\"")
+            && !prefix.endsWith(":")
+            && (Generated.SCHEMA_TYPES.contains(prefix)
+                || prefix.contains("#")
+                || prefix.contains("/")
+                || prefix.contains(":"))) {
+          Obj head = schemaHead(payload, item, number);
+          if (head == null) throw syntax(number, "invalid marked subschema shorthand");
+          return child == last ? head : object(item, child, last, head.entries(), true);
+        }
         Pair property = keyValue(payload, number);
         if (property.token().isEmpty() && !item.hasProperty(property.key()))
           throw syntax(number, "unknown schema keyword");

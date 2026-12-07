@@ -2,7 +2,7 @@
 
 # zzz-marked-schema-keywords
 
-2 cases · [Source JSON](../../../conformance/draft-0.10/zzz-marked-schema-keywords.json)
+5 cases · [Source JSON](../../../conformance/draft-0.10/zzz-marked-schema-keywords.json)
 
 **Visible characters:** `␠` significant space, `␉` tab, `␍` carriage return, `⍽` non-breaking space, `[U+XXXX]` control or other invisible character, `⏎̸` missing final LF.
 
@@ -83,5 +83,66 @@ default {}
   ],
   "const": 42,
   "default": {}
+}
+```
+
+## A type prefix with invalid shorthand does not become an extension key
+
+**Schema**
+
+```json
+"meta-light"
+```
+
+**Input**
+
+```tacit
+items
+␠␠- string abc
+```
+
+**Diagnostic** `syntax, line 2`
+
+## A reference prefix with invalid shorthand does not become an extension key
+
+**Schema**
+
+```json
+"meta-light"
+```
+
+**Input**
+
+```tacit
+items
+␠␠- ./row.schema.tacit abc
+```
+
+**Diagnostic** `syntax, line 2`
+
+## Explicit marked extension values retain an equals sign
+
+**Schema**
+
+```json
+"meta-light"
+```
+
+**Input**
+
+```tacit
+items
+␠␠- pe a=b
+```
+
+**Expected value**
+
+```json
+{
+  "items": [
+    {
+      "pe": "a=b"
+    }
+  ]
 }
 ```

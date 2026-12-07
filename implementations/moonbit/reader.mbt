@@ -924,8 +924,20 @@ fn Reader::array(
         !literal_for(payload, item) &&
         !is_open(payload) &&
         (subschema || (item.allows("object") && !item.allows("string"))) {
-        let shortcut = if subschema {
-          schema_head(payload, item, line.number)
+        let packed = assignments(payload, line.number)
+        let prefix = words(payload, ' ', 1, line.number)[0]
+        let shortcut = if subschema && packed.is_empty() &&
+          !starts(prefix, '"') && !prefix.has_suffix(":") &&
+          (
+            schema_types.contains(prefix) ||
+            prefix.contains("#") ||
+            prefix.contains("/") ||
+            prefix.contains(":")
+          ) {
+          match schema_head(payload, item, line.number) {
+            Some(value) => Some(value)
+            None => raise Diagnostic(Syntax, line.number, None, "invalid marked subschema shorthand")
+          }
         } else {
           None
         }
@@ -945,7 +957,6 @@ fn Reader::array(
             },
           )
         } else {
-          let packed = assignments(payload, line.number)
           if subschema && packed.is_empty() {
             let (key, token) = key_value(payload, line.number)
             if token == "" && !item.has_property(key) {

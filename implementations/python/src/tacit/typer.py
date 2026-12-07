@@ -549,14 +549,23 @@ class Typer:
             and (shorthand or (item.allows("object") and not item.allows("string")))
         ):
             if shorthand:
-                shortcut = _schema_head(payload, item, line.number)
-                if shortcut is not None:
+                prefix = payload.split(" ", 1)[0]
+                packed = assignments(payload, line.number)
+                if (
+                    not packed
+                    and not prefix.startswith('"')
+                    and not prefix.endswith(":")
+                    and (prefix in SCHEMA_TYPES or any(c in prefix for c in "#/:"))
+                ):
+                    shortcut = _schema_head(payload, item, line.number)
+                    if shortcut is None:
+                        raise syntax(line.number, "invalid marked subschema shorthand")
                     return (
                         self.object(item, child, stop, shortcut, record=True)
                         if child < stop
                         else shortcut
                     )
-                if not assignments(payload, line.number):
+                if not packed:
                     key, token = key_line(payload, line.number)
                     if not token and not item.has_property(key):
                         raise syntax(line.number, "unknown schema keyword")

@@ -61,12 +61,6 @@
   },
   {
     "port": "elixir",
-    "name": "reader fuzz S2-corpus cases/core.json:19 syntax-edit",
-    "sha256": "de2ab372d71589459d4b07948b27198e1e454561839252fa2d25332d42ba8445",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "elixir",
     "name": "reader fuzz S2-corpus cases/core.json:20 syntax-edit",
     "sha256": "035b9d53fca6ed01480d65ddada2734b619257d350c0dc0aadba7e2c9ab60433",
     "issue": "https://github.com/wstein/tacit/issues/143"
@@ -169,12 +163,6 @@
   },
   {
     "port": "java",
-    "name": "reader fuzz S2-corpus cases/core.json:19 syntax-edit",
-    "sha256": "de2ab372d71589459d4b07948b27198e1e454561839252fa2d25332d42ba8445",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "java",
     "name": "reader fuzz S2-corpus cases/core.json:228 syntax-edit",
     "sha256": "21ec50e81354e2ae84ee2053b1026d921822c2c625cad0ce069fdd3bb4dc5a04",
     "issue": "https://github.com/wstein/tacit/issues/143"
@@ -259,12 +247,6 @@
   },
   {
     "port": "moonbit",
-    "name": "reader fuzz S2-corpus cases/core.json:19 syntax-edit",
-    "sha256": "de2ab372d71589459d4b07948b27198e1e454561839252fa2d25332d42ba8445",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "moonbit",
     "name": "reader fuzz S2-corpus cases/core.json:228 syntax-edit",
     "sha256": "21ec50e81354e2ae84ee2053b1026d921822c2c625cad0ce069fdd3bb4dc5a04",
     "issue": "https://github.com/wstein/tacit/issues/143"
@@ -345,12 +327,6 @@
     "port": "python",
     "name": "reader fuzz S2-corpus cases/core.json:151 syntax-edit",
     "sha256": "f55002e544d768f0cd81bbb3a1934ef8427634ba7ab1ec82c33ae0aee1c07f73",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "python",
-    "name": "reader fuzz S2-corpus cases/core.json:19 syntax-edit",
-    "sha256": "de2ab372d71589459d4b07948b27198e1e454561839252fa2d25332d42ba8445",
     "issue": "https://github.com/wstein/tacit/issues/143"
   },
   {
@@ -418,12 +394,6 @@
     "name": "reader fuzz S2-corpus cases/core.json:171 syntax-edit",
     "sha256": "688efe6f06e63dbeeb0ffde99712539601432a0dcfef35fbc4a717a09a194044",
     "issue": "https://github.com/wstein/tacit/issues/154"
-  },
-  {
-    "port": "rust",
-    "name": "reader fuzz S2-corpus cases/core.json:19 syntax-edit",
-    "sha256": "de2ab372d71589459d4b07948b27198e1e454561839252fa2d25332d42ba8445",
-    "issue": "https://github.com/wstein/tacit/issues/143"
   },
   {
     "port": "rust",

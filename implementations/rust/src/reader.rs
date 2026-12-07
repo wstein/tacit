@@ -723,20 +723,32 @@ impl Reader<'_, '_> {
                     && !typer::bare(payload, item_type, line)
                         .is_ok_and(|value| !matches!(value, Value::String(_)))
                 {
-                    if let Some(Value::Object(mut object)) =
-                        self.schema_head(payload, item, line)?
-                    {
+                    let words = cells(payload, Separator::Word);
+                    let packed = words.iter().all(|word| assignment(word).is_some());
+                    let prefix = payload.split(' ').next().unwrap_or(payload);
+                    let shorthand = !packed
+                        && !prefix.ends_with(':')
+                        && (crate::generated::syntax::SCHEMA_TYPES.contains(&prefix)
+                            || prefix.contains(['#', '/', ':']));
+                    if shorthand {
+                        let Some(Value::Object(mut object)) =
+                            self.schema_head(payload, item, line)?
+                        else {
+                            return Err(error(
+                                ErrorKind::Syntax,
+                                line,
+                                "invalid marked subschema shorthand",
+                            ));
+                        };
                         self.members(&node.children, item, &mut object)?;
                         Value::Object(object)
                     } else {
-                        if let Some((head, "")) = key_line(payload) {
-                            if !item.has_named_property(head) && assignment(head).is_none() {
-                                return Err(error(
-                                    ErrorKind::Syntax,
-                                    line,
-                                    "unknown schema keyword",
-                                ));
-                            }
+                        if !packed
+                            && key_line(payload).is_some_and(|(head, token)| {
+                                token.is_empty() && !item.has_named_property(head)
+                            })
+                        {
+                            return Err(error(ErrorKind::Syntax, line, "unknown schema keyword"));
                         }
                         let mut record = Object::default();
                         self.marked_member(payload, node, item, &mut record)?;

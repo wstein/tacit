@@ -611,6 +611,16 @@ defmodule Tacit.Typer do
     end
   end
 
+  defp marked_schema_head(text, schema, line) do
+    [prefix | _] = String.split(text, " ", parts: 2)
+
+    if assignments(text) == :no and not String.starts_with?(prefix, <<34>>) and
+         not String.ends_with?(prefix, ":") and
+         (prefix in @schema_types or String.contains?(prefix, ["#", "/", ":"])) do
+      schema_head(text, schema, line) || Error.syntax!(line, "invalid marked subschema shorthand")
+    end
+  end
+
   defp decode_pairs(pairs, schema, n, head_key \\ nil) do
     keys = MapSet.new(pairs, &elem(&1, 0))
     if MapSet.member?(keys, head_key), do: Error.syntax!(n, "duplicate schema keyword")
@@ -903,7 +913,7 @@ defmodule Tacit.Typer do
               cond do
                 Schema.syntax(schema) == "subschema" and
                   not literal?(token, schema) and not bracket?(token) ->
-                  case schema_head(token, schema, n) do
+                  case marked_schema_head(token, schema, n) do
                     %Object{entries: entries} ->
                       case Enum.drop_while(nested, &trivia?/1) do
                         [] ->

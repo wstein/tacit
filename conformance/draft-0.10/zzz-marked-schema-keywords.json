@@ -40,5 +40,35 @@
       "const": 42,
       "default": {}
     }
+  },
+  {
+    "name": "A type prefix with invalid shorthand does not become an extension key",
+    "schema": "meta-light",
+    "input": "items\n  - string abc\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 2
+    }
+  },
+  {
+    "name": "A reference prefix with invalid shorthand does not become an extension key",
+    "schema": "meta-light",
+    "input": "items\n  - ./row.schema.tacit abc\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 2
+    }
+  },
+  {
+    "name": "Explicit marked extension values retain an equals sign",
+    "schema": "meta-light",
+    "input": "items\n  - pe a=b\n",
+    "value": {
+      "items": [
+        {
+          "pe": "a=b"
+        }
+      ]
+    }
   }
 ]
