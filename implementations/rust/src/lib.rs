@@ -3,6 +3,8 @@
 #![deny(missing_docs)]
 
 mod error;
+#[cfg(test)]
+mod fixture;
 mod generated;
 mod json;
 #[cfg(test)]
