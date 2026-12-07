@@ -19,6 +19,7 @@ export interface ConformanceCaseOptions {
   inlineLists?: boolean;
   inlineMaps?: boolean;
   listWidth?: number;
+  printWidth?: number;
   schemaRef?: string;
   schemaFormat?: boolean;
   formatConfig?: string;
@@ -120,6 +121,7 @@ export interface PlaygroundRequest {
   inlineLists?: boolean;
   inlineMaps?: boolean;
   listWidth?: number;
+  printWidth?: number;
   schemaRef?: string;
   schemaFormat?: boolean;
   formatConfig?: string;
@@ -228,6 +230,7 @@ export function createPlayground(readable: FormatConfig, lite: Json) {
       ...(request.inlineLists !== undefined && { inlineLists: request.inlineLists }),
       ...(request.inlineMaps !== undefined && { inlineMaps: request.inlineMaps }),
       ...(request.listWidth !== undefined && { listWidth: request.listWidth }),
+      ...(request.printWidth !== undefined && { printWidth: request.printWidth }),
       ...(request.schemaRef !== undefined && { schemaRef: request.schemaRef }),
       ...(request.schemaFormat !== undefined && { schemaFormat: request.schemaFormat }),
     };

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { conformanceSlug, createPlayground, loadConformanceCase } from "../dist/playground.js";
 import { FormatConfig, parseJson, SchemaError, stringifyJson, TacitError } from "../dist/index.js";
 import { metaLight } from "../dist/schema-files.js";
@@ -188,4 +190,94 @@ test("all conformance corpus cases load and run faithfully through the playgroun
     }
   }
   assert.ok(count >= 763, `expected at least 763 conformance cases, checked ${count}`);
+});
+
+test("printWidth validation and comment boundary formatting work via the playground", () => {
+  assert.throws(
+    () => run({ mode: "format", schema: "{}", input: "name Anna\n", printWidth: 0 }),
+    error => error instanceof TacitError && /print width must be a positive integer/.test(error.message),
+  );
+  assert.throws(
+    () => run({ mode: "encode", schema: "{}", input: "{}", printWidth: 12.5 }),
+    error => error instanceof TacitError && /print width must be a positive integer/.test(error.message),
+  );
+  const edgeSchema = readFileSync(new URL("../../../implementations/fixtures/person-edge.schema.json", import.meta.url), "utf8");
+  assert.equal(
+    run({
+      mode: "format",
+      schema: edgeSchema,
+      input: "nums\n  1\n  2\n  # Group two\n  3\n  4\n",
+      inlineLists: true,
+      listWidth: 20,
+      printWidth: 20,
+    }),
+    "nums\n  1 2\n  # Group two\n  3 4\n",
+  );
+});
+
+test("all Prettier formatting fixtures produce identical results through createPlayground", () => {
+  const repository = fileURLToPath(new URL("../../../", import.meta.url));
+  const tsRoot = fileURLToPath(new URL("../", import.meta.url));
+  const fixturesDir = fileURLToPath(new URL("./fixtures/", import.meta.url));
+  const files = readdirSync(fixturesDir, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile() && entry.name.endsWith(".md"))
+    .map(entry => join(entry.parentPath, entry.name)).sort();
+  assert.equal(files.length, 18);
+
+  for (const file of files) {
+    const text = readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+    const match = /^---\n([\s\S]+?)\n---\n/.exec(text);
+    assert.ok(match, file);
+    const metadata = JSON.parse(match[1]);
+    const status = metadata.status ?? "pass";
+    const sectionName = status === "error" ? "Diagnostic" : "Output";
+    const language = status === "error" ? "text" : "tacit";
+    const pattern = new RegExp(
+      "^## Input\\n\\n```tacit\\n([\\s\\S]*?)\\n```\\n\\n## " + sectionName + "\\n\\n```" + language + "\\n([\\s\\S]*?)\\n```$",
+    );
+    const blocks = pattern.exec(text.slice(match[0].length).trim());
+    assert.ok(blocks, file);
+    const input = blocks[1] + "\n";
+    const expected = blocks[2] + "\n";
+    const schemaText = readFileSync(resolve(repository, metadata.schema), "utf8");
+
+    const opts = metadata.options ?? {};
+    const formatConfig = opts.tacitFormatConfig
+      ? readFileSync(resolve(tsRoot, opts.tacitFormatConfig), "utf8")
+      : undefined;
+    const formatConfigObj = formatConfig ? JSON.parse(formatConfig) : undefined;
+    const compact = opts.tacitCompact ?? (formatConfigObj?.profile === "compact" ? true : undefined);
+    const inlineLists = opts.tacitInlineLists;
+    const printWidth = opts.printWidth;
+    const listWidth = opts.tacitListWidth ??
+      (printWidth !== undefined && ((inlineLists ?? formatConfigObj?.inlineLists) || compact) ? printWidth : undefined);
+
+    const request = {
+      mode: "format",
+      schema: schemaText,
+      schemaSyntax: "json",
+      input,
+      ...(compact !== undefined && { compact }),
+      ...(opts.tacitPositional !== undefined && { positional: opts.tacitPositional }),
+      ...(opts.tacitTables !== undefined && { tables: opts.tacitTables }),
+      ...(opts.tacitComments !== undefined && { comments: opts.tacitComments }),
+      ...(opts.tacitMarkers !== undefined && { markers: opts.tacitMarkers }),
+      ...(inlineLists !== undefined && { inlineLists }),
+      ...(opts.tacitInlineMaps !== undefined && { inlineMaps: opts.tacitInlineMaps }),
+      ...(listWidth !== undefined && { listWidth }),
+      ...(printWidth !== undefined && { printWidth }),
+      ...(opts.tacitSchemaFormat !== undefined && { schemaFormat: opts.tacitSchemaFormat }),
+      ...(opts.tacitDraft !== undefined && { draft: opts.tacitDraft }),
+      ...(formatConfig !== undefined && { formatConfig }),
+    };
+
+    if (status === "error") {
+      assert.throws(() => run(request), error => error.message.includes(expected.trimEnd()), file);
+    } else if (status === "todo") {
+      const actual = run(request);
+      assert.notEqual(actual, expected, file);
+    } else {
+      assert.equal(run(request), expected, file);
+    }
+  }
 });
