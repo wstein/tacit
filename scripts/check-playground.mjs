@@ -8,12 +8,16 @@ assert.match(page, /src="[^"]+\/js\/playground\.mjs"/);
 
 let onMessage;
 let response;
+let onWorkerReply;
 globalThis.self = {
   addEventListener(event, callback) {
     assert.equal(event, "message");
     onMessage = callback;
   },
-  postMessage(message) { response = message; },
+  postMessage(message) {
+    response = message;
+    onWorkerReply?.(message);
+  },
 };
 await import("../site/public/js/playground-worker.mjs");
 const common = { schema: '{"type":"object","properties":{"name":{"type":"string"}}}', preset: "default", tables: false };
@@ -245,3 +249,161 @@ assert.match(arrayMarkersResult.result, /items/);
 
 const dupErrorResult = await runBuiltFixture("errors/duplicate-continuation");
 assert.match(dupErrorResult.error, /line 2: duplicate key "city"/);
+
+const defaultJsonSchema = await readFile(new URL("../site/public/examples/person.schema.json", import.meta.url), "utf8");
+const defaultTacitSchema = await readFile(new URL("../site/public/examples/person.schema.tacit", import.meta.url), "utf8");
+const defaultTacitInput = await readFile(new URL("../site/public/examples/person.intro.tacit", import.meta.url), "utf8");
+
+async function loadBuiltPlaygroundPage(urlSuffix, tag) {
+  const elements = new Map();
+  const makeElement = (id) => {
+    const el = {
+      id,
+      value: "",
+      checked: false,
+      indeterminate: false,
+      disabled: false,
+      hidden: false,
+      open: false,
+      href: "",
+      _text: "",
+      get textContent() { return this._text; },
+      set textContent(v) { this._text = String(v ?? ""); },
+      children: [],
+      classList: { add() {}, remove() {}, toggle() {} },
+      setAttribute() {},
+      removeAttribute() {},
+      addEventListener() {},
+      focus() {},
+      append(...nodes) {
+        for (const node of nodes) this._text += typeof node === "string" ? node : node.textContent;
+      },
+      replaceChildren(...nodes) {
+        this._text = "";
+        this.append(...nodes);
+      },
+    };
+    return el;
+  };
+  const get = (id) => {
+    if (!elements.has(id)) elements.set(id, makeElement(id));
+    return elements.get(id);
+  };
+  get("playground-schema-syntax").value = "tacit";
+  get("playground-schema").value = defaultTacitSchema;
+  get("playground-initial-input").value = defaultTacitInput;
+  get("playground-mode").value = "format";
+  get("playground-example").value = "person";
+  for (const id of [
+    "playground-pack-fields", "playground-pack-root", "playground-positional",
+    "playground-tables", "playground-comments", "playground-validate",
+  ]) get(id).checked = true;
+  get("playground-case-banner").hidden = true;
+  get("playground-stale").hidden = true;
+  get("playground-copy").disabled = true;
+  get("playground-reuse").disabled = true;
+  get("playground-initial-json").content = {
+    querySelector: () => ({ value: defaultJsonSchema }),
+  };
+
+  let onOutputReady;
+  const outputReady = new Promise((resolve, reject) => {
+    const fail = setTimeout(() => reject(new Error(
+      `Timed out waiting for ${tag} output (status=${JSON.stringify(get("playground-status").textContent)}, schemaError=${JSON.stringify(get("playground-schema-error").textContent)})`,
+    )), 2_000);
+    onOutputReady = () => {
+      clearTimeout(fail);
+      resolve();
+    };
+  });
+  const origReplace = get("playground-output").replaceChildren.bind(get("playground-output"));
+  get("playground-output").replaceChildren = (...nodes) => {
+    origReplace(...nodes);
+    if (get("playground-output").textContent) onOutputReady();
+  };
+  const outputEl = get("playground-output");
+  let outputTextDesc = Object.getOwnPropertyDescriptor(outputEl, "textContent");
+  Object.defineProperty(outputEl, "textContent", {
+    get: () => outputTextDesc.get.call(outputEl),
+    set: (v) => {
+      outputTextDesc.set.call(outputEl, v);
+      if (v) onOutputReady();
+    },
+  });
+
+  globalThis.document = {
+    activeElement: null,
+    getElementById: (id) => get(id),
+    createDocumentFragment: () => makeElement("#fragment"),
+    createElement: (tagName) => makeElement(tagName),
+  };
+  globalThis.window = { addEventListener() {} };
+  globalThis.location = new URL("https://example.test/playground/" + urlSuffix);
+  globalThis.history = { replaceState() {} };
+  globalThis.fetch = async (url) => {
+    const target = url instanceof URL ? url : new URL(url);
+    const fileUrl = target.protocol === "file:" ? target : new URL("../site/public" + target.pathname, import.meta.url);
+    const body = await readFile(fileUrl, "utf8");
+    return {
+      ok: true,
+      status: 200,
+      text: async () => body,
+      json: async () => JSON.parse(body),
+    };
+  };
+  globalThis.Worker = class {
+    constructor() {
+      this.listeners = { message: [], error: [] };
+      this.terminated = false;
+    }
+    addEventListener(type, cb) {
+      this.listeners[type]?.push(cb);
+    }
+    terminate() {
+      this.terminated = true;
+    }
+    postMessage(data) {
+      let reply;
+      onWorkerReply = (msg) => { reply = msg; };
+      try {
+        onMessage({ data });
+      } finally {
+        onWorkerReply = undefined;
+      }
+      queueMicrotask(() => {
+        if (this.terminated) return;
+        for (const cb of this.listeners.message) cb({ data: reply });
+      });
+    }
+  };
+
+  await import(`../site/public/js/playground.mjs?e2e=${tag}`);
+  await outputReady;
+  return elements;
+}
+
+const caseElements = await loadBuiltPlaygroundPage(
+  "?case=draft-0.10/profiles#reading-profile-writes-a-positional-address",
+  "case",
+);
+assert.equal(caseElements.get("playground-case-banner").hidden, false);
+assert.equal(caseElements.get("playground-case-label").textContent, "Conformance case:");
+assert.equal(caseElements.get("playground-case-name").textContent, "reading profile writes a positional address");
+assert.equal(caseElements.get("playground-mode").value, "decode");
+assert.equal(caseElements.get("playground-initial-input").value, "address 10115 Berlin\n");
+assert.equal(caseElements.get("playground-strict").checked, true);
+assert.equal(caseElements.get("playground-positional").checked, true);
+assert.equal(caseElements.get("playground-schema-error").textContent, "");
+assert.equal(caseElements.get("playground-status").textContent, "");
+assert.deepEqual(
+  JSON.parse(caseElements.get("playground-output").textContent),
+  { address: { zip: "10115", city: "Berlin" } },
+);
+
+const fixtureElements = await loadBuiltPlaygroundPage("?fixture=options/print-width", "fixture");
+assert.equal(fixtureElements.get("playground-case-banner").hidden, false);
+assert.equal(fixtureElements.get("playground-case-label").textContent, "Formatting fixture:");
+assert.equal(fixtureElements.get("playground-mode").value, "format");
+assert.equal(fixtureElements.get("playground-print-width").value, "12");
+assert.equal(fixtureElements.get("playground-list-width").value, "12");
+assert.equal(fixtureElements.get("playground-output").textContent, "nums\n  11 22 33\n  44 55 66\n");

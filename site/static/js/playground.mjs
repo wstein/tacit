@@ -440,15 +440,15 @@ function applyLoadedFixture(fixtureId, loadedFixture) {
   });
 }
 
-function loadCaseInWorker(json, slug) {
+function loadCaseInWorker(json, slug, id) {
   return new Promise((resolve, reject) => {
     const loader = new Worker(new URL("./playground-worker.mjs", import.meta.url), { type: "module" });
-    const id = ++caseLoadId;
     const timeout = setTimeout(() => {
       loader.terminate();
       reject(new Error("Timed out loading conformance case."));
     }, processingLimit);
     loader.addEventListener("message", ({ data }) => {
+      if (data.id !== id) return;
       clearTimeout(timeout);
       loader.terminate();
       if (data.error !== undefined) reject(new Error(data.error));
@@ -490,7 +490,7 @@ async function loadConformanceFromUrl() {
     const response = await fetch(new URL("../conformance/" + caseFile + ".json", import.meta.url));
     if (!response.ok) throw new Error(`Could not fetch conformance case (${response.status}).`);
     const json = await response.text();
-    const loadedCase = await loadCaseInWorker(json, anchor);
+    const loadedCase = await loadCaseInWorker(json, anchor, loadTicket);
     if (loadTicket !== caseLoadId) return true;
     applyLoadedCase(caseFile, loadedCase);
   } catch (error) {
