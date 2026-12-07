@@ -44,5 +44,23 @@
       "kind": "syntax",
       "line": 1
     }
+  },
+  {
+    "name": "An unclosed bracket after a closed prefix stays in the raw value",
+    "schema": {},
+    "input": "{a: 1} {\nx 1\n",
+    "value": {
+      "{a": "1} {",
+      "x": 1
+    }
+  },
+  {
+    "name": "A mismatched bracket after a closed prefix stays in the raw value",
+    "schema": {},
+    "input": "{a: 1} {]\nx 1\n",
+    "value": {
+      "{a": "1} {]",
+      "x": 1
+    }
   }
 ]

@@ -254,7 +254,7 @@ class Document:
             assembled.append(body)
             if not stack:
                 return "\n".join(assembled), index + 1
-        if root:
+        if root and boundary(text, 0, line.number) is None:
             raise syntax(line.number, "invalid or unclosed multiline container")
         # A failed continuation is tentative until the typer selects a value form.
         return text, start + 1

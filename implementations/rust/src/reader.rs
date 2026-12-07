@@ -1,6 +1,8 @@
 //! Form selection over the schema-independent document candidates.
 
-use crate::lexer::{Line, LogicalLine, logical_lines, physical_lines, protected_space};
+use crate::lexer::{
+    Line, LogicalLine, balanced_prefix, logical_lines, physical_lines, protected_space,
+};
 use crate::parser::{
     Candidate, bracketed, candidates,
     line::{Separator, assignment, cells, inline_items, key_line},
@@ -84,7 +86,7 @@ pub(crate) fn read_with_draft(
             && !(types == Types::ARRAY
                 && schema.item().types() == Types::ARRAY
                 && cells(text, Separator::ScalarCell).len() > 1)
-            && bracketed::parse(text).is_err()
+            && balanced_prefix(text).is_none()
         {
             reader.check(first)?;
             return Err(error(
