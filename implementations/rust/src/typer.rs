@@ -122,7 +122,7 @@ fn syntax(line: u32, detail: String) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::schema::{Scope, effective_types};
+    use crate::schema::Effective;
 
     #[test]
     fn interprets_exact_numbers_and_aliases() {
@@ -135,7 +135,7 @@ mod tests {
             (r#"{"type":["integer","string"]}"#, "01234", r#""01234""#),
         ] {
             let schema = Value::parse_json(schema).unwrap();
-            let types = effective_types(Scope::root(&schema), &[]);
+            let types = Effective::root(&schema, &[]).types();
             assert_eq!(bare(token, types, 1).unwrap().to_json(), expected);
         }
         assert_eq!(bare("1.5", Types::INTEGER, 3).unwrap_err().line, 3);
@@ -156,7 +156,7 @@ mod tests {
         }"##,
         )
         .unwrap();
-        let types = effective_types(Scope::root(&root), &registry);
+        let types = Effective::root(&root, &registry).types();
         assert!(types.allows(Types::INTEGER));
         assert!(bare("1.5", types, 1).is_err());
         assert_eq!(bare("1e2", types, 1).unwrap().to_json(), "1e2");

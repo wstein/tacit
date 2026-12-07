@@ -1,7 +1,7 @@
 use crate::generated::syntax::{SCHEMA_ANNOTATIONS, SCHEMA_FORMS};
 use crate::{Error, ErrorKind, Object, Value};
 
-use super::{Scope, location};
+use super::{Context, Scope, location};
 
 /// Enumerate schemas and never descend through literal data keywords.
 pub(super) fn children(object: &Object) -> Vec<&Value> {
@@ -67,31 +67,12 @@ pub(super) fn children(object: &Object) -> Vec<&Value> {
     schemas
 }
 
-pub(super) fn anchor<'a>(resource: &'a Value, name: &str) -> Option<&'a Value> {
-    let mut pending = vec![resource];
-    let mut result = None;
-    while let Some(node) = pending.pop() {
-        let Value::Object(object) = node else {
-            continue;
-        };
-        let modern = ["$anchor", "$dynamicAnchor"].into_iter().any(
-            |keyword| matches!(object.get(keyword), Some(Value::String(value)) if value == name),
-        );
-        let legacy = matches!(object.get("$id"), Some(Value::String(value)) if value.strip_prefix('#') == Some(name));
-        if modern || legacy {
-            if result.is_some() {
-                return None;
-            }
-            result = Some(node);
-        }
-        pending.extend(children(object));
-    }
-    result
+pub(crate) fn validate(root: &Value, registry: &[Value]) -> Result<(), Error> {
+    validate_context(&Context::new(root, registry, None))
 }
 
-pub(crate) fn validate(root: &Value, registry: &[Value]) -> Result<(), Error> {
-    let mut pending: Vec<_> = registry.iter().rev().map(Scope::root).collect();
-    pending.push(Scope::root(root));
+pub(crate) fn validate_context(context: &Context<'_>) -> Result<(), Error> {
+    let mut pending: Vec<_> = context.roots.iter().rev().cloned().collect();
     let mut visited = std::collections::HashSet::new();
     while let Some(scope) = pending.pop() {
         if !visited.insert(std::ptr::from_ref(scope.node)) {
@@ -103,7 +84,7 @@ pub(crate) fn validate(root: &Value, registry: &[Value]) -> Result<(), Error> {
         for (keyword, value) in schema.iter() {
             if keyword.starts_with("x-tacit-") && !SCHEMA_ANNOTATIONS.contains(&keyword) {
                 return Err(diagnostic(
-                    scope,
+                    &scope,
                     value,
                     format!("unknown Tacit annotation {keyword:?}"),
                 ));
@@ -112,14 +93,14 @@ pub(crate) fn validate(root: &Value, registry: &[Value]) -> Result<(), Error> {
                 && !matches!(value, Value::String(name) if SCHEMA_FORMS.contains(&name.as_str()))
             {
                 return Err(diagnostic(
-                    scope,
+                    &scope,
                     value,
                     "unknown Tacit schema shorthand".into(),
                 ));
             }
             if matches!(keyword, "$ref" | "$dynamicRef") {
                 if let Value::String(reference) = value {
-                    match scope.resolve(reference, registry) {
+                    match context.resolve(&scope, reference, keyword == "$dynamicRef") {
                         Some(target)
                             if matches!(target.node, Value::Object(_) | Value::Bool(_)) =>
                         {
@@ -127,7 +108,7 @@ pub(crate) fn validate(root: &Value, registry: &[Value]) -> Result<(), Error> {
                         }
                         _ if reference.starts_with('#') => {
                             return Err(diagnostic(
-                                scope,
+                                &scope,
                                 value,
                                 format!("unresolved local schema reference {reference:?}"),
                             ));
@@ -147,12 +128,12 @@ pub(crate) fn validate(root: &Value, registry: &[Value]) -> Result<(), Error> {
     Ok(())
 }
 
-fn diagnostic(scope: Scope<'_>, value: &Value, detail: String) -> Error {
+fn diagnostic(scope: &Scope<'_>, value: &Value, detail: String) -> Error {
     Error {
         kind: ErrorKind::Schema,
         line: 0,
         column: None,
-        schema_pointer: location(scope.resource, value),
+        schema_pointer: location(scope.document, value),
         detail,
     }
 }
