@@ -1,20 +1,131 @@
 import { complete } from "./completion.js";
 import { Decoder, type DocumentLayout } from "./decoder.js";
+import { JsonNumber, parseJsonForDisplay, stringifyJsonForDisplay } from "./json.js";
 import { Resolver } from "./schema.js";
 import { validate, validationCoverage, type ValidationIssue } from "./validate.js";
-import { FormatConfig, decode, encode, format, parseJson, stringifyJson, type Json } from "./codec.js";
+import {
+  FormatConfig, decode, encode, format, parseJson, stringifyJson,
+  type FormatOptions, type Json, type SchemaOptions,
+} from "./codec.js";
 
 export class PlaygroundSchemaError extends Error {}
+
+export interface ConformanceCaseOptions {
+  compact?: boolean;
+  positional?: boolean;
+  tables?: boolean;
+  comments?: boolean;
+  markers?: boolean;
+  inlineLists?: boolean;
+  inlineMaps?: boolean;
+  listWidth?: number;
+  schemaRef?: string;
+  schemaFormat?: boolean;
+  formatConfig?: string;
+  registry?: string;
+  draft?: string;
+  strict?: boolean;
+}
+
+export interface LoadedConformanceCase {
+  name: string;
+  slug: string;
+  input: string;
+  hasSchema: boolean;
+  schema: string;
+  value?: string;
+  text?: string;
+  hasDiagnostic: boolean;
+  options: ConformanceCaseOptions;
+}
+
+export function conformanceSlug(name: string): string {
+  return name.toLowerCase().replace(/[^\p{L}\p{M}\p{N}_ -]/gu, "").replaceAll(" ", "-");
+}
+
+export function loadConformanceCase(jsonText: string, anchor = ""): LoadedConformanceCase {
+  const parsed = parseJsonForDisplay(jsonText);
+  if (!Array.isArray(parsed) || !parsed.every(entry => entry instanceof Map)) {
+    throw new Error("Conformance corpus must be a JSON array of objects");
+  }
+  const fixture = anchor === ""
+    ? parsed[0]
+    : parsed.find(entry => {
+      const name = entry.get("name");
+      return typeof name === "string" && conformanceSlug(name) === anchor;
+    });
+  if (!fixture) throw new Error(`Unknown conformance case "${anchor}"`);
+
+  const name = fixture.get("name");
+  if (typeof name !== "string") throw new Error("Conformance case is missing a string name");
+  const rawInput = fixture.get("input") ?? fixture.get("text");
+  if (typeof rawInput !== "string") throw new Error(`Conformance case "${name}" is missing text input`);
+
+  const hasSchema = fixture.has("schema");
+  const rawSchema = fixture.get("schema");
+  const schema = !hasSchema
+    ? ""
+    : rawSchema === "meta-light"
+      ? '"meta-light"'
+      : stringifyJsonForDisplay(rawSchema!, 2);
+
+  const options: ConformanceCaseOptions = {};
+  const rawOptions = fixture.get("options");
+  if (rawOptions instanceof Map) {
+    for (const key of [
+      "compact", "positional", "tables", "comments", "markers",
+      "inlineLists", "inlineMaps", "schemaFormat", "strict",
+    ] as const) {
+      const value = rawOptions.get(key);
+      if (typeof value === "boolean") options[key] = value;
+    }
+    const listWidth = rawOptions.get("listWidth");
+    if (listWidth instanceof JsonNumber) options.listWidth = Number(listWidth.source);
+    for (const key of ["schemaRef", "draft"] as const) {
+      const value = rawOptions.get(key);
+      if (typeof value === "string") options[key] = value;
+    }
+    if (rawOptions.has("formatConfig")) {
+      options.formatConfig = stringifyJsonForDisplay(rawOptions.get("formatConfig")!, 2);
+    }
+    if (rawOptions.has("registry")) {
+      options.registry = stringifyJsonForDisplay(rawOptions.get("registry")!, 2);
+    }
+  }
+
+  return {
+    name,
+    slug: conformanceSlug(name),
+    input: rawInput,
+    hasSchema,
+    schema,
+    ...(fixture.has("value") && { value: stringifyJsonForDisplay(fixture.get("value")!, 2) + "\n" }),
+    ...(typeof fixture.get("text") === "string" && { text: fixture.get("text") as string }),
+    hasDiagnostic: fixture.has("diagnostic"),
+    options,
+  };
+}
 
 export interface PlaygroundRequest {
   mode: "format" | "decode" | "encode";
   input: string;
   schema: string;
   schemaSyntax?: "json" | "tacit";
-  preset: "default" | "readable" | "compact" | "compact-positional";
+  preset?: "default" | "readable" | "compact" | "compact-positional";
+  compact?: boolean;
   positional?: boolean;
-  tables: boolean;
+  tables?: boolean;
   comments?: boolean;
+  markers?: boolean;
+  inlineLists?: boolean;
+  inlineMaps?: boolean;
+  listWidth?: number;
+  schemaRef?: string;
+  schemaFormat?: boolean;
+  formatConfig?: string;
+  registry?: string;
+  draft?: string;
+  strict?: boolean;
   validate?: boolean;
 }
 
@@ -36,12 +147,23 @@ function locateIssues(issues: ValidationIssue[], layout: DocumentLayout) {
 }
 
 export function createPlayground(readable: FormatConfig, lite: Json) {
-  let cached: { text: string; syntax: "json" | "tacit"; schema: Json } | undefined;
+  let cached: { text: string; syntax: "json" | "tacit"; schema: Json | undefined } | undefined;
+  let cachedRegistry: { text: string; registry: Json[] } | undefined;
+  let cachedFormatConfig: { text: string; config: FormatConfig } | undefined;
 
-  function readSchema(text: string, syntax: "json" | "tacit"): Json {
-    if (cached?.text === text && cached.syntax === syntax) return cached.schema;
+  function readSchema(text: string, syntax: "json" | "tacit"): Json | undefined {
+    if (cached && cached.text === text && cached.syntax === syntax) return cached.schema;
     try {
-      const schema = syntax === "tacit" ? decode(text, lite) : parseJson(text);
+      if (!text.trim()) {
+        cached = { text, syntax, schema: undefined };
+        return undefined;
+      }
+      let schema = syntax === "tacit" ? decode(text, lite) : parseJson(text);
+      if (syntax === "json" && schema === null) {
+        cached = { text, syntax, schema: undefined };
+        return undefined;
+      }
+      if (syntax === "json" && schema === "meta-light") schema = lite;
       if (!(schema instanceof Map) && typeof schema !== "boolean") {
         throw new Error("expected an object or boolean");
       }
@@ -52,20 +174,72 @@ export function createPlayground(readable: FormatConfig, lite: Json) {
     }
   }
 
+  function readRegistry(text?: string): Json[] | undefined {
+    if (!text?.trim()) return undefined;
+    if (cachedRegistry?.text === text) return cachedRegistry.registry;
+    try {
+      const parsed = parseJson(text);
+      if (!Array.isArray(parsed)) throw new Error("expected a JSON array");
+      cachedRegistry = { text, registry: parsed };
+      return parsed;
+    } catch (error) {
+      throw new PlaygroundSchemaError(`Schema registry: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  function readFormatConfig(text?: string): FormatConfig | undefined {
+    if (!text?.trim()) return undefined;
+    if (cachedFormatConfig?.text === text) return cachedFormatConfig.config;
+    try {
+      const config = new FormatConfig(parseJson(text));
+      cachedFormatConfig = { text, config };
+      return config;
+    } catch (error) {
+      throw new Error(`Format config: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
   function inspect(request: PlaygroundRequest) {
     const schema = readSchema(request.schema, request.schemaSyntax ?? "json");
-    const options = {
-      compact: request.preset === "readable" ? undefined : request.preset !== "default",
-      positional: request.positional ?? (request.preset === "compact-positional"),
-      formatConfig: request.preset === "readable" ? readable : undefined,
-      tables: request.tables,
-      comments: request.comments,
+    const registry = readRegistry(request.registry);
+    const customFormatConfig = readFormatConfig(request.formatConfig);
+    const schemaOptions: SchemaOptions = {
+      ...(registry !== undefined && { registry }),
+      ...(request.draft !== undefined && { draft: request.draft }),
+      ...(request.strict !== undefined && { strict: request.strict }),
+    };
+    const hasCustomConfig = Boolean(customFormatConfig || request.schemaFormat);
+    const compact = request.compact !== undefined
+      ? request.compact
+      : request.preset === undefined || request.preset === "readable" || hasCustomConfig
+        ? undefined
+        : request.preset !== "default";
+    const formatConfig = customFormatConfig ??
+      (request.preset === "readable" && !request.schemaFormat ? readable : undefined);
+    const positional = request.positional ?? (request.preset === "compact-positional" ? true : undefined);
+    const options: FormatOptions = {
+      ...schemaOptions,
+      ...(compact !== undefined && { compact }),
+      ...(positional !== undefined && { positional }),
+      ...(formatConfig !== undefined && { formatConfig }),
+      ...(request.tables !== undefined && { tables: request.tables }),
+      ...(request.comments !== undefined && { comments: request.comments }),
+      ...(request.markers !== undefined && { markers: request.markers }),
+      ...(request.inlineLists !== undefined && { inlineLists: request.inlineLists }),
+      ...(request.inlineMaps !== undefined && { inlineMaps: request.inlineMaps }),
+      ...(request.listWidth !== undefined && { listWidth: request.listWidth }),
+      ...(request.schemaRef !== undefined && { schemaRef: request.schemaRef }),
+      ...(request.schemaFormat !== undefined && { schemaFormat: request.schemaFormat }),
     };
     const decoder = request.validate && request.mode !== "encode"
-      ? new Decoder(request.input, new Resolver(schema), true) : undefined;
+      ? new Decoder(request.input, new Resolver(schema, schemaOptions.registry, schemaOptions.draft, undefined, schemaOptions.strict), true)
+      : undefined;
     const value = request.mode === "encode" ? parseJson(request.input)
-      : decoder ? decoder.decode() : request.mode === "decode" ? decode(request.input, schema) : undefined;
-    const validation = request.validate ? { issues: validate(value!, schema), unchecked: validationCoverage(schema) } : undefined;
+      : decoder ? decoder.decode() : request.mode === "decode" ? decode(request.input, schema, schemaOptions) : undefined;
+    const validationSchema = schema ?? new Map();
+    const validation = request.validate
+      ? { issues: validate(value!, validationSchema), unchecked: validationCoverage(validationSchema) }
+      : undefined;
     const result = request.mode === "decode" ? stringifyJson(value!, 2) + "\n"
       : request.mode === "encode" ? encode(value!, schema, options)
         : format(request.input, schema, { ...options, preserveComments: true });
@@ -75,8 +249,8 @@ export function createPlayground(readable: FormatConfig, lite: Json) {
 
   return Object.assign((request: PlaygroundRequest) => inspect(request).result, { inspect,
     complete(request: PlaygroundRequest, cursor: number) {
-      return complete(request.input, cursor, readSchema(request.schema, request.schemaSyntax ?? "json"), {
-        tables: request.tables, positional: request.positional ?? (request.preset === "compact-positional"),
+      return complete(request.input, cursor, readSchema(request.schema, request.schemaSyntax ?? "json") ?? new Map(), {
+        tables: request.tables, positional: request.positional ?? (request.preset === "compact-positional" ? true : undefined),
       });
     },
   });
