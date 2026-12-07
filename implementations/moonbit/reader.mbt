@@ -43,7 +43,9 @@ fn Reader::fold(
   let line = self.lines[index]
   let stack = []
   if !pending_brackets(text, stack, line.number) {
-    if root && self.next(index + 1, last) < last {
+    if root &&
+      self.next(index + 1, last) < last &&
+      bracket_at(text.to_array(), 0, line.number) is None {
       syntax(line.number, "invalid or unclosed multiline container")
     }
     return (text, index + 1)

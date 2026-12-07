@@ -39,7 +39,9 @@ final class Parser {
     Line opening = lines.get(start);
     var stack = new ArrayDeque<Character>();
     if (!pending(text, stack, opening.number())) {
-      if (root && lines.subList(start + 1, end).stream().anyMatch(line -> !line.trivia())) {
+      if (root
+          && lines.subList(start + 1, end).stream().anyMatch(line -> !line.trivia())
+          && boundary(text, 0, opening.number()) < 0) {
         throw syntax(opening.number(), "invalid or unclosed multiline container");
       }
       return new Span(text, start + 1);
