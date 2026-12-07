@@ -51,7 +51,10 @@ final class Parser {
       result.append('\n').append(body);
       if (stack.isEmpty()) return new Span(result.toString(), index + 1);
     }
-    throw syntax(opening.number(), "invalid or unclosed multiline container");
+    if (opening(text.charAt(0)))
+      throw syntax(opening.number(), "invalid or unclosed multiline container");
+    // A failed continuation is tentative until the typer selects a value form.
+    return new Span(text, start + 1);
   }
 
   private static boolean pending(String text, ArrayDeque<Character> stack, int line) {
