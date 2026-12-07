@@ -1,4 +1,5 @@
 pub(crate) mod bracketed;
+pub(crate) mod line;
 
 use crate::lexer::{Line, LogicalLine};
 

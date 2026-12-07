@@ -1,13 +1,13 @@
 //! Schema-independent bracket tree. The typer owns conversion of bare lexemes.
 
-use std::collections::HashSet;
+use std::{borrow::Cow, collections::HashSet};
 
 use crate::generated::syntax::{bracket_delimiter, conditional_separator, control, white_space};
 use crate::{Error, ErrorKind, Value};
 
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum Tree<'a> {
-    Bare(&'a str),
+    Bare(Cow<'a, str>),
     Quoted(String),
     List(Vec<Tree<'a>>),
     Map(Vec<(String, Tree<'a>)>),
@@ -271,7 +271,12 @@ impl<'a> Parser<'a> {
                         rest.next();
                     }
                 }
-                Ok(Tree::Bare(&self.source[at..end]))
+                let text = &self.source[at..end];
+                Ok(Tree::Bare(if text.contains('\n') {
+                    Cow::Owned(text.replace('\n', " "))
+                } else {
+                    Cow::Borrowed(text)
+                }))
             }
             _ => Err(self.error_at(at, "expected an entry")),
         }
@@ -322,12 +327,15 @@ mod tests {
         assert_eq!(
             parse(r#"[[1 2], 3 4, "x,y"]"#).unwrap(),
             Tree::List(vec![
-                Tree::List(vec![Tree::Bare("1"), Tree::Bare("2")]),
-                Tree::Bare("3 4"),
+                Tree::List(vec![Tree::Bare("1".into()), Tree::Bare("2".into())]),
+                Tree::Bare("3 4".into()),
                 Tree::Quoted("x,y".into()),
             ]),
         );
-        assert_eq!(parse("[1,2]").unwrap(), Tree::List(vec![Tree::Bare("1,2")]));
+        assert_eq!(
+            parse("[1,2]").unwrap(),
+            Tree::List(vec![Tree::Bare("1,2".into())])
+        );
     }
 
     #[test]
@@ -335,12 +343,12 @@ mod tests {
         assert_eq!(
             parse(r#"{url: http://x, "a=b": (12 city=Berlin)}"#).unwrap(),
             Tree::Map(vec![
-                ("url".into(), Tree::Bare("http://x")),
+                ("url".into(), Tree::Bare("http://x".into())),
                 (
                     "a=b".into(),
                     Tree::Arguments(vec![
-                        (None, Tree::Bare("12")),
-                        (Some("city".into()), Tree::Bare("Berlin"))
+                        (None, Tree::Bare("12".into())),
+                        (Some("city".into()), Tree::Bare("Berlin".into()))
                     ])
                 ),
             ]),

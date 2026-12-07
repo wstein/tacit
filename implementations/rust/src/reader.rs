@@ -1,0 +1,642 @@
+//! Form selection over the schema-independent document candidates.
+
+use crate::lexer::{Line, LogicalLine, logical_lines, physical_lines};
+use crate::parser::{
+    Candidate, bracketed, candidates,
+    line::{Separator, assignment, cells, inline_items, key_line},
+};
+use crate::schema::{Effective, types::Types};
+use crate::{Error, ErrorKind, Object, Value, typer};
+
+pub(crate) fn read(source: &str, schema: &Value, registry: &[Value]) -> Result<Value, Error> {
+    let physical = physical_lines(source)?;
+    let logical = logical_lines(&physical);
+    let roots = candidates(&logical, &physical);
+    let schema = Effective::root(schema, registry);
+    let reader = Reader {
+        physical: &physical,
+        logical: &logical,
+    };
+    let mut roots = roots.as_slice();
+    if let Some(first) = roots.first() {
+        let head = reader.text(first);
+        if reader.line(first).indent == 0
+            && (head.starts_with("$schema ") || head.starts_with("$schema: "))
+            && !schema.has_named_property("$schema")
+        {
+            reader.check(first)?;
+            roots = &roots[1..];
+        }
+    }
+    if let [first, _, ..] = roots {
+        let text = reader.text(first);
+        let types = schema.types();
+        if opens(text)
+            && types.allows(Types::OBJECT.union(Types::ARRAY))
+            && !(types == Types::ARRAY
+                && schema.item().types() == Types::ARRAY
+                && cells(text, Separator::Cell).len() > 1)
+            && bracketed::parse(text).is_err()
+        {
+            reader.check(first)?;
+            return Err(error(
+                ErrorKind::Syntax,
+                reader.line(first).number,
+                "invalid or unclosed multiline container",
+            ));
+        }
+    }
+    if let [root] = roots {
+        let text = reader.text(root);
+        let types = schema.types();
+        if root.children.is_empty()
+            && (["[", "{", "("].iter().any(|open| text.starts_with(open))
+                || !types.allows(Types::OBJECT.union(Types::ARRAY))
+                || Value::parse_json(text).is_ok()
+                || typer::bare(text, types, reader.line(root).number)
+                    .is_ok_and(|value| !matches!(value, Value::String(_))))
+            && !(types == Types::ARRAY
+                && schema.item().types() == Types::ARRAY
+                && cells(text, Separator::Cell).len() > 1)
+        {
+            reader.check(root)?;
+            return inline(text, &schema, reader.line(root).number);
+        }
+    }
+    reader.block(roots, &schema, 1)
+}
+
+struct Reader<'a, 'source> {
+    physical: &'a [Line<'source>],
+    logical: &'a [LogicalLine<'source>],
+}
+
+impl Reader<'_, '_> {
+    fn text(&self, node: &Candidate) -> &str {
+        &self.logical[node.head].text
+    }
+
+    fn line(&self, node: &Candidate) -> &Line<'_> {
+        &self.physical[self.logical[node.head].physical.start]
+    }
+
+    fn check(&self, node: &Candidate) -> Result<(), Error> {
+        for line in &self.physical[self.logical[node.head].physical.clone()] {
+            line.check_syntax_tab()?;
+        }
+        Ok(())
+    }
+
+    fn block(
+        &self,
+        nodes: &[Candidate],
+        schema: &Effective<'_>,
+        fallback: u32,
+    ) -> Result<Value, Error> {
+        schema.positions()?;
+        let ty = schema.types();
+        let Some(first) = nodes.first() else {
+            return empty(ty, fallback);
+        };
+        let line = self.line(first).number;
+        let indent = self.line(first).indent;
+        if ty.allows(Types::ARRAY) && (marker(self.text(first)) || !ty.allows(Types::OBJECT)) {
+            return self.array(nodes, &schema.item());
+        }
+        if ty.allows(Types::OBJECT) {
+            let mut object = Object::default();
+            self.members(nodes, schema, &mut object)?;
+            return Ok(Value::Object(object));
+        }
+        if ty.allows(Types::STRING) {
+            let start = self.logical[first.head].physical.start;
+            let last = nodes.last().unwrap();
+            let end = last
+                .children
+                .last()
+                .map_or(last.head + 1, |child| child.block.end.max(child.head + 1));
+            let end = self.logical[end - 1].physical.end;
+            let mut lines: Vec<&str> = self.physical[start..end]
+                .iter()
+                .map(|line| line.physical.get(indent..).unwrap_or(""))
+                .collect();
+            while lines
+                .last()
+                .is_some_and(|line| line.is_empty() || line.starts_with('#'))
+            {
+                lines.pop();
+            }
+            return Ok(Value::String(lines.join("\n")));
+        }
+        Err(error(
+            ErrorKind::Type,
+            line,
+            "block does not match schema type",
+        ))
+    }
+
+    fn members(
+        &self,
+        nodes: &[Candidate],
+        schema: &Effective<'_>,
+        object: &mut Object,
+    ) -> Result<(), Error> {
+        let Some(first) = nodes.first() else {
+            return Ok(());
+        };
+        let indent = self.line(first).indent;
+        for node in nodes {
+            let line = self.line(node);
+            if line.indent != indent {
+                return Err(error(
+                    ErrorKind::Syntax,
+                    line.number,
+                    "inconsistent indentation",
+                ));
+            }
+            self.check(node)?;
+            self.member(self.text(node), node, schema, object, false)?;
+        }
+        Ok(())
+    }
+
+    fn member(
+        &self,
+        text: &str,
+        node: &Candidate,
+        schema: &Effective<'_>,
+        object: &mut Object,
+        grouped: bool,
+    ) -> Result<(), Error> {
+        let line = self.line(node);
+        let number = line.number;
+        if marker(text) {
+            return Err(error(ErrorKind::Syntax, number, "list item in object"));
+        }
+        let words = cells(text, Separator::Word);
+        if let Some(pairs) = words
+            .iter()
+            .map(|word| assignment(word))
+            .collect::<Option<Vec<_>>>()
+        {
+            self.pairs(pairs, schema, object, number)?;
+            if !grouped && !node.children.is_empty() {
+                return Err(error(ErrorKind::Syntax, number, "value and indented block"));
+            }
+            return self.members(&node.children, schema, object);
+        }
+        let (name, value) =
+            key_line(text).ok_or_else(|| error(ErrorKind::Syntax, number, "invalid key line"))?;
+        let key = key(name, number)?;
+        let child = schema.property(&key);
+        let types = child.types();
+        if value.starts_with('=') {
+            return Err(error(
+                ErrorKind::Syntax,
+                number,
+                "remove the spaces around `=` or use `: `",
+            ));
+        }
+        if grouped
+            && words.len() >= 4
+            && words.len() % 2 == 0
+            && !types.allows(Types::STRING.union(Types::OBJECT).union(Types::ARRAY))
+        {
+            let mut record = Object::default();
+            let pairs = words
+                .chunks_exact(2)
+                .map(|pair| (pair[0].strip_suffix(':').unwrap_or(pair[0]), pair[1]));
+            if self.pairs(pairs, schema, &mut record, number).is_ok() {
+                for (key, value) in record.iter() {
+                    insert(object, key.to_owned(), value.clone(), number)?;
+                }
+                return self.members(&node.children, schema, object);
+            }
+        }
+        let decoded = if value.is_empty() {
+            if line.comment.is_some()
+                && node.children.is_empty()
+                && !types.allows(Types::OBJECT.union(Types::ARRAY))
+            {
+                let detail = if types.allows(Types::STRING) {
+                    "value starts a comment; quote it"
+                } else {
+                    "missing value; # starts a comment"
+                };
+                return Err(error(ErrorKind::Syntax, number, detail));
+            }
+            self.block(&node.children, &child, number)?
+        } else {
+            let mut decoded = self.member_value(value, &child, number)?;
+            if !node.children.is_empty() {
+                if let Value::Object(object) = &mut decoded {
+                    if !opens(value) {
+                        self.members(&node.children, &child, object)?;
+                    } else {
+                        return Err(error(ErrorKind::Syntax, number, "value and indented block"));
+                    }
+                } else {
+                    return Err(error(ErrorKind::Syntax, number, "value and indented block"));
+                }
+            }
+            decoded
+        };
+        insert(object, key, decoded, number)
+    }
+
+    fn pairs<'a>(
+        &self,
+        pairs: impl IntoIterator<Item = (&'a str, &'a str)>,
+        schema: &Effective<'_>,
+        object: &mut Object,
+        line: u32,
+    ) -> Result<(), Error> {
+        for (name, token) in pairs {
+            let key = key(name, line)?;
+            let value = inline(token, &schema.property(&key), line)?;
+            insert(object, key, value, line)?;
+        }
+        Ok(())
+    }
+
+    fn member_value(&self, value: &str, schema: &Effective<'_>, line: u32) -> Result<Value, Error> {
+        schema.positions()?;
+        let types = schema.types();
+        if opens(value)
+            || value.starts_with('"') && crate::parser::line::quoted_end(value) == Some(value.len())
+        {
+            return inline(value, schema, line);
+        }
+        if let Ok(literal) = typer::bare(value, types, line) {
+            if !matches!(literal, Value::String(_)) {
+                return Ok(literal);
+            }
+        }
+        if types.allows(Types::ARRAY)
+            && !types.allows(Types::OBJECT.union(Types::STRING))
+            && !schema
+                .item()
+                .types()
+                .allows(Types::OBJECT.union(Types::ARRAY))
+        {
+            let tokens = inline_items(value)
+                .ok_or_else(|| error(ErrorKind::Syntax, line, "invalid inline list separator"))?;
+            return tokens
+                .into_iter()
+                .map(|token| inline(token, &schema.item(), line))
+                .collect::<Result<_, _>>()
+                .map(Value::Array);
+        }
+        if !types.allows(Types::OBJECT) {
+            return inline(value, schema, line);
+        }
+        let compact = !types.allows(Types::STRING);
+        let words = cells(value, Separator::Word);
+        let explicit = words
+            .iter()
+            .map(|word| assignment(word))
+            .collect::<Option<Vec<_>>>();
+        let mut object = Object::default();
+        if let Some(pairs) = explicit.filter(|pairs| compact || pairs.len() > 1) {
+            self.pairs(pairs, schema, &mut object, line)?;
+            return Ok(Value::Object(object));
+        }
+        if !compact {
+            return inline(value, schema, line);
+        }
+        let comma = cells(value, Separator::Comma);
+        let words = if comma.len() > 1 { comma } else { words };
+        if let Some(positions) = schema.positions()?.filter(|_| {
+            words
+                .first()
+                .is_some_and(|first| !schema.has_named_property(first))
+        }) {
+            let mut next = 0;
+            let mut named = false;
+            for token in words {
+                if let Some((name, value)) = assignment(token) {
+                    self.pairs([(name, value)], schema, &mut object, line)?;
+                    named = true;
+                } else {
+                    if named {
+                        return Err(error(
+                            ErrorKind::Syntax,
+                            line,
+                            "positional argument after a named argument",
+                        ));
+                    }
+                    let name = positions.get(next).ok_or_else(|| {
+                        error(ErrorKind::Syntax, line, "too many positional arguments")
+                    })?;
+                    self.pairs([(*name, token)], schema, &mut object, line)?;
+                    next += 1;
+                }
+            }
+            return Ok(Value::Object(object));
+        }
+        if words.len() > 1 {
+            if words.iter().any(|token| assignment(token).is_some()) {
+                return Err(error(
+                    ErrorKind::Syntax,
+                    line,
+                    "cannot mix bare pairs and assignments",
+                ));
+            }
+            if words.len() % 2 != 0 {
+                return Err(error(
+                    ErrorKind::Syntax,
+                    line,
+                    "expected key and value pairs",
+                ));
+            }
+            self.pairs(
+                words.chunks_exact(2).map(|pair| (pair[0], pair[1])),
+                schema,
+                &mut object,
+                line,
+            )?;
+            return Ok(Value::Object(object));
+        }
+        inline(value, schema, line)
+    }
+
+    fn array(&self, nodes: &[Candidate], item: &Effective<'_>) -> Result<Value, Error> {
+        let mut values = Vec::new();
+        let marked = marker(self.text(&nodes[0]));
+        let item_type = item.types();
+        if !marked && item_type == Types::OBJECT {
+            return self.records(nodes, item);
+        }
+        for node in nodes {
+            self.check(node)?;
+            let line = self.line(node).number;
+            let text = self.text(node);
+            if marked != marker(text) {
+                return Err(error(
+                    ErrorKind::Syntax,
+                    line,
+                    "mixed marked and unmarked list items",
+                ));
+            }
+            if marked {
+                let payload = text[1..].trim_start_matches(' ');
+                let value = if payload.is_empty() {
+                    self.block(&node.children, item, line)?
+                } else if item_type == Types::OBJECT && !opens(payload) && !payload.starts_with('"')
+                {
+                    let mut record = Object::default();
+                    self.member(payload, node, item, &mut record, true)?;
+                    Value::Object(record)
+                } else {
+                    inline(payload, item, line)?
+                };
+                values.push(value);
+            } else if item_type == Types::ARRAY {
+                let cells = cells(text, Separator::Cell);
+                values.push(Value::Array(
+                    cells
+                        .into_iter()
+                        .map(|token| inline(token, &item.item(), line))
+                        .collect::<Result<_, _>>()?,
+                ));
+            } else if !item_type.allows(Types::OBJECT.union(Types::ARRAY).union(Types::STRING))
+                && !opens(text)
+            {
+                for token in cells(text, Separator::Word) {
+                    values.push(inline(token, item, line)?);
+                }
+            } else {
+                values.push(inline(text, item, line)?);
+            }
+        }
+        Ok(Value::Array(values))
+    }
+
+    fn records(&self, nodes: &[Candidate], item: &Effective<'_>) -> Result<Value, Error> {
+        let heading = self.text(&nodes[0]);
+        let header = cells(heading, Separator::Cell);
+        if header.len() > 1
+            && !header[0].starts_with('"')
+            && !header[0]
+                .chars()
+                .any(|ch| crate::generated::syntax::white_space(ch) || ch == '=')
+        {
+            return self.table(nodes, item, header);
+        }
+        let mut rows = Vec::new();
+        let mut record = Object::default();
+        let mut previous_end = 0;
+        for node in nodes {
+            self.check(node)?;
+            let line = self.line(node).number;
+            let start = self.logical[node.head].physical.start;
+            let blank = self.physical[previous_end.min(start)..start]
+                .iter()
+                .any(|line| line.physical.is_empty());
+            let mut next = Object::default();
+            self.member(self.text(node), node, item, &mut next, true)?;
+            if record.iter().len() > 0
+                && (blank || next.iter().any(|(key, _)| record.get(key).is_some()))
+            {
+                rows.push(Value::Object(std::mem::take(&mut record)));
+            }
+            for (key, value) in next.iter() {
+                insert(&mut record, key.to_owned(), value.clone(), line)?;
+            }
+            let last = node.block.end.max(node.head + 1) - 1;
+            previous_end = self.logical[last].physical.end;
+            while previous_end > start + 1 && self.physical[previous_end - 1].text.is_empty() {
+                previous_end -= 1;
+            }
+        }
+        rows.push(Value::Object(record));
+        Ok(Value::Array(rows))
+    }
+
+    fn table(
+        &self,
+        nodes: &[Candidate],
+        item: &Effective<'_>,
+        header: Vec<&str>,
+    ) -> Result<Value, Error> {
+        let head = &nodes[0];
+        let line = self.line(head).number;
+        self.check(head)?;
+        let mut keys = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        for token in header {
+            if !token.starts_with('"') && token.contains('=') {
+                return Err(error(
+                    ErrorKind::Syntax,
+                    line,
+                    "quote object keys containing =",
+                ));
+            }
+            let key = key(token, line)?;
+            if !seen.insert(key.clone()) {
+                return Err(error(ErrorKind::Syntax, line, "duplicate table column"));
+            }
+            keys.push(key);
+        }
+        let data = &nodes[1..];
+        let nested = data.iter().any(|node| !node.children.is_empty());
+        let mut result = Vec::new();
+        for node in data {
+            self.check(node)?;
+            let line = self.line(node).number;
+            let tokens = cells(
+                self.text(node),
+                if nested {
+                    Separator::Word
+                } else {
+                    Separator::Cell
+                },
+            );
+            if tokens.len() > keys.len() || (!nested && tokens.len() != keys.len()) {
+                return Err(error(ErrorKind::Syntax, line, "incorrect number of cells"));
+            }
+            let mut row = Object::default();
+            self.pairs(
+                keys.iter().map(String::as_str).zip(tokens),
+                item,
+                &mut row,
+                line,
+            )?;
+            self.members(&node.children, item, &mut row)?;
+            result.push(Value::Object(row));
+        }
+        Ok(Value::Array(result))
+    }
+}
+
+fn inline(text: &str, schema: &Effective<'_>, line: u32) -> Result<Value, Error> {
+    schema.positions()?;
+    let types = schema.types();
+    if opens(text) && types.allows(Types::ARRAY.union(Types::OBJECT)) {
+        let tree = bracketed::parse(text).map_err(|mut error| {
+            error.line += line - 1;
+            error
+        })?;
+        return typer::bracketed(tree, schema, line);
+    }
+    if text.starts_with('"') {
+        return Value::parse_json(text).map_err(|mut error| {
+            error.line += line - 1;
+            error
+        });
+    }
+    if text.contains('\n') {
+        return Err(error(ErrorKind::Syntax, line, "value and indented block"));
+    }
+    typer::bare(text, types, line)
+}
+
+fn opens(text: &str) -> bool {
+    text.starts_with(['[', '{', '('])
+}
+
+fn marker(text: &str) -> bool {
+    text == "-" || text.starts_with("- ")
+}
+
+fn empty(types: Types, line: u32) -> Result<Value, Error> {
+    if types.allows(Types::OBJECT) {
+        Ok(Value::Object(Object::default()))
+    } else if types.allows(Types::ARRAY) {
+        Ok(Value::Array(Vec::new()))
+    } else if types.allows(Types::STRING) {
+        Ok(Value::String(String::new()))
+    } else {
+        Err(error(ErrorKind::Type, line, "missing value"))
+    }
+}
+
+fn key(text: &str, line: u32) -> Result<String, Error> {
+    if !text.starts_with('"') {
+        if text.contains('=') {
+            return Err(error(
+                ErrorKind::Syntax,
+                line,
+                "quote object keys containing =",
+            ));
+        }
+        return Ok(text.to_owned());
+    }
+    match Value::parse_json(text) {
+        Ok(Value::String(value)) => Ok(value),
+        _ => Err(error(ErrorKind::Syntax, line, "invalid quoted key")),
+    }
+}
+
+fn insert(object: &mut Object, key: String, value: Value, line: u32) -> Result<(), Error> {
+    object.insert_unique(key, value).map_err(|(key, _)| {
+        error(
+            ErrorKind::Syntax,
+            line,
+            &format!("duplicate property {key:?}"),
+        )
+    })
+}
+
+fn error(kind: ErrorKind, line: u32, detail: &str) -> Error {
+    Error {
+        kind,
+        line,
+        column: None,
+        schema_pointer: None,
+        detail: detail.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_named_fields_lists_and_exact_numbers() {
+        let schema = Value::parse_json(
+            r#"{"type":"object","properties":{
+            "name":{"type":"string"},
+            "age":{"type":"integer"},
+            "tags":{"type":"array","items":{"type":"string"}},
+            "address":{"type":"object","properties":{"zip":{"type":"string"}}}
+        }}"#,
+        )
+        .unwrap();
+        let source = "$schema person.schema.tacit\nname Anna Schmidt\nage 34.0\ntags admin, on call\naddress\n  zip 01234\n";
+        let result = read(source, &schema, &[]).unwrap();
+        assert_eq!(
+            result.to_json(),
+            r#"{"name":"Anna Schmidt","age":34.0,"tags":["admin","on call"],"address":{"zip":"01234"}}"#
+        );
+    }
+
+    #[test]
+    fn reads_markers_and_folded_bracket_values() {
+        let source = "- [\n  1,\n  2\n]\n- k=v\n";
+        let typed = Value::parse_json(r#"{"type":"array","items":{"type":"array"}}"#).unwrap();
+        let error = read(source, &typed, &[]).unwrap_err();
+        assert_eq!(error.line, 5);
+        let value = read("- [\n  1,\n  2\n]\n- \"x\"\n", &Value::Null, &[]).unwrap();
+        assert_eq!(value.to_json(), r#"[[1,2],"x"]"#);
+    }
+
+    #[test]
+    fn reports_duplicate_and_tab_positions() {
+        let duplicate = read("a 1\na 2\n", &Value::Null, &[]).unwrap_err();
+        assert_eq!((duplicate.kind, duplicate.line), (ErrorKind::Syntax, 2));
+        let tab = read("# skip\tthis\né\tx\n", &Value::Null, &[]).unwrap_err();
+        assert_eq!((tab.line, tab.column), (2, Some(2)));
+    }
+
+    #[test]
+    fn folds_multiline_bare_entries_only_inside_containers() {
+        let value = read("[one,\n  two\n  words\n]\n", &Value::Null, &[]).unwrap();
+        assert_eq!(value.to_json(), r#"["one","two words"]"#);
+        let schema =
+            Value::parse_json(r#"{"type":"object","properties":{"note":{"type":"string"}}}"#)
+                .unwrap();
+        let err = read("note before [\n  nested\n] after\n", &schema, &[]).unwrap_err();
+        assert_eq!((err.kind, err.line), (ErrorKind::Syntax, 1));
+    }
+}

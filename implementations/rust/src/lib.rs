@@ -10,7 +10,13 @@ mod lexer;
 #[cfg(test)]
 mod parser;
 #[cfg(test)]
+mod reader;
+#[cfg(test)]
+mod reader_audit;
+#[cfg(test)]
 mod schema;
+#[cfg(test)]
+mod typer;
 mod value;
 
 pub use error::{Error, ErrorKind};

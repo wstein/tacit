@@ -12,10 +12,21 @@ This crate is the foundation of the Draft 0.10 Rust port, based on
 - Internal tests exercise physical source positions and bracket trees.
   The fixture test validates the **JSON fixture representation**.
 
-The schema resolver, Tacit reader and writer, and codec conformance harness
-are pending. The formatter follows once the Core tier passes the shared
-corpus and is merged. Optional Serde conversions and crate publication
-remain open.
+The internal reader now selects several native forms, including scalar
+lists, marked lists, named fields, bracket trees, grouped objects, tables,
+and positional fields. It resolves local pointers and registry IDs,
+including relative references, and combines effective type constraints.
+The public codec API, full resource and draft evaluation, strict schema
+diagnostics, and Core writer remain pending.
+
+Run the work-in-progress reader audit with
+`cargo test rc1_reader_audit -- --ignored --nocapture`. It evaluates all
+reader fixtures and reports any mismatches. Registry values are supplied
+from the fixture options. Draft and strict-mode selection are still
+pending. The audit fails until all reader fixtures match.
+
+The formatter follows once the Core tier passes the shared corpus and is
+merged. Optional Serde conversions and crate publication remain open.
 
 ```sh
 cargo fmt --check
