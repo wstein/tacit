@@ -656,7 +656,7 @@ defmodule Tacit.Typer do
              String.starts_with?(token, ["[", "{"]) or
                (not String.starts_with?(token, <<34>>) and String.contains?(token, "="))
            end) do
-          Error.syntax!(n, "invalid named assignment after positional values")
+          Error.syntax!(n, "invalid bare positional value")
         end
 
         {tokens, named}
