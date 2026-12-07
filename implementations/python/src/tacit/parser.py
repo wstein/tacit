@@ -112,7 +112,10 @@ def key_line(text: str, line: int) -> tuple[str, str]:
             raise syntax(line, "quote object keys containing =")
     if text[end : end + 1] == ":":
         end += 1
-    return key, text[end:].strip(" ")
+    tail = text[end:]
+    if tail and not tail.startswith(" "):
+        raise syntax(line, "expected space after key")
+    return key, tail.strip(" ")
 
 
 def assignment(token: str, line: int) -> tuple[str, str] | None:

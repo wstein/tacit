@@ -118,13 +118,16 @@ final class Parser {
     String key = quoted ? unquote(text.substring(0, end), line) : text.substring(0, end);
     if (!quoted && key.contains("=")) throw syntax(line, "quote object keys containing =");
     if (end < text.length() && text.charAt(end) == ':') end++;
-    return new Pair(key, trimSpaces(text.substring(end)));
+    String tail = text.substring(end);
+    if (!tail.isEmpty() && !tail.startsWith(" ")) throw syntax(line, "expected space after key");
+    return new Pair(key, trimSpaces(tail));
   }
 
   static Pair assignment(String token, int line) {
     int end = token.startsWith("\"") ? quoteEnd(token, 0, line) : 0;
     int separator = token.indexOf('=', end);
-    if (separator <= 0 || separator == token.length() - 1) return null;
+    if (separator <= 0 || separator == token.length() - 1 || (end > 0 && separator != end))
+      return null;
     String spelling = token.substring(0, separator);
     if (!spelling.startsWith("\"") && spelling.codePoints().anyMatch(Lexer::protectedSpace)
         || opener(spelling)) return null;

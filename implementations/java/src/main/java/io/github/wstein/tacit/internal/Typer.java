@@ -309,7 +309,7 @@ public final class Typer {
       TacitException invalid = rawControl(line, true);
       if (invalid != null) throw invalid;
       if (trace != null) trace.literal.add(line.number());
-      content.add(line.raw().substring(Math.min(indent, line.raw().length())));
+      content.add(trimEnd(line.raw().substring(Math.min(indent, line.raw().length()))));
     }
     return new Str(String.join("\n", content));
   }
@@ -320,7 +320,7 @@ public final class Typer {
     int child = next(first, last);
     if (text.isEmpty()) {
       if (child == last) return empty(schema, line);
-      if (schema.allows("string") && !schema.containers()) return textBlock(first, last);
+      if (schema.allows("string") && !schema.containers()) return textBlock(child, last);
       return block(schema, child, last);
     }
     Value value = memberAtom(text, schema, line);

@@ -402,7 +402,7 @@ class Typer:
             if child == end:
                 return _empty(schema, line)
             if schema.allows("string") and not schema.container():
-                return self.text(first, end)
+                return self.text(child, end)
             return self.block(schema, child, end)
         value = _member_atom(text, schema, line)
         if isinstance(value, dict) and not opening(text):
@@ -646,9 +646,15 @@ class Typer:
                 if packed
                 else [key_line(line.text, line.number)[0]]
             )
-            if index > start and (
-                not self.lines[index - 1].text or seen.intersection(names)
+            previous = index - 1
+            while (
+                previous >= start
+                and self.lines[previous].trivia
+                and self.lines[previous].comment is not None
             ):
+                previous -= 1
+            blank = previous >= start and self.lines[previous].trivia
+            if index > start and (blank or seen.intersection(names)):
                 with self._at(len(result)):
                     self._anchor(self.lines[start].number)
                     result.append(self.object(item, start, index, record=True))

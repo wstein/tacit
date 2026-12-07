@@ -3,5 +3,10 @@
   {"name": "dedented comments are excluded from string blocks", "schema": {"properties": {"t": {"type": "string"}}}, "input": "t\n  one\n# mid\n  two\n", "value": {"t": "one\ntwo"}},
   {"name": "unmarked scalar list rejects a partial dedent", "schema": {"properties": {"tags": {"type": "array", "items": {"type": "string"}}}}, "input": "tags\n    one\n   two\n", "diagnostic": {"kind": "syntax", "line": 3}},
   {"name": "comma separated list rejects a partial quote", "schema": {"properties": {"tags": {"type": "array", "items": {"type": "string"}}}}, "input": "tags a, b\"c\n", "diagnostic": {"kind": "syntax", "line": 1}},
-  {"name": "a heading with NBSP starts grouped records instead of a table", "schema": {"properties": {"tags": {"type": "array", "items": {"type": "object"}}}}, "input": "tags\n  a  \u00a0b\n  x  y\n", "value": {"tags": [{"a": "\u00a0b", "x": "y"}]}}
+  {"name": "a heading with NBSP starts grouped records instead of a table", "schema": {"properties": {"tags": {"type": "array", "items": {"type": "object"}}}}, "input": "tags\n  a  \u00a0b\n  x  y\n", "value": {"tags": [{"a": "\u00a0b", "x": "y"}]}},
+  {"name": "text block starts at the first indented content line", "schema": {"properties": {"bio": {"type": "string"}}}, "input": "bio\n\n  Example\n    1\n", "value": {"bio": "Example\n  1"}},
+  {"name": "text block trims trailing ASCII spaces", "schema": {"properties": {"bio": {"type": "string"}}}, "input": "bio\n  one \n  two\n", "value": {"bio": "one\ntwo"}},
+  {"name": "quoted key requires a separator before punctuation", "schema": {}, "input": "\"42\", x\n", "diagnostic": {"kind": "syntax", "line": 1}},
+  {"name": "a comment alone does not split a grouped record", "schema": {"properties": {"rows": {"type": "array", "items": {"type": "object"}}}}, "input": "rows\n  id 1\n  # comment\n  name x\n", "value": {"rows": [{"id": 1, "name": "x"}]}},
+  {"name": "an intervening comment is not a table row", "schema": {"properties": {"rows": {"type": "array", "items": {"type": "object"}}}}, "input": "rows\n  id  name\n  1  x\n  # comment\n  2  y\n", "value": {"rows": [{"id": 1, "name": "x"}, {"id": 2, "name": "y"}]}}
 ]
