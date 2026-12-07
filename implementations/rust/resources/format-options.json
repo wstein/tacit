@@ -1,0 +1,170 @@
+{
+  "profiles": [
+    "default",
+    "compact"
+  ],
+  "defaultProfile": "default",
+  "settings": {
+    "assignmentSeparator": {
+      "tier": "formatter",
+      "type": "string",
+      "enum": [
+        "auto",
+        "equals"
+      ],
+      "default": "auto",
+      "description": "Use spaces for unambiguous inline maps with `auto`. Use `=` when the schema or the key spelling requires explicit assignments. `equals` prefers explicit assignments wherever an inline map can use them. Packed record summaries keep `=`."
+    },
+    "packing": {
+      "tier": "formatter",
+      "type": "string",
+      "enum": [
+        "all",
+        "records"
+      ],
+      "default": "all",
+      "description": "With `records`, automatic packing applies to object array records. Ordinary objects keep separate key lines. Explicit inline map options and path hints can still select inline maps."
+    },
+    "lineWidth": {
+      "tier": "formatter",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "A soft limit in Unicode code points, including indentation. Write it as a decimal integer token such as `100`, without a fraction or exponent. JSON Schema checks the numeric value. The formatter also checks the token spelling. Packed forms fall back to narrower layouts where possible. A single long value, comment, or reference can exceed the limit."
+    },
+    "booleanStyle": {
+      "tier": "core",
+      "type": "string",
+      "enum": [
+        "true-false",
+        "yes-no",
+        "on-off"
+      ],
+      "default": "true-false",
+      "description": "Select the Boolean spelling when the effective schema allows Boolean and disallows string. Bracketed containers always use `true` and `false`."
+    },
+    "inlineLists": {
+      "tier": "core",
+      "type": "boolean",
+      "description": "Enable or disable automatic inline layout for keyed scalar lists. When omitted, the compact profile enables it."
+    },
+    "inlineMaps": {
+      "tier": "core",
+      "type": "boolean",
+      "description": "Enable or disable automatic inline layout for keyed scalar maps. When omitted, the active profile and packing policy choose the layout."
+    },
+    "listSeparator": {
+      "tier": "core",
+      "type": "string",
+      "enum": [
+        "auto",
+        "space",
+        "comma"
+      ],
+      "default": "auto",
+      "description": "Select separators in eligible keyed inline scalar lists. Auto uses comma-space to save quotes on multiword items when no item contains comma-space. A singleton uses the usual space or block form."
+    },
+    "markers": {
+      "tier": "core",
+      "type": "boolean",
+      "default": false,
+      "description": "Prefer explicit markers for object arrays that are not formatted as tables. Explicit path layouts and markers required by the syntax still apply."
+    },
+    "tables": {
+      "tier": "core",
+      "type": "boolean",
+      "default": false,
+      "description": "Prefer tables for eligible arrays of objects. A more specific path layout can select a different form."
+    },
+    "comments": {
+      "tier": "formatter",
+      "type": "boolean",
+      "default": false,
+      "description": "Emit comments from schema titles and descriptions. Existing source comments follow the formatter's ordinary comment-preservation rules."
+    },
+    "positional": {
+      "tier": "formatter",
+      "type": "boolean",
+      "default": false,
+      "description": "Allow positional output for fields declared in `x-tacit-positional` when their order matches the data. An explicit formatter option takes precedence over this default."
+    },
+    "positionalSeparator": {
+      "tier": "formatter",
+      "type": "string",
+      "enum": [
+        "auto",
+        "space",
+        "comma"
+      ],
+      "default": "space",
+      "description": "Choose separators when positional formatting is enabled. Auto uses comma-space to save quotes on a multiword value if none contains comma-space. Comma prefers it for two or more positions. The formatter falls back to spaces or named fields when needed."
+    },
+    "inlineContainers": {
+      "tier": "formatter",
+      "type": "string",
+      "enum": [
+        "block",
+        "bracketed"
+      ],
+      "default": "block",
+      "description": "Allow one-line bracketed lists and maps that fit the line width, or 100 code points when no width is set."
+    },
+    "inlineMapSeparator": {
+      "tier": "formatter",
+      "type": "string",
+      "enum": [
+        "equals",
+        "space"
+      ],
+      "default": "equals",
+      "description": "Accepted for compatibility. Bracketed maps always use colon pairs."
+    },
+    "schemaKeywordPacking": {
+      "tier": "formatter",
+      "type": "string",
+      "enum": [
+        "block",
+        "inline"
+      ],
+      "default": "block",
+      "description": "With the compact profile, `inline` tries to write extra schema keywords as assignments after a type shorthand, for example `name string minLength=1`. Comments, unsupported values, and the line width can keep keywords on separate lines. Set this to `inline` in an existing sidecar to keep the packed layout previously selected by `keyColon: maps`."
+    },
+    "keyColon": {
+      "tier": "core",
+      "type": "string",
+      "enum": [
+        "omit",
+        "prefer",
+        "maps"
+      ],
+      "default": "omit",
+      "description": "Prefer `key:` on ordinary key lines when requested. `maps` writes the colon only on keys the schema does not declare under `properties`: names from `additionalProperties` or `patternProperties`. In a Tacit schema this marks property and definition names and leaves keywords bare. `prefer` also writes the document header as `$schema:`. Explicit assignments and table column headers keep their existing forms."
+    },
+    "emptyCollections": {
+      "tier": "formatter",
+      "type": "string",
+      "enum": [
+        "explicit",
+        "implicit-when-safe"
+      ],
+      "default": "explicit",
+      "description": "Prefer `[]` and `{}` explicitly, or omit the value when the bare key decodes to the same empty collection."
+    }
+  },
+  "layouts": {
+    "auto": "Use the active profile and global layout flags.",
+    "inline": "Prefer a safe inline form for a keyed map or scalar list.",
+    "block": "Keep a collection underneath its key. For object arrays, prefer groups.",
+    "groups": "Use grouped records for an eligible array of objects.",
+    "table": "Use a flat or nested table for eligible object rows. Fall back to groups when the rows cannot form a safe table.",
+    "nested-table": "Use a shared header for leading scalar fields and an indented block for remaining fields. Rows can omit trailing columns. Fall back to groups if the layout would change field order or cannot fit.",
+    "markers": "Use explicit markers for an array of objects.",
+    "rows": "Keep array-of-array rows where the item schema supports them.",
+    "positional": "Prefer positional output for the selected keyed object, even when the document default is off. Fall back to named fields when the positional form is unavailable.",
+    "named": "Keep the selected object as separate named fields, even when positional output is enabled."
+  },
+  "localSettings": [
+    "positional",
+    "positionalSeparator"
+  ]
+}

@@ -1,0 +1,8 @@
+[package]
+name = "tacit"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+description = "Lossless Tacit reference codec"
+repository = "https://github.com/wstein/tacit"

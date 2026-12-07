@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { elixir, portable, python, ruby, typescript, type Artifact, type Model, type Renderer } from "./lib/tacit-generation-targets.ts";
+import { elixir, portable, python, ruby, rust, typescript, type Artifact, type Model, type Renderer } from "./lib/tacit-generation-targets.ts";
 
 import { unicodeWidth, unicodeWidthData } from "./lib/tacit-generation-unicode.ts";
 import { fixtures } from "./lib/tacit-generation-fixtures.ts";
@@ -29,7 +29,7 @@ const model: Model = {
 };
 const renderers: Renderer[] = args.length
   ? [(await import(pathToFileURL(resolve(args[1])).href)).default]
-  : [portable, fixtures, typescript, ruby, elixir, moonbit, python, java, unicodeWidth];
+  : [portable, fixtures, typescript, ruby, elixir, moonbit, python, java, rust, unicodeWidth];
 
 function replaceRegion(source: string, artifact: Artifact) {
   const lines = source.split("\n");

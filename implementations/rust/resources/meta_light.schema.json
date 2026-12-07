@@ -1,0 +1,106 @@
+{
+  "$comment": "Flat 'meta-schema light' for Tacit: enough type info to write JSON Schemas (draft-03 .. 2020-12) in Tacit. Not a validator; unknown keywords are untyped.",
+  "$ref": "#/$defs/schema",
+  "$defs": {
+    "schema": {
+      "type": ["object", "boolean"],
+      "x-tacit-schema-syntax": "subschema",
+      "properties": {
+        "$schema": { "type": "string" },
+        "$id": { "type": "string" },
+        "id": { "type": "string" },
+        "$anchor": { "type": "string" },
+        "$dynamicAnchor": { "type": "string" },
+        "$recursiveAnchor": { "type": "boolean" },
+        "$ref": { "type": "string" },
+        "$dynamicRef": { "type": "string" },
+        "$recursiveRef": { "type": "string" },
+        "$comment": { "type": "string" },
+        "$vocabulary": { "type": "object", "additionalProperties": { "type": "boolean" } },
+
+        "$defs": { "$ref": "#/$defs/schemaMap" },
+        "definitions": { "$ref": "#/$defs/schemaMap" },
+        "properties": { "$ref": "#/$defs/schemaMap" },
+        "patternProperties": { "$ref": "#/$defs/schemaMap" },
+        "dependentSchemas": { "$ref": "#/$defs/schemaMap" },
+        "dependencies": {
+          "type": "object",
+          "additionalProperties": {
+            "x-tacit-schema-syntax": "subschema",
+            "anyOf": [{ "$ref": "#/$defs/schema" }, { "type": "array", "items": { "type": "string" } }]
+          }
+        },
+
+        "additionalProperties": { "$ref": "#/$defs/schema" },
+        "unevaluatedProperties": { "$ref": "#/$defs/schema" },
+        "unevaluatedItems": { "$ref": "#/$defs/schema" },
+        "items": {
+          "x-tacit-schema-syntax": "subschema",
+          "anyOf": [{ "$ref": "#/$defs/schema" }, { "$ref": "#/$defs/schemaArray" }]
+        },
+        "additionalItems": { "$ref": "#/$defs/schema" },
+        "contains": { "$ref": "#/$defs/schema" },
+        "propertyNames": { "$ref": "#/$defs/schema" },
+        "if": { "$ref": "#/$defs/schema" },
+        "then": { "$ref": "#/$defs/schema" },
+        "else": { "$ref": "#/$defs/schema" },
+        "not": { "$ref": "#/$defs/schema" },
+        "contentSchema": { "$ref": "#/$defs/schema" },
+
+        "allOf": { "$ref": "#/$defs/schemaArray" },
+        "anyOf": { "$ref": "#/$defs/schemaArray" },
+        "oneOf": { "$ref": "#/$defs/schemaArray" },
+        "prefixItems": { "$ref": "#/$defs/schemaArray" },
+
+        "type": { "x-tacit-schema-syntax": "type", "type": ["string", "array"], "items": { "type": ["string", "object"] } },
+        "x-tacit-positional": {"type":"array","items":{"type":"string"},"minItems":2,"uniqueItems":true},
+        "x-tacit-profile": {"type":"object","required":["reading"],"additionalProperties":false,"properties":{"reading":{"type":"object","additionalProperties":{"type":"object","required":["x-tacit-positional"],"additionalProperties":false,"properties":{"x-tacit-positional":{"type":"array","items":{"type":"string"},"minItems":2,"uniqueItems":true}}}}}},
+        "x-tacit-schema-syntax": {"type":"string","enum":["subschema","type","enum"]},
+        "x-tacit-format": {"type":"object","properties":{"profile":{"type":"string","enum":["default","compact"]},"defaults":{"type":"object","properties":{"assignmentSeparator":{"type":"string","enum":["auto","equals"]},"packing":{"type":"string","enum":["all","records"]},"lineWidth":{"type":"integer"},"booleanStyle":{"type":"string","enum":["true-false","yes-no","on-off"]},"inlineLists":{"type":"boolean"},"inlineMaps":{"type":"boolean"},"listSeparator":{"type":"string","enum":["auto","space","comma"]},"markers":{"type":"boolean"},"tables":{"type":"boolean"},"comments":{"type":"boolean"},"positional":{"type":"boolean"},"positionalSeparator":{"type":"string","enum":["auto","space","comma"]},"inlineContainers":{"type":"string","enum":["block","bracketed"]},"inlineMapSeparator":{"type":"string","enum":["equals","space"]},"schemaKeywordPacking":{"type":"string","enum":["block","inline"]},"keyColon":{"type":"string","enum":["omit","prefer","maps"]},"emptyCollections":{"type":"string","enum":["explicit","implicit-when-safe"]}}},"paths":{"type":"object","additionalProperties":{"type":"string","enum":["auto","inline","block","groups","table","nested-table","markers","rows","positional","named"]}},"positional":{"type":"boolean"},"positionalSeparator":{"type":"string","enum":["auto","space","comma"]}}},
+        "const": {},
+        "default": {},
+        "enum": { "x-tacit-schema-syntax": "enum", "type": "array" },
+        "examples": { "type": "array" },
+        "required": { "type": ["array", "boolean"], "items": { "type": "string" } },
+        "dependentRequired": {
+          "type": "object",
+          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+        },
+
+        "multipleOf": { "type": "number" },
+        "maximum": { "type": "number" },
+        "minimum": { "type": "number" },
+        "exclusiveMaximum": { "type": ["number", "boolean"] },
+        "exclusiveMinimum": { "type": ["number", "boolean"] },
+        "maxLength": { "type": "number" },
+        "minLength": { "type": "number" },
+        "maxItems": { "type": "number" },
+        "minItems": { "type": "number" },
+        "maxContains": { "type": "number" },
+        "minContains": { "type": "number" },
+        "maxProperties": { "type": "number" },
+        "minProperties": { "type": "number" },
+
+        "pattern": { "type": "string" },
+        "format": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "contentEncoding": { "type": "string" },
+        "contentMediaType": { "type": "string" },
+
+        "uniqueItems": { "type": "boolean" },
+        "deprecated": { "type": "boolean" },
+        "readOnly": { "type": "boolean" },
+        "writeOnly": { "type": "boolean" }
+      }
+    },
+    "schemaMap": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/schema" }
+    },
+    "schemaArray": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/schema" }
+    }
+  }
+}
