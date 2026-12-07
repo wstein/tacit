@@ -100,6 +100,7 @@ pub(crate) fn token(
     };
     let quote_value = text.is_empty()
         || text == "-"
+        || text.starts_with("- ")
         || edge(text)
         || text.starts_with(['"', '=', '#'])
         || text.contains(" #")
@@ -108,8 +109,6 @@ pub(crate) fn token(
         || text.chars().any(control)
         || !schema.types().allows(Types::STRING)
         || literal(text, schema)
-        || (matches!(context, Context::Line | Context::Inline | Context::Cell)
-            && text.starts_with("- "))
         || (context == Context::Line && header(text))
         || (schema.types().allows(Types::OBJECT) && packed_assignment(text))
         || (context == Context::Cell
@@ -139,7 +138,7 @@ pub(crate) fn simple_word(text: &str) -> bool {
 pub(crate) fn key(text: &str) -> String {
     if matches!(text, "" | "-" | "$schema")
         || text.starts_with(['#', '"', '[', '{', '('])
-        || text.ends_with(':')
+        || (text != ":" && text.ends_with(':'))
         || text
             .chars()
             .any(|c| white_space(c) || bom(c) || control(c) || c == '=')

@@ -17,7 +17,12 @@ pub(crate) fn write(
     let schema = Effective::from_scope(context, root);
     validate(value, &schema)?;
     let writer = Writer { options };
-    let mut body = writer.block(value, &schema, 0);
+    let mut body =
+        if matches!(value, Value::Object(_) | Value::Array(_)) && implicit_empty(value, &schema) {
+            Vec::new()
+        } else {
+            writer.block(value, &schema, 0)
+        };
     if let Value::String(text) = value {
         if header(text) || Value::parse_json(text).is_ok() {
             body = vec![quote(text)];
@@ -37,6 +42,14 @@ pub(crate) fn write(
         }
     {
         body = vec![writer.bracket(value, &schema, true)];
+    }
+
+    if let (Value::Array(items), Some(first_line)) = (value, body.first_mut()) {
+        if let Some(Value::String(first_item)) = items.first() {
+            if opens(first_item) && first_line == first_item {
+                *first_line = quote(first_item);
+            }
+        }
     }
 
     if let Some(reference) = &options.schema_ref {
@@ -272,6 +285,8 @@ impl Writer<'_> {
             } else if nonempty(value) {
                 lines.push(line(indent, "-"));
                 lines.extend(self.block(value, item, indent + 2));
+            } else if matches!(value, Value::Object(_)) {
+                lines.push(line(indent, "- {}"));
             } else if implicit_empty(value, item) {
                 lines.push(line(indent, "-"));
             } else {
