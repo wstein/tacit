@@ -177,6 +177,8 @@ public final class Typer {
     }
     if (!head.isEmpty()) {
       var tail = assignments(String.join(" ", tokens.subList(assigned, tokens.size())), line);
+      if (assigned < tokens.size() && tail.isEmpty())
+        throw syntax(line, "invalid named schema assignment");
       merge(head, named(tail, schema, line).entries(), line);
       return new Obj(head);
     }
