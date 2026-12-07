@@ -6,8 +6,11 @@ const modes = {
   decode: { input: "Tacit input", output: "JSON output", reuse: "encode" },
   encode: { input: "JSON input", output: "Tacit output", reuse: "decode" },
 };
+const personFiles = { json: "readme/person.json", schema: "readme/person.schema" };
 const examples = {
-  "person-readme": { tacit: "readme/person.tacit", json: "readme/person.json", schema: "readme/person.schema", preset: "compact", positional: true },
+  "person-readme": { ...personFiles, tacit: "readme/person.tacit", preset: "compact", positional: true },
+  "person-expanded": { ...personFiles, tacit: "readme/person.expanded.tacit", preset: "readable" },
+  "person-multiline": { ...personFiles, tacit: "readme/person.multiline.tacit", preset: "readable", positional: true },
   "address-d7": { tacit: "d7/address.tacit", json: "d7/address.json", schema: "d7/address.schema", preset: "readable", positional: true },
   catalog: { tacit: "catalog/catalog.tacit", json: "catalog/catalog.json", schema: "catalog/catalog.schema" },
 };

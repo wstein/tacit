@@ -17,7 +17,9 @@
       <div class="playground-field">
         <label for="playground-example">Example</label>
         <select id="playground-example">
-          <option value="person-readme" selected>Person (README)</option>
+          <option value="person-readme" selected>Person (compact)</option>
+          <option value="person-expanded">Person (expanded)</option>
+          <option value="person-multiline">Person (multiline address)</option>
           <option value="address-d7">Address (explicit arguments)</option>
           <option value="catalog">Product catalog</option>
         </select>
@@ -37,7 +39,7 @@
       <label><input id="playground-validate" type="checkbox" checked aria-describedby="playground-validation-help"> Validate data</label>
     </div>
     <small id="playground-comments-help" hidden>Turning off schema comments keeps comments already in the input.</small>
-    <small id="playground-positional-help" hidden>Positional fields follow the schema. For the README example, <code>name</code> uses <code>last first</code> and <code>address</code> uses <code>zip city</code>.</small>
+    <small id="playground-positional-help" hidden>Positional fields follow the schema. For Person, <code>name</code> uses <code>last first</code> and <code>address</code> uses <code>zip city</code>.</small>
   </div>
 
   <div class="playground-panes">
