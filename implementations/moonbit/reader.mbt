@@ -744,11 +744,6 @@ fn Reader::object(
         words(body, ' ', 1, line.number).length() >= 4 {
         let pairs = object_atom(body, schema, line.number).entries()
         let child = self.next(next, stop)
-        let pairs = if child == stop {
-          pairs
-        } else {
-          self.object(schema, child, stop, pairs, record=true, path~).entries()
-        }
         for pair in pairs {
           trace_anchor(
             self.trace,
@@ -761,6 +756,15 @@ fn Reader::object(
           }
           seen.add(pair.0)
           result.push(pair)
+        }
+        if child < stop {
+          let count = result.length()
+          let continued = self.object(schema, child, stop, result, record=true, path~).entries()
+          for index in count..<continued.length() {
+            let pair = continued[index]
+            seen.add(pair.0)
+            result.push(pair)
+          }
         }
         i = self.next(stop, last)
         continue
@@ -796,17 +800,21 @@ fn Reader::object(
       if child < stop && !record {
         syntax(line.number, "value and indented block")
       }
-      let pairs = if child < stop {
-        self.object(schema, child, stop, head, record=true, path~).entries()
-      } else {
-        head
-      }
-      for pair in pairs {
+      for pair in head {
         if seen.contains(pair.0) {
           syntax(line.number, "duplicate key " + pair.0)
         }
         seen.add(pair.0)
         result.push(pair)
+      }
+      if child < stop {
+        let count = result.length()
+        let continued = self.object(schema, child, stop, result, record=true, path~).entries()
+        for index in count..<continued.length() {
+          let pair = continued[index]
+          seen.add(pair.0)
+          result.push(pair)
+        }
       }
     }
     i = self.next(stop, last)

@@ -35,6 +35,7 @@ Readable views of the shared JSON corpus. See the [conformance guide](../../conf
 | [draft-0.10/z-reader-text-mismatched-brackets](draft-0.10/z-reader-text-mismatched-brackets.md) | 2 | 2 | 2 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | [draft-0.10/zz-list-indent-diagnostic](draft-0.10/zz-list-indent-diagnostic.md) | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | [draft-0.10/zz-missing-scalar-value](draft-0.10/zz-missing-scalar-value.md) | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
+| [draft-0.10/zz-packed-record-boundaries](draft-0.10/zz-packed-record-boundaries.md) | 3 | 3 | 3 | 1 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
 | [draft-0.10/zz-positional-parentheses](draft-0.10/zz-positional-parentheses.md) | 12 | 12 | 12 | 4 | 3 | 0 | 0 | 3 | 8 | 0 | 0 | 0 |
 | [draft-0.10/zz-root-block-diagnostic](draft-0.10/zz-root-block-diagnostic.md) | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | [draft-0.10/zz-row-and-child-block-diagnostics](draft-0.10/zz-row-and-child-block-diagnostics.md) | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 |

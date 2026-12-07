@@ -345,13 +345,14 @@ defmodule Tacit.Typer do
 
   defp object(rows, indent, schema, result, record \\ false) do
     seen = MapSet.new(result, &elem(&1, 0))
-    object(rows, indent, schema, result, record, seen)
+    {entries, _} = object(rows, indent, schema, result, record, seen)
+    Enum.reverse(entries)
   end
 
   defp object(rows, indent, schema, result, record, seen) do
     case Enum.drop_while(rows, &trivia?/1) do
       [] ->
-        Enum.reverse(result)
+        {result, seen}
 
       [
         %Node{line: %Line{number: n, indent: spaces, text: text} = source, children: nested}
@@ -361,7 +362,7 @@ defmodule Tacit.Typer do
         if spaces != indent, do: Error.syntax!(n, "unexpected indentation")
         if marker?(text), do: Error.syntax!(n, "list item in object")
 
-        pairs =
+        {pairs, continuation} =
           case assignments(text) do
             {:ok, pairs} ->
               decoded =
@@ -371,10 +372,10 @@ defmodule Tacit.Typer do
 
               case Enum.drop_while(nested, &trivia?/1) do
                 [] ->
-                  decoded
+                  {decoded, []}
 
-                [%Node{line: %Line{indent: child_indent}} | _] = rows when record ->
-                  object(rows, child_indent, schema, Enum.reverse(decoded), true)
+                rows when record ->
+                  {decoded, rows}
 
                 _ ->
                   Error.syntax!(n, "value and indented block")
@@ -399,13 +400,7 @@ defmodule Tacit.Typer do
               if record and record_pairs?(text, schema, key, token, n) do
                 entries = bare_pairs(text, schema, n)
 
-                case Enum.drop_while(nested, &trivia?/1) do
-                  [] ->
-                    entries
-
-                  [%Node{line: %Line{indent: child_indent}} | _] = rows ->
-                    object(rows, child_indent, schema, Enum.reverse(entries), true)
-                end
+                {entries, Enum.drop_while(nested, &trivia?/1)}
               else
                 property = Schema.property(schema, key)
 
@@ -419,7 +414,7 @@ defmodule Tacit.Typer do
                   Error.syntax!(n, hint)
                 end
 
-                [{key, member(token, nested, property, n, spaces)}]
+                {[{key, member(token, nested, property, n, spaces)}], []}
               end
           end
 
@@ -429,7 +424,14 @@ defmodule Tacit.Typer do
             {[pair | acc], MapSet.put(keys, key)}
           end)
 
-        object(rest, indent, schema, result, record, seen)
+        case continuation do
+          [] ->
+            object(rest, indent, schema, result, record, seen)
+
+          [%Node{line: %Line{indent: child_indent}} | _] ->
+            {entries, keys} = object(continuation, child_indent, schema, result, true, seen)
+            object(rest, indent, schema, entries, record, keys)
+        end
     end
   end
 

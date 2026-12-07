@@ -221,7 +221,7 @@ impl Reader<'_, '_> {
                 ));
             }
             self.check(node)?;
-            self.member(self.text(node), line, &node.children, schema, object, false)?;
+            self.member(self.text(node), line, &node.children, schema, object)?;
         }
         Ok(())
     }
@@ -233,8 +233,28 @@ impl Reader<'_, '_> {
         children: &[Candidate],
         schema: &Effective<'_>,
         object: &mut Object,
-        grouped: bool,
     ) -> Result<(), Error> {
+        if self.member_head(text, line, children, schema, object)? {
+            if !children.is_empty() {
+                return Err(error(
+                    ErrorKind::Syntax,
+                    line.number,
+                    "value and indented block",
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Parse the fields on this line. Packed forms leave their continuation to the caller.
+    fn member_head(
+        &self,
+        text: &str,
+        line: &Line<'_>,
+        children: &[Candidate],
+        schema: &Effective<'_>,
+        object: &mut Object,
+    ) -> Result<bool, Error> {
         let number = line.number;
         if marker(text) {
             return Err(error(ErrorKind::Syntax, number, "list item in object"));
@@ -246,10 +266,7 @@ impl Reader<'_, '_> {
             .collect::<Option<Vec<_>>>()
         {
             self.pairs(pairs, schema, object, number)?;
-            if !grouped && !children.is_empty() {
-                return Err(error(ErrorKind::Syntax, number, "value and indented block"));
-            }
-            return self.members(children, schema, object);
+            return Ok(true);
         }
         let (name, value) =
             key_line(text).ok_or_else(|| error(ErrorKind::Syntax, number, "invalid key line"))?;
@@ -277,13 +294,10 @@ impl Reader<'_, '_> {
                 .chunks_exact(2)
                 .map(|pair| (pair[0].strip_suffix(':').unwrap_or(pair[0]), pair[1]));
             if self.pairs(pairs, schema, &mut record, number).is_ok() {
-                if !grouped && !children.is_empty() {
-                    return Err(error(ErrorKind::Syntax, number, "value and indented block"));
-                }
                 for (key, value) in record.iter() {
                     insert(object, key.to_owned(), value.clone(), number)?;
                 }
-                return self.members(children, schema, object);
+                return Ok(true);
             }
         }
         let decoded = if value.is_empty() {
@@ -314,7 +328,8 @@ impl Reader<'_, '_> {
             }
             decoded
         };
-        insert(object, key, decoded, number)
+        insert(object, key, decoded, number)?;
+        Ok(false)
     }
 
     fn pairs<'a>(
@@ -586,7 +601,7 @@ impl Reader<'_, '_> {
             node.children
                 .partition_point(|child| self.line(child).indent > indent),
         );
-        self.member(payload, self.line(node), children, item, record, false)?;
+        self.member(payload, self.line(node), children, item, record)?;
         if let Some(first) = siblings.first() {
             if self.line(first).indent != indent {
                 return Err(error(
@@ -773,6 +788,7 @@ impl Reader<'_, '_> {
         }
         let mut rows = Vec::new();
         let mut record = Object::default();
+        let mut seen = std::collections::HashSet::new();
         let mut previous_end = 0;
         for node in nodes {
             self.check(node)?;
@@ -782,21 +798,24 @@ impl Reader<'_, '_> {
                 .iter()
                 .any(|line| line.physical.is_empty());
             let mut next = Object::default();
-            self.member(
+            let packed = self.member_head(
                 self.text(node),
                 self.line(node),
                 &node.children,
                 item,
                 &mut next,
-                true,
             )?;
-            if record.iter().len() > 0
-                && (blank || next.iter().any(|(key, _)| record.get(key).is_some()))
+            if record.iter().len() > 0 && (blank || next.iter().any(|(key, _)| seen.contains(key)))
             {
                 rows.push(Value::Object(std::mem::take(&mut record)));
+                seen.clear();
             }
             for (key, value) in next.iter() {
+                seen.insert(key.to_owned());
                 insert(&mut record, key.to_owned(), value.clone(), line)?;
+            }
+            if packed {
+                self.members(&node.children, item, &mut record)?;
             }
             let last = node.block.end.max(node.head + 1) - 1;
             previous_end = self.logical[last].physical.end;

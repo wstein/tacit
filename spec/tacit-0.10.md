@@ -754,8 +754,10 @@ orders
 
 Read the packed pairs before the indented members and reject duplicate keys
 in the combined record. The ordinary group boundary rules still apply:
-a blank separator or a repeated key at the array's indentation starts a
-new record. A packed line in a grouped array remains a group line even
+a blank separator or a key repeated on a line at the array's indentation
+starts a new record. Only keys on lines at that indentation participate
+in this boundary check. A duplicate in an indented continuation is an
+error on the line where it occurs. A packed line in a grouped array remains a group line even
 with multiple spaces between assignments. Outside grouped array records,
 a standalone packed line cannot have a child block. Explicit array
 markers are also available.

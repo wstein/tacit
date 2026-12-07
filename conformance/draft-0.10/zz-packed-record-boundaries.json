@@ -1,0 +1,91 @@
+[
+  {
+    "name": "A repeated continuation key is a duplicate after a square-bracket spelling in a packed record head",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "depots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "input": "depots\n  c[ode=D-01\n    city Berlin\n  code=D-02\n    city Bonn\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 5
+    }
+  },
+  {
+    "name": "A repeated continuation key is a duplicate after a brace spelling in a packed record head",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "depots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "input": "depots\n  c}ode=D-01\n    city Berlin\n  code=D-02\n    city Bonn\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 5
+    }
+  },
+  {
+    "name": "A repeated packed head key starts a new record before its continuation",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "depots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "input": "depots\n  code=D-01\n    city Berlin\n  code=D-02\n    city Bonn\n",
+    "value": {
+      "depots": [
+        {
+          "code": "D-01",
+          "city": "Berlin"
+        },
+        {
+          "code": "D-02",
+          "city": "Bonn"
+        }
+      ]
+    }
+  }
+]

@@ -392,8 +392,11 @@ public final class Typer {
             && words(span.text(), ' ', 1, number).size() >= 4) {
           var pairs = entries(objectAtom(span.text(), schema, number));
           pairs.keySet().forEach(name -> at(name).anchor(number));
-          if (child < stop) pairs = object(schema, child, stop, pairs, true).entries();
           merge(result, pairs, number);
+          if (child < stop) {
+            var continued = object(schema, child, stop, result, true).entries();
+            result.putAll(continued);
+          }
         } else {
           if (result.containsKey(pair.key())) throw syntax(number, "duplicate key " + pair.key());
           result.put(
@@ -402,11 +405,12 @@ public final class Typer {
       } else {
         var pairs = named(packed, schema, number).entries();
         pairs.keySet().forEach(name -> at(name).anchor(number));
-        if (child < stop) {
-          if (!record) throw syntax(number, "value and indented block");
-          pairs = object(schema, child, stop, pairs, true).entries();
-        }
+        if (child < stop && !record) throw syntax(number, "value and indented block");
         merge(result, pairs, number);
+        if (child < stop) {
+          var continued = object(schema, child, stop, result, true).entries();
+          result.putAll(continued);
+        }
       }
       index = next(stop, last);
     }

@@ -467,13 +467,14 @@ class Typer:
             stop = doc.children(following, end, indent)
             child = doc.next(following, stop)
             packed = assignments(body, line.number)
+            continues = False
             if packed:
                 members = _named(packed, schema, line.number)
                 self._anchor_fields(members, line.number)
                 if child < stop:
                     if not record:
                         raise syntax(line.number, "value and indented block")
-                    members = self.object(schema, child, stop, members, record=True)
+                    continues = True
             else:
                 name, token = key_line(body, line.number)
                 slot = schema.property(name)
@@ -501,11 +502,8 @@ class Typer:
                     if not isinstance(atom, dict):
                         raise type_error(line.number, "expected a record")
                     self._anchor_fields(atom, line.number)
-                    members = (
-                        self.object(schema, child, stop, atom, record=True)
-                        if child < stop
-                        else atom
-                    )
+                    members = atom
+                    continues = child < stop
                 else:
                     if name in result:
                         raise syntax(line.number, "duplicate key " + name)
@@ -517,6 +515,8 @@ class Typer:
                 if name in result:
                     raise syntax(line.number, "duplicate key " + name)
                 result[name] = value
+            if continues:
+                result = self.object(schema, child, stop, result, record=True)
             index = doc.next(stop, end)
         return result
 
