@@ -136,12 +136,18 @@ fixtures in the shared corpus and removes them when the runner exits.
 
 ### Reader comparisons with mutated inputs
 
-CI runs `node conformance/check-reader-fuzz.mjs PORT 1 2` for Ruby, Python,
-Elixir, Java, MoonBit and Rust after building TypeScript. The fixed seeds
-vary spaces, indentation, tokens and Unicode values around reader boundaries.
+CI runs `node conformance/check-reader-fuzz.mjs PORT --corpus 1 2` for
+Ruby, Python, Elixir, Java, MoonBit and Rust after building TypeScript.
+The fixed seeds vary spaces, indentation, tokens and Unicode values around
+reader boundaries. With `--corpus`, they also generate up to three distinct
+mutations of each shared input. The mutations change line endings, insert
+blank or comment lines, and alter trailing padding or interior separators.
+Run without `--corpus` for the targeted smoke comparison.
+
 Each port's shared runner checks the generated outcomes against TypeScript's
-decoded value or structured source diagnostic. A mismatch fails CI and prints
-the seed, fixtures and their SHA-256 fingerprints.
+decoded value or structured diagnostic. The generated fixtures set
+`readerOnly` so decoding comparisons do not also test encoding. A mismatch
+fails CI and prints the seed, fixtures and their SHA-256 fingerprints.
 
 TypeScript supplies the automatic comparison baseline. Settle new differences
 against the specification and add an ordinary shared regression case recording

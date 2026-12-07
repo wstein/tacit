@@ -1,10 +1,15 @@
 import { createHash } from "node:crypto";
-import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { decode, parseJson, stringifyJson, TacitError } from "../implementations/typescript/dist/codec.js";
 
+import { SchemaError } from "../implementations/typescript/dist/schema.js";
+import { metaLight } from "../implementations/typescript/dist/schema-files.js";
+
 const root = new URL("../", import.meta.url);
-const [port, ...requestedSeeds] = process.argv.slice(2);
+const [port, ...args] = process.argv.slice(2);
+const corpusMode = args.includes("--corpus");
+const requestedSeeds = args.filter(arg => arg !== "--corpus");
 const seeds = requestedSeeds.length ? requestedSeeds : ["1", "2"];
 const commands = {
   ruby: [process.env.RUBY ?? "ruby", ["implementations/ruby/test/conformance.rb", "--name", "/^test_reader_fuzz_/"], root],
@@ -16,7 +21,7 @@ const commands = {
 };
 if (!Object.hasOwn(commands, port) || seeds.some(seed => !/^[1-9][0-9]*$/.test(seed) || Number(seed) > 0xffffffff) ||
     new Set(seeds).size !== seeds.length) {
-  throw new Error("Usage: node conformance/check-reader-fuzz.mjs PORT [SEED ...] (positive uint32 seeds)");
+  throw new Error("Usage: node conformance/check-reader-fuzz.mjs PORT [--corpus] [SEED ...] (positive uint32 seeds)");
 }
 
 const allowlist = JSON.parse(readFileSync(new URL("./reader-fuzz-allowlist.json", import.meta.url), "utf8"));
@@ -35,6 +40,30 @@ for (const exception of allowlist) {
 const scalar = { properties: { bio: { type: "string" } } };
 const grouped = { properties: { rows: { type: "array", items: { type: "object" } } } };
 const scalarList = { properties: { tags: { type: "array", items: { type: "string" } } } };
+
+const corpus = corpusMode ? ["cases", "draft-0.10"].flatMap(section => {
+  const directory = new URL(`./${section}/`, import.meta.url);
+  return readdirSync(directory).sort()
+    .filter(name => name.endsWith(".json") && !name.startsWith("reader-fuzz-seed-") && !name.startsWith("formatter-fuzz-"))
+    .flatMap(file => parseJson(readFileSync(new URL(file, directory), "utf8"))
+      .map((fixture, index) => ({ fixture, id: `${section}/${file}:${index + 1}` })));
+}) : [];
+
+function expectedFixture(name, schema, input, options = new Map()) {
+  const fixture = new Map([["name", name], ["schema", schema], ["input", input], ["readerOnly", true]]);
+  if (options.size) fixture.set("options", options);
+  try {
+    fixture.set("value", decode(input, schema === "meta-light" ? metaLight() : schema, Object.fromEntries(options)));
+  } catch (error) {
+    if (error instanceof SchemaError) {
+      fixture.set("diagnostic", new Map([["kind", "schema"], ["schemaPointer", error.schemaPointer]]));
+    } else {
+      if (!(error instanceof TacitError) || !Number.isInteger(error.line)) throw error;
+      fixture.set("diagnostic", parseJson(JSON.stringify({ kind: error.kind, line: error.line, column: error.column })));
+    }
+  }
+  return fixture;
+}
 
 function generate(seed) {
   let state = Number(seed);
@@ -61,15 +90,34 @@ function generate(seed) {
     for (const [label, rawSchema, input] of examples) {
       const name = `reader fuzz S${seed}-${index} ${label}`;
       const schema = parseJson(JSON.stringify(rawSchema));
-      const fixture = new Map([["name", name], ["schema", schema], ["input", input]]);
-      try {
-        fixture.set("value", decode(input, schema));
-      } catch (error) {
-        if (!(error instanceof TacitError) || !Number.isInteger(error.line)) throw error;
-        const diagnostic = parseJson(JSON.stringify({ kind: error.kind, line: error.line, column: error.column }));
-        fixture.set("diagnostic", diagnostic);
-      }
-      out.push(fixture);
+      out.push(expectedFixture(name, schema, input));
+    }
+  }
+  for (const { fixture, id } of corpus) {
+    const input = fixture.get("input") ?? fixture.get("text");
+    if (typeof input !== "string") continue;
+    const schema = fixture.get("schema") ?? null;
+    const options = new Map([...(fixture.get("options") ?? [])].filter(([key]) =>
+      key === "strict" || key === "registry" || key === "draft"));
+    const lines = input.split("\n");
+    const line = pick(lines.length);
+    const row = lines[line];
+    const padding = " ".repeat(1 + pick(3));
+    // Sometimes widen an interior separator, which can change the selected
+    // form (for example a grouped row can become a table heading).
+    const separators = [...row.matchAll(/(?<=\S) (?=\S)/g)];
+    const boundary = separators.length && pick(16) === 0 ? separators[pick(separators.length)].index : undefined;
+    const modified = boundary === undefined
+      ? row.replace(/(?=\r?$)/, padding)
+      : row.slice(0, boundary) + padding + row.slice(boundary);
+    const padded = lines.map((text, index) => index === line ? modified : text).join("\n");
+    const separator = pick(2) ? "# reader mutation" : "";
+    const inserted = [...lines.slice(0, line), separator, ...lines.slice(line)].join("\n");
+    const ending = input.includes("\n") ? input.replace(/\r?\n/g, input.includes("\r\n") ? "\n" : "\r\n") : input + "\n";
+    const variants = new Map([[padded, "padding"], [inserted, "trivia"], [ending, "line-ending"]]);
+    variants.delete(input);
+    for (const [source, mutation] of variants) {
+      out.push(expectedFixture(`reader fuzz S${seed}-corpus ${id} ${mutation}`, schema, source, options));
     }
   }
   return out;
@@ -86,26 +134,30 @@ for (const seed of seeds) {
     console.log(`Allowlisted ${port}: ${name} (${hash}) ${exception.issue}`);
     return false;
   });
-  const path = new URL(`./draft-0.10/reader-fuzz-seed-${seed}.json`, import.meta.url);
-  writeFileSync(path, "[\n" + cases.map(fixture => stringifyJson(fixture)).join(",\n") + "\n]\n", { flag: "wx" });
-  try {
-    console.log(`Comparing ${port} with TypeScript for reader seed ${seed} (${cases.length} inputs)`);
-    const [command, args, cwd] = commands[port];
-    const result = spawnSync(command, args, { cwd, stdio: "inherit" });
-    if (result.error) throw result.error;
-    if (result.status !== 0) {
-      console.error(`Reproduction for seed ${seed} (SHA-256, fixture):\n` + cases.map(fixture => {
-        const json = stringifyJson(fixture);
-        return `${createHash("sha256").update(json).digest("hex")} ${json}`;
-      }).join("\n"));
-      throw new Error(`${port} reader comparison failed (seed ${seed}, status ${result.status ?? result.signal})`);
+  const batchSize = port === "moonbit" && corpusMode ? 400 : Math.max(1, cases.length);
+  for (let offset = 0; offset < cases.length; offset += batchSize) {
+    const batch = cases.slice(offset, offset + batchSize);
+    const path = new URL(`./draft-0.10/reader-fuzz-seed-${seed}.json`, import.meta.url);
+    writeFileSync(path, "[\n" + batch.map(fixture => stringifyJson(fixture)).join(",\n") + "\n]\n", { flag: "wx" });
+    try {
+      console.log(`Comparing ${port} with TypeScript for reader seed ${seed} (${batch.length} inputs)`);
+      const [command, args, cwd] = commands[port];
+      const result = spawnSync(command, args, { cwd, stdio: "inherit" });
+      if (result.error) throw result.error;
+      if (result.status !== 0) {
+        console.error(`Reproduction for seed ${seed} (SHA-256, fixture):\n` + batch.map(fixture => {
+          const json = stringifyJson(fixture);
+          return `${createHash("sha256").update(json).digest("hex")} ${json}`;
+        }).join("\n"));
+        throw new Error(`${port} reader comparison failed (seed ${seed}, status ${result.status ?? result.signal})`);
+      }
+    } finally {
+      unlinkSync(path);
     }
-  } finally {
-    unlinkSync(path);
   }
 }
 for (const exception of exceptions.values()) {
-  if (exception.port === port && seeds.some(seed => exception.name.startsWith(`reader fuzz S${seed}-`))) {
+  if (exception.port === port && (corpusMode || !exception.name.includes("-corpus ")) && seeds.some(seed => exception.name.startsWith(`reader fuzz S${seed}-`))) {
     throw new Error(`Unused reader fuzz exception for ${port}: ${exception.name}`);
   }
 }

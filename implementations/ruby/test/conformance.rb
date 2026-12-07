@@ -48,6 +48,8 @@ class Conformance < Minitest::Test
           value = fixture.fetch("value")
           decoded = Tacit.load(input, schema, **decode_opts)
           assert_equal JSON.generate(value), JSON.generate(decoded)
+          next if fixture["readerOnly"] == true
+
           if fixture.key?("text")
             assert_equal fixture["text"], Tacit.dump(value, schema, **opts)
           else

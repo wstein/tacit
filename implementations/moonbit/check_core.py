@@ -96,7 +96,7 @@ TEST_HELPERS = """
 fn run_case(
   name : String, source : String, schema : Value, registry : Array[Value],
   value : Value, diagnostic : String, line : Int, column : Int?, schema_pointer : String, expected : String?,
-  output : (Value, Value, Array[Value], String) -> Result[String, TacitError], draft : String, strict : Bool
+  output : (Value, Value, Array[Value], String) -> Result[String, TacitError], draft : String, strict : Bool, reader_only : Bool
 ) -> Unit {
   let actual = decode(source, schema~, registry~, draft~, strict~)
   if diagnostic != "" {
@@ -120,6 +120,7 @@ fn run_case(
   } else {
     println("OK decode " + name)
   }
+  if reader_only { return }
   match output(value, schema, registry, draft) {
     Ok(written) => {
       if expected is Some(text) {
@@ -201,6 +202,7 @@ def driver(root, match=None, full=False):
                 string(diag.get("schemaPointer", "")),
                 "None" if target is None else f"Some({string(target)})", writer,
                 string(options.get("draft", "")), str(options.get("strict", False)).lower(),
+                str(case.get("readerOnly", False)).lower(),
             ]
             calls.append("  run_case(" + ", ".join(call) + ")")
     if full and match is None:

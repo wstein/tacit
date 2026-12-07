@@ -38,20 +38,23 @@ defmodule Tacit.ConformanceTest do
       :absent ->
         decoded = Tacit.decode!(input, schema, schema_options)
         assert JSON.encode!(decoded) == JSON.encode!(Object.get(fixture, "value", nil))
-        encoded = Tacit.encode!(decoded, schema, schema_options)
 
-        if is_nil(options) or match?(%Object{entries: []}, options) do
-          if base = Object.get(fixture, "baseText", nil) do
-            assert reason = Object.get(fixture, "baseTextReason", nil)
-            assert is_binary(reason) and reason != ""
-            assert encoded == base
-          else
-            if expected = Object.get(fixture, "text", nil), do: assert(encoded == expected)
+        if Object.get(fixture, "readerOnly", false) != true do
+          encoded = Tacit.encode!(decoded, schema, schema_options)
+
+          if is_nil(options) or match?(%Object{entries: []}, options) do
+            if base = Object.get(fixture, "baseText", nil) do
+              assert reason = Object.get(fixture, "baseTextReason", nil)
+              assert is_binary(reason) and reason != ""
+              assert encoded == base
+            else
+              if expected = Object.get(fixture, "text", nil), do: assert(encoded == expected)
+            end
           end
-        end
 
-        assert JSON.encode!(Tacit.decode!(encoded, schema, schema_options)) ==
-                 JSON.encode!(decoded)
+          assert JSON.encode!(Tacit.decode!(encoded, schema, schema_options)) ==
+                   JSON.encode!(decoded)
+        end
 
       %Object{} = diagnosis ->
         assert_diagnostic(diagnosis, input, schema, schema_options)
