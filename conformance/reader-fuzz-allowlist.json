@@ -79,12 +79,6 @@
   },
   {
     "port": "elixir",
-    "name": "reader fuzz S1-corpus draft-0.10/multiline-containers.json:6 syntax-edit",
-    "sha256": "1821c4128723e04ca9f5392abb03744a6a9647a66efbd6a6fed09cef9088a513",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "elixir",
     "name": "reader fuzz S1-corpus draft-0.10/reader-list-boundaries.json:14 syntax-edit",
     "sha256": "3beb768a1d6faddb1919f3119894de5c280f9e61597e4732693b7601aeb58e5e",
     "issue": "https://github.com/wstein/tacit/issues/143"
@@ -171,12 +165,6 @@
     "port": "elixir",
     "name": "reader fuzz S2-corpus cases/core.json:84 syntax-edit",
     "sha256": "48619a045e27cee0c8e29edb554f4d056f6539c4b525d0ff80074d61096ab9fb",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "elixir",
-    "name": "reader fuzz S2-corpus cases/core.json:89 syntax-edit",
-    "sha256": "f2cb0536cbfead85aee32ba8a1cb477828df175c3921f1a056e2aca90c7c966e",
     "issue": "https://github.com/wstein/tacit/issues/143"
   },
   {
@@ -897,12 +885,6 @@
     "port": "rust",
     "name": "reader fuzz S1-corpus draft-0.10/line-comments.json:8 syntax-edit",
     "sha256": "ef7c751312a1f109ed3c1545c9200836de43efcb3e9f8632fff1a92263a32c64",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "rust",
-    "name": "reader fuzz S1-corpus draft-0.10/multiline-containers.json:9 syntax-edit",
-    "sha256": "4ee1a9e015a9c05d9baf7047fa030e028e325f93a6984189c228f0b1f7d5a367",
     "issue": "https://github.com/wstein/tacit/issues/143"
   },
   {
