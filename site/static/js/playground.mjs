@@ -8,10 +8,10 @@ const modes = {
 };
 const personFiles = { json: "readme/person.json", schema: "readme/person.schema" };
 const examples = {
-  "person-readme": { ...personFiles, tacit: "readme/person.tacit", preset: "compact", positional: true },
-  "person-expanded": { ...personFiles, tacit: "readme/person.expanded.tacit", preset: "readable" },
-  "person-multiline": { ...personFiles, tacit: "readme/person.multiline.tacit", preset: "readable", positional: true },
-  "address-d7": { tacit: "d7/address.tacit", json: "d7/address.json", schema: "d7/address.schema", preset: "readable", positional: true },
+  "person-readme": { ...personFiles, tacit: "readme/person.tacit" },
+  "person-expanded": { ...personFiles, tacit: "readme/person.expanded.tacit", layout: "expanded" },
+  "person-multiline": { ...personFiles, tacit: "readme/person.multiline.tacit" },
+  "address-d7": { tacit: "d7/address.tacit", json: "d7/address.json", schema: "d7/address.schema" },
   catalog: { tacit: "catalog/catalog.tacit", json: "catalog/catalog.json", schema: "catalog/catalog.schema" },
 };
 const rules = compilePatterns(grammar);
@@ -28,14 +28,13 @@ let schemaDrafts = {
 let activeSchemaSyntax = schemaSyntax.value;
 schema.value = schemaDrafts[activeSchemaSyntax];
 const mode = element("mode");
-const packFields = element("pack-fields");
-const packRoot = element("pack-root");
-const positional = element("positional");
-const formattingPreset = () => !packFields.checked ? "default" : packRoot.checked ? "compact" : "readable";
-const positionalHelp = element("positional-help");
-const tables = element("tables");
-const comments = element("comments");
-const commentsHelp = element("comments-help");
+const schemaLayout = element("schema-layout");
+const layoutSelects = ["profile", "packing"].map(field => [field, element("layout-" + field)]);
+const layoutRadios = ["positional", "tables", "comments", "inlineLists", "inlineMaps", "markers"]
+  .map(field => [field, ["profile", "true", "false"].map(value => [value, element(`layout-${field}-${value}`)])]);
+let externalOptions;
+let layoutState;
+let layoutEdit = 0;
 const validate = element("validate");
 const caseBanner = element("case-banner");
 const caseLabel = element("case-label");
@@ -43,11 +42,7 @@ const caseName = element("case-name");
 const caseLink = element("case-link");
 const advancedPanel = element("advanced-panel");
 const strict = element("strict");
-const schemaFormat = element("schema-format");
 const draft = element("draft");
-const inlineLists = element("inline-lists");
-const inlineMaps = element("inline-maps");
-const markers = element("markers");
 const listWidth = element("list-width");
 const printWidth = element("print-width");
 const schemaRef = element("schema-ref");
@@ -128,30 +123,20 @@ function finishCompletion(items, stop = false) {
 }
 
 function buildRequest() {
-  const hasCustomConfig = Boolean(formatConfig.value.trim() || schemaFormat.checked);
   return {
+    ...(externalOptions ?? { schemaFormat: true }),
     mode: mode.value,
     input: verbatimInput ?? input.value,
     schema: schema.value,
     schemaSyntax: activeSchemaSyntax,
     validate: validate.checked,
-    ...(!packFields.indeterminate && {
-      preset: formattingPreset(),
-      ...(hasCustomConfig && { compact: packFields.checked && (packRoot.indeterminate ? false : packRoot.checked) }),
-    }),
-    ...(!positional.indeterminate && { positional: positional.checked }),
-    ...(!tables.indeterminate && { tables: tables.checked }),
-    ...(!comments.indeterminate && { comments: comments.checked }),
+    ...(!externalOptions && { showSchemaLayout: true }),
     ...(strict.checked && { strict: true }),
-    ...(schemaFormat.checked && { schemaFormat: true }),
     ...(draft.value && { draft: draft.value }),
-    ...(inlineLists.value && { inlineLists: inlineLists.value === "true" }),
-    ...(inlineMaps.value && { inlineMaps: inlineMaps.value === "true" }),
-    ...(markers.value && { markers: markers.value === "true" }),
-    ...(listWidth.value.trim() !== "" && { listWidth: Number(listWidth.value) }),
-    ...(printWidth.value.trim() !== "" && { printWidth: Number(printWidth.value) }),
-    ...(schemaRef.value !== "" && { schemaRef: schemaRef.value }),
-    ...(formatConfig.value.trim() && { formatConfig: formatConfig.value }),
+    ...(externalOptions && listWidth.value.trim() !== "" && { listWidth: Number(listWidth.value) }),
+    ...(externalOptions && printWidth.value.trim() !== "" && { printWidth: Number(printWidth.value) }),
+    ...(externalOptions && schemaRef.value !== "" && { schemaRef: schemaRef.value }),
+    ...(externalOptions && formatConfig.value.trim() && { formatConfig: formatConfig.value }),
     ...(registry.value.trim() && { registry: registry.value }),
   };
 }
@@ -215,6 +200,8 @@ function createWorker() {
     const completed = inFlight;
     inFlight = undefined;
     if (data.id === requestId) {
+      layoutState = data.schemaLayout;
+      renderSchemaLayout();
       setDiagnostics(data.diagnostics, data.line);
       if (data.schemaError) {
         schemaPanel.open = true;
@@ -266,13 +253,10 @@ function schedule() {
   setDiagnostics();
   element("input-label").textContent = modes[mode.value].input;
   if (result === undefined) element("output-label").textContent = modes[mode.value].output;
-  packFields.disabled = mode.value === "decode";
-  packRoot.disabled = packFields.disabled || (!packFields.checked && !packFields.indeterminate);
-  positional.disabled = mode.value === "decode";
-  positionalHelp.hidden = !positional.checked || positional.indeterminate || positional.disabled;
-  tables.disabled = mode.value === "decode";
-  comments.disabled = mode.value === "decode";
-  commentsHelp.hidden = comments.checked || comments.indeterminate || comments.disabled;
+  schemaLayout.disabled = true;
+  for (const field of [listWidth, printWidth, schemaRef, formatConfig]) {
+    field.disabled = !externalOptions;
+  }
   const request = buildRequest();
   timer = setTimeout(() => {
     if (inFlight) stopWorker();
@@ -302,12 +286,49 @@ function showText(text, completedMode) {
   output.replaceChildren(fragment);
 }
 
-packFields.addEventListener("input", () => {
-  if (!packFields.indeterminate && packRoot.indeterminate) packRoot.indeterminate = false;
-});
+function renderSchemaLayout() {
+  schemaLayout.disabled = !layoutState || Boolean(externalOptions) || mode.value === "decode";
+  for (const [field, select] of layoutSelects) {
+    select.value = String((field === "profile" ? layoutState?.profile : layoutState?.defaults[field]) ?? "");
+  }
+  for (const [field, radios] of layoutRadios) {
+    const value = String(layoutState?.defaults[field] ?? "profile");
+    for (const [choice, radio] of radios) radio.checked = value === choice;
+  }
+}
+
+async function changeSchemaLayout(field, value) {
+  const revision = ++layoutEdit;
+  const before = schema.value;
+  const syntax = activeSchemaSyntax;
+  schemaLayout.disabled = true;
+  const current = requestId;
+  try {
+    const updated = await editSchemaInWorker(before, syntax, field, value);
+    if (revision !== layoutEdit || current !== requestId || before !== schema.value || syntax !== activeSchemaSyntax) return;
+    schema.value = updated;
+    schemaDrafts[syntax] = updated;
+    updateContext();
+  } catch (error) {
+    if (revision !== layoutEdit || current !== requestId) return;
+    renderSchemaLayout();
+    schemaPanel.open = true;
+    schemaError.textContent = error.message;
+  }
+}
+
+for (const [field, select] of layoutSelects) {
+  select.addEventListener("change", () => changeSchemaLayout(field, select.value));
+}
+for (const [field, radios] of layoutRadios) {
+  for (const [value, radio] of radios) {
+    radio.addEventListener("change", () => {
+      if (radio.checked) return changeSchemaLayout(field, value === "profile" ? "" : value);
+    });
+  }
+}
 for (const field of [
-  schema, mode, packFields, packRoot, positional, tables, comments, validate,
-  strict, schemaFormat, draft, inlineLists, inlineMaps, markers, listWidth, printWidth, schemaRef, formatConfig, registry,
+  schema, mode, validate, strict, draft, listWidth, printWidth, schemaRef, formatConfig, registry,
 ]) field.addEventListener("input", updateContext);
 
 function selectSchemaDraft() {
@@ -336,13 +357,9 @@ schema.addEventListener("paste", event => {
 });
 
 function resetAdvancedOptions() {
-  for (const box of [packFields, packRoot, positional, tables, comments]) box.indeterminate = false;
+  externalOptions = undefined;
   strict.checked = false;
-  schemaFormat.checked = false;
   draft.value = "";
-  inlineLists.value = "";
-  inlineMaps.value = "";
-  markers.value = "";
   listWidth.value = "";
   printWidth.value = "";
   schemaRef.value = "";
@@ -353,29 +370,13 @@ function resetAdvancedOptions() {
   verbatimInput = undefined;
 }
 
-function setTriStateCheckbox(box, value, inherit) {
-  if (value !== undefined) {
-    box.indeterminate = false;
-    box.checked = value;
-  } else {
-    box.indeterminate = inherit;
-    box.checked = false;
-  }
-}
-
 function applyExternalOptions(opts) {
-  const hasConfig = Boolean(opts.formatConfig || opts.schemaFormat);
-  setTriStateCheckbox(packFields, opts.compact, hasConfig);
-  setTriStateCheckbox(packRoot, opts.compact, hasConfig);
-  setTriStateCheckbox(positional, opts.positional, hasConfig);
-  setTriStateCheckbox(tables, opts.tables, hasConfig);
-  setTriStateCheckbox(comments, opts.comments, hasConfig);
+  externalOptions = {
+    compact: opts.compact, positional: opts.positional, tables: opts.tables, comments: opts.comments,
+    schemaFormat: opts.schemaFormat, inlineLists: opts.inlineLists, inlineMaps: opts.inlineMaps, markers: opts.markers,
+  };
   strict.checked = opts.strict ?? false;
-  schemaFormat.checked = opts.schemaFormat ?? false;
   draft.value = opts.draft ?? "";
-  inlineLists.value = opts.inlineLists === undefined ? "" : String(opts.inlineLists);
-  inlineMaps.value = opts.inlineMaps === undefined ? "" : String(opts.inlineMaps);
-  markers.value = opts.markers === undefined ? "" : String(opts.markers);
   listWidth.value = opts.listWidth === undefined ? "" : String(opts.listWidth);
   printWidth.value = opts.printWidth === undefined ? "" : String(opts.printWidth);
   schemaRef.value = opts.schemaRef ?? "";
@@ -438,27 +439,36 @@ function applyLoadedFixture(fixtureId, loadedFixture) {
   });
 }
 
-function loadCaseInWorker(json, slug, id) {
+function requestFromWorker(request) {
   return new Promise((resolve, reject) => {
     const loader = new Worker(new URL("./playground-worker.mjs", import.meta.url), { type: "module" });
     const timeout = setTimeout(() => {
       loader.terminate();
-      reject(new Error("Timed out loading conformance case."));
+      reject(new Error("The Playground request timed out."));
     }, processingLimit);
     loader.addEventListener("message", ({ data }) => {
-      if (data.id !== id) return;
+      if (data.id !== request.id) return;
       clearTimeout(timeout);
       loader.terminate();
       if (data.error !== undefined) reject(new Error(data.error));
-      else resolve(data.loadedCase);
+      else resolve(data);
     });
     loader.addEventListener("error", () => {
       clearTimeout(timeout);
       loader.terminate();
-      reject(new Error("Could not load the conformance case."));
+      reject(new Error("Could not process the Playground request."));
     });
-    loader.postMessage({ id, kind: "load-case", json, slug });
+    loader.postMessage(request);
   });
+}
+
+function loadCaseInWorker(json, slug, id) {
+  return requestFromWorker({ id, kind: "load-case", json, slug }).then(data => data.loadedCase);
+}
+
+function editSchemaInWorker(schema, schemaSyntax, layoutField, layoutValue) {
+  return requestFromWorker({ id: 1, kind: "edit-layout", schema, schemaSyntax, layoutField, layoutValue })
+    .then(data => data.schema);
 }
 
 async function loadConformanceFromUrl() {
@@ -540,9 +550,15 @@ load.addEventListener("click", async () => {
       if (!response.ok) throw new Error("Could not load the example.");
       return response.text();
     };
-    const [data, tacit, json] = await Promise.all([
+    let [data, tacit, json] = await Promise.all([
       read(selectedExample[format]), read(selectedExample.schema + ".tacit"), read(selectedExample.schema + ".json"),
     ]);
+    if (selectedExample.layout) {
+      [tacit, json] = await Promise.all([
+        editSchemaInWorker(tacit, "tacit", selectedExample.layout, ""),
+        editSchemaInWorker(json, "json", selectedExample.layout, ""),
+      ]);
+    }
     if (current !== requestId || loadTicket !== caseLoadId) return;
     resetAdvancedOptions();
     const currentParams = new URLSearchParams(location.search);
@@ -555,11 +571,6 @@ load.addEventListener("click", async () => {
       history.replaceState(null, "", url);
     }
     input.value = data;
-    if (selectedExample.preset) {
-      packFields.checked = true;
-      packRoot.checked = selectedExample.preset === "compact";
-      positional.checked = selectedExample.positional ?? false;
-    }
     schemaDrafts = { tacit, json };
     schema.value = schemaDrafts[activeSchemaSyntax];
     updateContext();

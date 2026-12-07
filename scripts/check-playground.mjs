@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const page = await readFile(new URL("../site/public/playground/index.html", import.meta.url), "utf8");
 assert.match(page, /id="playground-input"/);
@@ -87,7 +91,7 @@ onMessage({ data: {
 assert.equal(response.error, undefined);
 assert.deepEqual(JSON.parse(response.result), JSON.parse(multilinePersonJson));
 
-assert.match(page, /id="playground-comments"/);
+assert.match(page, /id="playground-layout-comments-true"/);
 onMessage({ data: {
   ...common, id: 7, mode: "format", comments: true,
   schema: '{"type":"object","title":"Person","properties":{"name":{"type":"string"}}}',
@@ -114,8 +118,8 @@ onMessage({ data: { ...common, id: 12, mode: "decode", input: "\tname Anna" } })
 assert.equal(response.line, 1);
 assert.match(response.error, /Tab is not allowed here. Use a space./);
 
-for (const name of ["pack-fields", "pack-root", "positional"]) {
-  assert.match(page, new RegExp(`id="playground-${name}" type="checkbox"`));
+for (const value of ["profile", "true", "false"]) {
+  assert.match(page, new RegExp(`id="playground-layout-positional-${value}"[^>]+type="radio"`));
 }
 assert.doesNotMatch(page, /id="playground-preset"/);
 const positionalRequest = {
@@ -134,8 +138,8 @@ assert.equal(response.line, undefined);
 
 for (const id of [
   "playground-case-banner", "playground-case-label", "playground-advanced-panel", "playground-strict",
-  "playground-schema-format", "playground-draft", "playground-inline-lists",
-  "playground-inline-maps", "playground-markers", "playground-list-width",
+  "playground-schema-layout", "playground-draft", "playground-layout-inlineLists-profile",
+  "playground-layout-inlineMaps-profile", "playground-layout-markers-profile", "playground-list-width",
   "playground-print-width", "playground-schema-ref", "playground-format-config", "playground-registry",
 ]) {
   assert.match(page, new RegExp(`id="${id}"`));
@@ -267,11 +271,11 @@ assert.ok(page.includes(defaultTacitSchema));
 async function loadBuiltPlaygroundPage(urlSuffix, tag) {
   const elements = new Map();
   const makeElement = (id) => {
+    const listeners = new Map();
     const el = {
       id,
       value: "",
       checked: false,
-      indeterminate: false,
       disabled: false,
       hidden: false,
       open: false,
@@ -283,7 +287,14 @@ async function loadBuiltPlaygroundPage(urlSuffix, tag) {
       classList: { add() {}, remove() {}, toggle() {} },
       setAttribute() {},
       removeAttribute() {},
-      addEventListener() {},
+      addEventListener(type, handler) {
+        const handlers = listeners.get(type) ?? [];
+        handlers.push(handler);
+        listeners.set(type, handlers);
+      },
+      async trigger(type) {
+        for (const handler of listeners.get(type) ?? []) await handler();
+      },
       focus() {},
       append(...nodes) {
         for (const node of nodes) this._text += typeof node === "string" ? node : node.textContent;
@@ -304,10 +315,7 @@ async function loadBuiltPlaygroundPage(urlSuffix, tag) {
   get("playground-initial-input").value = defaultTacitInput;
   get("playground-mode").value = "decode";
   get("playground-example").value = "person-readme";
-  for (const id of [
-    "playground-pack-fields", "playground-pack-root", "playground-positional",
-    "playground-tables", "playground-comments", "playground-validate",
-  ]) get(id).checked = true;
+  get("playground-validate").checked = true;
   get("playground-case-banner").hidden = true;
   get("playground-stale").hidden = true;
   get("playground-copy").disabled = true;
@@ -412,6 +420,51 @@ for (const variant of ["expanded", "multiline"]) {
   assert.deepEqual(JSON.parse(response.result), defaultPerson);
 }
 
+const getDefault = name => defaultElements.get("playground-" + name);
+getDefault("mode").value = "format";
+await getDefault("mode").trigger("input");
+async function waitForFormat() {
+  const end = Date.now() + 2_000;
+  while (getDefault("copy").disabled && Date.now() < end) await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(getDefault("copy").disabled, false, getDefault("status").textContent + getDefault("schema-error").textContent);
+  return getDefault("output").textContent;
+}
+async function loadPerson(example) {
+  getDefault("example").value = example;
+  await getDefault("load").trigger("click");
+  return waitForFormat();
+}
+const expectedExpanded = await readFile(new URL("../examples/readme/person.expanded.tacit", import.meta.url), "utf8");
+const compact = await loadPerson("person-readme");
+assert.notEqual(compact, expectedExpanded);
+assert.equal(await loadPerson("person-expanded"), expectedExpanded);
+await loadPerson("person-multiline");
+assert.equal(await loadPerson("person-expanded"), expectedExpanded);
+
+const schemaDir = await mkdtemp(join(tmpdir(), "tacit-playground-"));
+try {
+  const schemaFile = join(schemaDir, "person.schema.tacit");
+  const cli = fileURLToPath(new URL("../implementations/typescript/dist/cli.js", import.meta.url));
+  await writeFile(schemaFile, getDefault("schema").value);
+  const dataFile = join(schemaDir, "person.tacit");
+  await writeFile(dataFile, getDefault("initial-input").value);
+  assert.equal(execFileSync(process.execPath, [cli, "format", schemaFile, dataFile, "--schema-format"], {
+    encoding: "utf8",
+  }), expectedExpanded);
+} finally {
+  await rm(schemaDir, { recursive: true, force: true });
+}
+
+const positionalOn = getDefault("layout-positional-true");
+positionalOn.checked = true;
+await positionalOn.trigger("change");
+assert.notEqual(await waitForFormat(), expectedExpanded);
+assert.match(getDefault("schema").value, /positional true/);
+const positionalProfile = getDefault("layout-positional-profile");
+positionalProfile.checked = true;
+await positionalProfile.trigger("change");
+assert.equal(await waitForFormat(), expectedExpanded);
+
 const caseElements = await loadBuiltPlaygroundPage(
   "?case=draft-0.10/profiles#reading-profile-writes-a-positional-address",
   "case",
@@ -422,7 +475,7 @@ assert.equal(caseElements.get("playground-case-name").textContent, "reading prof
 assert.equal(caseElements.get("playground-mode").value, "decode");
 assert.equal(caseElements.get("playground-initial-input").value, "address 10115 Berlin\n");
 assert.equal(caseElements.get("playground-strict").checked, true);
-assert.equal(caseElements.get("playground-positional").checked, true);
+assert.equal(caseElements.get("playground-schema-layout").disabled, true);
 assert.equal(caseElements.get("playground-schema-error").textContent, "");
 assert.equal(caseElements.get("playground-status").textContent, "");
 assert.deepEqual(

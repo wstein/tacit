@@ -213,3 +213,17 @@ pre code { font: .86rem/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace
   text-underline-offset: .2em;
 }
 #playground-input .playground-error-line { box-shadow: inset .2rem 0 var(--error); background: var(--error-tint); }
+
+.playground-layout { display: grid; gap: .55rem; margin: 0; border: 1px solid var(--line); border-radius: .4rem; }
+.playground-layout-options { display: flex; flex-wrap: wrap; gap: .45rem .9rem; }
+.playground-layout-choice { min-width: 0; margin: 0; padding: 0; border: 0; }
+.playground-layout-choice legend { margin-bottom: .2rem; }
+.playground-segments { display: inline-flex; border: 1px solid var(--line); border-radius: .35rem; background: var(--panel); }
+.playground-segments label { position: relative; }
+.playground-segments label + label { border-left: 1px solid var(--line); }
+.playground-segments input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.playground-segments span { display: block; padding: .2rem .55rem; cursor: pointer; }
+.playground-segments input:checked + span { background: var(--accent); color: white; }
+.playground-segments input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.playground-layout:disabled { opacity: .65; }
+.playground-layout:disabled .playground-segments span { cursor: default; }
