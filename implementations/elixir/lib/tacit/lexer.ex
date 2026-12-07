@@ -111,7 +111,7 @@ defmodule Tacit.Lexer do
           :incomplete
 
         true ->
-          case balance(text, depth, stack) do
+          case balance(line.text, depth, stack) do
             {:ok, []} ->
               # Keep logical line breaks until the typer selects container syntax.
               {:ok, rest, Enum.reverse([line | physical]),

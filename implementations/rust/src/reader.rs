@@ -639,6 +639,13 @@ impl Reader<'_, '_> {
         }
         if !marked {
             for node in nodes {
+                if marker(self.text(node)) {
+                    return Err(error(
+                        ErrorKind::Syntax,
+                        self.line(node).number,
+                        "mixed marked and unmarked list items",
+                    ));
+                }
                 if let Some(child) = node.children.first() {
                     return Err(error(
                         ErrorKind::Syntax,

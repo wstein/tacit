@@ -1,0 +1,28 @@
+[
+  {
+    "name": "A tab in a malformed root container is reported on its physical line",
+    "schema": null,
+    "input": "{\n\t\"b\":[-0,1e400,{\"emoji\":\"\\uD83D\\uDE00\",\"path\":\"a\\\\b\"}],\n\t\":true\n}\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 2,
+      "column": 1
+    }
+  },
+  {
+    "name": "A mixed array reports its marker before the indented child",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "mixed": {
+          "type": "array"
+        }
+      }
+    },
+    "input": "mixed\n  1\n  -\n    label A\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 3
+    }
+  }
+]
