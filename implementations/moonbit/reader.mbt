@@ -382,6 +382,9 @@ fn schema_head(
       tokens[first_assignment:].to_owned().join(" "),
       line,
     )
+    if first_assignment < tokens.length() && named.is_empty() {
+      syntax(line, "invalid named schema assignment")
+    }
     if named.any(entry => entry.0 == pair.0) {
       syntax(line, "duplicate schema keyword")
     }
