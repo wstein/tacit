@@ -534,7 +534,7 @@ each line contains an inline value under I.
 
 
 
-- Groups (Variant A): objects appear consecutively. A blank line followed by a line at the block's indentation separates them. The decoder also starts a new object when a key repeats.
+- Groups (Variant A): objects appear consecutively. A blank line followed by a line at the block's indentation separates them. Intervening comment lines do not cancel the blank separator. The decoder also starts a new object when a key repeats.
 - Table (Variant B): the first line is the header if it does not start with a quoted string and the first word is followed by two or more spaces. The header cells are the keys. Quote a column name containing =. A first word containing = does not introduce a table. In a flat table, each subsequent line is an object with the same number of cells. Each cell contains an inline value under its property schema.
 
 - Table with nested fields: use the same header as Variant B, with two or more spaces between column names. When at least one row has an indented object block, each row uses one or more spaces between scalar tokens, with JSON quotes for values containing spaces. Rows may omit trailing columns, subject to schema validation. An explicit null is a value. The indented object block adds named fields to the preceding row. Duplicate fields are errors. Blank and comment lines do not delimit rows. See [Section 6](#section-6) for when the encoder selects this form.

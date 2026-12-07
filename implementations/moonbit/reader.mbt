@@ -674,6 +674,9 @@ fn Reader::object(
       syntax(line.number, "inconsistent indentation")
     }
     let (body, inline_comment) = structural_parts(line)
+    if marker(body) {
+      syntax(line.number, "list item in object")
+    }
     let (key, _) = if starts(body, '"') && body.contains("=") {
       ("", "")
     } else {
@@ -1021,11 +1024,13 @@ fn Reader::records(
       } else {
         packed.map(pair => pair.0)
       }
-      if i > start &&
-        (
-          trim_spaces(self.lines[i - 1].body) == "" ||
-          names.any(name => seen.contains(name))
-        ) {
+      let mut previous = i - 1
+      while previous >= start && starts(self.lines[previous].body, '#') {
+        previous -= 1
+      }
+      let blank = previous >= start &&
+        trim_spaces(self.lines[previous].body) == ""
+      if i > start && (blank || names.any(name => seen.contains(name))) {
         let row_path = trace_child(path, result.length().to_string())
         trace_anchor(self.trace, "value", row_path, self.lines[start].number)
         result.push(
