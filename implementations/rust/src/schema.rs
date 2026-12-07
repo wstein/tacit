@@ -97,7 +97,7 @@ mod tests {
     }
 }
 
-mod pattern;
+pub(crate) mod pattern;
 pub(crate) mod profiles;
 pub(crate) mod strict;
 pub(crate) mod types;

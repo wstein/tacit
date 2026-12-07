@@ -27,9 +27,14 @@ fn main() -> Result<(), tacit::Error> {
   count Unicode code points. Schema diagnostics carry a JSON Pointer.
 - `EncodeOptions` covers the Core layouts, including tables with two spaces
   between cells. Aligned tables and the full formatter are a separate tier.
-- `patternProperties` matching supports literal patterns and simple character
-  classes. Applications needing arbitrary regular expressions should use a
-  JSON Schema validator with suitable regular-expression support.
+- `patternProperties` supports ECMAScript-style literals, anchors, dot,
+  alternation, capturing and noncapturing groups, character classes, common
+  escapes, and bounded or unbounded quantifiers. Matching uses Unicode scalar
+  values. Backreferences, lookaround, named groups, Unicode property escapes,
+  and surrogate code-unit escapes are unsupported and produce a schema
+  diagnostic at the pattern. Invalid expressions that can be identified as
+  malformed are skipped, as in the other ports. Patterns are limited to
+  4,096 characters and 64 levels of group nesting.
 
 The shared corpus checks decoded values, diagnostics, round trips, and Core
 writer bytes. Formatter fixtures participate in the reader and round-trip

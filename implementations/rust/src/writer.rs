@@ -13,6 +13,7 @@ pub(crate) fn write(
 ) -> Result<String, Error> {
     let context = Rc::new(SchemaContext::new(schema, registry, draft));
     profiles::prepare(&context)?;
+    crate::schema::pattern::validate(&context)?;
     let root = context.root.clone();
     let schema = Effective::from_scope(context, root);
     validate(value, &schema)?;

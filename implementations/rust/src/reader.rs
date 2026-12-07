@@ -31,6 +31,7 @@ pub(crate) fn read_with_draft(
     if strict {
         crate::schema::strict::validate_context(&context)?;
     }
+    crate::schema::pattern::validate(&context)?;
     let physical = physical_lines(source)?;
     for line in &physical {
         if line.indent == 0 && line.text.starts_with('\t') {
