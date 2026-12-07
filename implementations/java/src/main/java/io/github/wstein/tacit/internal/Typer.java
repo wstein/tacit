@@ -443,10 +443,10 @@ public final class Typer {
       Obj head = subschema ? schemaHead(payload, item, number) : null;
       if (head != null)
         return child == last ? head : object(item, child, last, head.entries(), true);
-      if (subschema
-          && assignments(payload, number).isEmpty()
-          && !item.hasProperty(keyValue(payload, number).key())) {
-        throw syntax(number, "unknown schema keyword");
+      if (subschema && assignments(payload, number).isEmpty()) {
+        Pair property = keyValue(payload, number);
+        if (property.token().isEmpty() && !item.hasProperty(property.key()))
+          throw syntax(number, "unknown schema keyword");
       }
       int indent = line.indent() + 2;
       var recordLines = new ArrayList<Line>();

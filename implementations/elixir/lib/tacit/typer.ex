@@ -917,12 +917,12 @@ defmodule Tacit.Typer do
                       end
 
                     nil ->
-                      [prefix | _] = cells(token, 1)
-                      {key, _} = key_line(prefix, n)
+                      if assignments(token) == :no do
+                        {key, value} = key_line(token, n)
 
-                      if Schema.get(Schema.get(schema, "properties"), key, :absent) == :absent and
-                           assignments(token) == :no,
-                         do: Error.syntax!(n, "unknown schema keyword")
+                        if is_nil(value) and not Schema.declared_property?(schema, key),
+                          do: Error.syntax!(n, "unknown schema keyword")
+                      end
 
                       %Object{
                         entries:

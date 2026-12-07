@@ -1,0 +1,44 @@
+[
+  {
+    "name": "Marked schema keyword lines preserve an explicit quoted reference-looking string",
+    "schema": "meta-light",
+    "input": "items\n  - string\n  - false\n  - f \"#/$defs/row\"\n",
+    "value": {
+      "items": [
+        {
+          "type": "string"
+        },
+        false,
+        {
+          "f": "#/$defs/row"
+        }
+      ]
+    }
+  },
+  {
+    "name": "Marked schema keyword lines preserve an explicit bare extension value",
+    "schema": "meta-light",
+    "input": "dependencies\n  a: string\n  b [a c]\nitems\n  - type string\n  - pe integer\nconst 42\ndefault {}\n",
+    "value": {
+      "dependencies": {
+        "a": {
+          "type": "string"
+        },
+        "b": [
+          "a",
+          "c"
+        ]
+      },
+      "items": [
+        {
+          "type": "string"
+        },
+        {
+          "pe": "integer"
+        }
+      ],
+      "const": 42,
+      "default": {}
+    }
+  }
+]

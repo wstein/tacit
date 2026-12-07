@@ -557,8 +557,8 @@ class Typer:
                         else shortcut
                     )
                 if not assignments(payload, line.number):
-                    key, _ = key_line(payload, line.number)
-                    if not item.has_property(key):
+                    key, token = key_line(payload, line.number)
+                    if not token and not item.has_property(key):
                         raise syntax(line.number, "unknown schema keyword")
             virtual = Line(
                 line.number,

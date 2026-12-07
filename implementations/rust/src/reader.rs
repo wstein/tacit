@@ -729,9 +729,14 @@ impl Reader<'_, '_> {
                         self.members(&node.children, item, &mut object)?;
                         Value::Object(object)
                     } else {
-                        let head = key_line(payload).map_or(payload, |(key, _)| key);
-                        if !item.has_named_property(head) && assignment(head).is_none() {
-                            return Err(error(ErrorKind::Syntax, line, "unknown schema keyword"));
+                        if let Some((head, "")) = key_line(payload) {
+                            if !item.has_named_property(head) && assignment(head).is_none() {
+                                return Err(error(
+                                    ErrorKind::Syntax,
+                                    line,
+                                    "unknown schema keyword",
+                                ));
+                            }
                         }
                         let mut record = Object::default();
                         self.marked_member(payload, node, item, &mut record)?;

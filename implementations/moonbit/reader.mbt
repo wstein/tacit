@@ -947,8 +947,8 @@ fn Reader::array(
         } else {
           let packed = assignments(payload, line.number)
           if subschema && packed.is_empty() {
-            let (key, _) = key_value(payload, line.number)
-            if !item.has_property(key) {
+            let (key, token) = key_value(payload, line.number)
+            if token == "" && !item.has_property(key) {
               syntax(line.number, "unknown schema keyword")
             }
           }
