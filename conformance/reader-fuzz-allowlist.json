@@ -517,12 +517,6 @@
   },
   {
     "port": "rust",
-    "name": "reader fuzz S1-corpus draft-0.10/line-comments.json:8 syntax-edit",
-    "sha256": "ef7c751312a1f109ed3c1545c9200836de43efcb3e9f8632fff1a92263a32c64",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "rust",
     "name": "reader fuzz S2-corpus cases/core.json:134 syntax-edit",
     "sha256": "2bc1519e2922ad2b84abe5e8ce956341039caf0b89aa171b6b6709deed334514",
     "issue": "https://github.com/wstein/tacit/issues/143"

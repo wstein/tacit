@@ -1,0 +1,24 @@
+[
+  {
+    "name": "A schema header retains following indented content for parsing",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "input": "$schema items.schema.tacit # head\n  er\nsku  qty # column labels\nA-1  2 # count\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 3
+    }
+  }
+]

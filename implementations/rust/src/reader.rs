@@ -39,13 +39,12 @@ pub(crate) fn read_with_draft(
         }
     }
     let logical = logical_lines(&physical);
-    let roots = candidates(&logical, &physical);
+    let mut roots = candidates(&logical, &physical);
     let schema = Effective::from_scope(Rc::clone(&context), context.root.clone());
     let reader = Reader {
         physical: &physical,
         logical: &logical,
     };
-    let mut roots = roots.as_slice();
     if let Some(first) = roots.first() {
         let head = reader.text(first);
         if reader.line(first).indent == 0 && !schema.has_named_property("$schema") {
@@ -70,11 +69,13 @@ pub(crate) fn read_with_draft(
                     token.to_owned()
                 };
                 profiles::check_header(&context, &reference)?;
-                roots = &roots[1..];
+                // Consume only the header, retaining any following content.
+                let header = roots.remove(0);
+                roots.splice(..0, header.children);
             }
         }
     }
-    if let [first, ..] = roots {
+    if let [first, ..] = roots.as_slice() {
         let text = reader.text(first);
         let types = schema.types();
         if (roots.len() > 1 || !first.children.is_empty())
@@ -93,7 +94,7 @@ pub(crate) fn read_with_draft(
             ));
         }
     }
-    if let [root] = roots {
+    if let [root] = roots.as_slice() {
         let text = reader.text(root);
         let types = schema.types();
         if root.children.is_empty()
@@ -110,7 +111,7 @@ pub(crate) fn read_with_draft(
             return inline(text, &schema, reader.line(root).number);
         }
     }
-    reader.block(roots, &schema, 1)
+    reader.block(&roots, &schema, 1)
 }
 
 struct Reader<'a, 'source> {
