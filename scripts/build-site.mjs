@@ -64,11 +64,16 @@ function conformanceHeadings(markdown, transform) {
 function verifyConformance() {
   const markers = new Set(["␠", "␉", "␍", "⍽", "[U+0001]", "⏎̸"]);
   for (const [file, jsonSource] of conformancePages) {
+    readFileSync(join(site, "public", jsonSource));
     const route = routes.get(file);
     const html = readFileSync(join(site, "public", route, "index.html"), "utf8");
     const markdown = readFileSync(join(root, file), "utf8");
+    const caseFile = jsonSource.slice("conformance/".length, -".json".length);
+    const playgroundHref = relative(route, "playground") + "/?case=" + caseFile;
     conformanceHeadings(markdown, (line, anchor) => {
       if (!html.includes(`id="${anchor}"`)) throw new Error(`Missing conformance anchor /${route}/#${anchor}`);
+      const link = `${playgroundHref}#${encodeURIComponent(anchor)}`;
+      if (!html.includes(`href="${link}"`)) throw new Error(`Missing playground link /${route}/ -> ${link}`);
       return line;
     });
     if (!html.includes(`/blob/${revision}/${jsonSource}`)) throw new Error(`Missing fixture source link for ${file}`);
@@ -137,6 +142,11 @@ try {
     cpSync(join(site, path), join(project, path), { recursive: true });
   }
   cpSync(join(root, "examples"), join(project, "static/examples"), { recursive: true });
+  for (const jsonSource of conformancePages.values()) {
+    const destination = join(project, "static", jsonSource);
+    mkdirSync(dirname(destination), { recursive: true });
+    cpSync(join(root, jsonSource), destination);
+  }
   const grammar = JSON.parse(readFileSync(join(root, "editors/vscode/syntaxes/tacit.tmLanguage.json"), "utf8"));
   writeFileSync(join(project, "static/js/tacit-grammar.mjs"), `export default ${JSON.stringify(grammar)};\n`);
   const require = createRequire(join(root, "implementations/typescript/package.json"));
@@ -168,7 +178,10 @@ try {
       if (conformancePages.has(file)) {
         const [count] = lines[1].split(" · ");
         lines[1] = `${count} · [Source JSON](https://github.com/wstein/tacit/blob/${revision}/${conformancePages.get(file)})`;
-        const body = conformanceHeadings(lines.join("\n"), (line, anchor) => `${line} {#${anchor}}`);
+        const caseFile = conformancePages.get(file).slice("conformance/".length, -".json".length);
+        const playgroundHref = relative(route, "playground") + "/?case=" + caseFile;
+        const body = conformanceHeadings(lines.join("\n"), (line, anchor) =>
+          `${line} {#${anchor}}\n\n[Open in playground](${playgroundHref}#${encodeURIComponent(anchor)})`);
         page(project, route, heading.slice(2), body);
       } else {
         const index = rewriteLinks(lines.join("\n"), file, route);

@@ -127,3 +127,78 @@ onMessage({ data: { ...common, id: 14, mode: "decode", schema: "{", input: "name
 assert.equal(response.schemaError, true);
 assert.match(response.error, /^Schema:/);
 assert.equal(response.line, undefined);
+
+for (const id of [
+  "playground-case-banner", "playground-advanced-panel", "playground-strict",
+  "playground-schema-format", "playground-draft", "playground-inline-lists",
+  "playground-inline-maps", "playground-markers", "playground-list-width",
+  "playground-schema-ref", "playground-format-config", "playground-registry",
+]) {
+  assert.match(page, new RegExp(`id="${id}"`));
+}
+
+const rowDiagJson = await readFile(
+  new URL("../site/public/conformance/draft-0.10/zz-row-and-child-block-diagnostics.json", import.meta.url),
+  "utf8",
+);
+onMessage({ data: { id: 15, kind: "load-case", json: rowDiagJson, slug: "report-an-over-indented-matrix-row-on-the-offending-line" } });
+assert.equal(response.loadedCase.name, "Report an over-indented matrix row on the offending line");
+assert.equal(response.loadedCase.hasDiagnostic, true);
+onMessage({ data: {
+  id: 16, mode: "decode", schemaSyntax: "json",
+  schema: response.loadedCase.schema, input: response.loadedCase.input, ...response.loadedCase.options,
+} });
+assert.equal(response.line, 3);
+assert.match(response.error, /expected indent 2, got 4/);
+
+onMessage({ data: { id: 17, kind: "load-case", json: rowDiagJson, slug: "report-a-child-block-under-an-integer-on-the-key-line" } });
+onMessage({ data: {
+  id: 18, mode: "decode", schemaSyntax: "json",
+  schema: response.loadedCase.schema, input: response.loadedCase.input, ...response.loadedCase.options,
+} });
+assert.equal(response.line, 1);
+assert.match(response.error, /block not allowed/);
+
+const coreJson = await readFile(new URL("../site/public/conformance/cases/core.json", import.meta.url), "utf8");
+onMessage({ data: { id: 19, kind: "load-case", json: coreJson, slug: "strict-mode-rejects-unknown-tacit-annotations" } });
+onMessage({ data: {
+  id: 20, mode: "decode", schemaSyntax: "json",
+  schema: response.loadedCase.schema, input: response.loadedCase.input, ...response.loadedCase.options,
+} });
+assert.equal(response.schemaError, true);
+assert.equal(response.schemaPointer, "/properties/name/x-tacit-postional");
+
+onMessage({ data: { id: 21, kind: "load-case", json: coreJson, slug: "map-colons-do-not-enable-schema-keyword-packing" } });
+const metaLightCase = response.loadedCase;
+assert.equal(metaLightCase.schema, '"meta-light"');
+onMessage({ data: {
+  id: 22, mode: "encode", schemaSyntax: "json",
+  schema: metaLightCase.schema, input: metaLightCase.value, ...metaLightCase.options,
+} });
+assert.equal(response.error, undefined);
+assert.equal(response.result, metaLightCase.text);
+
+const strictRefJson = await readFile(
+  new URL("../site/public/conformance/draft-0.10/strict-local-references.json", import.meta.url),
+  "utf8",
+);
+onMessage({ data: { id: 23, kind: "load-case", json: strictRefJson, slug: "strict-mode-resolves-anchors-from-explicit-targets-reached-through-aliases" } });
+onMessage({ data: {
+  id: 24, mode: "decode", schemaSyntax: "json",
+  schema: response.loadedCase.schema, input: response.loadedCase.input, ...response.loadedCase.options,
+} });
+assert.equal(response.error, undefined);
+assert.deepEqual(JSON.parse(response.result), { p: "42" });
+
+const unicodeSpaceJson = await readFile(
+  new URL("../site/public/conformance/draft-0.10/unicode-space.json", import.meta.url),
+  "utf8",
+);
+onMessage({ data: { id: 25, kind: "load-case", json: unicodeSpaceJson, slug: "u180e-stays-unquoted-data-at-either-edge-of-a-bracketed-word" } });
+const unicodeSpaceCase = response.loadedCase;
+onMessage({ data: {
+  id: 26, mode: "encode", schemaSyntax: "json",
+  schema: unicodeSpaceCase.schema, input: unicodeSpaceCase.value, ...unicodeSpaceCase.options,
+} });
+assert.equal(response.error, undefined);
+assert.equal(response.result, unicodeSpaceCase.text);
