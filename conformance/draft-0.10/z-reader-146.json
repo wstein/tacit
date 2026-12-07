@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Reject a free token after schema keyword assignments",
+    "schema": "meta-light",
+    "input": "properties\n  updated: string format=date- -  minLength=10\n",
+    "diagnostic": {"kind": "syntax", "line": 2}
+  },
+  {
+    "name": "Read valid schema keyword assignments after a type",
+    "schema": "meta-light",
+    "input": "properties\n  updated: string format=date minLength=10\n",
+    "value": {"properties": {"updated": {"type": "string", "format": "date", "minLength": 10}}}
+  }
+]

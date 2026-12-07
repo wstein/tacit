@@ -150,6 +150,8 @@ def _schema_head(text: str, schema: Effective, line: int) -> Object | None:
             raise syntax(line, "invalid JSON Schema type")
         return None
     tail = _named(assignments(" ".join(tokens[split:]), line), schema, line)
+    if split < len(tokens) and not tail:
+        raise syntax(line, "invalid named schema assignment")
     if key in tail:
         raise syntax(line, "duplicate schema keyword")
     return {key: value, **tail}
