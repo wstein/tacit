@@ -7,6 +7,7 @@ STDIN.each_line do |line|
   schema = request.fetch("schema")
   begin
     if (fixture = request["draft_fixture"])
+      schema = Tacit.meta_light if schema == "meta-light"
       settings = fixture.fetch("options", {})
       options = {registry: settings.fetch("registry", []), draft: settings["draft"], strict: settings["strict"]}
       decoded = Tacit.load(fixture.fetch("input"), schema, exact_numbers: true, **options)
