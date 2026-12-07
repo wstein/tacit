@@ -7,6 +7,7 @@ import { jsonContainerAt, stringifyJson, type Json, type JsonObject } from "./js
 import { blockString, escapeDocumentControls, keyToken, pad, scalar, scalarToken, type ScalarSpelling } from "./render.js";
 import { allows, container, emptyType, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import { assignmentPairs, bareAssignmentKey, bareMapKey, commaListWord, schemaRefWord, simpleListWord, validJson } from "./parser.js";
+import { alignTableRows } from "./table-layout.js";
 import { booleanValue, canWrapList, compact, literal, simpleListSchema } from "./typer.js";
 
 export interface EncodeOptions {
@@ -501,7 +502,7 @@ export class Encoder {
           if (indent === 0 && schemaHeaderPrefix(cells[0].join("  "))) {
             cells[0][0] = stringifyJson(data[0][0]);
           }
-          const rows = this.rows(cells, indent);
+          const rows = alignTableRows(cells, indent);
           if (this.formatConfig?.lineWidth === undefined || rows.every(line => this.fits(line))) return rows;
         }
       } else if (!only(item, "object") && data.every(scalar)) {
@@ -572,7 +573,7 @@ export class Encoder {
   private table(data: JsonObject[], item: Effective, indent: number, annotate: boolean): string[] {
     const keys = [...data[0].keys()];
     const rows = data.map(row => keys.map(key => this.token(row.get(key)!, this.resolver.property(item, key), true)));
-    return [...this.columnNotes(keys, item, indent, annotate), ...this.rows([keys, ...rows], indent)];
+    return [...this.columnNotes(keys, item, indent, annotate), ...alignTableRows([keys, ...rows], indent)];
   }
 
   private nestedTable(data: JsonObject[], item: Effective, indent: number, annotate: boolean): string[] | undefined {
@@ -596,7 +597,7 @@ export class Encoder {
       return typeof value === "string" && !simpleListWord(value) ? stringifyJson(value)
         : this.token(value, this.resolver.property(item, key), true);
     }));
-    const [header, ...rows] = this.rows([keys, ...tokens], indent);
+    const [header, ...rows] = alignTableRows([keys, ...tokens], indent);
     return [...this.columnNotes(keys, item, indent, annotate), header,
       ...data.flatMap((row, index) => [
         ...(index ? [""] : []), rows[index],
@@ -624,16 +625,5 @@ export class Encoder {
     }
     if (line) lines.push(pad(indent) + line);
     return lines;
-  }
-
-  private rows(rows: string[][], indent: number): string[] {
-    const widths: number[] = [];
-    const measured = rows.map(row => row.map((text, index) => {
-      const width = displayWidth(text);
-      widths[index] = Math.max(widths[index] ?? 0, width);
-      return width;
-    }));
-    return rows.map((row, i) => pad(indent) + row.map((text, j) =>
-      j === row.length - 1 ? text : text + pad(widths[j] - measured[i][j])).join("  "));
   }
 }
