@@ -239,14 +239,12 @@ impl Reader<'_, '_> {
         schema: &Effective<'_>,
         object: &mut Object,
     ) -> Result<(), Error> {
-        if self.member_head(text, line, children, schema, object)? {
-            if !children.is_empty() {
-                return Err(error(
-                    ErrorKind::Syntax,
-                    line.number,
-                    "value and indented block",
-                ));
-            }
+        if self.member_head(text, line, children, schema, object)? && !children.is_empty() {
+            return Err(error(
+                ErrorKind::Syntax,
+                line.number,
+                "value and indented block",
+            ));
         }
         Ok(())
     }

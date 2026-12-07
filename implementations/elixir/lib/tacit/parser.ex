@@ -54,26 +54,30 @@ defmodule Tacit.Parser do
     structure([%Line{line | indent: line.indent + 2, text: token} | lines(nested)])
   end
 
-  def records(nodes, indent) do
-    Stream.unfold(nodes, &next_record(&1, indent, MapSet.new(), []))
+  def records(nodes, indent, bare_keys) do
+    Stream.unfold(nodes, &next_record(&1, indent, MapSet.new(), [], bare_keys))
   end
 
-  defp next_record([], _, _, []), do: nil
-  defp next_record([], _, _, current), do: {Enum.reverse(current), []}
+  defp next_record([], _, _, [], _), do: nil
+  defp next_record([], _, _, current, _), do: {Enum.reverse(current), []}
 
-  defp next_record([%Node{line: %Line{text: ""}} | tail], indent, keys, current) do
+  defp next_record([%Node{line: %Line{text: ""}} | tail], indent, keys, current, bare_keys) do
     rest = Enum.drop_while(tail, &trivia?/1)
-    if current == [], do: next_record(rest, indent, keys, []), else: {Enum.reverse(current), rest}
+
+    if current == [],
+      do: next_record(rest, indent, keys, [], bare_keys),
+      else: {Enum.reverse(current), rest}
   end
 
-  defp next_record([%Node{line: %Line{text: "#" <> _}} | tail], indent, keys, current),
-    do: next_record(tail, indent, keys, current)
+  defp next_record([%Node{line: %Line{text: "#" <> _}} | tail], indent, keys, current, bare_keys),
+    do: next_record(tail, indent, keys, current, bare_keys)
 
   defp next_record(
          [%Node{line: %Line{number: n, text: text} = line} = node | tail] = all,
          indent,
          keys,
-         current
+         current,
+         bare_keys
        ) do
     require_row!(line, indent)
 
@@ -81,13 +85,13 @@ defmodule Tacit.Parser do
       case assignments(text) do
         {:ok, pairs} -> Enum.map(pairs, &elem(&1, 0))
         :spaced -> Error.syntax!(n, @equals_hint)
-        :no -> [elem(key_line(text, n), 0)]
+        :no -> bare_keys.(text, n)
       end
 
     names = MapSet.new(names)
 
     if MapSet.disjoint?(keys, names) do
-      next_record(tail, indent, MapSet.union(keys, names), [node | current])
+      next_record(tail, indent, MapSet.union(keys, names), [node | current], bare_keys)
     else
       {Enum.reverse(current), all}
     end

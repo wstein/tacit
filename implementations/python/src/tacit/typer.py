@@ -176,6 +176,25 @@ def _named(pairs: list[tuple[str, str]], schema: Effective, line: int) -> Object
     return result
 
 
+def _bare_record_pairs(
+    text: str, schema: Effective, line: int
+) -> list[tuple[str, str]]:
+    if text.startswith('"') or table_header(text, line):
+        return []
+    tokens = cells(text, line)
+    if len(tokens) < 4 or len(tokens) % 2:
+        return []
+    keys = [
+        token.removesuffix(":") if len(token) > 1 else token for token in tokens[::2]
+    ]
+    if any(not schema.has_property(key) for key in keys):
+        return []
+    first = schema.property(keys[0])
+    if first.allows("string") or first.container():
+        return []
+    return list(zip(keys, tokens[1::2]))
+
+
 def _object_atom(text: str, schema: Effective, line: int) -> Value:
     shorthand = schema.keyword("x-tacit-schema-syntax") == "subschema"
     if shorthand and (head := _schema_head(text, schema, line)) is not None:
@@ -492,17 +511,12 @@ class Typer:
                     )
                 if token.startswith("="):
                     raise syntax(line.number, SPACED_EQUALS)
-                if (
-                    record
-                    and not slot.allows("string")
-                    and not slot.container()
-                    and len(cells(body, line.number)) >= 4
-                ):
-                    atom = _object_atom(body, schema, line.number)
-                    if not isinstance(atom, dict):
-                        raise type_error(line.number, "expected a record")
-                    self._anchor_fields(atom, line.number)
-                    members = atom
+                pairs = _bare_record_pairs(body, schema, line.number)
+                if pairs:
+                    members = _named(pairs, schema, line.number)
+                    self._anchor_fields(members, line.number)
+                    if child < stop and not record:
+                        raise syntax(line.number, "value and indented block")
                     continues = child < stop
                 else:
                     if name in result:
@@ -516,7 +530,7 @@ class Typer:
                     raise syntax(line.number, "duplicate key " + name)
                 result[name] = value
             if continues:
-                result = self.object(schema, child, stop, result, record=True)
+                result = self.object(schema, child, stop, result)
             index = doc.next(stop, end)
         return result
 
@@ -667,7 +681,9 @@ class Typer:
         seen: set[str] = set()
         while index < end:
             line = self.lines[index]
-            packed = assignments(line.text, line.number)
+            packed = assignments(line.text, line.number) or _bare_record_pairs(
+                line.text, item, line.number
+            )
             names = (
                 [name for name, _ in packed]
                 if packed

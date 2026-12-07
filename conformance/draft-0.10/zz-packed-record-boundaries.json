@@ -87,5 +87,118 @@
         }
       ]
     }
+  },
+  {
+    "name": "A repeated named key after implicit pairs starts a record",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "integer"
+              },
+              "b": {
+                "type": "integer"
+              },
+              "c": {
+                "type": "integer"
+              },
+              "d": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "input": "rows\n  a 1 b 2\n  b=3\n",
+    "value": {
+      "rows": [
+        {
+          "a": 1,
+          "b": 2
+        },
+        {
+          "b": 3
+        }
+      ]
+    }
+  },
+  {
+    "name": "A repeated implicit pair key after a named line starts a record",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "integer"
+              },
+              "b": {
+                "type": "integer"
+              },
+              "c": {
+                "type": "integer"
+              },
+              "d": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "input": "rows\n  a=1\n  b 2 a 3\n",
+    "value": {
+      "rows": [
+        {
+          "a": 1
+        },
+        {
+          "b": 2,
+          "a": 3
+        }
+      ]
+    }
+  },
+  {
+    "name": "A packed continuation cannot itself open a block",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "integer"
+              },
+              "b": {
+                "type": "integer"
+              },
+              "c": {
+                "type": "integer"
+              },
+              "d": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "input": "rows\n  a=1\n    c=3\n      d 4\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 3
+    }
   }
 ]

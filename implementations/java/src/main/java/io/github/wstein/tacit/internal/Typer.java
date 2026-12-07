@@ -189,6 +189,21 @@ public final class Typer {
     return null;
   }
 
+  private static List<Pair> bareRecordPairs(String text, Resolved schema, int line) {
+    if (text.startsWith("\"") || words(text, ' ', 2, line).size() > 1) return List.of();
+    var tokens = words(text, ' ', 1, line);
+    if (tokens.size() < 4 || tokens.size() % 2 != 0) return List.of();
+    var pairs = new ArrayList<Pair>();
+    for (int i = 0; i < tokens.size(); i += 2) {
+      String key = tokens.get(i);
+      if (key.length() > 1 && key.endsWith(":")) key = key.substring(0, key.length() - 1);
+      if (!schema.hasProperty(key)) return List.of();
+      pairs.add(new Pair(key, tokens.get(i + 1)));
+    }
+    Resolved first = schema.property(pairs.getFirst().key());
+    return first.allows("string") || first.containers() ? List.of() : pairs;
+  }
+
   private static void insert(Map<String, Value> values, String name, Value value, int line) {
     if (values.putIfAbsent(name, value) != null) throw syntax(line, "duplicate key " + name);
   }
@@ -386,15 +401,14 @@ public final class Typer {
                   : "missing value; # starts a comment");
         }
         if (pair.token().startsWith("=")) throw syntax(number, SPACED_EQUALS);
-        if (record
-            && !slot.allows("string")
-            && !slot.containers()
-            && words(span.text(), ' ', 1, number).size() >= 4) {
-          var pairs = entries(objectAtom(span.text(), schema, number));
+        var bare = bareRecordPairs(span.text(), schema, number);
+        if (!bare.isEmpty()) {
+          var pairs = named(bare, schema, number).entries();
           pairs.keySet().forEach(name -> at(name).anchor(number));
+          if (child < stop && !record) throw syntax(number, "value and indented block");
           merge(result, pairs, number);
           if (child < stop) {
-            var continued = object(schema, child, stop, result, true).entries();
+            var continued = object(schema, child, stop, result, false).entries();
             result.putAll(continued);
           }
         } else {
@@ -408,7 +422,7 @@ public final class Typer {
         if (child < stop && !record) throw syntax(number, "value and indented block");
         merge(result, pairs, number);
         if (child < stop) {
-          var continued = object(schema, child, stop, result, true).entries();
+          var continued = object(schema, child, stop, result, false).entries();
           result.putAll(continued);
         }
       }
@@ -503,6 +517,7 @@ public final class Typer {
     for (int index = first; index < last; ) {
       Line line = structural(lines.get(index));
       List<Pair> packed = assignments(line.body(), line.number());
+      if (packed.isEmpty()) packed = bareRecordPairs(line.body(), schema, line.number());
       List<String> keys =
           packed.isEmpty()
               ? List.of(keyValue(line.body(), line.number()).key())

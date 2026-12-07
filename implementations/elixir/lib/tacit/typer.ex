@@ -397,10 +397,13 @@ defmodule Tacit.Typer do
                 end
               end
 
-              if record and record_pairs?(text, schema, key, token, n) do
-                entries = bare_pairs(text, schema, n)
+              if entries = record_pairs(text, schema, key, token, n) do
+                continuation = Enum.drop_while(nested, &trivia?/1)
 
-                {entries, Enum.drop_while(nested, &trivia?/1)}
+                if continuation != [] and not record,
+                  do: Error.syntax!(n, "value and indented block")
+
+                {entries, continuation}
               else
                 property = Schema.property(schema, key)
 
@@ -429,26 +432,23 @@ defmodule Tacit.Typer do
             object(rest, indent, schema, result, record, seen)
 
           [%Node{line: %Line{indent: child_indent}} | _] ->
-            {entries, keys} = object(continuation, child_indent, schema, result, true, seen)
+            {entries, keys} = object(continuation, child_indent, schema, result, false, seen)
             object(rest, indent, schema, entries, record, keys)
         end
     end
   end
 
-  defp record_pairs?(text, schema, key, token, line) do
+  defp record_pairs(text, schema, key, token, line) do
     property = Schema.property(schema, key)
 
-    if not is_nil(token) and not Schema.allows?(property, "string") and
-         not Schema.container?(property) and
+    if not is_nil(token) and Schema.declared_property?(schema, key) and
+         not Schema.allows?(property, "string") and not Schema.container?(property) and
+         not String.starts_with?(text, "\"") and not Lexer.table_header?(text) and
          length(cells(text, 1)) >= 4 do
-      try do
-        _ = bare_pairs(text, schema, line)
-        true
-      rescue
-        Error -> false
-      end
-    else
-      false
+      entries = bare_pairs(text, schema, line)
+
+      if Enum.all?(entries, fn {name, _} -> Schema.declared_property?(schema, name) end),
+        do: entries
     end
   end
 
@@ -753,7 +753,14 @@ defmodule Tacit.Typer do
 
       Schema.only?(item, "object") ->
         rows
-        |> Parser.records(indent)
+        |> Parser.records(indent, fn text, line ->
+          {key, token} = key_line(text, line)
+
+          case record_pairs(text, item, key, token, line) do
+            nil -> [key]
+            pairs -> Enum.map(pairs, &elem(&1, 0))
+          end
+        end)
         |> Enum.with_index()
         |> Enum.map(fn {record, index} ->
           row = Schema.data_child(item, index)

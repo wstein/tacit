@@ -444,6 +444,35 @@ fn named_atom(
 }
 
 ///|
+fn bare_record_pairs(
+  text : String,
+  schema : Resolved,
+  line : Int32,
+) -> Array[(String, String)] raise TacitError {
+  if starts(text, '"') || words(text, ' ', 2, line).length() > 1 {
+    return []
+  }
+  let tokens = words(text, ' ', 1, line)
+  if tokens.length() < 4 || tokens.length() % 2 != 0 {
+    return []
+  }
+  let pairs = []
+  for i in 0..<(tokens.length() / 2) {
+    let (key, _) = key_value(tokens[2 * i], line)
+    if !schema.has_property(key) {
+      return []
+    }
+    pairs.push((key, tokens[2 * i + 1]))
+  }
+  let slot = schema.nested(pairs[0].0)
+  if slot.allows("string") || slot.allows("object") || slot.allows("array") {
+    []
+  } else {
+    pairs
+  }
+}
+
+///|
 fn object_atom(
   text : String,
   schema : Resolved,
@@ -737,13 +766,13 @@ fn Reader::object(
       if starts(text, '=') {
         syntax(line.number, "remove the spaces around `=` or use `: `")
       }
-      if record &&
-        !slot.allows("string") &&
-        !slot.allows("object") &&
-        !slot.allows("array") &&
-        words(body, ' ', 1, line.number).length() >= 4 {
-        let pairs = object_atom(body, schema, line.number).entries()
+      let bare = bare_record_pairs(body, schema, line.number)
+      if !bare.is_empty() {
+        let pairs = named_atom(bare, schema, line.number).entries()
         let child = self.next(next, stop)
+        if child < stop && !record {
+          syntax(line.number, "value and indented block")
+        }
         for pair in pairs {
           trace_anchor(
             self.trace,
@@ -760,7 +789,7 @@ fn Reader::object(
         if child < stop {
           let count = result.length()
           let continued = self
-            .object(schema, child, stop, result, record=true, path~)
+            .object(schema, child, stop, result, path~)
             .entries()
           for index in count..<continued.length() {
             let pair = continued[index]
@@ -812,7 +841,7 @@ fn Reader::object(
       if child < stop {
         let count = result.length()
         let continued = self
-          .object(schema, child, stop, result, record=true, path~)
+          .object(schema, child, stop, result, path~)
           .entries()
         for index in count..<continued.length() {
           let pair = continued[index]
@@ -1062,7 +1091,13 @@ fn Reader::records(
     let mut seen : Set[String] = Set::new()
     while i < last {
       let line = self.lines[i]
-      let packed = assignments(structural(line), line.number)
+      let text = structural(line)
+      let explicit = assignments(text, line.number)
+      let packed = if explicit.is_empty() {
+        bare_record_pairs(text, schema, line.number)
+      } else {
+        explicit
+      }
       let names = if packed.is_empty() {
         [key_value(structural(line), line.number).0]
       } else {

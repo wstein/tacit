@@ -2,7 +2,7 @@
 
 # zz-packed-record-boundaries
 
-3 cases · [Source JSON](../../../conformance/draft-0.10/zz-packed-record-boundaries.json)
+6 cases · [Source JSON](../../../conformance/draft-0.10/zz-packed-record-boundaries.json)
 
 **Visible characters:** `␠` significant space, `␉` tab, `␍` carriage return, `⍽` non-breaking space, `[U+XXXX]` control or other invisible character, `⏎̸` missing final LF.
 
@@ -134,3 +134,158 @@ depots
   ]
 }
 ```
+
+## A repeated named key after implicit pairs starts a record
+
+**Schema**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "integer"
+          },
+          "b": {
+            "type": "integer"
+          },
+          "c": {
+            "type": "integer"
+          },
+          "d": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+**Input**
+
+```tacit
+rows
+␠␠a 1 b 2
+␠␠b=3
+```
+
+**Expected value**
+
+```json
+{
+  "rows": [
+    {
+      "a": 1,
+      "b": 2
+    },
+    {
+      "b": 3
+    }
+  ]
+}
+```
+
+## A repeated implicit pair key after a named line starts a record
+
+**Schema**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "integer"
+          },
+          "b": {
+            "type": "integer"
+          },
+          "c": {
+            "type": "integer"
+          },
+          "d": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+**Input**
+
+```tacit
+rows
+␠␠a=1
+␠␠b 2 a 3
+```
+
+**Expected value**
+
+```json
+{
+  "rows": [
+    {
+      "a": 1
+    },
+    {
+      "b": 2,
+      "a": 3
+    }
+  ]
+}
+```
+
+## A packed continuation cannot itself open a block
+
+**Schema**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "integer"
+          },
+          "b": {
+            "type": "integer"
+          },
+          "c": {
+            "type": "integer"
+          },
+          "d": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+**Input**
+
+```tacit
+rows
+␠␠a=1
+␠␠␠␠c=3
+␠␠␠␠␠␠d 4
+```
+
+**Diagnostic** `syntax, line 3`

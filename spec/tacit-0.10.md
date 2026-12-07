@@ -758,9 +758,10 @@ a blank separator or a key repeated on a line at the array's indentation
 starts a new record. Only keys on lines at that indentation participate
 in this boundary check. A duplicate in an indented continuation is an
 error on the line where it occurs. A packed line in a grouped array remains a group line even
-with multiple spaces between assignments. Outside grouped array records,
-a standalone packed line cannot have a child block. Explicit array
-markers are also available.
+with multiple spaces between assignments. Only a packed line at the
+array's indentation in a grouped record can have a child block. A
+packed line inside its continuation cannot open another child block.
+Explicit array markers are also available.
 
 A packed object line may also omit all equals signs if all its keys are
 declared properties and the first property's schema allows only
