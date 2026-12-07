@@ -200,7 +200,7 @@ public final class Typer {
       if (!schema.hasProperty(key)) return List.of();
       pairs.add(new Pair(key, tokens.get(i + 1)));
     }
-    Resolved first = schema.property(pairs.getFirst().key());
+    Resolved first = schema.child(pairs.getFirst().key());
     return first.allows("string") || first.containers() ? List.of() : pairs;
   }
 
