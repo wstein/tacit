@@ -71,5 +71,26 @@
       "kind": "syntax",
       "line": 1
     }
+  },
+  {
+    "name": "Equal indentation preserves adjacent bracket keys",
+    "schema": {},
+    "input": "d\n  [  1\n  ]  2\n",
+    "value": {
+      "d": {
+        "[": 1,
+        "]": 2
+      }
+    }
+  },
+  {
+    "name": "A standalone closer still ends a multiline keyed list",
+    "schema": {},
+    "input": "d [\n  1\n]\n",
+    "value": {
+      "d": [
+        1
+      ]
+    }
   }
 ]

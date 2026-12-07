@@ -64,6 +64,13 @@ fn Reader::fold(
       !body.to_array().get(0).map(closing).unwrap_or(false) {
       break
     }
+    if stack.length() == 1 &&
+      parts.length() == 1 &&
+      next.indent == line.indent &&
+      body.has_prefix(stack[0].to_string() + " ") &&
+      !body.contains("=") {
+      break
+    }
     if !pending_brackets(body, stack, line.number) {
       break
     }

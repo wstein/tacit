@@ -249,6 +249,13 @@ class Document:
             body = continuation.text
             if continuation.indent <= line.indent and body[:1] not in CLOSE:
                 break
+            if (
+                len(stack) == len(assembled) == 1
+                and continuation.indent == line.indent
+                and body.startswith(stack[-1] + " ")
+                and "=" not in body
+            ):
+                break
             if _balanced(body, 0, stack, line.number, False) < 0:
                 break
             assembled.append(body)
