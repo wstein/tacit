@@ -558,6 +558,17 @@ impl Reader<'_, '_> {
         if !marked && item_type == Types::OBJECT {
             return self.records(nodes, item);
         }
+        if !marked {
+            for node in nodes {
+                if let Some(child) = node.children.first() {
+                    return Err(error(
+                        ErrorKind::Syntax,
+                        self.line(child).number,
+                        "inconsistent indentation",
+                    ));
+                }
+            }
+        }
         let cell = item.item();
         // String items and scalar rows use physical line boundaries even
         // when their text resembles the opening of a multiline container.
@@ -640,7 +651,8 @@ impl Reader<'_, '_> {
                     }
                 } else if item_type == Types::OBJECT
                     && !opens(payload)
-                    && crate::parser::line::quoted_end(payload) != Some(payload.len())
+                    && (!node.children.is_empty()
+                        || crate::parser::line::quoted_end(payload) != Some(payload.len()))
                 {
                     let mut record = Object::default();
                     self.marked_member(payload, node, item, &mut record)?;

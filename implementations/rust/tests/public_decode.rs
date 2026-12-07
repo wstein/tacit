@@ -73,8 +73,29 @@ fn rejects_dedented_scalar_list_entries_and_partial_quotes() {
         &SchemaOptions::default(),
     )
     .unwrap();
-    for (source, line) in [("tags\n    one\n   two\n", 3), ("tags a, b\"c\n", 1)] {
+    for (source, line) in [
+        ("tags\n    one\n   two\n", 3),
+        ("tags\n  one\n    two\n", 3),
+        ("tags a, b\"c\n", 1),
+    ] {
         let error = decode(source, &schema, &DecodeOptions::default()).unwrap_err();
         assert_eq!((error.kind, error.line), (ErrorKind::Syntax, line));
     }
+}
+
+#[test]
+fn accepts_quoted_first_key_in_a_marked_record() {
+    let schema = Schema::from_value(
+        Value::parse_json(r#"{"properties":{"tags":{"type":"array","items":{"type":"object"}}}}"#)
+            .unwrap(),
+        &SchemaOptions::default(),
+    )
+    .unwrap();
+    let value = decode(
+        "tags\n  - \"x\"\n    y 1\n",
+        &schema,
+        &DecodeOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(value.to_json(), r#"{"tags":[{"x":{},"y":1}]}"#);
 }
