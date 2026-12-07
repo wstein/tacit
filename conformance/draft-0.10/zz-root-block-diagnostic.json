@@ -1,0 +1,8 @@
+[
+  {
+    "name": "Report a multiline numeric root as a syntax error",
+    "schema": {"type":"integer"},
+    "input": "1\n2\n",
+    "diagnostic": {"kind":"syntax","line":1}
+  }
+]

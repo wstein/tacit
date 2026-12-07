@@ -88,6 +88,9 @@ defmodule Tacit.Typer do
         if bracket?(text) and Schema.container?(schema) and is_nil(Bracketed.boundary(text)),
           do: Error.syntax!(line, "invalid or unclosed multiline container")
 
+        if not Schema.container?(schema) and not Schema.allows?(schema, "string"),
+          do: Error.syntax!(line, "block not allowed for this schema")
+
         block(content, schema)
     end
   end

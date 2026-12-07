@@ -1210,6 +1210,11 @@ fn decode_document(
       trace_anchor(trace, "value", "", line.number)
       Ok(inline_value(body, resolved, line.number))
     } else {
+      if !resolved.allows("object") &&
+        !resolved.allows("array") &&
+        !resolved.allows("string") {
+        syntax(line.number, "block not allowed for this schema")
+      }
       Ok(reader.block(resolved, first, last))
     }
   } catch {

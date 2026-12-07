@@ -384,6 +384,8 @@ class Typer:
             )
             if root_scalar:
                 return inline(body, schema, line.number)
+        if not schema.container() and not schema.allows("string"):
+            raise syntax(line.number, "block not allowed for this schema")
         return self.block(schema, first, end)
 
     def text(self, first: int, end: int) -> str:

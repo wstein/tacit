@@ -116,6 +116,8 @@ public final class Typer {
         return inline(body, root, line.number());
       }
     }
+    if (!root.containers() && !root.allows("string"))
+      throw syntax(line.number(), "block not allowed for this schema");
     return block(root, first, last);
   }
 
