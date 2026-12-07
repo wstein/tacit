@@ -76,6 +76,10 @@ function verifyConformance() {
     for (const marker of markers) if (blocks.some(block => block[1].replaceAll("&#43;", "+").includes(marker))) markers.delete(marker);
   }
   if (markers.size) throw new Error(`Conformance pages did not render markers: ${[...markers].join(", ")}`);
+  const index = readFileSync(join(site, "public", conformanceRoute, "index.html"), "utf8");
+  if (!index.includes('href="../../fixtures/"')) {
+    throw new Error("The conformance index must link to the formatting fixtures");
+  }
   for (const file of ["README.md", currentSpecification, "conformance/README.md"]) {
     const route = routes.get(file);
     const html = readFileSync(join(site, "public", route, "index.html"), "utf8");
@@ -167,8 +171,9 @@ try {
         const body = conformanceHeadings(lines.join("\n"), (line, anchor) => `${line} {#${anchor}}`);
         page(project, route, heading.slice(2), body);
       } else {
-        const index = lines.join("\n") + "\n\nSee also the [formatting fixtures](../../fixtures/).";
-        page(project, route + "/", heading.slice(2), rewriteLinks(index, file, route));
+        const index = rewriteLinks(lines.join("\n"), file, route);
+        page(project, route + "/", heading.slice(2),
+          index + "\n\nSee also the [formatting fixtures](../../fixtures/).");
       }
     } else if (file.startsWith(fixtureRoot + "/")) {
       const match = /^---\n([\s\S]+?)\n---\n/.exec(source);
