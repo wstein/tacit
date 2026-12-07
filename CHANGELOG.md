@@ -1,5 +1,34 @@
 # Changelog
 
+## v0.10.0
+
+This release follows [v0.8.0](#v080). See the
+[0.10 specification](spec/tacit-0.10.md) and the
+[v0.8.0 to 0.10 migration guide](docs/migration-0.8-to-0.10.md).
+
+### Migration highlights
+
+- Quote values that contain literal ` # ` and list items that need leading spaces.
+- Brace maps use colon-space pairs. Use adjacent equals signs for named
+  arguments in parentheses. A comma followed by a space separates
+  positional values, so quote a positional string that needs a literal comma.
+- Tabs outside comments and text blocks, invalid Unicode escapes, and
+  malformed schema annotations or patterns receive syntax or schema diagnostics.
+
+### Highlights
+
+- Seven reference readers cover TypeScript, Ruby, Elixir, MoonBit, Python,
+  Java, and Rust. Rust provides Core and a WebAssembly build. The other
+  six ports include the full formatter.
+- The shared corpus checks decoded values, round trips, and structured
+  diagnostics. Seeded reader comparisons run without exceptions, and the
+  formatter checks compare exact output bytes.
+- The Playground opens with the README Person example. Its conformance
+  and formatting fixtures can be loaded directly from the documentation.
+
+See the [RC1](#v0100-rc1) and [RC2](#v0100-rc2) entries for the detailed
+changes included in this release.
+
 ## v0.10.0-rc2
 
 See the [Draft 0.10 specification](spec/tacit-0.10.md) and the
