@@ -1,6 +1,6 @@
 //! Shared-corpus metadata for the Core conformance runner.
 
-use crate::{ErrorKind, Object, Value};
+use crate::{BooleanStyle, EncodeOptions, ErrorKind, KeyColon, ListSeparator, Object, Value};
 
 pub(crate) struct Fixture {
     name: String,
@@ -129,9 +129,56 @@ impl Fixture {
             self.fail("baseText requires a reason");
         }
         if formatter {
-            base
+            None
         } else {
             base.or_else(|| string(self.data.get("text")))
+        }
+    }
+
+    pub(crate) fn encode_options(&self) -> EncodeOptions {
+        let config = match self.option("formatConfig") {
+            Some(Value::Object(config)) => Some(config),
+            _ => None,
+        };
+        let defaults = config.and_then(|config| match config.get("defaults") {
+            Some(Value::Object(defaults)) => Some(defaults),
+            _ => None,
+        });
+        let setting = |name| {
+            self.option(name)
+                .or_else(|| defaults.and_then(|defaults| defaults.get(name)))
+                .or_else(|| config.and_then(|config| config.get(name)))
+        };
+        let boolean = |name| match setting(name) {
+            Some(Value::Bool(value)) => Some(*value),
+            None => None,
+            _ => self.fail(&format!("expected a Boolean value for {name}")),
+        };
+        EncodeOptions {
+            boolean_style: match string(setting("booleanStyle")) {
+                None | Some("true-false") => BooleanStyle::TrueFalse,
+                Some("yes-no") => BooleanStyle::YesNo,
+                Some("on-off") => BooleanStyle::OnOff,
+                _ => self.fail("unknown booleanStyle"),
+            },
+            inline_lists: boolean("inlineLists"),
+            inline_maps: boolean("inlineMaps"),
+            list_separator: match string(setting("listSeparator")) {
+                None | Some("auto") => ListSeparator::Auto,
+                Some("space") => ListSeparator::Space,
+                Some("comma") => ListSeparator::Comma,
+                _ => self.fail("unknown listSeparator"),
+            },
+            markers: boolean("markers").unwrap_or_default(),
+            tables: boolean("tables").unwrap_or_default(),
+            key_colon: match string(setting("keyColon")) {
+                None | Some("omit") => KeyColon::Omit,
+                Some("prefer") => KeyColon::Prefer,
+                Some("maps") => KeyColon::Maps,
+                _ => self.fail("unknown keyColon"),
+            },
+            flat_brackets: boolean("flatBrackets").unwrap_or_default(),
+            schema_ref: string(self.option("schemaRef")).map(str::to_owned),
         }
     }
 
@@ -253,6 +300,7 @@ fn validates_core_expectation_metadata() {
     let mut byte_expectations = 0;
     for fixture in &fixtures {
         fixture.expected();
+        fixture.encode_options();
         if fixture.core_bytes(settings).is_some() {
             byte_expectations += 1;
         }
