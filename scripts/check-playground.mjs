@@ -250,9 +250,14 @@ assert.match(arrayMarkersResult.result, /items/);
 const dupErrorResult = await runBuiltFixture("errors/duplicate-continuation");
 assert.match(dupErrorResult.error, /line 2: duplicate key "city"/);
 
-const defaultJsonSchema = await readFile(new URL("../site/public/examples/person.schema.json", import.meta.url), "utf8");
-const defaultTacitSchema = await readFile(new URL("../site/public/examples/person.schema.tacit", import.meta.url), "utf8");
-const defaultTacitInput = await readFile(new URL("../site/public/examples/person.intro.tacit", import.meta.url), "utf8");
+const defaultJsonSchema = await readFile(new URL("../site/public/examples/readme/person.schema.json", import.meta.url), "utf8");
+const defaultTacitSchema = await readFile(new URL("../site/public/examples/readme/person.schema.tacit", import.meta.url), "utf8");
+const defaultTacitInput = await readFile(new URL("../site/public/examples/readme/person.tacit", import.meta.url), "utf8");
+const defaultPerson = JSON.parse(await readFile(new URL("../site/public/examples/readme/person.json", import.meta.url), "utf8"));
+assert.match(page, /<option value="decode" selected>/);
+assert.match(page, /<option value="person-readme" selected>/);
+assert.ok(page.includes(defaultTacitInput));
+assert.ok(page.includes(defaultTacitSchema));
 
 async function loadBuiltPlaygroundPage(urlSuffix, tag) {
   const elements = new Map();
@@ -292,8 +297,8 @@ async function loadBuiltPlaygroundPage(urlSuffix, tag) {
   get("playground-schema-syntax").value = "tacit";
   get("playground-schema").value = defaultTacitSchema;
   get("playground-initial-input").value = defaultTacitInput;
-  get("playground-mode").value = "format";
-  get("playground-example").value = "person";
+  get("playground-mode").value = "decode";
+  get("playground-example").value = "person-readme";
   for (const id of [
     "playground-pack-fields", "playground-pack-root", "playground-positional",
     "playground-tables", "playground-comments", "playground-validate",
@@ -381,6 +386,17 @@ async function loadBuiltPlaygroundPage(urlSuffix, tag) {
   await outputReady;
   return elements;
 }
+
+const defaultElements = await loadBuiltPlaygroundPage("", "default-person");
+assert.equal(defaultElements.get("playground-output-label").textContent, "JSON output");
+assert.equal(defaultElements.get("playground-schema-error").textContent, "");
+assert.deepEqual(JSON.parse(defaultElements.get("playground-output").textContent), defaultPerson);
+
+onMessage({ data: {
+  ...common, id: 1000, mode: "decode", input: defaultTacitInput, schema: defaultJsonSchema,
+} });
+assert.equal(response.error, undefined);
+assert.deepEqual(JSON.parse(response.result), defaultPerson);
 
 const caseElements = await loadBuiltPlaygroundPage(
   "?case=draft-0.10/profiles#reading-profile-writes-a-positional-address",

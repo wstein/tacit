@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "x-tacit-format": {
+    "profile": "compact",
+    "defaults": {
+      "positional": true,
+      "keyColon": "prefer",
+      "assignmentSeparator": "equals",
+      "packing": "records"
+    },
+    "paths": {
+      "/address/geo": "inline"
+    }
+  },
+  "title": "Person",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "age"
+  ],
+  "properties": {
+    "name": {
+      "type": "object",
+      "title": "Full name",
+      "additionalProperties": false,
+      "x-tacit-positional": [
+        "last",
+        "first"
+      ],
+      "x-tacit-format": {
+        "positionalSeparator": "comma"
+      },
+      "required": [
+        "last",
+        "first"
+      ],
+      "properties": {
+        "last": {
+          "type": "string"
+        },
+        "first": {
+          "type": "string"
+        }
+      }
+    },
+    "age": {
+      "type": "integer",
+      "title": "Age in years",
+      "minimum": 0
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "tags": {
+      "type": "array",
+      "title": "Roles",
+      "items": {
+        "type": "string"
+      }
+    },
+    "address": {
+      "type": "object",
+      "title": "Mailing address",
+      "additionalProperties": false,
+      "x-tacit-positional": [
+        "zip",
+        "city"
+      ],
+      "required": [
+        "zip",
+        "city"
+      ],
+      "properties": {
+        "zip": {
+          "type": "string",
+          "pattern": "^[0-9]{5}$"
+        },
+        "city": {
+          "type": "string"
+        },
+        "geo": {
+          "type": "object",
+          "title": "Coordinates",
+          "additionalProperties": false,
+          "required": [
+            "lat",
+            "lon"
+          ],
+          "properties": {
+            "lat": {
+              "type": "number"
+            },
+            "lon": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    }
+  }
+}
