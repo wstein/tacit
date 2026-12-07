@@ -125,7 +125,11 @@ export function stringifyJsonForDisplay(value: Json, indent = 0): string {
 }
 
 function renderJson(value: Json, indent: number, allowUnpairedSurrogates: boolean): string {
-  const quoted = (text: string) => JSON.stringify(allowUnpairedSurrogates ? text : unicodeString(text));
+  function quoted(text: string): string {
+    if (!allowUnpairedSurrogates) return JSON.stringify(unicodeString(text));
+    return JSON.stringify(text).replace(/(?! )[\p{Cc}\p{Cf}\p{White_Space}\p{Default_Ignorable_Code_Point}]/gu,
+      character => character.split("").map(unit => "\\u" + unit.charCodeAt(0).toString(16).padStart(4, "0")).join(""));
+  }
   function write(node: Json, level: number): string {
     if (node instanceof JsonNumber) return node.source;
     if (!(node instanceof Map) && !Array.isArray(node)) {

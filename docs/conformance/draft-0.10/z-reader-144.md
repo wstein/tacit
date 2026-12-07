@@ -2,7 +2,7 @@
 
 # z-reader-144
 
-1 cases · [Source JSON](../../../conformance/draft-0.10/z-reader-144.json)
+1 case · [Source JSON](../../../conformance/draft-0.10/z-reader-144.json)
 
 **Visible characters:** `␠` significant space, `␉` tab, `␍` carriage return, `⍽` non-breaking space, `[U+XXXX]` control or other invisible character, `⏎̸` missing final LF.
 

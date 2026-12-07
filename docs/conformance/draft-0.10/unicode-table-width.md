@@ -2,7 +2,7 @@
 
 # unicode-table-width
 
-1 cases · [Source JSON](../../../conformance/draft-0.10/unicode-table-width.json)
+1 case · [Source JSON](../../../conformance/draft-0.10/unicode-table-width.json)
 
 **Visible characters:** `␠` significant space, `␉` tab, `␍` carriage return, `⍽` non-breaking space, `[U+XXXX]` control or other invisible character, `⏎̸` missing final LF.
 
@@ -56,7 +56,7 @@ term␠␠n
     "n": 3
   },
   {
-    "term": "🖥️",
+    "term": "🖥\ufe0f",
     "n": 4
   },
   {
@@ -64,7 +64,7 @@ term␠␠n
     "n": 5
   },
   {
-    "term": "👨‍👩‍👧",
+    "term": "👨\u200d👩\u200d👧",
     "n": 6
   }
 ]

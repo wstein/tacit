@@ -7495,8 +7495,8 @@ tags
 ```json
 {
   "tags": [
-    "a ",
-    " b",
+    "a\u00a0",
+    "\u00a0b",
     "on call"
   ]
 }
@@ -7538,7 +7538,7 @@ tags "a⍽", "⍽b", on call
 ```json
 {
   "tags": [
-    "a ",
+    "a\u00a0",
     "b"
   ]
 }
@@ -7859,7 +7859,7 @@ $schema integer.schema.tacit
 ```json
 [
   {
-    "name": "a ",
+    "name": "a\u00a0",
     "score": 1
   }
 ]

@@ -78,7 +78,7 @@ a x[U+007F]y
 
 ```json
 {
-  "source": "a xy",
+  "source": "a x\u007fy",
   "accept": false,
   "startRule": "Document"
 }
@@ -545,7 +545,7 @@ a "x\u0001\u007fy"
 
 ```json
 {
-  "a": "x\u0001y"
+  "a": "x\u0001\u007fy"
 }
 ```
 
@@ -580,7 +580,7 @@ a "x\n\u007fy"
 
 ```json
 {
-  "a": "x\ny"
+  "a": "x\n\u007fy"
 }
 ```
 
@@ -597,7 +597,7 @@ a "x\n\u007fy"
 ```json
 {
   "type": "object",
-  "title": "one\u0001two",
+  "title": "one\u0001two\u007f",
   "properties": {
     "a": {
       "type": "string"

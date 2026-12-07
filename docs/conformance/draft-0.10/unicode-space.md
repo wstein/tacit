@@ -29,8 +29,8 @@
 
 ```json
 [
-  "᠎x",
-  "x᠎"
+  "\u180ex",
+  "x\u180e"
 ]
 ```
 
@@ -72,10 +72,10 @@ a[U+180E]b U+180E
 
 ```json
 {
-  "a b": "NBSP",
-  "a﻿b": "FEFF",
-  "ab": "NEL",
-  "a᠎b": "U+180E"
+  "a\u00a0b": "NBSP",
+  "a\ufeffb": "FEFF",
+  "a\u0085b": "NEL",
+  "a\u180eb": "U+180E"
 }
 ```
 
@@ -115,11 +115,11 @@ ordinary [U+180E]x[U+180E]
 
 ```json
 {
-  "leading": " x",
-  "trailing": "x",
-  "bom": "x﻿",
-  "middle": "a b﻿c",
-  "ordinary": "᠎x᠎"
+  "leading": "\u00a0x",
+  "trailing": "x\u0085",
+  "bom": "x\ufeff",
+  "middle": "a\u00a0b\ufeffc",
+  "ordinary": "\u180ex\u180e"
 }
 ```
 
@@ -156,8 +156,8 @@ ordinary [U+180E]x[U+180E]
 
 ```json
 [
-  "a﻿b",
-  "a b"
+  "a\ufeffb",
+  "a\u00a0b"
 ]
 ```
 
@@ -255,7 +255,7 @@ next right
 ```json
 [
   {
-    "a b": "left",
+    "a\u00a0b": "left",
     "next": "right"
   }
 ]
@@ -348,7 +348,7 @@ next right
 ```json
 [
   {
-    "a b": "left",
+    "a\u00a0b": "left",
     "next": "right"
   }
 ]
