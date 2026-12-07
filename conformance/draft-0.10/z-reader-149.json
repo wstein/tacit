@@ -1,0 +1,11 @@
+[
+  {
+    "name": "Reject an unclosed root map with indented entries",
+    "schema": null,
+    "input": "{\n  \"a\": 1\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
+  }
+]
