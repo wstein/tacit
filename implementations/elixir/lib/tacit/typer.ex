@@ -13,6 +13,7 @@ defmodule Tacit.Typer do
       check_tab!: 3,
       positional_comma_mode?: 1,
       inline_list: 2,
+      inline_list: 3,
       key_line: 2,
       marker?: 1,
       quoted: 1,
@@ -649,10 +650,7 @@ defmodule Tacit.Typer do
 
     {positions, named} =
       if comma? do
-        tokens = inline_list(text, n)
-
-        if Enum.any?(tokens, &String.starts_with?(&1, "(")),
-          do: Error.syntax!(n, "invalid bare positional value")
+        tokens = inline_list(text, n, true)
 
         if Enum.any?(tokens, fn token ->
              not String.starts_with?(token, "\"") and String.contains?(token, "=")

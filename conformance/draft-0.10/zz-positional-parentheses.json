@@ -122,5 +122,138 @@
       "positional": true
     },
     "text": "address 10115 \"(Berlin)\"\n"
+  },
+  {
+    "name": "Reject bare parentheses containing comma-space in a positional prefix",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "object",
+          "properties": {
+            "zip": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "x-tacit-positional": [
+            "zip",
+            "city"
+          ]
+        }
+      }
+    },
+    "input": "address 10115 (a, b)\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
+  },
+  {
+    "name": "Reject bare square brackets containing comma-space in a positional prefix",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "object",
+          "properties": {
+            "zip": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "x-tacit-positional": [
+            "zip",
+            "city"
+          ]
+        }
+      }
+    },
+    "input": "address 10115 [a, b]\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
+  },
+  {
+    "name": "Reject bare braces containing comma-space in a positional prefix",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "object",
+          "properties": {
+            "zip": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "x-tacit-positional": [
+            "zip",
+            "city"
+          ]
+        }
+      }
+    },
+    "input": "address 10115 {a: 1, b: 2}\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
+  },
+  {
+    "name": "Preserve quoted parentheses containing comma-space in comma-separated positions",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "object",
+          "properties": {
+            "zip": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "x-tacit-positional": [
+            "zip",
+            "city"
+          ]
+        }
+      }
+    },
+    "input": "address 10115, \"(a, b)\"\n",
+    "value": {
+      "address": {
+        "zip": "10115",
+        "city": "(a, b)"
+      }
+    }
+  },
+  {
+    "name": "Reject a bare parenthesized item in a comma-separated scalar list",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "input": "tags one, (two)\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
   }
 ]

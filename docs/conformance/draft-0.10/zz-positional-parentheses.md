@@ -2,7 +2,7 @@
 
 # zz-positional-parentheses
 
-4 cases · [Source JSON](../../../conformance/draft-0.10/zz-positional-parentheses.json)
+9 cases · [Source JSON](../../../conformance/draft-0.10/zz-positional-parentheses.json)
 
 **Visible characters:** `␠` significant space, `␉` tab, `␍` carriage return, `⍽` non-breaking space, `[U+XXXX]` control or other invisible character, `⏎̸` missing final LF.
 
@@ -187,3 +187,178 @@ address 10115 "(Berlin)"
 | Option | Value |
 | --- | --- |
 | `positional` | `true` |
+
+## Reject bare parentheses containing comma-space in a positional prefix
+
+**Schema**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "address": {
+      "type": "object",
+      "properties": {
+        "zip": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        }
+      },
+      "x-tacit-positional": [
+        "zip",
+        "city"
+      ]
+    }
+  }
+}
+```
+
+**Input**
+
+```tacit
+address 10115 (a, b)
+```
+
+**Diagnostic** `syntax, line 1`
+
+## Reject bare square brackets containing comma-space in a positional prefix
+
+**Schema**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "address": {
+      "type": "object",
+      "properties": {
+        "zip": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        }
+      },
+      "x-tacit-positional": [
+        "zip",
+        "city"
+      ]
+    }
+  }
+}
+```
+
+**Input**
+
+```tacit
+address 10115 [a, b]
+```
+
+**Diagnostic** `syntax, line 1`
+
+## Reject bare braces containing comma-space in a positional prefix
+
+**Schema**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "address": {
+      "type": "object",
+      "properties": {
+        "zip": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        }
+      },
+      "x-tacit-positional": [
+        "zip",
+        "city"
+      ]
+    }
+  }
+}
+```
+
+**Input**
+
+```tacit
+address 10115 {a: 1, b: 2}
+```
+
+**Diagnostic** `syntax, line 1`
+
+## Preserve quoted parentheses containing comma-space in comma-separated positions
+
+**Schema**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "address": {
+      "type": "object",
+      "properties": {
+        "zip": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        }
+      },
+      "x-tacit-positional": [
+        "zip",
+        "city"
+      ]
+    }
+  }
+}
+```
+
+**Input**
+
+```tacit
+address 10115, "(a, b)"
+```
+
+**Expected value**
+
+```json
+{
+  "address": {
+    "zip": "10115",
+    "city": "(a, b)"
+  }
+}
+```
+
+## Reject a bare parenthesized item in a comma-separated scalar list
+
+**Schema**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
+```
+
+**Input**
+
+```tacit
+tags one, (two)
+```
+
+**Diagnostic** `syntax, line 1`

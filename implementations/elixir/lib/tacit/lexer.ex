@@ -282,17 +282,15 @@ defmodule Tacit.Lexer do
     end
   end
 
-  defp comma_offsets(<<?=, opener, _::binary>> = text, offset, _, true, acc)
+  defp comma_offsets(<<opener, rest::binary>> = text, offset, true, true, acc)
        when opener in [?[, ?{, ?(] do
-    <<?=, rest::binary>> = text
-
-    case bracket_boundary(rest) do
+    case bracket_boundary(text) do
       nil ->
-        comma_offsets(rest, offset + 1, true, true, acc)
+        comma_offsets(rest, offset + 1, false, true, acc)
 
       length ->
-        <<_::binary-size(length), tail::binary>> = rest
-        comma_offsets(tail, offset + length + 1, false, true, acc)
+        <<_::binary-size(length), tail::binary>> = text
+        comma_offsets(tail, offset + length, false, true, acc)
     end
   end
 

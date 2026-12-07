@@ -157,8 +157,6 @@ defmodule Tacit.Parser do
 
   def positional_comma_mode?(text), do: Lexer.comma_offsets(text, true) != []
 
-  defp comma_offsets(text), do: Lexer.comma_offsets(text)
-
   @doc false
   def packed_assignment?(text), do: match?({:ok, [_, _ | _]}, assignments(text))
 
@@ -193,8 +191,8 @@ defmodule Tacit.Parser do
     end
   end
 
-  def inline_list(text, line) do
-    offsets = comma_offsets(text)
+  def inline_list(text, line, positional? \\ false) do
+    offsets = Lexer.comma_offsets(text, positional?)
 
     tokens =
       case offsets do
@@ -219,7 +217,7 @@ defmodule Tacit.Parser do
           Error.syntax!(line, "invalid quoted list item")
 
         :bare ->
-          if token == "" or String.starts_with?(token, [",", "[", "{"]) or
+          if token == "" or String.starts_with?(token, [",", "[", "{", "("]) or
                String.ends_with?(token, ",") or Chars.any?(token, &Chars.control?/1),
              do: Error.syntax!(line, "invalid bare inline list item")
 

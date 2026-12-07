@@ -202,7 +202,7 @@ def _object_atom(text: str, schema: Effective, line: int) -> Value:
             if pair is not None:
                 named = True
                 pairs.append(pair)
-            elif token.startswith(("[", "{", "(")):
+            elif opening(token):
                 raise syntax(line, "quote a positional string starting with a bracket")
             elif named or (not token.startswith('"') and "=" in token):
                 raise syntax(line, "positional value after a named value")

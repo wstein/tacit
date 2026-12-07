@@ -42,8 +42,8 @@ export const simpleMapKey = (text: string) =>
 // A quote inside a bare word does not begin a quoted item.
 const commaListSeparator = /(?<![^ ])"(?:[^"\\]|\\.)*"|, /g;
 
-// Assignments may contain quoted values immediately after the equals sign.
-const positionalCommaSeparator = /(?<![^ =])"(?:[^"\\]|\\.)*"|=(?=[\[{(])|, /g;
+// Commas inside balanced containers at token boundaries do not split positions.
+const positionalCommaSeparator = /(?<![^ =])"(?:[^"\\]|\\.)*"|(?<![^ =])[\[{(]|, /g;
 
 export function commaListWord(text: string): boolean {
   return !edgeWhitespace(text) && !text.startsWith(",") && !text.endsWith(",") &&
@@ -54,14 +54,15 @@ function commaSeparatedTokens(text: string, line: number, positional = false): s
   const kind = positional ? "positional" : "list";
   const tokens: string[] = [];
   let start = 0;
-  let assignmentEnd = 0;
+  let containerEnd = 0;
   for (const match of text.matchAll(positional ? positionalCommaSeparator : commaListSeparator)) {
-    if (match.index < assignmentEnd) continue;
-    if (match[0] === "=") {
-      assignmentEnd = bracketedEnd(text, match.index + 1) ?? match.index + 1;
+    if (match.index < containerEnd) continue;
+    if (match[0] !== ", ") {
+      if (positional && match[0].length === 1) {
+        containerEnd = bracketedEnd(text, match.index) ?? match.index + 1;
+      }
       continue;
     }
-    if (match[0] !== ", ") continue;
     tokens.push(text.slice(start, match.index));
     start = match.index + 2;
     if (text[start] === " ") throw new TacitError(`use one space after a ${kind} comma`, line);
