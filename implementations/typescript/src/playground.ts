@@ -1,11 +1,13 @@
 import { complete } from "./completion.js";
 import { Decoder, type DocumentLayout } from "./decoder.js";
+import { Encoder } from "./encoder.js";
+import { commentBoundaries, restoreComments } from "./format-comments.js";
 import { JsonNumber, parseJsonForDisplay, stringifyJsonForDisplay } from "./json.js";
 import { Resolver } from "./schema.js";
 import { validate, validationCoverage, type ValidationIssue } from "./validate.js";
 import {
-  FormatConfig, decode, encode, format, parseJson, stringifyJson,
-  type FormatOptions, type Json, type SchemaOptions,
+  FormatConfig, decode, encode, format, parseJson, schemaReference, stringifyJson,
+  type FormatOptions, type Json, type JsonObject, type SchemaOptions,
 } from "./codec.js";
 
 export class PlaygroundSchemaError extends Error {}
@@ -176,6 +178,60 @@ export function createPlayground(readable: FormatConfig, lite: Json) {
     }
   }
 
+  function schemaLayout(text: string, syntax: "json" | "tacit") {
+    const value = readSchema(text, syntax);
+    if (!(value instanceof Map) || (syntax === "json" && text.trim() === '"meta-light"')) return;
+    const annotation = value.get("x-tacit-format");
+    if (annotation !== undefined && !(annotation instanceof Map)) return;
+    const defaults = annotation?.get("defaults");
+    if (defaults !== undefined && !(defaults instanceof Map)) return;
+    return { profile: annotation?.get("profile"), defaults: Object.fromEntries(defaults ?? []) };
+  }
+
+  function editSchemaLayout(
+    text: string, syntax: "json" | "tacit", field: string, value: string,
+  ): string {
+    if (!schemaLayout(text, syntax)) throw new PlaygroundSchemaError("Formatting requires an editable schema object.");
+    const schema = new Map(readSchema(text, syntax) as JsonObject);
+    const original = schema.get("x-tacit-format");
+    const config: JsonObject = field === "expanded"
+      ? new Map<string, Json>([["profile", "default"]])
+      : new Map(original instanceof Map ? original : []);
+    if (field === "profile") {
+      if (value) config.set("profile", value);
+      else config.delete("profile");
+    } else if (field !== "expanded") {
+      const current = config.get("defaults");
+      const defaults: JsonObject = new Map(current instanceof Map ? current : []);
+      if (value) defaults.set(field, value === "true" ? true : value === "false" ? false : value);
+      else defaults.delete(field);
+      if (defaults.size) config.set("defaults", defaults);
+      else config.delete("defaults");
+    }
+    if (config.size) {
+      new FormatConfig(config);
+      schema.set("x-tacit-format", config);
+    } else {
+      schema.delete("x-tacit-format");
+    }
+    if (syntax === "json") return stringifyJson(schema, 2) + "\n";
+
+    const resolver = new Resolver(lite);
+    const source = new Decoder(text, resolver, true);
+    source.decode();
+    const layout = source.layout!;
+    const output = new Encoder(resolver, { schemaRef: schemaReference(text) }, {
+      hasSourceComments: layout.comments.size > 0,
+      commentBoundaries: commentBoundaries(schema, layout),
+    }).encode(schema);
+    if (!layout.comments.size) return output;
+    const restored = restoreComments(output, schema, layout, resolver);
+    if (restored === undefined) {
+      throw new PlaygroundSchemaError("Could not preserve schema comments. Edit the format annotation directly.");
+    }
+    return restored;
+  }
+
   function readRegistry(text?: string): Json[] | undefined {
     if (!text?.trim()) return undefined;
     if (cachedRegistry?.text === text) return cachedRegistry.registry;
@@ -250,7 +306,7 @@ export function createPlayground(readable: FormatConfig, lite: Json) {
     return { result, ...(validation && { validation }), ...(diagnostics?.length && { diagnostics }) };
   }
 
-  return Object.assign((request: PlaygroundRequest) => inspect(request).result, { inspect,
+  return Object.assign((request: PlaygroundRequest) => inspect(request).result, { inspect, schemaLayout, editSchemaLayout,
     complete(request: PlaygroundRequest, cursor: number) {
       return complete(request.input, cursor, readSchema(request.schema, request.schemaSyntax ?? "json") ?? new Map(), {
         tables: request.tables, positional: request.positional ?? (request.preset === "compact-positional" ? true : undefined),
