@@ -166,7 +166,9 @@ pub(crate) fn text_block(text: &str, schema: &Effective<'_>) -> bool {
         && !edge(text)
         && !text.starts_with('#')
         && !text.rsplit('\n').next().unwrap_or("").starts_with('#')
-        && text.lines().all(|line| !line.ends_with(' '))
+        && text.split('\n').all(|line| {
+            !line.ends_with([' ', '\t']) && !line.trim_start_matches(' ').starts_with('\t')
+        })
         && !text
             .chars()
             .any(|c| control(c) && !matches!(c, '\t' | '\n'))

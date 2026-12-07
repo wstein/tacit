@@ -543,6 +543,26 @@ mod tests {
     }
 
     #[test]
+    fn text_blocks_quote_line_edge_tabs_and_keep_interior_tabs() {
+        for source in [r#""x\n\tb""#, r#""x\n  \tb""#, r#""x\t\nb""#] {
+            let text = render(source, r#"{"type":"string"}"#, EncodeOptions::default());
+            assert_eq!(text, format!("{source}\n"));
+            let text = render(
+                &format!(r#"{{"note":{source}}}"#),
+                r#"{"type":"object","properties":{"note":{"type":"string"}}}"#,
+                EncodeOptions::default(),
+            );
+            assert_eq!(text, format!("note {source}\n"));
+        }
+        let text = render(
+            r#""x\nb\tc""#,
+            r#"{"type":"string"}"#,
+            EncodeOptions::default(),
+        );
+        assert_eq!(text, "x\nb\tc\n");
+    }
+
+    #[test]
     fn tables_take_precedence_over_markers_and_use_two_spaces() {
         let text = render(
             r#"[{"name":"Berlin, Germany","score":1}]"#,
