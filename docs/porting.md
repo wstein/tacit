@@ -189,3 +189,14 @@ schema after compact JSON serialization.
 | `inline_maps` | Falls back to a block if a key requires quoting | Can write packed assignments with quoted keys |
 
 Detect duplicate keys with a set. Ordered objects keep their entry list separately.
+
+
+### Pattern properties
+
+Schema typing uses the first matching `patternProperties` expression when
+there is no declared property. Rust evaluates a dependency-free subset of
+ECMAScript Unicode-mode expressions. A pattern that requires an unsupported
+feature, such as lookaround or a backreference, raises a schema diagnostic
+at the pattern's JSON Pointer. Other ports currently use their host regex
+engines. Portable schemas should use simple anchored literals and explicit
+ASCII ranges until the shared regex contract defines the portable subset.
