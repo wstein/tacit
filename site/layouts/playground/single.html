@@ -28,18 +28,42 @@
     </div>
   </div>
   <div class="playground-options">
-    <div class="playground-switches" role="group" aria-label="Field layout">
-      <label><input id="playground-pack-fields" type="checkbox" checked> Pack record fields</label>
-      <label><input id="playground-pack-root" type="checkbox" checked> Pack top-level fields</label>
-      <label><input id="playground-positional" type="checkbox" checked aria-describedby="playground-positional-help"> Positional fields</label>
-      <label><input id="playground-tables" type="checkbox" checked> Tables</label>
-    </div>
-    <div class="playground-switches" role="group" aria-label="Schema options">
-      <label><input id="playground-comments" type="checkbox" checked aria-describedby="playground-comments-help"> Comments from schema</label>
+    <fieldset id="playground-schema-layout" class="playground-layout" aria-describedby="playground-layout-help" disabled>
+      <legend>Schema formatting</legend>
+      <div class="playground-switches">
+        <label for="playground-layout-profile">Profile
+          <select id="playground-layout-profile">
+            <option value="">Default</option>
+            <option value="default">Expanded</option>
+            <option value="compact">Compact</option>
+          </select>
+        </label>
+        <label for="playground-layout-packing">Packing
+          <select id="playground-layout-packing">
+            <option value="">Profile</option>
+            <option value="records">Records</option>
+            <option value="all">All objects</option>
+          </select>
+        </label>
+      </div>
+      <div class="playground-layout-options">
+        {{ range $key, $label := dict "positional" "Positional fields" "tables" "Tables" "comments" "Comments from schema" "inlineLists" "Inline lists" "inlineMaps" "Inline maps" "markers" "Array markers" }}
+          <fieldset class="playground-layout-choice">
+            <legend>{{ $label }}</legend>
+            <div class="playground-segments">
+              {{ $captions := dict "profile" "Profile" "true" "On" "false" "Off" }}
+              {{ range $value := slice "profile" "true" "false" }}
+                <label><input id="playground-layout-{{ $key }}-{{ $value }}" name="layout-{{ $key }}" type="radio" value="{{ $value }}"><span>{{ index $captions $value }}</span></label>
+              {{ end }}
+            </div>
+          </fieldset>
+        {{ end }}
+      </div>
+    </fieldset>
+    <small id="playground-layout-help">Format and encode use <code>x-tacit-format</code> from the schema. Choosing Profile removes that setting from the defaults.</small>
+    <div class="playground-switches">
       <label><input id="playground-validate" type="checkbox" checked aria-describedby="playground-validation-help"> Validate data</label>
     </div>
-    <small id="playground-comments-help" hidden>Turning off schema comments keeps comments already in the input.</small>
-    <small id="playground-positional-help" hidden>Positional fields follow the schema. For Person, <code>name</code> uses <code>last first</code> and <code>address</code> uses <code>zip city</code>.</small>
   </div>
 
   <div class="playground-panes">
@@ -90,10 +114,9 @@
 
   <details class="playground-advanced" id="playground-advanced-panel">
     <summary>Advanced options</summary>
-    <p class="playground-advanced-help">Optional codec and schema settings used by conformance cases and custom format configurations.</p>
+    <p class="playground-advanced-help">Schema resolution settings and recorded formatter options for loaded fixtures.</p>
     <div class="playground-advanced-checks">
       <label><input id="playground-strict" type="checkbox"> Strict schema annotations</label>
-      <label><input id="playground-schema-format" type="checkbox"> Read <code>x-tacit-format</code> from schema</label>
     </div>
     <div class="playground-advanced-grid">
       <div class="playground-advanced-field">
@@ -103,30 +126,6 @@
           <option value="2020-12">Draft 2020-12</option>
           <option value="2019-09">Draft 2019-09</option>
           <option value="draft-07">Draft-07</option>
-        </select>
-      </div>
-      <div class="playground-advanced-field">
-        <label for="playground-inline-lists">Inline lists</label>
-        <select id="playground-inline-lists">
-          <option value="">Default</option>
-          <option value="true">Always</option>
-          <option value="false">Never</option>
-        </select>
-      </div>
-      <div class="playground-advanced-field">
-        <label for="playground-inline-maps">Inline maps</label>
-        <select id="playground-inline-maps">
-          <option value="">Default</option>
-          <option value="true">Always</option>
-          <option value="false">Never</option>
-        </select>
-      </div>
-      <div class="playground-advanced-field">
-        <label for="playground-markers">Array markers</label>
-        <select id="playground-markers">
-          <option value="">Default</option>
-          <option value="true">Always</option>
-          <option value="false">Never</option>
         </select>
       </div>
       <div class="playground-advanced-field">
