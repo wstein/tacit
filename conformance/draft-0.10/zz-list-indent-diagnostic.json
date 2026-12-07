@@ -1,0 +1,8 @@
+[
+  {
+    "name": "Report an over-indented string item on the offending line",
+    "schema": {"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"}}}},
+    "input": "tags\n  red\n    blue\n",
+    "diagnostic": {"kind":"syntax","line":3}
+  }
+]

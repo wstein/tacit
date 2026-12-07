@@ -863,6 +863,14 @@ defmodule Tacit.Typer do
         if marker?(text) != marked, do: Error.syntax!(n, "mixed marked and unmarked list")
 
         schema = Schema.data_child(item, index)
+
+        if not marked and not Schema.container?(schema) do
+          case Enum.find(nested, &(not trivia?(&1))) do
+            nil -> :ok
+            child -> Error.syntax!(child.line.number, "unexpected indentation")
+          end
+        end
+
         FormatComments.anchor(schema, n)
 
         value =

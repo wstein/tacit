@@ -834,6 +834,12 @@ fn Reader::array(
       syntax(line.number, "inconsistent list indentation or marker")
     }
     let stop = self.children(next, last, indent)
+    if !marked && !item.allows("array") && !item.allows("object") {
+      let child = self.next(next, stop)
+      if child < stop {
+        syntax(self.lines[child].number, "inconsistent indentation")
+      }
+    }
     let row_path = trace_child(path, result.length().to_string())
     trace_anchor(self.trace, "value", row_path, line.number)
     if marked {

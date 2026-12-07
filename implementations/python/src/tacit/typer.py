@@ -581,6 +581,10 @@ class Typer:
             if line.indent != indent or marker(body) != marked:
                 raise syntax(line.number, "inconsistent list indentation or marker")
             stop = doc.children(following, end, indent)
+            if not marked and not item.container():
+                child = doc.next(following, stop)
+                if child < stop:
+                    raise syntax(self.lines[child].number, "inconsistent indentation")
             if (
                 not marked
                 and not item.allows("string")
