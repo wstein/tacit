@@ -1098,6 +1098,9 @@ fn Reader::records(
     let mut seen : Set[String] = Set::new()
     while i < last {
       let line = self.lines[i]
+      if line.indent != indent {
+        syntax(line.number, "inconsistent indentation")
+      }
       let text = structural(line)
       let explicit = assignments(text, line.number)
       let packed = if explicit.is_empty() {

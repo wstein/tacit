@@ -516,6 +516,8 @@ public final class Typer {
     var seen = new HashSet<String>();
     for (int index = first; index < last; ) {
       Line line = structural(lines.get(index));
+      if (line.indent() != heading.indent())
+        throw syntax(line.number(), "inconsistent indentation");
       List<Pair> packed = assignments(line.body(), line.number());
       if (packed.isEmpty()) packed = bareRecordPairs(line.body(), schema, line.number());
       List<String> keys =
