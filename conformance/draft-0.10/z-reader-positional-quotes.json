@@ -1,0 +1,60 @@
+[
+  {
+    "name": "Reject a balanced bare bracket value in a string position",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "object",
+          "properties": {
+            "zip": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "x-tacit-positional": [
+            "zip",
+            "city"
+          ]
+        }
+      }
+    },
+    "input": "address 10115 [Berlin]\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
+  },
+  {
+    "name": "Preserve a quoted bracket string in a positional prefix",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "object",
+          "properties": {
+            "zip": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "x-tacit-positional": [
+            "zip",
+            "city"
+          ]
+        }
+      }
+    },
+    "input": "address 10115 \"[Berlin]\"\n",
+    "value": {
+      "address": {
+        "zip": "10115",
+        "city": "[Berlin]"
+      }
+    }
+  }
+]
