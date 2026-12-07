@@ -1,11 +1,12 @@
 import { Arguments, parseBracketed, type BracketedValue } from "./bracketed.js";
 import { TacitError } from "./errors.js";
 import { bracketedContainer, bracketedEnd, firstRawControl, headerLine, lineCommentOffset, marker, scan, tableHeader, type Line, type RawControl } from "./lexer.js";
-import { jsonContainerAt, stringifyJson, type Json, type JsonObject, quotedLength } from "./json.js";
+import { jsonContainerAt, stringifyJson, type Json, type JsonObject } from "./json.js";
 import { allows, container, only, Resolver, schemaTypeName, type Effective } from "./schema.js";
 import {
   assignmentPairs, bareMapKey, inlineListTokens, mapValueToken, positionalSplit, schemaRefWord,
-  simpleListTokens, simpleListWord, simpleMapKey, splitKey, validJson,
+  extendedTableRow, groupedRecordRanges, requireIndent, simpleListTokens, simpleListWord, simpleMapKey, splitKey,
+  tableCells, tableKeys, tableRow, validJson,
 } from "./parser.js";
 import { booleanValue, canWrapList, compact, empty, inlineScalar, literal, readHeader, simpleListSchema } from "./typer.js";
 
@@ -394,7 +395,7 @@ export class Decoder {
     for (let index = start; index < end;) {
       const line = this.lines[index++];
       if (!line.text) continue;
-      this.requireIndent(line, indent);
+      requireIndent(line, indent);
       if (marker(line.text)) throw new TacitError("list item in object", line.number);
       const next = this.blockEnd(index, end, indent);
       const pairs = this.packedPairs(line, s);
@@ -417,10 +418,6 @@ export class Decoder {
     return result;
   }
 
-  private requireIndent(line: Line, indent: number): void {
-    if (line.indent !== indent) throw new TacitError(`expected indent ${indent}, got ${line.indent}`, line.number);
-  }
-
   private array(start: number, end: number, indent: number, s: Effective): Json[] {
     const item = this.resolver.item(s);
     const first = this.lines[start];
@@ -428,7 +425,7 @@ export class Decoder {
     if (only(item, "object")) {
       if (!tableHeader(first.text)) return this.groups(start, end, indent, item);
       if (this.lines.slice(start + 1, end).some(line => line.text && line.indent > indent)) {
-        return this.extendedTable(start + 1, end, indent, item, this.tableKeys(first));
+        return this.extendedTable(start + 1, end, indent, item);
       }
     }
     const scalarLines = !container(item) || (only(item, "array") && !container(this.resolver.item(item)));
@@ -440,23 +437,21 @@ export class Decoder {
       }));
     }).filter(line => line.text);
     for (const line of rows) {
-      this.requireIndent(line, indent);
+      requireIndent(line, indent);
       if (marker(line.text)) throw new TacitError("marker in an unmarked array", line.number);
     }
     if (only(item, "object")) {
-      const keys = this.tableKeys(rows.shift()!);
-      if (new Set(keys).size !== keys.length) throw new TacitError("duplicate table key", first.number);
+      const keys = tableKeys(rows.shift()!);
       const columns = this.columnRanges(first, keys);
       return rows.map((line, index) => this.at(index, line, () => {
         if (columns) this.layout!.tableColumns.set(this.path, columns);
-        const tokens = this.cells(line);
-        if (tokens.length !== keys.length) throw new TacitError(`expected ${keys.length} cells, got ${tokens.length}`, line.number);
+        const tokens = tableRow(line, keys.length);
         return new Map(keys.map((key, index) => [key, this.inline(tokens[index], this.resolver.property(item, key), line.number)]));
       }));
     }
     if (only(item, "array")) {
       const cell = this.resolver.item(item);
-      return rows.map((line, index) => this.at(index, line, () => this.cells(line).map(text => this.inline(text, cell, line.number))));
+      return rows.map((line, index) => this.at(index, line, () => tableCells(line).map(text => this.inline(text, cell, line.number))));
     }
     const values: Json[] = [];
     for (const line of rows) {
@@ -468,21 +463,16 @@ export class Decoder {
     return values;
   }
 
-  private extendedTable(start: number, end: number, indent: number, item: Effective, keys: string[]): Json[] {
+  private extendedTable(start: number, end: number, indent: number, item: Effective): Json[] {
     const header = this.lines[start - 1];
-    if (new Set(keys).size !== keys.length) {
-      throw new TacitError("duplicate table key", header.number);
-    }
+    const keys = tableKeys(header);
     const columns = this.columnRanges(header, keys);
     const rows: Json[] = [];
     for (let index = start; index < end;) {
       const line = this.lines[index++];
       if (!line.text) continue;
-      this.requireIndent(line, indent);
-      const tokens = simpleListTokens(line.text, line.number);
-      if (marker(line.text) || !tokens || tokens.length > keys.length) {
-        throw new TacitError("invalid table row", line.number);
-      }
+      requireIndent(line, indent);
+      const tokens = extendedTableRow(line, keys.length);
       const next = this.blockEnd(index, end, indent);
       rows.push(this.at(rows.length, line, () => {
         if (columns) this.layout!.tableColumns.set(this.path, columns);
@@ -505,7 +495,7 @@ export class Decoder {
     for (let index = start; index < end;) {
       const line = this.lines[index];
       if (!line.text) { index++; continue; }
-      this.requireIndent(line, indent);
+      requireIndent(line, indent);
       if (!marker(line.text)) throw new TacitError("expected list marker", line.number);
       const next = this.blockEnd(index + 1, end, indent);
       const token = line.text === "-" ? undefined : line.text.slice(2).replace(/^ +/, "");
@@ -538,70 +528,23 @@ export class Decoder {
 
   private groups(start: number, end: number, indent: number, item: Effective): Json[] {
     const result: Json[] = [];
-    let group = start;
-    let seen = new Set<string>();
-    for (let index = start; index < end; index++) {
-      const line = this.lines[index];
-      if (!line.text || line.indent > indent) continue;
-      this.requireIndent(line, indent);
-      if (marker(line.text)) throw new TacitError("marker in an unmarked array", line.number);
-      const keys = this.packedPairs(line, item)?.map(([key]) => key) ?? [splitKey(line)[0]];
-      let previous = index - 1;
-      while (previous >= group && this.lines[previous].comment) previous--;
-      const blank = previous >= group && !this.lines[previous].text;
-      if (index > group && (blank || keys.some(key => seen.has(key)))) {
-        result.push(this.at(result.length, this.lines[group], () => this.object(group, index, indent, item, new Map(), true)));
-        group = index;
-        seen = new Set();
-      }
-      for (const key of keys) seen.add(key);
+    const ranges = groupedRecordRanges(this.lines, start, end, indent, line =>
+      this.packedPairs(line, item)?.map(([key]) => key) ?? [splitKey(line)[0]]);
+    for (const [first, next] of ranges) {
+      result.push(this.at(result.length, this.lines[first], () =>
+        this.object(first, next, indent, item, new Map(), true)));
     }
-    result.push(this.at(result.length, this.lines[group], () => this.object(group, end, indent, item, new Map(), true)));
     return result;
   }
 
   private columnRanges(line: Line, keys: string[]) {
     if (!this.layout) return;
     let offset = line.indent;
-    return new Map(this.cells(line).map((token, index) => {
+    return new Map(tableCells(line).map((token, index) => {
       const start = line.raw.indexOf(token, offset);
       offset = start + token.length;
       return [keys[index], { from: line.start + start, to: line.start + offset }];
     }));
-  }
-
-  private tableKeys(line: Line): string[] {
-    return this.cells(line).map(key => {
-      if (key.startsWith('"')) return splitKey({ ...line, text: key })[0];
-      if (key.includes("=")) throw new TacitError("quote object keys containing =", line.number);
-      return key;
-    });
-  }
-
-  private cells(line: Line): string[] {
-    let text = line.text;
-    const result: string[] = [];
-    while (text) {
-      let size: number;
-      if (text.startsWith('"')) {
-        try { size = quotedLength(text); }
-        catch { throw new TacitError("unterminated quoted cell", line.number); }
-        if (size < text.length && !text.startsWith("  ", size)) {
-          throw new TacitError("expected two spaces between cells", line.number);
-        }
-      } else {
-        const boundary = bracketedEnd(text) ?? jsonContainerAt(text)?.end;
-        if (boundary !== undefined && (boundary === text.length || text.startsWith("  ", boundary))) {
-          size = boundary;
-        } else {
-          const gap = text.search(/ {2,}/);
-          size = gap < 0 ? text.length : gap;
-        }
-      }
-      result.push(text.slice(0, size));
-      text = text.slice(size).replace(/^ +/, "");
-    }
-    return result;
   }
 }
 
