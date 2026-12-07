@@ -157,7 +157,7 @@ code=D-01
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 "a=" literal
@@ -343,7 +343,7 @@ id 1
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 properties
@@ -378,7 +378,7 @@ properties
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 properties
@@ -412,7 +412,7 @@ properties
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 properties
@@ -748,7 +748,7 @@ allOf
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 allOf
@@ -909,7 +909,7 @@ dependencies
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 properties
@@ -1105,12 +1105,12 @@ orders
 
 ```json
 {
-  "1": 900719925474099300001,
-  "2": 1.0
+  "2": 1.0,
+  "1": 900719925474099300001
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 2 1.0
@@ -1153,7 +1153,7 @@ orders
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 name␠␠n
@@ -1207,7 +1207,7 @@ Köln␠␠22
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 -
@@ -1240,7 +1240,7 @@ Köln␠␠22
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 normal
@@ -1318,7 +1318,7 @@ bio
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 # Order
@@ -1365,7 +1365,7 @@ bio
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 score 42
@@ -1404,7 +1404,7 @@ score 42
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 score "42"
@@ -1426,7 +1426,7 @@ score "42"
 "42"
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 "42"
@@ -1994,7 +1994,7 @@ field
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 field
@@ -2063,7 +2063,7 @@ field
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 field
@@ -2398,7 +2398,7 @@ field type integer
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 required id name
@@ -2450,7 +2450,7 @@ limit 1 2
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 required true
@@ -2657,7 +2657,7 @@ values
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 values
@@ -2727,7 +2727,7 @@ values
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 labels
@@ -2833,7 +2833,7 @@ values
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags admin, dev, on call
@@ -2881,7 +2881,7 @@ mixed text 42 "42" "he said \"hi\"" "a\tb" ""
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags "on call"
@@ -3089,7 +3089,7 @@ tags admin "on call
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 meta source=import version=3
@@ -3292,7 +3292,7 @@ typed version 3
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 meta url=https://example.test/?x=1 version=3
@@ -3337,7 +3337,7 @@ label source=import version=3
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 meta "source=import version=3"
@@ -3378,7 +3378,7 @@ meta "source=import version=3"
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 meta "source=import"=version=3 item=2
@@ -3432,7 +3432,7 @@ meta
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 meta source=import
@@ -4205,7 +4205,7 @@ meta source "he said \"hi\"" version 3
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 note id 2 total 5
@@ -4287,7 +4287,7 @@ note id 2 total 5
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 orders
@@ -4344,7 +4344,7 @@ orders
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 labels en=Hello de=Hallo "pt br"=Olá
@@ -4397,7 +4397,7 @@ labels
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 labels "a=b"=equals ""="empty key" "he said \"hi\""="spaced value"
@@ -4471,7 +4471,7 @@ labels en=Hello "en"=Hi
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 $schema local.schema.json
@@ -4542,7 +4542,7 @@ type=object required=true
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 address city=Berlin zip=10115
@@ -4894,7 +4894,7 @@ tags admin dev
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 bio
@@ -5256,7 +5256,7 @@ orders
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 address 10115 Berlin
@@ -5322,7 +5322,7 @@ address 10115 Berlin
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 address
@@ -5460,7 +5460,7 @@ address
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 address "city" "New Town"
@@ -5643,7 +5643,7 @@ address 10115 Berlin
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 address extra=Berlin zip=10115
@@ -5698,7 +5698,7 @@ address extra=Berlin zip=10115
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 geo 52.53 13.38
@@ -6018,7 +6018,7 @@ address 10115 Berlin Mitte
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 meta source "a=b" v x
@@ -6530,7 +6530,7 @@ properties
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 address "a=" Berlin
@@ -6566,7 +6566,7 @@ address "a=" Berlin
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 {a: b, c: 4}
@@ -6607,7 +6607,7 @@ address "a=" Berlin
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 longKey
@@ -6650,7 +6650,7 @@ longKey
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 a
@@ -6689,7 +6689,7 @@ true
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 [a b c 1 2 3 true {code: "00123"}]
@@ -6922,7 +6922,7 @@ true
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags admin, on call, Dresden Altstadt
@@ -7071,7 +7071,7 @@ tags "a, b" c
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags 1, "42", true, on call
@@ -7166,7 +7166,7 @@ tags admin "on call"
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags
@@ -7259,7 +7259,7 @@ tags
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 name␠␠␠␠␠␠␠␠␠␠␠␠␠score
@@ -7502,7 +7502,7 @@ tags
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags "a⍽", "⍽b", on call
@@ -7544,7 +7544,7 @@ tags "a⍽", "⍽b", on call
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags "a⍽" b
@@ -7637,7 +7637,7 @@ tags a,␠␠b
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags a"b "x, y"
@@ -7770,7 +7770,7 @@ tags a, b[U+0000]
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 zero -0
@@ -7802,7 +7802,7 @@ true
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 [-0 1e2 1e400 1e-400 0.1234567890123456789 9007199254740993]
@@ -7865,7 +7865,7 @@ $schema integer.schema.tacit
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 name␠␠score
@@ -8235,7 +8235,7 @@ links
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 ["https://example.org"]
@@ -8349,7 +8349,7 @@ links
 "$schema x"
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 "$schema x"
@@ -8371,7 +8371,7 @@ links
 "$schema: x\ny"
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 "$schema: x\ny"
@@ -8393,7 +8393,7 @@ links
 "$schema literal\nsecond line"
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 "$schema literal\nsecond line"
@@ -8415,7 +8415,7 @@ links
 "$schemax\ny"
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 $schemax
@@ -8444,7 +8444,7 @@ y
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 "$schema x"
@@ -8478,7 +8478,7 @@ b
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 "$schema"␠␠x
@@ -8511,7 +8511,7 @@ b
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 "$schema:"␠␠x
@@ -8549,7 +8549,7 @@ b
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 "$schema" x
@@ -8722,7 +8722,7 @@ false
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 active yes
@@ -8774,7 +8774,7 @@ checks yes no
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 id␠␠␠active
@@ -8895,7 +8895,7 @@ settings
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 settings off x
@@ -8930,7 +8930,7 @@ settings off x
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 [true false]
@@ -8961,7 +8961,7 @@ settings off x
 true
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 yes
@@ -8992,7 +8992,7 @@ yes
 false
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 off
@@ -9064,7 +9064,7 @@ off
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 [false]
@@ -9102,7 +9102,7 @@ off
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 {yes: []}
@@ -9177,7 +9177,7 @@ next true
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 yes
@@ -9342,7 +9342,7 @@ name "van der Meer" "Anna, Marie"
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 name "Schmidt," Anna
@@ -9658,7 +9658,7 @@ name 01067, Dresden, Altstadt
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 name van der Meer, Anna
@@ -9715,7 +9715,7 @@ name van der Meer, Anna
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 name "van der Meer" "Anna, Marie"
@@ -9772,7 +9772,7 @@ name "van der Meer" "Anna, Marie"
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 name "Schmidt,", "Anna, Marie"
@@ -9830,7 +9830,7 @@ name "Schmidt,", "Anna, Marie"
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 name Schmidt, Anna
@@ -9888,7 +9888,7 @@ name Schmidt, Anna
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 name Schmidt Anna
@@ -9945,7 +9945,7 @@ name Schmidt Anna
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 name "name", Anna
@@ -10001,7 +10001,7 @@ name "name", Anna
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 name
@@ -10061,7 +10061,7 @@ name
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 settings on, Berlin Mitte, off
@@ -10098,7 +10098,7 @@ settings on, Berlin Mitte, off
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 $schema: "person schema.tacit"
@@ -10157,7 +10157,7 @@ name: Anna
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 address
@@ -10214,7 +10214,7 @@ address
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 address 10115 Berlin
@@ -10264,7 +10264,7 @@ address 10115 Berlin
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 address 10115 Berlin
@@ -10319,7 +10319,7 @@ address 10115 Berlin
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 address
@@ -10377,7 +10377,7 @@ address
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 address 10115 Berlin
@@ -10433,7 +10433,7 @@ address 10115 Berlin
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 address
@@ -10491,7 +10491,7 @@ address
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 address
@@ -10569,7 +10569,7 @@ address
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 left a b
@@ -10648,7 +10648,7 @@ right
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 left
@@ -10730,7 +10730,7 @@ right
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 left a b
@@ -10810,7 +10810,7 @@ right
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 left
@@ -10870,7 +10870,7 @@ right
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 rows
@@ -10942,7 +10942,7 @@ rows
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 rows
@@ -11010,7 +11010,7 @@ rows
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 # Inventory
@@ -11078,7 +11078,7 @@ rows
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 rows
@@ -11148,7 +11148,7 @@ rows
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 # Inventory
@@ -11219,7 +11219,7 @@ rows
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 rows
@@ -11288,7 +11288,7 @@ rows
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 # Inventory
@@ -11770,7 +11770,7 @@ meta a =1
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 note a= b
@@ -11799,7 +11799,7 @@ note a= b
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 note reads a=1 b =2
@@ -12205,7 +12205,7 @@ age nope
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 ["[" "1" "]"]
@@ -12233,7 +12233,7 @@ age nope
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 ["{" "}"]
@@ -12262,7 +12262,7 @@ age nope
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 $schema list.schema.tacit
@@ -12297,7 +12297,7 @@ $schema list.schema.tacit
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 $schema list.schema.tacit
@@ -12332,7 +12332,7 @@ $schema list.schema.tacit
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 $schema list.schema.tacit
@@ -12376,7 +12376,7 @@ $schema list.schema.tacit
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 lines
@@ -12486,7 +12486,7 @@ grid
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 label␠␠value
@@ -12546,7 +12546,7 @@ label␠␠value
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 id a
@@ -12593,7 +12593,7 @@ id b
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 label A
@@ -12628,7 +12628,7 @@ label A
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 note "["
@@ -12658,7 +12658,7 @@ note "["
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 # Literal characters
@@ -12694,7 +12694,7 @@ note "["
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 $schema list.schema.tacit
@@ -12782,7 +12782,7 @@ note "["
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 - a"b "c\" [1, \"2\""
@@ -12832,7 +12832,7 @@ note "["
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 - tags
@@ -12885,7 +12885,7 @@ note "["
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 - tags "hello [1" 2
@@ -12937,7 +12937,7 @@ note "["
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 - tags "hello [1", 2
@@ -12994,7 +12994,7 @@ note "["
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 item "hello [1" 2
@@ -13050,7 +13050,7 @@ item "hello [1" 2
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 item "hello [1", 2
@@ -13106,7 +13106,7 @@ item "hello [1", 2
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 item "a=[" 2
@@ -13223,7 +13223,7 @@ meta a=b {"q": 1}
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags
@@ -13285,7 +13285,7 @@ labels
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags admin dev
@@ -13343,7 +13343,7 @@ labels en Hello de Hallo
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags
@@ -13409,7 +13409,7 @@ labels
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags admin dev
@@ -13469,7 +13469,7 @@ labels en Hello de Hallo
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags admin dev
@@ -13533,7 +13533,7 @@ labels
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags
@@ -13594,7 +13594,7 @@ labels en Hello de Hallo
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 tags
@@ -13645,7 +13645,7 @@ labels en Hello de Hallo
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 meta
@@ -13709,7 +13709,7 @@ meta
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 rows
@@ -13774,7 +13774,7 @@ rows
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 rows
@@ -13838,7 +13838,7 @@ rows
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 rows
@@ -13904,7 +13904,7 @@ rows
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 rows
@@ -13949,7 +13949,7 @@ rows
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 mixed
@@ -14595,7 +14595,7 @@ answer "1.5"
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 one x y
@@ -14774,7 +14774,7 @@ two
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 one x, y
@@ -14834,7 +14834,7 @@ two
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 one
@@ -14944,7 +14944,7 @@ one
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 one
@@ -15028,7 +15028,7 @@ three
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 one x y
@@ -15107,7 +15107,7 @@ two x, y
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 one x, y
@@ -15150,7 +15150,7 @@ two {a: x, b: y}
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 {tags: [" a", "x, y", b]}
@@ -15973,7 +15973,7 @@ note
 {}
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 
@@ -16000,7 +16000,7 @@ note
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 - {}
@@ -16077,7 +16077,7 @@ note
 }
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 orders
@@ -16135,7 +16135,7 @@ orders
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 id␠␠note
@@ -16186,7 +16186,7 @@ id␠␠note
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 100␠␠2
@@ -16227,7 +16227,7 @@ id␠␠note
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 "["
@@ -16256,7 +16256,7 @@ New York
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 "{"
@@ -16285,7 +16285,7 @@ New York
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 "("
@@ -16315,7 +16315,7 @@ New York
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 # Literal characters
@@ -16357,7 +16357,7 @@ New York
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 "[draft"
@@ -16378,7 +16378,7 @@ New York
 ]
 ```
 
-**Expected output**
+**Input and expected output**
 
 ```tacit
 - "- x"
