@@ -432,11 +432,13 @@ impl Reader<'_, '_> {
                     self.pairs([(name, value)], schema, &mut object, line)?;
                     named = true;
                 } else {
-                    if !token.starts_with('"') && token.contains('=') {
+                    if token.starts_with(['[', '{'])
+                        || (!token.starts_with('"') && token.contains('='))
+                    {
                         return Err(error(
                             ErrorKind::Syntax,
                             line,
-                            "positional value contains an unquoted =",
+                            "invalid bare positional value",
                         ));
                     }
                     if named {
