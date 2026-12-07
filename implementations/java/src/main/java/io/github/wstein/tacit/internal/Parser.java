@@ -73,6 +73,11 @@ final class Parser {
   }
 
   static List<String> words(String text, char delimiter, int minSpaces, int line) {
+    return words(text, delimiter, minSpaces, line, false);
+  }
+
+  static List<String> words(
+      String text, char delimiter, int minSpaces, int line, boolean positional) {
     var result = new ArrayList<String>();
     int start = 0;
     for (int index = 0; index < text.length(); ) {
@@ -82,7 +87,11 @@ final class Parser {
         index = quoteEnd(text, index, line);
         continue;
       }
-      if (opening(c) && (index == start || text.charAt(index - 1) == '=' || delimiter == ',')) {
+      if (opening(c)
+          && (delimiter != ',' || positional)
+          && (index == start
+              || text.charAt(index - 1) == '='
+              || positional && text.charAt(index - 1) == ' ')) {
         int end = boundary(text, index, line);
         if (end >= 0) {
           index = end;
@@ -150,7 +159,10 @@ final class Parser {
   }
 
   static List<String> inlineTokens(String text, int line) {
-    List<String> comma = words(text, ',', 1, line);
+    return inlineTokens(text, line, words(text, ',', 1, line));
+  }
+
+  static List<String> inlineTokens(String text, int line, List<String> comma) {
     List<String> selected = comma.size() > 1 ? comma : words(text, ' ', 1, line);
     for (String token : selected) {
       if (token.startsWith("\"")) unquote(token, line);
@@ -158,7 +170,8 @@ final class Parser {
           || token.startsWith(",")
           || token.endsWith(",")
           || opener(token)
-          || (comma.size() > 1 && (token.contains("\"") || token.contains(", ") || edgeSpace(token)))) {
+          || (comma.size() > 1
+              && (token.contains("\"") || token.contains(", ") || edgeSpace(token)))) {
         throw syntax(line, "invalid bare inline list item");
       }
     }

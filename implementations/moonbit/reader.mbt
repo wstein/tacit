@@ -112,6 +112,7 @@ fn words(
   separator : Char,
   min_spaces : Int32,
   line : Int32,
+  positional~ : Bool = false,
 ) -> Array[String] raise TacitError {
   let chars = text.to_array()
   let out = []
@@ -129,7 +130,8 @@ fn words(
       i = quote_end(chars, i, line)
       continue
     }
-    if opening(c) && (i == start || chars[i - 1] == '=' || separator == ',') {
+    if opening(c) && (separator != ',' || positional) &&
+      (i == start || chars[i - 1] == '=' || (positional && chars[i - 1] == ' ')) {
       if bracket_at(chars, i, line) is Some(end) {
         i = end
         continue
@@ -273,13 +275,21 @@ fn empty_value(schema : Resolved, line : Int32) -> Value raise TacitError {
 }
 
 ///|
-fn comma_tokens(text : String, line : Int32) -> Array[String] raise TacitError {
-  words(text, ',', 1, line)
+fn comma_tokens(
+  text : String,
+  line : Int32,
+  positional~ : Bool = false,
+) -> Array[String] raise TacitError {
+  words(text, ',', 1, line, positional~)
 }
 
 ///|
-fn inline_tokens(text : String, line : Int32) -> Array[String] raise TacitError {
-  let comma = comma_tokens(text, line)
+fn inline_tokens(
+  text : String,
+  line : Int32,
+  positional~ : Bool = false,
+) -> Array[String] raise TacitError {
+  let comma = comma_tokens(text, line, positional~)
   let tokens = if comma.length() > 1 {
     comma
   } else {
@@ -451,9 +461,9 @@ fn object_atom(
     return empty_value(schema, line)
   }
   if !positions.is_empty() && !schema.has_property(first) {
-    let comma = comma_tokens(text, line)
+    let comma = comma_tokens(text, line, positional=true)
     let selected = if comma.length() > 1 {
-      inline_tokens(text, line)
+      inline_tokens(text, line, positional=true)
     } else {
       tokens
     }

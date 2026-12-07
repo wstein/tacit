@@ -188,7 +188,7 @@ def _object_atom(text: str, schema: Effective, line: int) -> Value:
     if not tokens:
         return _empty(schema, line)
     if positions and not schema.has_property(tokens[0]):
-        comma_parts = cells(text, line, sep=",")
+        comma_parts = cells(text, line, sep=",", positional=True)
         comma = len(comma_parts) > 1
         selected = inline_list(text, line, comma_parts) if comma else tokens
         pairs = []

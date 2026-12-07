@@ -61,7 +61,9 @@ def boundary(text: str, start: int, line: int) -> int | None:
     return end if end >= 0 and not stack else None
 
 
-def cells(text: str, line: int, width: int = 1, sep: str = " ") -> list[str]:
+def cells(
+    text: str, line: int, width: int = 1, sep: str = " ", *, positional: bool = False
+) -> list[str]:
     parts = []
     index = start = 0
     while index < len(text):
@@ -69,7 +71,9 @@ def cells(text: str, line: int, width: int = 1, sep: str = " ") -> list[str]:
         if char == '"' and (index == start or text[index - 1] in " =[{("):
             index = quote_end(text, index, line)
             continue
-        if char in OPEN and (index == start or text[index - 1] == "=" or sep == ","):
+        if char in OPEN and (sep != "," or positional) and (
+            index == start or text[index - 1] == "=" or (positional and text[index - 1] == " ")
+        ):
             end = boundary(text, index, line)
             if end is not None:
                 index = end

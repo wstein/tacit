@@ -174,6 +174,19 @@ fn continuation(
 }
 
 fn balance(text: &str, indent: usize, open: &mut Vec<(usize, u8)>) -> bool {
+    scan_balance(text, indent, open, false).is_some()
+}
+
+pub(crate) fn balanced_prefix(text: &str) -> Option<usize> {
+    scan_balance(text, 0, &mut Vec::new(), true)
+}
+
+fn scan_balance(
+    text: &str,
+    indent: usize,
+    open: &mut Vec<(usize, u8)>,
+    stop_at_close: bool,
+) -> Option<usize> {
     let bytes = text.as_bytes();
     let mut index = 0;
     while let Some(&byte) = bytes.get(index) {
@@ -191,7 +204,7 @@ fn balance(text: &str, indent: usize, open: &mut Vec<(usize, u8)>) -> bool {
                 }
             }
             if !closed && !open.is_empty() {
-                return false;
+                return None;
             }
             continue;
         }
@@ -207,14 +220,15 @@ fn balance(text: &str, indent: usize, open: &mut Vec<(usize, u8)>) -> bool {
                 open.push((indent, closer));
             }
             b']' | b'}' | b')' => match open.pop() {
-                Some((_, closer)) if closer != byte => return false,
+                Some((_, closer)) if closer != byte => return None,
+                Some(_) if stop_at_close && open.is_empty() => return Some(index + 1),
                 _ => {}
             },
             _ => {}
         }
         index += 1;
     }
-    true
+    (!stop_at_close).then_some(index)
 }
 
 #[cfg(test)]

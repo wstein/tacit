@@ -78,8 +78,20 @@ pub(crate) fn cells(source: &str, separator: Separator) -> Vec<&str> {
             '(' => Some(')'),
             _ => None,
         } {
-            if !matches!(separator, Separator::ScalarCell)
-                && (offset == start || !stack.is_empty() || source.as_bytes()[offset - 1] == b'=')
+            let previous = source.as_bytes().get(offset.wrapping_sub(1));
+            if matches!(separator, Separator::PositionalComma) {
+                if offset == start || matches!(previous, Some(b' ' | b'=')) {
+                    if let Some(width) = crate::lexer::balanced_prefix(&source[offset..]) {
+                        while cursor
+                            .peek()
+                            .is_some_and(|(next, _)| *next < offset + width)
+                        {
+                            cursor.next();
+                        }
+                    }
+                }
+            } else if !matches!(separator, Separator::ScalarCell | Separator::Comma)
+                && (offset == start || !stack.is_empty() || previous == Some(&b'='))
             {
                 stack.push(close);
             }
@@ -94,7 +106,9 @@ pub(crate) fn cells(source: &str, separator: Separator) -> Vec<&str> {
             Separator::Cell | Separator::ScalarCell => {
                 ch == ' ' && cursor.peek().is_some_and(|(_, next)| *next == ' ')
             }
-            Separator::Comma => ch == ',' && cursor.peek().is_some_and(|(_, next)| *next == ' '),
+            Separator::Comma | Separator::PositionalComma => {
+                ch == ',' && cursor.peek().is_some_and(|(_, next)| *next == ' ')
+            }
         };
         if split {
             result.push(source[start..offset].trim_matches(' '));
@@ -114,6 +128,7 @@ pub(crate) enum Separator {
     Cell,
     ScalarCell,
     Comma,
+    PositionalComma,
 }
 
 pub(crate) fn assignment(source: &str) -> Option<(&str, &str)> {
@@ -136,7 +151,10 @@ pub(crate) fn assignment(source: &str) -> Option<(&str, &str)> {
 }
 
 pub(crate) fn inline_items(source: &str) -> Option<Vec<&str>> {
-    let parts = cells(source, Separator::Comma);
+    comma_items(source, cells(source, Separator::Comma))
+}
+
+pub(crate) fn comma_items<'a>(source: &'a str, parts: Vec<&'a str>) -> Option<Vec<&'a str>> {
     if source.starts_with(',') || source.ends_with(',') {
         return None;
     }

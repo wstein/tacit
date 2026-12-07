@@ -2,7 +2,7 @@
 
 # zz-positional-parentheses
 
-11 cases · [Source JSON](../../../conformance/draft-0.10/zz-positional-parentheses.json)
+12 cases · [Source JSON](../../../conformance/draft-0.10/zz-positional-parentheses.json)
 
 **Visible characters:** `␠` significant space, `␉` tab, `␍` carriage return, `⍽` non-breaking space, `[U+XXXX]` control or other invisible character, `⏎̸` missing final LF.
 
@@ -423,3 +423,52 @@ tags on (two)
 ```
 
 **Diagnostic** `syntax, line 1`
+
+## Round-trip literal bracket fragments in a comma-separated scalar list
+
+**Schema**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
+```
+
+**Input**
+
+```tacit
+tags one, x(a, b)
+```
+
+**Expected value**
+
+```json
+{
+  "tags": [
+    "one",
+    "x(a",
+    "b)"
+  ]
+}
+```
+
+**Expected output**
+
+```tacit
+tags one, x(a, b)
+```
+
+**Options**
+
+| Option | Value |
+| --- | --- |
+| `inlineLists` | `true` |
+| `listSeparator` | `"comma"` |

@@ -221,8 +221,9 @@ public final class Typer {
     List<String> positions = schema.positions();
     if (tokens.isEmpty()) return empty(schema, line);
     if (!positions.isEmpty() && !schema.hasProperty(tokens.getFirst())) {
-      boolean comma = words(text, ',', 1, line).size() > 1;
-      List<String> selected = comma ? inlineTokens(text, line) : tokens;
+      List<String> commaTokens = words(text, ',', 1, line, true);
+      boolean comma = commaTokens.size() > 1;
+      List<String> selected = comma ? inlineTokens(text, line, commaTokens) : tokens;
       var pairs = new ArrayList<Pair>();
       boolean named = false;
       for (int i = 0; i < selected.size(); i++) {

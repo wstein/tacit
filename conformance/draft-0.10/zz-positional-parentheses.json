@@ -302,5 +302,32 @@
       "kind": "syntax",
       "line": 1
     }
+  },
+  {
+    "name": "Round-trip literal bracket fragments in a comma-separated scalar list",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "input": "tags one, x(a, b)\n",
+    "value": {
+      "tags": [
+        "one",
+        "x(a",
+        "b)"
+      ]
+    },
+    "options": {
+      "inlineLists": true,
+      "listSeparator": "comma"
+    },
+    "text": "tags one, x(a, b)\n"
   }
 ]

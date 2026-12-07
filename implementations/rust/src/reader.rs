@@ -382,6 +382,13 @@ impl Reader<'_, '_> {
         {
             let tokens = inline_items(value)
                 .ok_or_else(|| error(ErrorKind::Syntax, line, "invalid inline list separator"))?;
+            if tokens.iter().any(|token| opens(token)) {
+                return Err(error(
+                    ErrorKind::Syntax,
+                    line,
+                    "invalid bare inline list item",
+                ));
+            }
             return tokens
                 .into_iter()
                 .map(|token| inline(token, &schema.item(), line))
@@ -405,7 +412,7 @@ impl Reader<'_, '_> {
         if !compact {
             return inline(value, schema, line);
         }
-        let comma = cells(value, Separator::Comma);
+        let comma = cells(value, Separator::PositionalComma);
         let comma_mode = comma.len() > 1;
         if let Some(positions) = schema.positions()?.filter(|_| {
             words
@@ -415,7 +422,7 @@ impl Reader<'_, '_> {
             let mut next = 0;
             let mut named = false;
             let selected = if comma_mode {
-                inline_items(value).ok_or_else(|| {
+                crate::parser::line::comma_items(value, comma).ok_or_else(|| {
                     error(ErrorKind::Syntax, line, "invalid inline list separator")
                 })?
             } else {
