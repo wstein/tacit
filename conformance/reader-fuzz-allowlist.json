@@ -13,21 +13,9 @@
   },
   {
     "port": "elixir",
-    "name": "reader fuzz S1-corpus draft-0.10/z-reader-145.json:1 syntax-edit",
-    "sha256": "7d67fff2243bbef84be35283bdafb84e2ad8c50bc5302505f1d4837c0f0bab77",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "elixir",
     "name": "reader fuzz S2-corpus cases/core.json:353 syntax-edit",
     "sha256": "c2fb0a67e50feea8e8e1f546faae487185f07ce47cfde2463c39041973fd9d44",
     "issue": "https://github.com/wstein/tacit/issues/154"
-  },
-  {
-    "port": "elixir",
-    "name": "reader fuzz S2-corpus cases/core.json:6 syntax-edit",
-    "sha256": "e948a0c79035d9360cc5fd8e3db7d7acf072c286af2fbef9bb97ab7a77439726",
-    "issue": "https://github.com/wstein/tacit/issues/143"
   },
   {
     "port": "java",

@@ -367,7 +367,7 @@ defmodule Tacit.Typer do
             {:ok, pairs} ->
               decoded =
                 Enum.map(pairs, fn {key, token} ->
-                  {key, inline(token, Schema.property(schema, key), n)}
+                  {key, assignment_value(token, Schema.property(schema, key), n)}
                 end)
 
               case Enum.drop_while(nested, &trivia?/1) do
@@ -618,6 +618,24 @@ defmodule Tacit.Typer do
          not String.ends_with?(prefix, ":") and
          (prefix in @schema_types or String.contains?(prefix, ["#", "/", ":"])) do
       schema_head(text, schema, line) || Error.syntax!(line, "invalid marked subschema shorthand")
+    end
+  end
+
+  defp assignment_value(token, schema, line) do
+    if Schema.syntax(schema) == "subschema" and not String.starts_with?(token, <<34>>) and
+         not bracket?(token) do
+      cond do
+        token in @schema_types and not literal?(token, schema) ->
+          %Object{entries: [{"type", token}]}
+
+        String.contains?(token, ["#", "/", ":"]) ->
+          %Object{entries: [{"$ref", token}]}
+
+        true ->
+          inline(token, schema, line)
+      end
+    else
+      inline(token, schema, line)
     end
   end
 

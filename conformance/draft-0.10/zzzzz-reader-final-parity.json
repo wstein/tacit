@@ -1,0 +1,36 @@
+[
+  {
+    "name": "Packed schema property accepts a reference shorthand",
+    "schema": "meta-light",
+    "input": "dependencies\n  a:$re[f=#/$defs/row\n  b []\n  c false\n",
+    "value": {
+      "dependencies": {
+        "a:$re[f": {
+          "$ref": "#/$defs/row"
+        },
+        "b": [],
+        "c": false
+      }
+    }
+  },
+  {
+    "name": "An interior quote in a bare assignment key remains part of the key",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "input": "- c\"ode=D-01\n",
+    "value": [
+      {
+        "c\"ode": "D-01"
+      }
+    ]
+  }
+]
