@@ -9,7 +9,7 @@
       <label for="playground-mode">Operation</label>
       <select id="playground-mode">
         <option value="format">Format Tacit</option>
-        <option value="decode">Tacit → JSON</option>
+        <option value="decode" selected>Tacit → JSON</option>
         <option value="encode">JSON → Tacit</option>
       </select>
     </div>
@@ -17,6 +17,7 @@
       <div class="playground-field">
         <label for="playground-example">Example</label>
         <select id="playground-example">
+          <option value="person-readme" selected>Person (README)</option>
           <option value="person">Person (readable)</option>
           <option value="person-compact">Person (compact)</option>
           <option value="person-positional">Person (compact with positional fields)</option>
@@ -42,7 +43,7 @@
       <label><input id="playground-validate" type="checkbox" checked aria-describedby="playground-validation-help"> Validate data</label>
     </div>
     <small id="playground-comments-help" hidden>Turning off schema comments keeps comments already in the input.</small>
-    <small id="playground-positional-help" hidden>Positional fields follow the schema. For Person, <code>address</code> uses <code>zip city</code>.</small>
+    <small id="playground-positional-help" hidden>Positional fields follow the schema. For the README example, <code>name</code> uses <code>last first</code> and <code>address</code> uses <code>zip city</code>.</small>
   </div>
 
   <div class="playground-panes">
@@ -51,7 +52,7 @@
         <span id="playground-input-label">Tacit input</span>
       </div>
       <div id="playground-input">
-        <textarea id="playground-initial-input" aria-labelledby="playground-input-label" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.intro.tacit" }}</textarea>
+        <textarea id="playground-initial-input" aria-labelledby="playground-input-label" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/readme/person.tacit" }}</textarea>
       </div>
       <div class="playground-diagnostics">
         <p id="playground-status" role="status"></p>
@@ -62,11 +63,11 @@
     </div>
     <div class="playground-pane">
       <div class="playground-pane-heading">
-        <span id="playground-output-label">Formatted Tacit</span>
+        <span id="playground-output-label">JSON output</span>
         <span id="playground-stale" hidden>Previous result</span>
         <button id="playground-copy" type="button" aria-label="Copy result" disabled>Copy</button>
       </div>
-      <pre tabindex="0" aria-labelledby="playground-output-label"><code id="playground-output" class="language-tacit"></code></pre>
+      <pre tabindex="0" aria-labelledby="playground-output-label"><code id="playground-output"></code></pre>
       <div class="playground-actions">
         <button id="playground-reuse" type="button" disabled>Use result as input</button>
         <p id="playground-copy-status" role="status"></p>
@@ -86,9 +87,9 @@
       </select>
     </div>
     <label for="playground-schema">Edit schema</label>
-    <textarea id="playground-schema" aria-describedby="playground-schema-help playground-schema-error" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.schema.tacit" }}</textarea>
+    <textarea id="playground-schema" aria-describedby="playground-schema-help playground-schema-error" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/readme/person.schema.tacit" }}</textarea>
     <p id="playground-schema-error" class="playground-error" role="status"></p>
-    <template id="playground-initial-json"><textarea>{{ readFile "static/examples/person.schema.json" }}</textarea></template>
+    <template id="playground-initial-json"><textarea>{{ readFile "static/examples/readme/person.schema.json" }}</textarea></template>
   </details>
 
   <details class="playground-advanced" id="playground-advanced-panel">

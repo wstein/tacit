@@ -7,6 +7,7 @@ const modes = {
   encode: { input: "JSON input", output: "Tacit output", reuse: "decode" },
 };
 const examples = {
+  "person-readme": { tacit: "readme/person.tacit", json: "readme/person.json", schema: "readme/person.schema", preset: "compact", positional: true },
   person: { tacit: "person.intro.tacit", json: "person.intro.json", schema: "person.schema", preset: "readable" },
   "person-compact": { tacit: "person.intro.compact.tacit", json: "person.intro.json", schema: "person.schema", preset: "compact" },
   "person-full": { tacit: "person.a.tacit", json: "person.json", schema: "person.schema" },
