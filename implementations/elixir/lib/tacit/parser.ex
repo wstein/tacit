@@ -128,7 +128,8 @@ defmodule Tacit.Parser do
           :error -> Error.syntax!(n, "invalid quoted key")
         end
 
-      _ ->
+      :error ->
+        if String.starts_with?(text, "\""), do: Error.syntax!(n, "invalid quoted key")
         [key | tail] = String.split(text, " ", parts: 2)
 
         rest =
