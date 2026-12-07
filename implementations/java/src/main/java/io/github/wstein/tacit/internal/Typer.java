@@ -230,7 +230,8 @@ public final class Typer {
           pairs.add(assignment);
           named = true;
         } else {
-          if (named) throw syntax(line, "positional value after a named value");
+          if (named || !quoted && token.contains("="))
+            throw syntax(line, "positional value after a named value");
           if (i >= positions.size()) throw syntax(line, "too many positional arguments");
           pairs.add(new Pair(positions.get(i), token));
         }

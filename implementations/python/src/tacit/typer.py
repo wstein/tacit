@@ -198,7 +198,7 @@ def _object_atom(text: str, schema: Effective, line: int) -> Value:
             if pair is not None:
                 named = True
                 pairs.append(pair)
-            elif named:
+            elif named or (not token.startswith('"') and "=" in token):
                 raise syntax(line, "positional value after a named value")
             elif index >= len(positions):
                 raise syntax(line, "too many positional arguments")

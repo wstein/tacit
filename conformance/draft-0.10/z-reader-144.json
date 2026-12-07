@@ -1,0 +1,33 @@
+[
+  {
+    "name": "Reject malformed positional assignment key with NBSP",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "object",
+          "properties": {
+            "zip": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            },
+            "country": {
+              "type": "string"
+            }
+          },
+          "x-tacit-positional": [
+            "zip",
+            "city"
+          ]
+        }
+      }
+    },
+    "input": "address zi p=10115 Berlin\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
+  }
+]

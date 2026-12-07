@@ -650,7 +650,15 @@ defmodule Tacit.Typer do
 
         {tokens, nil}
       else
-        Parser.positional_tokens(text)
+        {tokens, named} = Parser.positional_tokens(text)
+
+        if Enum.any?(tokens, fn token ->
+             not String.starts_with?(token, <<34>>) and String.contains?(token, "=")
+           end) do
+          Error.syntax!(n, "invalid named assignment after positional values")
+        end
+
+        {tokens, named}
       end
 
     if positions == [] or length(positions) > length(keys),
