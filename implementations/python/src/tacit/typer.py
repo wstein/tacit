@@ -335,8 +335,10 @@ class Typer:
                 with self._at(name):
                     self._anchor(line)
 
-    def _fold(self, body: str, start: int, end: int) -> tuple[str, int]:
-        folded, following = self.document.fold(body, start, end)
+    def _fold(
+        self, body: str, start: int, end: int, *, root: bool = False
+    ) -> tuple[str, int]:
+        folded, following = self.document.fold(body, start, end, root=root)
         if self.trace is not None and following > start + 1:
             owner = self.lines[start].number
             for line in self.lines[start + 1 : following]:
@@ -381,7 +383,7 @@ class Typer:
         body = line.text
         following = first + 1
         if opening(body) and schema.container():
-            body, following = self._fold(body, first, end)
+            body, following = self._fold(body, first, end, root=True)
         if doc.next(following, end) == end:
             if (
                 schema.only("array")

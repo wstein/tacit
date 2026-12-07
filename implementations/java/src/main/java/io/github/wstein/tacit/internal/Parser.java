@@ -35,7 +35,7 @@ final class Parser {
     return -1;
   }
 
-  static Span fold(String text, List<Line> lines, int start, int end) {
+  static Span fold(String text, List<Line> lines, int start, int end, boolean root) {
     Line opening = lines.get(start);
     var stack = new ArrayDeque<Character>();
     if (!pending(text, stack, opening.number())) return new Span(text, start + 1);
@@ -51,8 +51,7 @@ final class Parser {
       result.append('\n').append(body);
       if (stack.isEmpty()) return new Span(result.toString(), index + 1);
     }
-    if (opening(text.charAt(0)))
-      throw syntax(opening.number(), "invalid or unclosed multiline container");
+    if (root) throw syntax(opening.number(), "invalid or unclosed multiline container");
     // A failed continuation is tentative until the typer selects a value form.
     return new Span(text, start + 1);
   }

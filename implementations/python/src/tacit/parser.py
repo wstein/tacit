@@ -227,7 +227,7 @@ class Document:
     def content(self, start: int, end: int) -> Iterator[Line]:
         yield from (self.lines[index] for index in range(start, end))
 
-    def fold(self, text: str, start: int, end: int) -> tuple[str, int]:
+    def fold(self, text: str, start: int, end: int, *, root: bool) -> tuple[str, int]:
         line = self.lines[start]
         stack: list[str] = []
         if _balanced(text, 0, stack, line.number, False) < 0:
@@ -248,7 +248,7 @@ class Document:
             assembled.append(body)
             if not stack:
                 return "\n".join(assembled), index + 1
-        if opening(text):
+        if root:
             raise syntax(line.number, "invalid or unclosed multiline container")
         # A failed continuation is tentative until the typer selects a value form.
         return text, start + 1

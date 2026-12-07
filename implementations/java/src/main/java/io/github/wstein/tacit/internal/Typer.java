@@ -39,7 +39,11 @@ public final class Typer {
   }
 
   private Span foldTracked(String text, int start, int end) {
-    Span span = fold(text, lines, start, end);
+    return foldTracked(text, start, end, false);
+  }
+
+  private Span foldTracked(String text, int start, int end, boolean root) {
+    Span span = fold(text, lines, start, end, root);
     if (trace != null) {
       for (int i = start + 1; i < span.next(); i++) {
         trace.owners.put(lines.get(i).number(), lines.get(start).number());
@@ -97,7 +101,7 @@ public final class Typer {
     Line line = structural(lines.get(first));
     Span span =
         opener(line.body()) && root.containers()
-            ? foldTracked(line.body(), first, last)
+            ? foldTracked(line.body(), first, last, true)
             : new Span(line.body(), first + 1);
     String body = span.text();
     if (next(span.next(), last) == last) {

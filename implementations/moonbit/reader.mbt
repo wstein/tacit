@@ -38,6 +38,7 @@ fn Reader::fold(
   text : String,
   index : Int32,
   last : Int32,
+  root~ : Bool = false,
 ) -> (String, Int32) raise TacitError {
   let line = self.lines[index]
   let stack = []
@@ -68,7 +69,7 @@ fn Reader::fold(
       return (parts.join("\n"), i + 1)
     }
   }
-  if text.to_array().get(0).map(opening).unwrap_or(false) {
+  if root {
     syntax(line.number, "invalid or unclosed multiline container")
   }
   // A failed continuation is tentative until the typer selects a value form.
@@ -1275,7 +1276,7 @@ fn decode_document(
     let body = structural(line)
     let (body, following) = if is_open(body) &&
       (resolved.allows("object") || resolved.allows("array")) {
-      reader.fold(body, first, last)
+      reader.fold(body, first, last, root=true)
     } else {
       (body, first + 1)
     }

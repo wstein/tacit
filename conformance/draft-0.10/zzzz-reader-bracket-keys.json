@@ -1,0 +1,39 @@
+[
+  {
+    "name": "Later bare object key may be an opening brace",
+    "schema": {},
+    "input": "a 1\n{\n",
+    "value": {
+      "a": 1,
+      "{": {}
+    }
+  },
+  {
+    "name": "An indented bare key may start with a bracket",
+    "schema": {},
+    "input": "outer\n  [label value\n",
+    "value": {
+      "outer": {
+        "[label": "value"
+      }
+    }
+  },
+  {
+    "name": "An unclosed root container still fails before a following key",
+    "schema": {},
+    "input": "{\na 1\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
+  },
+  {
+    "name": "An unclosed keyed container value is still a syntax error",
+    "schema": {},
+    "input": "a {\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
+  }
+]
