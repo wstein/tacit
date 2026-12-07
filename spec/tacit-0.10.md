@@ -211,11 +211,10 @@ U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F,
 U+3000 and U+FEFF. Dot consumes one Unicode scalar except LF, CR,
 U+2028 and U+2029.
 
-In strict mode, a pattern outside the portable subset is a schema error.
-Other modes may evaluate additional ECMAScript features when the port
-supports them. Invalid patterns and patterns the port cannot evaluate
-raise a schema error at the pattern's JSON Pointer. A port must never
-silently skip such a pattern or use its host engine's different meaning.
+A pattern outside the portable subset is a schema error in every mode.
+Invalid patterns and patterns the port cannot evaluate also raise a schema
+error at the pattern's JSON Pointer. A port must never silently skip such a
+pattern or use its host engine's different meaning.
 
 <a id="section-3-strict-schema-mode"></a>
 

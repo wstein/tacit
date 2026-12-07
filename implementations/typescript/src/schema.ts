@@ -330,7 +330,7 @@ export class Resolver {
         let expression: RegExp;
         try { expression = new RegExp(pattern, "u"); }
         catch { throw new SchemaError(location, `invalid patternProperties expression ${JSON.stringify(pattern)}`); }
-        const unsupported = this.strict ? outsidePortablePattern(pattern) : undefined;
+        const unsupported = outsidePortablePattern(pattern);
         if (unsupported) throw new SchemaError(location, `unsupported patternProperties expression ${JSON.stringify(pattern)}: ${unsupported}`);
         this.patterns.set(pattern, expression);
       }

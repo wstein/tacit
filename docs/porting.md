@@ -199,4 +199,4 @@ context so escaped punctuation and character classes retain their meaning.
 Use absolute anchors, ASCII digit and word classes, and the spec's whitespace
 and line-terminator sets. Match Unicode scalars, including supplementary
 characters. Report invalid or unsupported patterns as schema diagnostics at
-their JSON Pointers. Strict mode also rejects extensions the host supports.
+their JSON Pointers. The same portable subset applies in every mode.
