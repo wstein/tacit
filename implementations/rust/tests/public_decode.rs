@@ -99,3 +99,15 @@ fn accepts_quoted_first_key_in_a_marked_record() {
     .unwrap();
     assert_eq!(value.to_json(), r#"{"tags":[{"x":{},"y":1}]}"#);
 }
+
+#[test]
+fn rejects_dedented_grouped_record_entries() {
+    let schema = Schema::from_value(
+        Value::parse_json(r#"{"properties":{"tags":{"type":"array","items":{"type":"object"}}}}"#)
+            .unwrap(),
+        &SchemaOptions::default(),
+    )
+    .unwrap();
+    let error = decode("tags\n    a\n   b\n", &schema, &DecodeOptions::default()).unwrap_err();
+    assert_eq!((error.kind, error.line), (ErrorKind::Syntax, 3));
+}

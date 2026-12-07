@@ -555,6 +555,16 @@ impl Reader<'_, '_> {
         let indent = self.line(&nodes[0]).indent;
         let marked = marker(self.text(&nodes[0]));
         let item_type = item.types();
+        for node in nodes {
+            let line = self.line(node);
+            if line.indent != indent {
+                return Err(error(
+                    ErrorKind::Syntax,
+                    line.number,
+                    "inconsistent indentation",
+                ));
+            }
+        }
         if !marked && item_type == Types::OBJECT {
             return self.records(nodes, item);
         }
@@ -615,9 +625,6 @@ impl Reader<'_, '_> {
             self.check(node)?;
             let line = self.line(node).number;
             let text = self.text(node);
-            if self.line(node).indent != indent {
-                return Err(error(ErrorKind::Syntax, line, "inconsistent indentation"));
-            }
             if marked != marker(text) {
                 return Err(error(
                     ErrorKind::Syntax,
@@ -649,8 +656,11 @@ impl Reader<'_, '_> {
                         self.marked_member(payload, node, item, &mut record)?;
                         Value::Object(record)
                     }
-                } else if item_type == Types::OBJECT
+                } else if item_type.allows(Types::OBJECT)
+                    && !item_type.allows(Types::STRING)
                     && !opens(payload)
+                    && !typer::bare(payload, item_type, line)
+                        .is_ok_and(|value| !matches!(value, Value::String(_)))
                     && (!node.children.is_empty()
                         || crate::parser::line::quoted_end(payload) != Some(payload.len()))
                 {
