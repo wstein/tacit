@@ -231,6 +231,8 @@ class Document:
         line = self.lines[start]
         stack: list[str] = []
         if _balanced(text, 0, stack, line.number, False) < 0:
+            if root and self.next(start + 1, end) < end:
+                raise syntax(line.number, "invalid or unclosed multiline container")
             return text, start + 1
         if not stack:
             return text, start + 1

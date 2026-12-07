@@ -2,7 +2,7 @@
 
 # zzzz-reader-bracket-keys
 
-4 cases · [Source JSON](../../../conformance/draft-0.10/zzzz-reader-bracket-keys.json)
+5 cases · [Source JSON](../../../conformance/draft-0.10/zzzz-reader-bracket-keys.json)
 
 **Visible characters:** `␠` significant space, `␉` tab, `␍` carriage return, `⍽` non-breaking space, `[U+XXXX]` control or other invisible character, `⏎̸` missing final LF.
 
@@ -84,6 +84,23 @@ a 1
 
 ```tacit
 a {
+```
+
+**Diagnostic** `syntax, line 1`
+
+## A mismatched closer on the first line rejects a multiline document
+
+**Schema**
+
+```json
+{}
+```
+
+**Input**
+
+```tacit
+{]
+a 1
 ```
 
 **Diagnostic** `syntax, line 1`

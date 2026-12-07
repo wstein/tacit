@@ -42,7 +42,13 @@ fn Reader::fold(
 ) -> (String, Int32) raise TacitError {
   let line = self.lines[index]
   let stack = []
-  if !pending_brackets(text, stack, line.number) || stack.is_empty() {
+  if !pending_brackets(text, stack, line.number) {
+    if root && self.next(index + 1, last) < last {
+      syntax(line.number, "invalid or unclosed multiline container")
+    }
+    return (text, index + 1)
+  }
+  if stack.is_empty() {
     return (text, index + 1)
   }
   let parts = [text]

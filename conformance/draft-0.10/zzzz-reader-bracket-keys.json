@@ -35,5 +35,14 @@
       "kind": "syntax",
       "line": 1
     }
+  },
+  {
+    "name": "A mismatched closer on the first line rejects a multiline document",
+    "schema": {},
+    "input": "{]\na 1\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
   }
 ]
