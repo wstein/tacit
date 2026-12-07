@@ -83,6 +83,8 @@ module Tacit
 
   require_relative "exact_json"
   require_relative "bracketed"
+  require_relative "lexer"
+  private_constant :Lexer
 
   # draft: assumed draft for schema resources without $schema, e.g. "2020-12" or "draft-07".
   # comments:   write title/description from the schema as comment lines above keys.
@@ -134,13 +136,7 @@ module Tacit
   SCHEMA_HEADER_PREFIX = /\A\$schema:? /
   META_URL = %r{\Ahttps?://json-schema\.org/(draft-0[3467]|draft/2019-09|draft/2020-12)/schema#?\z}
 
-  def self.line_comment_offset(line)
-    line.scan(/(?<![^ =\[{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|^ *#|(?<= )#(?= )/) do
-      token = Regexp.last_match
-      return token.end(0) - 1 unless token[0].start_with?('"')
-    end
-    nil
-  end
+  def self.line_comment_offset(line) = Lexer.line_comment_offset(line)
 
   def self.schema_ref(text)
     text.each_line.with_index(1) do |raw, line_number|
@@ -1018,7 +1014,7 @@ module Tacit
       if @schema_ref && !schema_key_is_data?
         ref = @schema_ref.to_s
         key = @format_config&.key_colon == "prefer" ? "$schema:" : "$schema"
-        token = ref.empty? || PROTECTED_WHITESPACE.match?(ref) || ref.match?(/[\x00-\x1f\x7f]/) || ref.start_with?('"', '#') ? JSON.generate(ref) : ref
+        token = ref.empty? || PROTECTED_WHITESPACE.match?(ref) || ref.match?(GeneratedSyntax::CONTROLS) || ref.start_with?('"', '#') ? JSON.generate(ref) : ref
         head << "#{key} #{token}"
       end
       preamble = head + notes(s, 0)
@@ -1608,7 +1604,7 @@ module Tacit
     def needs_quote?(str, s, cell, line_start = cell)
       return true unless allows?(s, "string")
       return true if str.empty? || edge_whitespace?(str) || str.start_with?('"', "=") || marker?(str)
-      return true if str.match?(/[\x00-\x1f\x7f]/) # newlines, tabs, control chars
+      return true if str.match?(GeneratedSyntax::CONTROLS) # newlines, tabs, control chars
       return true if cell && (str.include?(@compact ? " " : "  ") || str.match?(/(?:\A|[ =])[\[{(]/))
       return true if str.start_with?("#") || str.include?(" #")
       return true if str == "null" && allows?(s, "null")
@@ -1628,7 +1624,7 @@ module Tacit
 
     def key_token(k)
       k = k.to_s
-      quote = k.empty? || (PROTECTED_WHITESPACE.match?(k) || k.match?(/[\x00-\x1f\x7f]/)) || k.start_with?('"', "#", "[", "{", "(") || k == "-" ||
+      quote = k.empty? || (PROTECTED_WHITESPACE.match?(k) || k.match?(GeneratedSyntax::CONTROLS)) || k.start_with?('"', "#", "[", "{", "(") || k == "-" ||
               k.include?("=") || (k.length > 1 && k.end_with?(":")) # "a:" would read as key "a" with the optional colon
       quote ? JSON.generate(k) : k
     end
@@ -1638,8 +1634,7 @@ module Tacit
   class Decoder
     include SchemaUtil
 
-    # text = nil for blank and comment lines; comment = line starts with "#"
-    Line = Struct.new(:no, :indent, :text, :raw, :comment, :inline_comment, :comment_owner)
+    Line = Lexer::Line
 
     attr_reader :schema_ref, :comments, :layout_anchors, :multiline_values
 
@@ -1650,15 +1645,7 @@ module Tacit
     end
 
     def decode(src)
-      control = nil
-      src.each_line.with_index(1) do |raw, line|
-        body = raw.delete_suffix("\r\n").delete_suffix("\n")
-        offset = body.index(/[\x00-\x08\x0b-\x1f\x7f]/)
-        if offset
-          control = [line, offset, raw]
-          break
-        end
-      end
+      control = Lexer.first_control(src)
       last_line = nil
       examined_through = 0
       @text_block_lines = {}
@@ -1670,14 +1657,14 @@ module Tacit
       end
       s = resolve(@root)
       positional_fields(s)
-      @lines = scan_lines(src)
+      @lines = Lexer.scan(src)
       if @track_layout
         @comments = {}
         comment_owners = {}
         @lines.each do |line|
           (1..line.raw.count("\n")).each { |offset| comment_owners[line.no + offset] = line.no }
         end
-        scan_lines(src, multiline_json: false).each do |line|
+        Lexer.scan(src, multiline_json: false).each do |line|
           line.comment_owner = comment_owners[line.no]
           @comments[line.no] = line if line.comment
           if line.inline_comment
@@ -1731,82 +1718,10 @@ module Tacit
       last_line = line ? [examined_through, line.to_i + (logical_line&.raw&.count("\n") || 0)].max : 0
       raise
     ensure
-      src.each_line.with_index(1) do |raw, line|
-        break if (control && line > control[0]) || (last_line && line > last_line)
-        tab = raw.index("\t")
-        break if control && line == control[0] && tab && tab > control[1]
-        next unless tab && !@text_block_lines[line] && tab < (Tacit.line_comment_offset(raw) || raw.length)
-        raise TabError.new(line, tab + 1)
-      end
-      if control
-        line, offset, raw = control
-        literal = @text_block_lines[line] || offset >= (Tacit.line_comment_offset(raw) || raw.length)
-        raise ControlError.new(line, offset + 1, raw[offset].ord, literal: literal)
-      end
+      Lexer.validate_controls!(src, control, last_line, @text_block_lines)
     end
 
     private
-
-    def scan_lines(source, multiline_json: true, number: 1)
-      lines = []
-      start = 0
-      while start <= source.length
-        newline = source.index("\n", start)
-        finish = newline || source.length
-        first = source[start...finish]
-        indent = first[/\A */].length
-        comment = first[indent] == "#"
-        inline_comment = comment ? nil : Tacit.line_comment_offset(first)
-        folded = multiline_json && newline && !comment ? multiline_container(source, start, finish) : nil
-        finish = folded[0] if folded
-        raw = source[start...finish].sub(/[ \r]+\z/, "")
-        text = folded ? folded[1] : raw[indent...inline_comment]&.sub(/ +\z/, "")
-        lines << Line.new(number, indent, text.nil? || text.empty? || comment ? nil : text, raw, comment, inline_comment)
-        number += raw.count("\n") + 1
-        start = finish + 1
-      end
-      lines
-    end
-
-    def multiline_container(source, start, finish)
-      stack = []
-      chunks = []
-      continued = false
-
-      loop do
-        raw = source[start...finish].sub(/\r\z/, "")
-        line = raw[0...Tacit.line_comment_offset(raw)].sub(/ +\z/, "")
-        depth = line[/\A[ \t]*/].length
-        active = stack.last
-        if active && !line.empty? && depth < active[0] + (line[depth] == active[1] ? 0 : 1)
-          return
-        end
-
-        return if active && stack.length == 1 && chunks.length == 1 && depth == active[0] &&
-          line[depth..].start_with?(active[1] + " ") && !line.include?("=")
-
-        line.scan(/(?<![^ =\[{(])"(?:[^"\\\r\n]|\\.)*(?:"|$)|[\[\]{}()]/) do
-          match = Regexp.last_match
-          token = match[0]
-          if token.start_with?('"')
-            return if !stack.empty? && (token.length == 1 || !token.end_with?('"'))
-          elsif (close = Bracketed::DELIMITERS[token])
-            index = match.begin(0)
-            stack << [depth, close] if !stack.empty? || index.zero? || [" ", "="].include?(line[index - 1])
-          elsif !stack.empty? && token != stack.pop[1]
-            return
-          end
-        end
-        chunks << line[depth..] unless line.empty?
-
-        # Keep logical line breaks until the typer selects container syntax.
-        return continued ? [finish, chunks.join("\n")] : nil if stack.empty?
-        return if finish == source.length
-        continued = true
-        start = finish + 1
-        finish = source.index("\n", start) || source.length
-      end
-    end
 
     def at(key, line)
       return yield unless @layout_anchors
@@ -2265,7 +2180,7 @@ module Tacit
         line = @lines[i]
         # Scalar-only blocks still give each physical line its own meaning.
         parts = if scalar_lines && line.raw.include?("\n")
-                  scan_lines(line.raw, multiline_json: false, number: line.no)
+                  Lexer.scan(line.raw, multiline_json: false, number: line.no)
                 else
                   [line]
                 end
