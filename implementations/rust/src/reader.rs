@@ -74,10 +74,11 @@ pub(crate) fn read_with_draft(
             }
         }
     }
-    if let [first, _, ..] = roots {
+    if let [first, ..] = roots {
         let text = reader.text(first);
         let types = schema.types();
-        if opens(text)
+        if (roots.len() > 1 || !first.children.is_empty())
+            && opens(text)
             && types.allows(Types::OBJECT.union(Types::ARRAY))
             && !(types == Types::ARRAY
                 && schema.item().types() == Types::ARRAY
