@@ -2,7 +2,7 @@
 
 # zzzz-reader-bracket-keys
 
-7 cases · [Source JSON](../../../conformance/draft-0.10/zzzz-reader-bracket-keys.json)
+8 cases · [Source JSON](../../../conformance/draft-0.10/zzzz-reader-bracket-keys.json)
 
 **Visible characters:** `␠` significant space, `␉` tab, `␍` carriage return, `⍽` non-breaking space, `[U+XXXX]` control or other invisible character, `⏎̸` missing final LF.
 
@@ -152,3 +152,20 @@ x 1
   "x": 1
 }
 ```
+
+## An unterminated quote inside the opening root container is a syntax error
+
+**Schema**
+
+```json
+{}
+```
+
+**Input**
+
+```tacit
+{a"b}
+x 1
+```
+
+**Diagnostic** `syntax, line 1`

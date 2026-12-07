@@ -1,7 +1,7 @@
 //! Form selection over the schema-independent document candidates.
 
 use crate::lexer::{
-    Line, LogicalLine, balanced_prefix, logical_lines, physical_lines, protected_space,
+    Line, LogicalLine, logical_lines, physical_lines, protected_space, root_bracket_prefix,
 };
 use crate::parser::{
     Candidate, bracketed, candidates,
@@ -86,7 +86,7 @@ pub(crate) fn read_with_draft(
             && !(types == Types::ARRAY
                 && schema.item().types() == Types::ARRAY
                 && cells(text, Separator::ScalarCell).len() > 1)
-            && balanced_prefix(text).is_none()
+            && root_bracket_prefix(text).is_none()
         {
             reader.check(first)?;
             return Err(error(
