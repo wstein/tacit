@@ -206,11 +206,10 @@ fn balance(text: &str, indent: usize, open: &mut Vec<(usize, u8)>) -> bool {
                 };
                 open.push((indent, closer));
             }
-            b']' | b'}' | b')' if !open.is_empty() => {
-                if open.pop().is_none_or(|(_, closer)| closer != byte) {
-                    return false;
-                }
-            }
+            b']' | b'}' | b')' => match open.pop() {
+                Some((_, closer)) if closer != byte => return false,
+                _ => {}
+            },
             _ => {}
         }
         index += 1;
