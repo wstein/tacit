@@ -30,18 +30,6 @@
     "issue": "https://github.com/wstein/tacit/issues/154"
   },
   {
-    "port": "moonbit",
-    "name": "reader fuzz S1-corpus cases/core.json:356 syntax-edit",
-    "sha256": "07088d82aa1bab0d530f90047858e5295ee42d9170f171830ecd3fad84e58668",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "moonbit",
-    "name": "reader fuzz S2-corpus cases/core.json:353 syntax-edit",
-    "sha256": "c2fb0a67e50feea8e8e1f546faae487185f07ce47cfde2463c39041973fd9d44",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
     "port": "python",
     "name": "reader fuzz S1-corpus cases/core.json:356 syntax-edit",
     "sha256": "07088d82aa1bab0d530f90047858e5295ee42d9170f171830ecd3fad84e58668",
@@ -52,18 +40,6 @@
     "name": "reader fuzz S2-corpus cases/core.json:353 syntax-edit",
     "sha256": "c2fb0a67e50feea8e8e1f546faae487185f07ce47cfde2463c39041973fd9d44",
     "issue": "https://github.com/wstein/tacit/issues/154"
-  },
-  {
-    "port": "rust",
-    "name": "reader fuzz S1-corpus cases/core.json:345 syntax-edit",
-    "sha256": "ab9731accdff810fe529ffe4e4f7d5cf7ee917bb887a9daeabcd7d06c28276f1",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "rust",
-    "name": "reader fuzz S1-corpus draft-0.10/generated-formatter.json:39 syntax-edit",
-    "sha256": "20233116be11dcb036c6129018d10eda3492fb4ce7a9463b602c78e71a0a3d74",
-    "issue": "https://github.com/wstein/tacit/issues/143"
   },
   {
     "port": "rust",
