@@ -105,7 +105,8 @@ module Tacit
                  upper ? "{#{lower},#{upper}}" : "{#{lower}}"
                else return ""
                end
-      suffix << take if peek == "?"
+      # Laziness never changes whether the expression matches a key.
+      take if peek == "?"
       suffix
     end
 
