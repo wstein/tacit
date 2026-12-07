@@ -1,6 +1,9 @@
 {{ define "main" }}
 <section class="playground" aria-labelledby="playground-title">
   <h1 id="playground-title">Tacit playground</h1>
+  <p id="playground-case-banner" class="playground-case-banner" hidden>
+    Conformance case: <strong id="playground-case-name"></strong> · <a id="playground-case-link" href="#">View case documentation</a>
+  </p>
   <div class="playground-controls">
     <div class="playground-field">
       <label for="playground-mode">Operation</label>
@@ -86,6 +89,62 @@
     <textarea id="playground-schema" aria-describedby="playground-schema-help playground-schema-error" spellcheck="false" autocapitalize="off">{{ readFile "static/examples/person.schema.tacit" }}</textarea>
     <p id="playground-schema-error" class="playground-error" role="status"></p>
     <template id="playground-initial-json"><textarea>{{ readFile "static/examples/person.schema.json" }}</textarea></template>
+  </details>
+
+  <details class="playground-advanced" id="playground-advanced-panel">
+    <summary>Advanced options</summary>
+    <p class="playground-advanced-help">Optional codec and schema settings used by conformance cases and custom format configurations.</p>
+    <div class="playground-advanced-checks">
+      <label><input id="playground-strict" type="checkbox"> Strict schema annotations</label>
+      <label><input id="playground-schema-format" type="checkbox"> Read <code>x-tacit-format</code> from schema</label>
+    </div>
+    <div class="playground-advanced-grid">
+      <div class="playground-advanced-field">
+        <label for="playground-draft">Schema draft</label>
+        <select id="playground-draft">
+          <option value="">Auto (schema $schema)</option>
+          <option value="2020-12">Draft 2020-12</option>
+          <option value="2019-09">Draft 2019-09</option>
+          <option value="draft-07">Draft-07</option>
+        </select>
+      </div>
+      <div class="playground-advanced-field">
+        <label for="playground-inline-lists">Inline lists</label>
+        <select id="playground-inline-lists">
+          <option value="">Default</option>
+          <option value="true">Always</option>
+          <option value="false">Never</option>
+        </select>
+      </div>
+      <div class="playground-advanced-field">
+        <label for="playground-inline-maps">Inline maps</label>
+        <select id="playground-inline-maps">
+          <option value="">Default</option>
+          <option value="true">Always</option>
+          <option value="false">Never</option>
+        </select>
+      </div>
+      <div class="playground-advanced-field">
+        <label for="playground-markers">Array markers</label>
+        <select id="playground-markers">
+          <option value="">Default</option>
+          <option value="true">Always</option>
+          <option value="false">Never</option>
+        </select>
+      </div>
+      <div class="playground-advanced-field">
+        <label for="playground-list-width">List wrap width</label>
+        <input id="playground-list-width" type="number" min="1" step="1" placeholder="Unbounded">
+      </div>
+      <div class="playground-advanced-field">
+        <label for="playground-schema-ref">Schema header ref</label>
+        <input id="playground-schema-ref" type="text" placeholder="Optional $schema header" spellcheck="false" autocapitalize="off">
+      </div>
+    </div>
+    <label for="playground-format-config">Format config (JSON)</label>
+    <textarea id="playground-format-config" spellcheck="false" autocapitalize="off" placeholder="Optional FormatConfig JSON object"></textarea>
+    <label for="playground-registry">Schema registry (JSON array)</label>
+    <textarea id="playground-registry" spellcheck="false" autocapitalize="off" placeholder="Optional JSON array of schema documents or [uri, schema] pairs"></textarea>
   </details>
   <noscript><p>Enable JavaScript to run the playground.</p></noscript>
 </section>

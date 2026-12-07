@@ -39,6 +39,20 @@ const tables = element("tables");
 const comments = element("comments");
 const commentsHelp = element("comments-help");
 const validate = element("validate");
+const caseBanner = element("case-banner");
+const caseName = element("case-name");
+const caseLink = element("case-link");
+const advancedPanel = element("advanced-panel");
+const strict = element("strict");
+const schemaFormat = element("schema-format");
+const draft = element("draft");
+const inlineLists = element("inline-lists");
+const inlineMaps = element("inline-maps");
+const markers = element("markers");
+const listWidth = element("list-width");
+const schemaRef = element("schema-ref");
+const formatConfig = element("format-config");
+const registry = element("registry");
 const validationStatus = element("validation");
 const uncheckedStatus = element("unchecked");
 const output = element("output");
@@ -56,6 +70,8 @@ let deadline;
 let requestId = 0;
 let timer;
 let result;
+let verbatimInput;
+let caseLoadId = 0;
 let completionWorker;
 let completionRequest;
 let completionId = 0;
@@ -70,7 +86,12 @@ function setDiagnostics(ranges = [], line) {
   input.setDiagnostics?.(diagnostics);
 }
 
-fallbackInput.addEventListener("input", schedule);
+function onInputChange() {
+  verbatimInput = undefined;
+  schedule();
+}
+
+fallbackInput.addEventListener("input", onInputChange);
 fallbackInput.addEventListener("focus", async () => {
   try {
     const { createPlaygroundEditor } = await import("./playground-editor.mjs");
@@ -81,7 +102,7 @@ fallbackInput.addEventListener("focus", async () => {
       parent: element("input"),
       value: fallbackInput.value,
       selection: { anchor: backward ? selectionEnd : selectionStart, head: backward ? selectionStart : selectionEnd },
-      onChange: schedule,
+      onChange: onInputChange,
       requestCompletions,
     });
     input.setDiagnostics(diagnostics);
@@ -106,6 +127,34 @@ function finishCompletion(items, stop = false) {
   }
 }
 
+function buildRequest() {
+  const hasCustomConfig = Boolean(formatConfig.value.trim() || schemaFormat.checked);
+  return {
+    mode: mode.value,
+    input: verbatimInput ?? input.value,
+    schema: schema.value,
+    schemaSyntax: activeSchemaSyntax,
+    validate: validate.checked,
+    ...(!packFields.indeterminate && {
+      preset: formattingPreset(),
+      ...(hasCustomConfig && { compact: packFields.checked && (packRoot.indeterminate ? false : packRoot.checked) }),
+    }),
+    ...(!positional.indeterminate && { positional: positional.checked }),
+    ...(!tables.indeterminate && { tables: tables.checked }),
+    ...(!comments.indeterminate && { comments: comments.checked }),
+    ...(strict.checked && { strict: true }),
+    ...(schemaFormat.checked && { schemaFormat: true }),
+    ...(draft.value && { draft: draft.value }),
+    ...(inlineLists.value && { inlineLists: inlineLists.value === "true" }),
+    ...(inlineMaps.value && { inlineMaps: inlineMaps.value === "true" }),
+    ...(markers.value && { markers: markers.value === "true" }),
+    ...(listWidth.value.trim() !== "" && { listWidth: Number(listWidth.value) }),
+    ...(schemaRef.value !== "" && { schemaRef: schemaRef.value }),
+    ...(formatConfig.value.trim() && { formatConfig: formatConfig.value }),
+    ...(registry.value.trim() && { registry: registry.value }),
+  };
+}
+
 function requestCompletions(context) {
   if (mode.value === "encode" || context.aborted) return [];
   if (completionRequest) finishCompletion([]);
@@ -128,8 +177,8 @@ function requestCompletions(context) {
       if (completionRequest?.id === id) finishCompletion([]);
     }, { onDocChange: true });
     completionWorker.postMessage({
+      ...buildRequest(),
       id, kind: "complete", cursor: context.pos, input: context.state.doc.toString(),
-      schema: schema.value, schemaSyntax: activeSchemaSyntax, preset: formattingPreset(), positional: positional.checked, tables: tables.checked,
     });
   });
 }
@@ -217,21 +266,19 @@ function schedule() {
   element("input-label").textContent = modes[mode.value].input;
   if (result === undefined) element("output-label").textContent = modes[mode.value].output;
   packFields.disabled = mode.value === "decode";
-  packRoot.disabled = packFields.disabled || !packFields.checked;
+  packRoot.disabled = packFields.disabled || (!packFields.checked && !packFields.indeterminate);
   positional.disabled = mode.value === "decode";
-  positionalHelp.hidden = !positional.checked || positional.disabled;
+  positionalHelp.hidden = !positional.checked || positional.indeterminate || positional.disabled;
   tables.disabled = mode.value === "decode";
   comments.disabled = mode.value === "decode";
-  commentsHelp.hidden = comments.checked || comments.disabled;
+  commentsHelp.hidden = comments.checked || comments.indeterminate || comments.disabled;
+  const request = buildRequest();
   timer = setTimeout(() => {
     if (inFlight) stopWorker();
     if (!worker) worker = createWorker();
-    inFlight = { id, mode: mode.value };
+    inFlight = { id, mode: request.mode };
     deadline = setTimeout(() => failWorker("Processing took too long."), processingLimit);
-    worker.postMessage({
-      ...inFlight, input: input.value, schema: schema.value, schemaSyntax: activeSchemaSyntax,
-      preset: formattingPreset(), positional: positional.checked, tables: tables.checked, comments: comments.checked, validate: validate.checked,
-    });
+    worker.postMessage({ id, ...request });
   }, 180);
 }
 
@@ -254,7 +301,13 @@ function showText(text, completedMode) {
   output.replaceChildren(fragment);
 }
 
-for (const field of [schema, mode, packFields, packRoot, positional, tables, comments, validate]) field.addEventListener("input", updateContext);
+packFields.addEventListener("input", () => {
+  if (!packFields.indeterminate && packRoot.indeterminate) packRoot.indeterminate = false;
+});
+for (const field of [
+  schema, mode, packFields, packRoot, positional, tables, comments, validate,
+  strict, schemaFormat, draft, inlineLists, inlineMaps, markers, listWidth, schemaRef, formatConfig, registry,
+]) field.addEventListener("input", updateContext);
 
 function selectSchemaDraft() {
   schemaDrafts[activeSchemaSyntax] = schema.value;
@@ -280,8 +333,141 @@ schema.addEventListener("paste", event => {
   selectSchemaDraft();
   status.textContent = "Pasted schema. Switched to JSON.";
 });
+
+function resetAdvancedOptions() {
+  for (const box of [packFields, packRoot, positional, tables, comments]) box.indeterminate = false;
+  strict.checked = false;
+  schemaFormat.checked = false;
+  draft.value = "";
+  inlineLists.value = "";
+  inlineMaps.value = "";
+  markers.value = "";
+  listWidth.value = "";
+  schemaRef.value = "";
+  formatConfig.value = "";
+  registry.value = "";
+  advancedPanel.open = false;
+  caseBanner.hidden = true;
+  verbatimInput = undefined;
+}
+
+function setTriStateCheckbox(box, value, inherit) {
+  if (value !== undefined) {
+    box.indeterminate = false;
+    box.checked = value;
+  } else {
+    box.indeterminate = inherit;
+    box.checked = false;
+  }
+}
+
+function applyLoadedCase(caseFile, loadedCase) {
+  resetAdvancedOptions();
+  result = undefined;
+  output.textContent = "";
+  stale.hidden = true;
+  mode.value = "decode";
+  validate.checked = false;
+  schemaSyntax.value = "json";
+  activeSchemaSyntax = "json";
+  schemaDrafts = { tacit: "", json: loadedCase.schema };
+  schema.value = loadedCase.schema;
+  input.value = loadedCase.input;
+  verbatimInput = loadedCase.input;
+
+  const opts = loadedCase.options;
+  const hasConfig = Boolean(opts.formatConfig || opts.schemaFormat);
+  setTriStateCheckbox(packFields, opts.compact, hasConfig);
+  setTriStateCheckbox(packRoot, opts.compact, hasConfig);
+  setTriStateCheckbox(positional, opts.positional, hasConfig);
+  setTriStateCheckbox(tables, opts.tables, hasConfig);
+  setTriStateCheckbox(comments, opts.comments, hasConfig);
+  strict.checked = opts.strict ?? false;
+  schemaFormat.checked = opts.schemaFormat ?? false;
+  draft.value = opts.draft ?? "";
+  inlineLists.value = opts.inlineLists === undefined ? "" : String(opts.inlineLists);
+  inlineMaps.value = opts.inlineMaps === undefined ? "" : String(opts.inlineMaps);
+  markers.value = opts.markers === undefined ? "" : String(opts.markers);
+  listWidth.value = opts.listWidth === undefined ? "" : String(opts.listWidth);
+  schemaRef.value = opts.schemaRef ?? "";
+  formatConfig.value = opts.formatConfig ?? "";
+  registry.value = opts.registry ?? "";
+  advancedPanel.open = Boolean(
+    opts.strict || opts.schemaFormat || opts.draft ||
+    opts.inlineLists !== undefined || opts.inlineMaps !== undefined || opts.markers !== undefined ||
+    opts.listWidth !== undefined || opts.schemaRef !== undefined || opts.formatConfig || opts.registry,
+  );
+  caseName.textContent = loadedCase.name;
+  caseLink.href = "../conformance/cases/" + caseFile + "/#" + encodeURIComponent(loadedCase.slug);
+  caseBanner.hidden = false;
+  updateContext();
+}
+
+function loadCaseInWorker(json, slug) {
+  return new Promise((resolve, reject) => {
+    const loader = new Worker(new URL("./playground-worker.mjs", import.meta.url), { type: "module" });
+    const id = ++caseLoadId;
+    const timeout = setTimeout(() => {
+      loader.terminate();
+      reject(new Error("Timed out loading conformance case."));
+    }, processingLimit);
+    loader.addEventListener("message", ({ data }) => {
+      clearTimeout(timeout);
+      loader.terminate();
+      if (data.error !== undefined) reject(new Error(data.error));
+      else resolve(data.loadedCase);
+    });
+    loader.addEventListener("error", () => {
+      clearTimeout(timeout);
+      loader.terminate();
+      reject(new Error("Could not load the conformance case."));
+    });
+    loader.postMessage({ id, kind: "load-case", json, slug });
+  });
+}
+
+async function loadConformanceFromUrl() {
+  const params = new URLSearchParams(location.search);
+  const caseFile = params.get("case");
+  if (!caseFile) return false;
+  if (!/^(?:cases|draft-0\.10)\/[A-Za-z0-9._-]+$/.test(caseFile) || caseFile.includes("..")) {
+    status.textContent = "Invalid conformance case path.";
+    status.classList.add("playground-error");
+    return true;
+  }
+  const loadTicket = ++caseLoadId;
+  let anchor = "";
+  if (location.hash.length > 1) {
+    try { anchor = decodeURIComponent(location.hash.slice(1)); }
+    catch {
+      status.textContent = "Invalid conformance case anchor.";
+      status.classList.add("playground-error");
+      return true;
+    }
+  } else {
+    anchor = params.get("slug") ?? "";
+  }
+  status.textContent = "Loading conformance case…";
+  status.classList.remove("playground-error");
+  try {
+    const response = await fetch(new URL("../conformance/" + caseFile + ".json", import.meta.url));
+    if (!response.ok) throw new Error(`Could not fetch conformance case (${response.status}).`);
+    const json = await response.text();
+    const loadedCase = await loadCaseInWorker(json, anchor);
+    if (loadTicket !== caseLoadId) return true;
+    applyLoadedCase(caseFile, loadedCase);
+  } catch (error) {
+    if (loadTicket !== caseLoadId) return true;
+    resetAdvancedOptions();
+    status.textContent = error instanceof Error ? error.message : String(error);
+    status.classList.add("playground-error");
+  }
+  return true;
+}
+
 load.addEventListener("click", async () => {
   const current = requestId;
+  const loadTicket = ++caseLoadId;
   const selectedExample = examples[example.value];
   const format = mode.value === "encode" ? "json" : "tacit";
   load.disabled = true;
@@ -295,7 +481,15 @@ load.addEventListener("click", async () => {
     const [data, tacit, json] = await Promise.all([
       read(selectedExample[format]), read(selectedExample.schema + ".tacit"), read(selectedExample.schema + ".json"),
     ]);
-    if (current !== requestId) return;
+    if (current !== requestId || loadTicket !== caseLoadId) return;
+    resetAdvancedOptions();
+    if (new URLSearchParams(location.search).has("case")) {
+      const url = new URL(location.href);
+      url.searchParams.delete("case");
+      url.searchParams.delete("slug");
+      url.hash = "";
+      history.replaceState(null, "", url);
+    }
     input.value = data;
     if (selectedExample.preset) {
       packFields.checked = true;
@@ -307,7 +501,7 @@ load.addEventListener("click", async () => {
     updateContext();
     status.textContent = "Example loaded.";
   } catch {
-    if (current === requestId) status.textContent = "Could not load the example.";
+    if (current === requestId && loadTicket === caseLoadId) status.textContent = "Could not load the example.";
   } finally {
     load.disabled = false;
   }
@@ -324,10 +518,16 @@ copy.addEventListener("click", async () => {
 });
 reuse.addEventListener("click", () => {
   if (result === undefined) return;
+  verbatimInput = undefined;
   input.value = result;
   mode.value = modes[mode.value].reuse;
   updateContext();
   input.focus();
 });
 
-schedule();
+if (new URLSearchParams(location.search).get("case")) loadConformanceFromUrl();
+else schedule();
+
+window.addEventListener("hashchange", () => {
+  if (new URLSearchParams(location.search).get("case")) loadConformanceFromUrl();
+});
