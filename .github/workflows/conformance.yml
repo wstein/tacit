@@ -267,10 +267,6 @@ jobs:
           cache: npm
           cache-dependency-path: implementations/typescript/package-lock.json
       - if: matrix.toolchain == 'stable'
-        uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: '3.4'
-      - if: matrix.toolchain == 'stable'
         run: |
           npm ci --prefix implementations/typescript
           npm run build --prefix implementations/typescript

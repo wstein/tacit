@@ -34,7 +34,7 @@ fn main() -> Result<(), tacit::Error> {
 The shared corpus checks decoded values, diagnostics, round trips, and Core
 writer bytes. Formatter fixtures participate in the reader and round-trip
 checks. The cross-language driver compares generated Core cases against
-TypeScript and Ruby.
+TypeScript.
 
 ```sh
 cargo fmt --check
