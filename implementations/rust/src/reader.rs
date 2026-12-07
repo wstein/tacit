@@ -144,7 +144,6 @@ impl Reader<'_, '_> {
         let Some(first) = nodes.first() else {
             return empty(ty, fallback);
         };
-        let indent = self.line(first).indent;
         if ty.allows(Types::ARRAY) && (marker(self.text(first)) || !ty.allows(Types::OBJECT)) {
             return self.array(nodes, &schema.item());
         }
@@ -154,18 +153,37 @@ impl Reader<'_, '_> {
             return Ok(Value::Object(object));
         }
         if ty.allows(Types::STRING) {
-            let start = self.logical[first.head].physical.start;
+            let mut start = self.logical[first.head].physical.start;
+            if let Some(parent) = self.physical.get(fallback.saturating_sub(1) as usize) {
+                let after_parent = fallback as usize;
+                if after_parent < start {
+                    if let Some(offset) = self.physical[after_parent..start]
+                        .iter()
+                        .position(|line| line.comment.is_some() && line.indent > parent.indent)
+                    {
+                        start = after_parent + offset;
+                    }
+                }
+            }
+            let indent = self.physical[start].indent;
             let last = nodes.last().unwrap();
             let end = last
                 .children
                 .last()
                 .map_or(last.head + 1, |child| child.block.end.max(child.head + 1));
             let end = self.logical[end - 1].physical.end;
-            let mut lines: Vec<&str> = self.physical[start..end]
-                .iter()
-                .filter(|line| line.comment.is_none() || line.indent >= indent)
-                .map(|line| line.physical.get(indent..).unwrap_or(""))
-                .collect();
+            let mut lines = Vec::new();
+            for line in &self.physical[start..end] {
+                if line.indent < indent {
+                    if line.text.is_empty() && line.comment.is_some() {
+                        continue;
+                    }
+                    if !line.physical.is_empty() {
+                        return Err(error(ErrorKind::Syntax, line.number, "text block dedented"));
+                    }
+                }
+                lines.push(line.physical.get(indent..).unwrap_or(""));
+            }
             while lines
                 .last()
                 .is_some_and(|line| line.is_empty() || line.starts_with('#'))
