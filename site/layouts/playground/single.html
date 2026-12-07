@@ -2,7 +2,7 @@
 <section class="playground" aria-labelledby="playground-title">
   <h1 id="playground-title">Tacit playground</h1>
   <p id="playground-case-banner" class="playground-case-banner" hidden>
-    Conformance case: <strong id="playground-case-name"></strong> · <a id="playground-case-link" href="#">View case documentation</a>
+    <span id="playground-case-label">Conformance case:</span> <strong id="playground-case-name"></strong> · <a id="playground-case-link" href="#">View documentation</a>
   </p>
   <div class="playground-controls">
     <div class="playground-field">
@@ -135,6 +135,10 @@
       <div class="playground-advanced-field">
         <label for="playground-list-width">List wrap width</label>
         <input id="playground-list-width" type="number" min="1" step="1" placeholder="Unbounded">
+      </div>
+      <div class="playground-advanced-field">
+        <label for="playground-print-width">Print width</label>
+        <input id="playground-print-width" type="number" min="1" step="1" placeholder="Unbounded">
       </div>
       <div class="playground-advanced-field">
         <label for="playground-schema-ref">Schema header ref</label>

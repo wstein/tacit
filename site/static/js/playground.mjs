@@ -40,6 +40,7 @@ const comments = element("comments");
 const commentsHelp = element("comments-help");
 const validate = element("validate");
 const caseBanner = element("case-banner");
+const caseLabel = element("case-label");
 const caseName = element("case-name");
 const caseLink = element("case-link");
 const advancedPanel = element("advanced-panel");
@@ -50,6 +51,7 @@ const inlineLists = element("inline-lists");
 const inlineMaps = element("inline-maps");
 const markers = element("markers");
 const listWidth = element("list-width");
+const printWidth = element("print-width");
 const schemaRef = element("schema-ref");
 const formatConfig = element("format-config");
 const registry = element("registry");
@@ -149,6 +151,7 @@ function buildRequest() {
     ...(inlineMaps.value && { inlineMaps: inlineMaps.value === "true" }),
     ...(markers.value && { markers: markers.value === "true" }),
     ...(listWidth.value.trim() !== "" && { listWidth: Number(listWidth.value) }),
+    ...(printWidth.value.trim() !== "" && { printWidth: Number(printWidth.value) }),
     ...(schemaRef.value !== "" && { schemaRef: schemaRef.value }),
     ...(formatConfig.value.trim() && { formatConfig: formatConfig.value }),
     ...(registry.value.trim() && { registry: registry.value }),
@@ -306,7 +309,7 @@ packFields.addEventListener("input", () => {
 });
 for (const field of [
   schema, mode, packFields, packRoot, positional, tables, comments, validate,
-  strict, schemaFormat, draft, inlineLists, inlineMaps, markers, listWidth, schemaRef, formatConfig, registry,
+  strict, schemaFormat, draft, inlineLists, inlineMaps, markers, listWidth, printWidth, schemaRef, formatConfig, registry,
 ]) field.addEventListener("input", updateContext);
 
 function selectSchemaDraft() {
@@ -343,6 +346,7 @@ function resetAdvancedOptions() {
   inlineMaps.value = "";
   markers.value = "";
   listWidth.value = "";
+  printWidth.value = "";
   schemaRef.value = "";
   formatConfig.value = "";
   registry.value = "";
@@ -361,21 +365,7 @@ function setTriStateCheckbox(box, value, inherit) {
   }
 }
 
-function applyLoadedCase(caseFile, loadedCase) {
-  resetAdvancedOptions();
-  result = undefined;
-  output.textContent = "";
-  stale.hidden = true;
-  mode.value = "decode";
-  validate.checked = false;
-  schemaSyntax.value = "json";
-  activeSchemaSyntax = "json";
-  schemaDrafts = { tacit: "", json: loadedCase.schema };
-  schema.value = loadedCase.schema;
-  input.value = loadedCase.input;
-  verbatimInput = loadedCase.input;
-
-  const opts = loadedCase.options;
+function applyExternalOptions(opts) {
   const hasConfig = Boolean(opts.formatConfig || opts.schemaFormat);
   setTriStateCheckbox(packFields, opts.compact, hasConfig);
   setTriStateCheckbox(packRoot, opts.compact, hasConfig);
@@ -389,18 +379,65 @@ function applyLoadedCase(caseFile, loadedCase) {
   inlineMaps.value = opts.inlineMaps === undefined ? "" : String(opts.inlineMaps);
   markers.value = opts.markers === undefined ? "" : String(opts.markers);
   listWidth.value = opts.listWidth === undefined ? "" : String(opts.listWidth);
+  printWidth.value = opts.printWidth === undefined ? "" : String(opts.printWidth);
   schemaRef.value = opts.schemaRef ?? "";
   formatConfig.value = opts.formatConfig ?? "";
   registry.value = opts.registry ?? "";
   advancedPanel.open = Boolean(
     opts.strict || opts.schemaFormat || opts.draft ||
     opts.inlineLists !== undefined || opts.inlineMaps !== undefined || opts.markers !== undefined ||
-    opts.listWidth !== undefined || opts.schemaRef !== undefined || opts.formatConfig || opts.registry,
+    opts.listWidth !== undefined || opts.printWidth !== undefined ||
+    opts.schemaRef !== undefined || opts.formatConfig || opts.registry,
   );
-  caseName.textContent = loadedCase.name;
-  caseLink.href = "../conformance/cases/" + caseFile + "/#" + encodeURIComponent(loadedCase.slug);
+}
+
+function applyExternalDocument({ documentMode, documentSchema, documentInput, options, label, name, linkText, linkHref }) {
+  resetAdvancedOptions();
+  result = undefined;
+  output.textContent = "";
+  stale.hidden = true;
+  mode.value = documentMode;
+  validate.checked = false;
+  schemaSyntax.value = "json";
+  activeSchemaSyntax = "json";
+  schemaDrafts = { tacit: "", json: documentSchema };
+  schema.value = documentSchema;
+  input.value = documentInput;
+  verbatimInput = documentInput;
+
+  applyExternalOptions(options);
+  caseLabel.textContent = label;
+  caseName.textContent = name;
+  caseLink.textContent = linkText;
+  caseLink.href = linkHref;
   caseBanner.hidden = false;
   updateContext();
+}
+
+function applyLoadedCase(caseFile, loadedCase) {
+  applyExternalDocument({
+    documentMode: "decode",
+    documentSchema: loadedCase.schema,
+    documentInput: loadedCase.input,
+    options: loadedCase.options,
+    label: "Conformance case:",
+    name: loadedCase.name,
+    linkText: "View case documentation",
+    linkHref: "../conformance/cases/" + caseFile + "/#" + encodeURIComponent(loadedCase.slug),
+  });
+}
+
+function applyLoadedFixture(fixtureId, loadedFixture) {
+  applyExternalDocument({
+    documentMode: "format",
+    documentSchema: loadedFixture.schema,
+    documentInput: loadedFixture.input,
+    options: loadedFixture.options ?? {},
+    label: "Formatting fixture:",
+    name: loadedFixture.title,
+    linkText: "View fixture documentation",
+    linkHref: "../fixtures/" + fixtureId + "/",
+  });
 }
 
 function loadCaseInWorker(json, slug) {
@@ -465,6 +502,33 @@ async function loadConformanceFromUrl() {
   return true;
 }
 
+async function loadFixtureFromUrl() {
+  const params = new URLSearchParams(location.search);
+  const fixtureId = params.get("fixture");
+  if (!fixtureId) return false;
+  if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(fixtureId) || fixtureId.includes("..")) {
+    status.textContent = "Invalid formatting fixture path.";
+    status.classList.add("playground-error");
+    return true;
+  }
+  const loadTicket = ++caseLoadId;
+  status.textContent = "Loading formatting fixture…";
+  status.classList.remove("playground-error");
+  try {
+    const response = await fetch(new URL("../fixtures/" + fixtureId + ".json", import.meta.url));
+    if (!response.ok) throw new Error(`Could not fetch formatting fixture (${response.status}).`);
+    const loadedFixture = await response.json();
+    if (loadTicket !== caseLoadId) return true;
+    applyLoadedFixture(fixtureId, loadedFixture);
+  } catch (error) {
+    if (loadTicket !== caseLoadId) return true;
+    resetAdvancedOptions();
+    status.textContent = error instanceof Error ? error.message : String(error);
+    status.classList.add("playground-error");
+  }
+  return true;
+}
+
 load.addEventListener("click", async () => {
   const current = requestId;
   const loadTicket = ++caseLoadId;
@@ -483,10 +547,12 @@ load.addEventListener("click", async () => {
     ]);
     if (current !== requestId || loadTicket !== caseLoadId) return;
     resetAdvancedOptions();
-    if (new URLSearchParams(location.search).has("case")) {
+    const currentParams = new URLSearchParams(location.search);
+    if (currentParams.has("case") || currentParams.has("fixture")) {
       const url = new URL(location.href);
       url.searchParams.delete("case");
       url.searchParams.delete("slug");
+      url.searchParams.delete("fixture");
       url.hash = "";
       history.replaceState(null, "", url);
     }
@@ -525,7 +591,9 @@ reuse.addEventListener("click", () => {
   input.focus();
 });
 
-if (new URLSearchParams(location.search).get("case")) loadConformanceFromUrl();
+const initialParams = new URLSearchParams(location.search);
+if (initialParams.get("case")) loadConformanceFromUrl();
+else if (initialParams.get("fixture")) loadFixtureFromUrl();
 else schedule();
 
 window.addEventListener("hashchange", () => {
