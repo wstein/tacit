@@ -1,0 +1,16 @@
+[
+  {
+    "name": "Reject a bare assignment key starting with a bracket in a record",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "input": "source=import  version=3\nsource=manual [version=4\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 2
+    }
+  }
+]
