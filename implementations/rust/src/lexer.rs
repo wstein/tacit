@@ -174,11 +174,34 @@ fn continuation(
 }
 
 fn balance(text: &str, indent: usize, open: &mut Vec<(usize, u8)>) -> bool {
-    scan_balance(text, indent, open, false).is_some()
+    scan_balance(text, indent, open, false, false).is_some()
 }
 
 pub(crate) fn balanced_prefix(text: &str) -> Option<usize> {
-    scan_balance(text, 0, &mut Vec::new(), true)
+    scan_balance(text, 0, &mut Vec::new(), true, false)
+}
+
+/// Find the opening root container's boundary, checking every quoted token.
+pub(crate) fn root_bracket_prefix(text: &str) -> Option<usize> {
+    scan_balance(text, 0, &mut Vec::new(), true, true)
+}
+
+fn valid_quoted_token(content: &str) -> bool {
+    let mut chars = content.chars();
+    while let Some(ch) = chars.next() {
+        if control(ch) {
+            return false;
+        }
+        if ch == '\\' {
+            match chars.next() {
+                Some('"' | '\\' | '/' | 'b' | 'f' | 'n' | 'r' | 't') => {}
+                Some('u')
+                    if (0..4).all(|_| chars.next().is_some_and(|c| c.is_ascii_hexdigit())) => {}
+                _ => return false,
+            }
+        }
+    }
+    true
 }
 
 fn scan_balance(
@@ -186,11 +209,20 @@ fn scan_balance(
     indent: usize,
     open: &mut Vec<(usize, u8)>,
     stop_at_close: bool,
+    strict_quotes: bool,
 ) -> Option<usize> {
     let bytes = text.as_bytes();
     let mut index = 0;
     while let Some(&byte) = bytes.get(index) {
         let previous = index.checked_sub(1).map(|previous| bytes[previous]);
+        if strict_quotes && byte == b'"' {
+            let end = crate::parser::line::quoted_end(&text[index..])? + index;
+            if !valid_quoted_token(&text[index + 1..end - 1]) {
+                return None;
+            }
+            index = end;
+            continue;
+        }
         if byte == b'"' && matches!(previous, None | Some(b' ' | b'=' | b'[' | b'{' | b'(')) {
             index += 1;
             let mut closed = false;

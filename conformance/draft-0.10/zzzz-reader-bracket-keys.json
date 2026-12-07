@@ -62,5 +62,14 @@
       "{a": "1} {]",
       "x": 1
     }
+  },
+  {
+    "name": "An unterminated quote inside the opening root container is a syntax error",
+    "schema": {},
+    "input": "{a\"b}\nx 1\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
   }
 ]
