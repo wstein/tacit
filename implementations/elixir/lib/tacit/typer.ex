@@ -78,16 +78,20 @@ defmodule Tacit.Typer do
             block(single, schema)
         end
 
-      [%Node{line: %Line{number: line, text: text}} | _] = content ->
-        if bracket?(text) and Schema.container?(schema) and json_block?(content),
-          do:
-            Error.syntax!(
-              line,
-              "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
-            )
+      [%Node{line: %Line{number: line, text: text} = source} | _] = content ->
+        if bracket?(text) and Schema.container?(schema) do
+          Parser.check_tabs!(source)
 
-        if bracket?(text) and Schema.container?(schema) and is_nil(Bracketed.boundary(text)),
-          do: Error.syntax!(line, "invalid or unclosed multiline container")
+          if json_block?(content),
+            do:
+              Error.syntax!(
+                line,
+                "JSON input is not supported; convert with `tacit encode SCHEMA data.json`"
+              )
+
+          if is_nil(Bracketed.boundary(text)),
+            do: Error.syntax!(line, "invalid or unclosed multiline container")
+        end
 
         if not Schema.container?(schema) and not Schema.allows?(schema, "string"),
           do: Error.syntax!(line, "block is not a valid " <> Enum.join(Schema.types(schema), "|"))
