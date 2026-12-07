@@ -2,7 +2,10 @@ import { mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-type Fixture = { name: string; [field: string]: unknown };
+import { parseJsonForDisplay, stringifyJsonForDisplay } from "../implementations/typescript/src/json.ts";
+import type { Json, JsonObject } from "../implementations/typescript/src/json.ts";
+
+type Fixture = { name: string; [field: string]: Json };
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 export const outputRoot = "docs/conformance";
@@ -37,8 +40,8 @@ function code(text: string, language: string): string {
   return fence + language + "\n" + text + "\n" + fence;
 }
 
-function json(value: unknown): string {
-  return JSON.stringify(value, null, 2);
+function json(value: Json, indent = 2): string {
+  return stringifyJsonForDisplay(value, indent);
 }
 
 function inline(value: string): string {
@@ -51,8 +54,8 @@ function prose(text: string): string {
   return text.replace(/[\\`*_{}\[\]<>#!~]/g, "\\$&");
 }
 
-function renderField(field: string, value: unknown): string {
-  const label = textFields.get(field) ?? field[0].toUpperCase() + field.slice(1);
+function renderField(field: string, value: Json, textLabel: string): string {
+  const label = field === "text" ? textLabel : textFields.get(field) ?? field[0].toUpperCase() + field.slice(1);
   switch (field) {
     case "input": case "text": case "baseText":
       if (typeof value === "string") return "**" + label + "**\n\n" + code(visible(value), "tacit");
@@ -61,19 +64,19 @@ function renderField(field: string, value: unknown): string {
       if (typeof value === "string") return "**" + label + "** " + prose(value);
       break;
     case "diagnostic": {
-      const { kind, line, column, ...details } = value as Record<string, unknown>;
+      const { kind, line, column, ...details } = Object.fromEntries(value as JsonObject);
       const location = [kind, line === undefined ? undefined : "line " + json(line),
         column === undefined ? undefined : "column " + json(column)].filter(part => part !== undefined).join(", ");
       return "**Diagnostic** " + inline(location) +
-        (Object.keys(details).length ? "\n\n" + code(json(details), "json") : "");
+        (Object.keys(details).length ? "\n\n" + code(json(new Map(Object.entries(details))), "json") : "");
     }
     case "options":
       return "**Options**\n\n| Option | Value |\n| --- | --- |\n" +
-        Object.entries(value as Record<string, unknown>).map(([key, item]) =>
-          "| " + inline(key.replaceAll("|", "\\|")) + " | " + inline(JSON.stringify(item).replaceAll("|", "\\|")) + " |").join("\n");
+        [...(value as JsonObject)].map(([key, item]) =>
+          "| " + inline(key.replaceAll("|", "\\|")) + " | " + inline(json(item, 0).replaceAll("|", "\\|")) + " |").join("\n");
     case "legacy": {
-      const { input, migration, ...details } = value as Record<string, unknown>;
-      return ["**Legacy case**", Object.keys(details).length ? code(json(details), "json") : "",
+      const { input, migration, ...details } = Object.fromEntries(value as JsonObject);
+      return ["**Legacy case**", Object.keys(details).length ? code(json(new Map(Object.entries(details))), "json") : "",
         typeof input === "string" ? code(visible(input), "tacit") : "",
         typeof migration === "string" ? prose(migration) : ""].filter(Boolean).join("\n\n");
     }
@@ -89,7 +92,8 @@ export function renderCases(title: string, fixtures: Fixture[], source: string):
     seen.add(id);
     const order = [...new Set([...fields, ...Object.keys(values)])];
     return ["## " + prose(name), ...order.filter(field => Object.hasOwn(values, field))
-      .map(field => renderField(field, values[field]))].join("\n\n");
+      .map(field => renderField(field, values[field], Object.hasOwn(values, "input")
+        ? "Expected output" : Object.hasOwn(values, "diagnostic") ? "Input" : "Input and expected output"))].join("\n\n");
   });
   const link = "../".repeat(source.split("/").length) + source;
   return [generated, "# " + title, `${fixtures.length} cases · [Source JSON](${link})`, legend, ...cases].join("\n\n") + "\n";
@@ -105,9 +109,9 @@ function outputs(): Map<string, string> {
   const files = new Map<string, string>();
   const summaries = sections.flatMap(section => corpusFiles(section).map(file => {
     const source = `conformance/${section}/${file}`;
-    // Keep exact numeric spellings, including values outside JS's number range.
-    const fixtures = JSON.parse(readFileSync(join(root, source), "utf8"), (_key, value, context) =>
-      typeof value === "number" ? JSON.rawJSON(context.source) : value) as Fixture[];
+    // Display fixtures verbatim even when they exercise invalid Unicode.
+    const parsed = parseJsonForDisplay(readFileSync(join(root, source), "utf8")) as JsonObject[];
+    const fixtures = parsed.map(fixture => Object.fromEntries(fixture) as Fixture);
     const title = file.slice(0, -5);
     const target = `${section}/${title}.md`;
     files.set(target, renderCases(title, fixtures, source));

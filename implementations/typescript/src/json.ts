@@ -1,7 +1,10 @@
 export const numberPattern = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/;
 
 export class JsonNumber {
-  constructor(readonly source: string) {
+  readonly source: string;
+
+  constructor(source: string) {
+    this.source = source;
     if (!numberPattern.test(source) || source.endsWith("\n")) {
       throw new SyntaxError("Invalid JSON number");
     }
@@ -35,7 +38,7 @@ function unicodeString(value: string): string {
 
 interface JsonPrefix { value: Json; end: number }
 
-function parseJsonPrefix(text: string, start: number): JsonPrefix {
+function parseJsonPrefix(text: string, start: number, allowUnpairedSurrogates = false): JsonPrefix {
   let index = start;
   const skipSpace = () => { while (/[ \t\r\n]/.test(text[index] ?? "")) index++; };
   const consume = (token: string) => {
@@ -47,9 +50,9 @@ function parseJsonPrefix(text: string, start: number): JsonPrefix {
   const fail = (): never => { throw new SyntaxError(`Invalid JSON at offset ${index}`); };
   const string = (): string => {
     const length = quotedLength(text, index);
-    const value = unicodeString(JSON.parse(text.slice(index, index + length)) as string);
+    const value = JSON.parse(text.slice(index, index + length)) as string;
     index += length;
-    return value;
+    return allowUnpairedSurrogates ? value : unicodeString(value);
   };
   function value(): Json {
     skipSpace();
@@ -89,7 +92,16 @@ function parseJsonPrefix(text: string, start: number): JsonPrefix {
 }
 
 export function parseJson(text: string): Json {
-  const { value, end } = parseJsonPrefix(text, 0);
+  return parseDocument(text, false);
+}
+
+// Documentation must be able to display malformed Unicode in fixtures.
+export function parseJsonForDisplay(text: string): Json {
+  return parseDocument(text, true);
+}
+
+function parseDocument(text: string, allowUnpairedSurrogates: boolean): Json {
+  const { value, end } = parseJsonPrefix(text, 0, allowUnpairedSurrogates);
   const rest = /^[ \t\r\n]*/.exec(text.slice(end))![0].length;
   if (end + rest !== text.length) throw new SyntaxError(`Invalid JSON at offset ${end + rest}`);
   return value;
@@ -105,13 +117,22 @@ export function jsonContainerAt(text: string, start = 0): JsonPrefix | undefined
 }
 
 export function stringifyJson(value: Json, indent = 0): string {
+  return renderJson(value, indent, false);
+}
+
+export function stringifyJsonForDisplay(value: Json, indent = 0): string {
+  return renderJson(value, indent, true);
+}
+
+function renderJson(value: Json, indent: number, allowUnpairedSurrogates: boolean): string {
+  const quoted = (text: string) => JSON.stringify(allowUnpairedSurrogates ? text : unicodeString(text));
   function write(node: Json, level: number): string {
     if (node instanceof JsonNumber) return node.source;
     if (!(node instanceof Map) && !Array.isArray(node)) {
-      return JSON.stringify(typeof node === "string" ? unicodeString(node) : node);
+      return typeof node === "string" ? quoted(node) : JSON.stringify(node);
     }
     const items = node instanceof Map
-      ? [...node].map(([key, child]) => JSON.stringify(unicodeString(key)) + (indent ? ": " : ":") + write(child, level + 1))
+      ? [...node].map(([key, child]) => quoted(key) + (indent ? ": " : ":") + write(child, level + 1))
       : node.map(child => write(child, level + 1));
     const [open, close] = node instanceof Map ? "{}" : "[]";
     if (!indent || !items.length) return open + items.join(",") + close;

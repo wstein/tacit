@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { parseJson, parseJsonForDisplay } from "../../implementations/typescript/src/json.ts";
 import { renderCases, visible } from "../generate-fixture-docs.ts";
 
 test("distinguishes significant spacing, controls and absent final LF", () => {
@@ -11,8 +12,8 @@ test("distinguishes significant spacing, controls and absent final LF", () => {
 
 test("renders diagnostics, options and Core output", () => {
   const page = renderCases("sample", [
-    { name: "First", diagnostic: { kind: "syntax", line: 2, column: 5 }, options: { mode: "a|b" } },
-    { name: "Second", diagnostic: { kind: "type", line: 7 }, baseText: "  a\n", baseTextReason: "Uses Core." },
+    { name: "First", diagnostic: parseJson('{"kind":"syntax","line":2,"column":5}'), options: new Map([["mode", "a|b"]]) },
+    { name: "Second", diagnostic: parseJson('{"kind":"type","line":7}'), baseText: "  a\n", baseTextReason: "Uses Core." },
   ], "conformance/cases/sample.json");
   assert.match(page, /syntax, line 2, column 5/);
   assert.match(page, /type, line 7`/);
@@ -28,4 +29,13 @@ test("uses a longer fence when Tacit contains backticks", () => {
 
 test("rejects duplicate stable anchors", () => {
   assert.throws(() => renderCases("sample", [{ name: "A case" }, { name: "A case!" }], "sample.json"), /duplicate.*a-case/);
+});
+
+
+test("preserves source key order, numeric spelling and lone surrogates", () => {
+  const fixture = Object.fromEntries(parseJsonForDisplay(
+    String.raw`{"name":"Ordered","input":"a \ud800","value":{"2":1.0,"1":900719925474099300001}}`));
+  const page = renderCases("sample", [fixture], "conformance/cases/sample.json");
+  assert.match(page, /"2": 1\.0,\n  "1": 900719925474099300001/);
+  assert.match(page, /a \[U\+D800\]⏎̸/);
 });
