@@ -107,7 +107,9 @@ def _empty(schema: Effective, line: int) -> Value:
         return {}
     if schema.allows("array"):
         return []
-    return check_type("", schema, line)
+    if schema.allows("string"):
+        return ""
+    raise syntax(line, "missing value")
 
 
 def _list(text: str, schema: Effective, line: int) -> list[Value]:

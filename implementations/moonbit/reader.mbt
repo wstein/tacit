@@ -265,8 +265,10 @@ fn empty_value(schema : Resolved, line : Int32) -> Value raise TacitError {
     Object([])
   } else if schema.allows("array") {
     List([])
+  } else if schema.allows("string") {
+    Text("")
   } else {
-    check_value(Text(""), schema, line)
+    syntax(line, "missing value")
   }
 }
 

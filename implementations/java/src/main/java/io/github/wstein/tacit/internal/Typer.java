@@ -133,7 +133,8 @@ public final class Typer {
   private static Value empty(Resolved schema, int line) {
     if (schema.allows("object")) return new Obj(Map.of());
     if (schema.allows("array")) return new Arr(List.of());
-    return schema.checked(new Str(""), line);
+    if (schema.allows("string")) return new Str("");
+    throw syntax(line, "missing value");
   }
 
   private static boolean shorthand(Resolved schema, String form) {

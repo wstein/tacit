@@ -503,7 +503,7 @@ Block under E, based on the first non-blank line L:
 4. If string is allowed, read a text block.
 5. Otherwise, report an error.
 
-With neither a value nor a block (a bare key), use the first allowed value from {}, [], "" in that order. If none is allowed, report an error.
+With neither a value nor a block (a bare key), use the first allowed value from {}, [], "" in that order. If none is allowed, report a syntax error on the key line.
 
 Object: key lines or packed assignment lines at the same indentation in document order ([Section 5.6](#section-5-6)). Duplicate keys and marker lines are errors. A key line can have an inline value or a child block. An inline map can also continue in a child block ([Section 5.6](#section-5-6)).
 

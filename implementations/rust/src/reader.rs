@@ -917,7 +917,7 @@ fn empty(types: Types, line: u32) -> Result<Value, Error> {
     } else if types.allows(Types::STRING) {
         Ok(Value::String(String::new()))
     } else {
-        Err(error(ErrorKind::Type, line, "missing value"))
+        Err(error(ErrorKind::Syntax, line, "missing value"))
     }
 }
 

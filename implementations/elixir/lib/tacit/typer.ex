@@ -281,7 +281,7 @@ defmodule Tacit.Typer do
         ""
 
       true ->
-        Error.type!(line, "empty value is not a valid " <> Enum.join(Schema.types(schema), "|"))
+        Error.syntax!(line, "missing value")
     end
   end
 

@@ -1,0 +1,14 @@
+[
+  {
+    "name": "A bare numeric key is missing a value",
+    "schema": {"type":"object","properties":{"p":{"type":"integer"}}},
+    "input": "p\n",
+    "diagnostic": {"kind":"syntax","line":1}
+  },
+  {
+    "name": "A present nonnumeric token under a numeric key is a type error",
+    "schema": {"type":"object","properties":{"p":{"type":"integer"}}},
+    "input": "p abc\n",
+    "diagnostic": {"kind":"type","line":1}
+  }
+]
