@@ -29,6 +29,16 @@ STDIN.each_line do |line|
     end
     puts JSON.generate(reply)
   rescue StandardError => error
-    puts JSON.generate({ "error" => error.message })
+    reply = { "error" => error.message }
+    if error.is_a?(Tacit::Error)
+      reply["kind"] = error.kind
+      if error.is_a?(Tacit::SchemaError)
+        reply["schemaPointer"] = error.schema_pointer
+      else
+        reply["line"] = error.message[/\Aline (\d+):/, 1]&.to_i
+        reply["column"] = error.column if error.respond_to?(:column)
+      end
+    end
+    puts JSON.generate(reply)
   end
 end

@@ -278,7 +278,21 @@ if (!coreDriver) {
     const options = { registry: settings?.get("registry"), draft: settings?.get("draft"), strict: settings?.get("strict") };
     if (fixture.has("diagnostic")) {
       assert.equal(typeof reply.get("error"), "string", name);
-      assert.throws(() => decode(fixture.get("input"), schema, options), { message: reply.get("error") }, name);
+      const diagnostic = fixture.get("diagnostic");
+      const expected = { kind: diagnostic.get("kind") };
+      if (expected.kind === "schema") {
+        expected.schemaPointer = diagnostic.get("schemaPointer");
+      } else {
+        expected.line = Number(diagnostic.get("line").source);
+        if (diagnostic.has("column")) expected.column = Number(diagnostic.get("column").source);
+      }
+      for (const [field, value] of Object.entries(expected)) {
+        const actual = reply.get(field);
+        assert.equal(typeof value === "number" ? Number(actual?.source) : actual, value, name);
+      }
+      // Preserve exact message parity for fixtures with explicit wording.
+      if (diagnostic.has("includes") || diagnostic.has("suffix")) expected.message = reply.get("error");
+      assert.throws(() => decode(fixture.get("input"), schema, options), expected, name);
     } else {
       const expected = stringifyJson(fixture.get("value"));
       const value = decode(fixture.get("input"), schema, options);
