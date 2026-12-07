@@ -139,9 +139,10 @@ fixtures in the shared corpus and removes them when the runner exits.
 CI runs `node conformance/check-reader-fuzz.mjs PORT --corpus 1 2` for
 Ruby, Python, Elixir, Java, MoonBit and Rust after building TypeScript.
 The fixed seeds vary spaces, indentation, tokens and Unicode values around
-reader boundaries. With `--corpus`, they also generate up to three distinct
+reader boundaries. With `--corpus`, they also generate up to four distinct
 mutations of each shared input. The mutations change line endings, insert
-blank or comment lines, and alter trailing padding or interior separators.
+blank or comment lines, alter trailing padding or interior separators, and
+insert syntax tokens or delete one to three Unicode code points.
 Run without `--corpus` for the targeted smoke comparison.
 
 Each port's shared runner checks the generated outcomes against TypeScript's
