@@ -71,8 +71,14 @@ def cells(
         if char == '"' and (index == start or text[index - 1] in " =[{("):
             index = quote_end(text, index, line)
             continue
-        if char in OPEN and (sep != "," or positional) and (
-            index == start or text[index - 1] == "=" or (positional and text[index - 1] == " ")
+        if (
+            char in OPEN
+            and (sep != "," or positional)
+            and (
+                index == start
+                or text[index - 1] == "="
+                or (positional and text[index - 1] == " ")
+            )
         ):
             end = boundary(text, index, line)
             if end is not None:
