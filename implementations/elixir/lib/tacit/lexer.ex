@@ -245,7 +245,12 @@ defmodule Tacit.Lexer do
     do: {"", text}
 
   defp assignment_key(text) do
-    split_while(text, &(&1 != ?= and not Chars.space_or_bom?(&1)))
+    {key, tail} = split_while(text, &(&1 != ?= and not Chars.space_or_bom?(&1)))
+
+    if key == "-" or String.starts_with?(key, "#") or
+         (key != ":" and String.ends_with?(key, ":")) or Chars.any?(key, &Chars.control?/1),
+       do: {"", text},
+       else: {key, tail}
   end
 
   def assignment_offset(text), do: assignment_offset(text, 0)

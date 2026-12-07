@@ -27,4 +27,9 @@ defmodule Tacit.ParserTest do
     assert first.line.number == 1
     assert second.line.number == 7
   end
+
+  test "interior quotes do not relax bare assignment key restrictions" do
+    assert {:error, %Tacit.Error{kind: :syntax, line: 1}} =
+             Tacit.decode("a\"b:=1\nx 1")
+  end
 end
