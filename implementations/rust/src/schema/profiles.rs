@@ -2,11 +2,11 @@
 //! nodes, so every reference to an imported node sees the same overlay.
 
 use std::collections::HashSet;
-use std::ptr;
+use std::{ptr, rc::Rc};
 
 use crate::{Error, ErrorKind, Value};
 
-use super::{location, pointer, strict::children};
+use super::{Context, Effective, location, pointer, strict::children};
 
 pub(super) struct Declaration<'a> {
     pub(super) value: &'a Value,
@@ -29,6 +29,72 @@ pub(super) fn check_selection(supplied: &Value, selected: Option<&Value>) -> Res
         return Err(diagnostic(
             "/$schema".into(),
             "header and supplied schema must select the same reading profile",
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn prepare<'a>(context: &Rc<Context<'a>>) -> Result<(), Error> {
+    let root = context.root.node;
+    if !is_profile(root) {
+        return Ok(());
+    }
+    check_duplicates(context)?;
+    let Some(profile) = install(
+        root,
+        |source, reference| {
+            let scope = context.scope(source)?;
+            context
+                .resolve(&scope, reference, false)
+                .map(|target| target.node)
+        },
+        |node| context.scope(node).and_then(|scope| scope.draft),
+        |node| {
+            context
+                .scope(node)
+                .and_then(|scope| location(scope.document, node))
+        },
+    )?
+    else {
+        return Ok(());
+    };
+    check_duplicates(context)?;
+    if let Some(imported) = context.scope(profile.imported) {
+        *context.dynamic_root.borrow_mut() = imported;
+    }
+    for (node, declaration) in &profile.positions {
+        context.overlays.borrow_mut().insert(
+            ptr::from_ref(*node),
+            (declaration.value, declaration.pointer.clone()),
+        );
+    }
+    for (node, _) in profile.positions {
+        if let Some(scope) = context.scope(node) {
+            Effective::from_scope(Rc::clone(context), scope).positions()?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn check_header(context: &Context<'_>, reference: &str) -> Result<(), Error> {
+    let selected = if reference
+        .split_once('#')
+        .is_some_and(|(_, fragment)| !fragment.is_empty())
+    {
+        None
+    } else {
+        context
+            .resolve(&context.root, reference, false)
+            .map(|scope| scope.node)
+    };
+    check_selection(context.root.node, selected)
+}
+
+fn check_duplicates(context: &Context<'_>) -> Result<(), Error> {
+    if let Some(address) = context.duplicates.borrow().first() {
+        return Err(diagnostic(
+            "/allOf/0/$ref".into(),
+            format!("duplicate schema resource ID {address}"),
         ));
     }
     Ok(())
@@ -198,6 +264,89 @@ pub(super) fn diagnostic(pointer: String, detail: impl Into<String>) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reading_profiles_match_the_shared_corpus() {
+        let cases = Value::parse_json(include_str!(
+            "../../../../conformance/draft-0.10/profiles.json"
+        ))
+        .unwrap();
+        let Value::Array(cases) = cases else {
+            panic!("expected an array of cases")
+        };
+        for fixture in cases {
+            let Value::Object(fixture) = fixture else {
+                panic!("expected a profile case")
+            };
+            let Some(Value::String(name)) = fixture.get("name") else {
+                panic!("missing case name")
+            };
+            let Some(Value::String(input)) = fixture.get("input") else {
+                panic!("{name}: missing input")
+            };
+            let schema = fixture.get("schema").unwrap();
+            let Some(Value::Object(options)) = fixture.get("options") else {
+                panic!("{name}: missing options")
+            };
+            let Some(Value::Array(registry)) = options.get("registry") else {
+                panic!("{name}: missing registry")
+            };
+            let strict = options.get("strict") == Some(&Value::Bool(true));
+            let actual = crate::reader::read(input, schema, registry, strict);
+            if let Some(Value::Object(diagnostic)) = fixture.get("diagnostic") {
+                let error = actual.expect_err(name);
+                assert_eq!(error.kind, ErrorKind::Schema, "{name}");
+                assert_eq!(
+                    error.schema_pointer.map(Value::String).as_ref(),
+                    diagnostic.get("schemaPointer"),
+                    "{name}"
+                );
+                let Some(Value::String(hint)) = diagnostic.get("includes") else {
+                    panic!("{name}: missing hint")
+                };
+                assert!(
+                    error.detail.contains(hint),
+                    "{name}: expected {hint:?}, got {:?}",
+                    error.detail
+                );
+            } else {
+                assert_eq!(
+                    actual.as_ref().ok(),
+                    fixture.get("value"),
+                    "{name}: {actual:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn ambiguous_object_alternatives_report_the_conflicting_declaration() {
+        let schema = Value::parse_json(
+            r#"{
+            "allOf":[{"$ref":"urn:project"}],
+            "x-tacit-profile":{"reading":{}}
+        }"#,
+        )
+        .unwrap();
+        let project = Value::parse_json(r#"{
+            "$id":"urn:project",
+            "anyOf":[
+                {"type":"object","properties":{"x":{"type":"string"},"y":{"type":"string"}},"x-tacit-positional":["x","y"]},
+                {"type":"object","properties":{"x":{"type":"string"},"y":{"type":"string"}},"x-tacit-positional":["y","x"]}
+            ]
+        }"#).unwrap();
+        let error = crate::reader::read("(north south)", &schema, &[project], false).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Schema);
+        assert_eq!(
+            error.schema_pointer.as_deref(),
+            Some("/anyOf/1/x-tacit-positional")
+        );
+        assert!(
+            error
+                .detail
+                .contains("conflicting positional declaration at /anyOf/0/x-tacit-positional")
+        );
+    }
 
     #[test]
     fn only_schema_nodes_and_referenced_targets_can_receive_an_overlay() {

@@ -67,10 +67,6 @@ pub(super) fn children(object: &Object) -> Vec<&Value> {
     schemas
 }
 
-pub(crate) fn validate(root: &Value, registry: &[Value]) -> Result<(), Error> {
-    validate_context(&Context::new(root, registry, None))
-}
-
 pub(crate) fn validate_context(context: &Context<'_>) -> Result<(), Error> {
     let mut pending: Vec<_> = context.roots.iter().rev().cloned().collect();
     let mut visited = std::collections::HashSet::new();

@@ -98,6 +98,7 @@ mod tests {
 }
 
 mod pattern;
+pub(crate) mod profiles;
 pub(crate) mod strict;
 pub(crate) mod types;
 mod uri;
@@ -559,25 +560,46 @@ impl<'a> Effective<'a> {
         })
     }
 
+    fn position_declaration(&self, scope: &Scope<'a>) -> Option<(&'a Value, String)> {
+        let overlay = self
+            .context
+            .overlays
+            .borrow()
+            .get(&ptr::from_ref(scope.node))
+            .cloned();
+        overlay.or_else(|| {
+            if scope.legacy_ref() {
+                return None;
+            }
+            let Value::Object(object) = scope.node else {
+                return None;
+            };
+            let declaration = object.get("x-tacit-positional")?;
+            Some((
+                declaration,
+                location(scope.document, declaration).unwrap_or_default(),
+            ))
+        })
+    }
+
     pub(crate) fn positions(&self) -> Result<Option<Vec<&'a str>>, crate::Error> {
+        if profiles::is_profile(self.context.root.node) {
+            let alternative_scopes = self.lineage_with_alternatives(types::Types::OBJECT, true);
+            let mut declarations = alternative_scopes
+                .iter()
+                .filter_map(|scope| self.position_declaration(scope));
+            if let Some((first, first_path)) = declarations.next() {
+                if let Some((_, conflict_path)) = declarations.find(|(value, _)| *value != first) {
+                    return Err(profiles::diagnostic(
+                        conflict_path,
+                        format!("conflicting positional declaration at {first_path}"),
+                    ));
+                }
+            }
+        }
         let mut positions = None;
         for scope in self.lineage(types::Types::OBJECT) {
-            let Value::Object(object) = scope.node else {
-                continue;
-            };
-            let overlay = self
-                .context
-                .overlays
-                .borrow()
-                .get(&ptr::from_ref(scope.node))
-                .cloned();
-            let native = object.get("x-tacit-positional").map(|declaration| {
-                (
-                    declaration,
-                    location(scope.document, declaration).unwrap_or_default(),
-                )
-            });
-            let Some((declaration, declaration_path)) = overlay.or(native) else {
+            let Some((declaration, declaration_path)) = self.position_declaration(&scope) else {
                 continue;
             };
             let invalid = |detail: &str| crate::Error {
@@ -631,6 +653,14 @@ impl<'a> Effective<'a> {
     }
 
     fn lineage(&self, ty: types::Types) -> Vec<Scope<'a>> {
+        self.lineage_with_alternatives(ty, false)
+    }
+
+    fn lineage_with_alternatives(
+        &self,
+        ty: types::Types,
+        include_ambiguous: bool,
+    ) -> Vec<Scope<'a>> {
         let mut pending = self.nodes.iter().rev().cloned().collect::<Vec<_>>();
         let mut result = Vec::new();
         let mut visited = std::collections::HashSet::new();
@@ -664,7 +694,10 @@ impl<'a> Effective<'a> {
                         .iter()
                         .map(|node| scope.child(node))
                         .filter(|scope| effective_types(scope, &self.context).allows(ty));
-                    if let Some(first) = eligible.next() {
+                    if include_ambiguous {
+                        let branches = eligible.collect::<Vec<_>>();
+                        pending.extend(branches.into_iter().rev());
+                    } else if let Some(first) = eligible.next() {
                         if eligible.next().is_none() {
                             pending.push(first);
                         }

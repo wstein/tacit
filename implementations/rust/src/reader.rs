@@ -5,8 +5,9 @@ use crate::parser::{
     Candidate, bracketed, candidates,
     line::{Separator, assignment, cells, inline_items, key_line},
 };
-use crate::schema::{Effective, types::Types};
+use crate::schema::{Context, Effective, profiles, types::Types};
 use crate::{Error, ErrorKind, Object, Value, typer};
+use std::rc::Rc;
 
 pub(crate) fn read(
     source: &str,
@@ -14,8 +15,20 @@ pub(crate) fn read(
     registry: &[Value],
     strict: bool,
 ) -> Result<Value, Error> {
+    read_with_draft(source, schema, registry, strict, None)
+}
+
+pub(crate) fn read_with_draft(
+    source: &str,
+    schema: &Value,
+    registry: &[Value],
+    strict: bool,
+    draft: Option<&str>,
+) -> Result<Value, Error> {
+    let context = Rc::new(Context::new(schema, registry, draft));
+    profiles::prepare(&context)?;
     if strict {
-        crate::schema::strict::validate(schema, registry)?;
+        crate::schema::strict::validate_context(&context)?;
     }
     let physical = physical_lines(source)?;
     for line in &physical {
@@ -25,7 +38,7 @@ pub(crate) fn read(
     }
     let logical = logical_lines(&physical);
     let roots = candidates(&logical, &physical);
-    let schema = Effective::root(schema, registry);
+    let schema = Effective::from_scope(Rc::clone(&context), context.root.clone());
     let reader = Reader {
         physical: &physical,
         logical: &logical,
@@ -33,12 +46,30 @@ pub(crate) fn read(
     let mut roots = roots.as_slice();
     if let Some(first) = roots.first() {
         let head = reader.text(first);
-        if reader.line(first).indent == 0
-            && (head.starts_with("$schema ") || head.starts_with("$schema: "))
-            && !schema.has_named_property("$schema")
-        {
-            reader.check(first)?;
-            roots = &roots[1..];
+        if reader.line(first).indent == 0 && !schema.has_named_property("$schema") {
+            if let Some(token) = head
+                .strip_prefix("$schema ")
+                .or_else(|| head.strip_prefix("$schema: "))
+            {
+                reader.check(first)?;
+                let token = token.trim_start_matches(' ');
+                let reference = if token.starts_with('"') {
+                    match Value::parse_json(token) {
+                        Ok(Value::String(value)) => value,
+                        _ => {
+                            return Err(error(
+                                ErrorKind::Syntax,
+                                reader.line(first).number,
+                                "invalid quoted schema reference",
+                            ));
+                        }
+                    }
+                } else {
+                    token.to_owned()
+                };
+                profiles::check_header(&context, &reference)?;
+                roots = &roots[1..];
+            }
         }
     }
     if let [first, _, ..] = roots {
