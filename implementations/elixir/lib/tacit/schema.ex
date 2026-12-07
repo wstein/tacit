@@ -104,25 +104,36 @@ defmodule Tacit.Schema do
       strict: options[:strict]
     }
 
+    roots = [root | Enum.reverse(registry_roots)]
+    schema = discover_reference_targets(schema, roots)
     schema = if profile?, do: install_profile(schema, root), else: schema
-
-    {schema, _visited} =
-      Enum.reduce(
-        [root | Enum.reverse(registry_roots)],
-        {schema, MapSet.new()},
-        &index_reference_targets/2
-      )
-
+    {schema, _visited} = walk_reference_roots(schema, roots, false)
     schema
   end
 
-  defp index(location, {documents, anchors}, strict, profile?) do
+  defp discover_reference_targets(schema, roots) do
+    {discovered, _visited} = walk_reference_roots(schema, roots, true)
+
+    if discovered.documents == schema.documents and discovered.anchors == schema.anchors,
+      do: discovered,
+      else: discover_reference_targets(discovered, roots)
+  end
+
+  defp walk_reference_roots(schema, roots, discover?) do
+    Enum.reduce(roots, {schema, MapSet.new()}, fn root, state ->
+      index_reference_targets(root, state, discover?)
+    end)
+  end
+
+  defp index(location, {documents, anchors}, strict, profile?, validate? \\ true) do
     if strict, do: check_annotations!(location)
 
-    location.node
-    |> Object.get("patternProperties", nil)
-    |> object_entries()
-    |> Enum.each(fn {pattern, _} -> compile_pattern(location, pattern) end)
+    if validate? do
+      location.node
+      |> Object.get("patternProperties", nil)
+      |> object_entries()
+      |> Enum.each(fn {pattern, _} -> compile_pattern(location, pattern) end)
+    end
 
     {documents, anchors} =
       case identifier(location) do
@@ -148,7 +159,7 @@ defmodule Tacit.Schema do
       end)
 
     Enum.reduce(children(location.node), {documents, anchors}, fn {segments, node}, registry ->
-      index(child(location, node, segments), registry, strict, profile?)
+      index(child(location, node, segments), registry, strict, profile?, validate?)
     end)
   end
 
@@ -302,10 +313,10 @@ defmodule Tacit.Schema do
 
     with "/" <> path <- fragment,
          %Location{} = resource <- schema.documents[document(address)],
-         %Location{} = target <- pointer(resource, path),
+         %Location{} = target <- pointer(resource, path, schema.documents),
          true <- object_node?(target.node) and Enum.take(target.path, depth) == imported.path,
          relative = Enum.drop(target.path, depth),
-         ^target <- pointer_location(imported, relative) do
+         ^target <- pointer_location(imported, relative, schema.documents) do
       if schema.strict, do: check_annotation_tree!(target)
       {target, relative}
     else
@@ -611,27 +622,28 @@ defmodule Tacit.Schema do
     end
   end
 
-  defp index_reference_targets(location, {schema, visited} = state) do
+  defp index_reference_targets(location, {schema, visited} = state, discover?) do
     if MapSet.member?(visited, location) do
       state
     else
       state =
         Enum.reduce(["$ref", "$dynamicRef"], {schema, MapSet.put(visited, location)}, fn
-          keyword, state -> index_reference_target(location, keyword, state)
+          keyword, state -> index_reference_target(location, keyword, state, discover?)
         end)
 
       Enum.reduce(children(location.node), state, fn {segments, node}, result ->
-        index_reference_targets(child(location, node, segments), result)
+        index_reference_targets(child(location, node, segments), result, discover?)
       end)
     end
   end
 
-  defp index_reference_target(location, keyword, {schema, visited} = state) do
+  defp index_reference_target(location, keyword, {schema, visited} = state, discover?) do
     case Object.get(location.node, keyword, nil) do
       reference when is_binary(reference) ->
-        target = reference_target(schema, location, reference, keyword == "$dynamicRef")
+        environment = if discover?, do: %{schema | strict: false}, else: schema
+        target = reference_target(environment, location, reference, keyword == "$dynamicRef")
 
-        if schema.strict == true and String.starts_with?(reference, "#") and
+        if not discover? and schema.strict == true and String.starts_with?(reference, "#") and
              (is_nil(target) or not (object_node?(target.node) or is_boolean(target.node))) do
           Tacit.Error.schema!(
             schema_pointer(location.path ++ [keyword]),
@@ -640,13 +652,8 @@ defmodule Tacit.Schema do
         end
 
         if target && not MapSet.member?(visited, target) do
-          schema = index_pointer_resources(schema, location, reference)
-          schema = index_resource(schema, target)
-
-          index_reference_targets(
-            target,
-            {schema, visited}
-          )
+          schema = index_resource(schema, target, discover?)
+          index_reference_targets(target, {schema, visited}, discover?)
         else
           state
         end
@@ -656,40 +663,19 @@ defmodule Tacit.Schema do
     end
   end
 
-  # A pointer can cross an embedded resource before reaching its target. Its
-  # local references need that resource indexed even if no reference selects
-  # the resource root itself.
-  defp index_pointer_resources(schema, source, ref) do
-    address = uri(source.base, ref)
-    fragment = URI.parse(address).fragment || ""
+  defp index_resource(schema, location, discover?) do
+    root = schema.documents[schema.root_base]
+    profile? = Object.get(root.node, "x-tacit-profile", :absent) != :absent
+    strict = not discover? and schema.strict == true
 
-    case {schema.documents[document(address)], URI.decode(fragment)} do
-      {%Location{} = root, "/" <> path} ->
-        path
-        |> pointer_segments()
-        |> Enum.scan(root, fn key, current ->
-          child(current, dereference(current.node, key), [key])
-        end)
-        |> Enum.reduce(schema, fn location, current ->
-          if identifier(location) && not Map.has_key?(current.documents, location.base),
-            do: index_resource(current, location),
-            else: current
-        end)
-
-      _ ->
-        schema
-    end
-  end
-
-  defp index_resource(schema, location) do
     {documents, anchors} =
-      index(location, {schema.documents, schema.anchors}, schema.strict, schema.overlays != nil)
+      index(location, {schema.documents, schema.anchors}, strict, profile?, not discover?)
 
     %{schema | documents: documents, anchors: anchors}
   end
 
   defp pointer_target(environment, base, path) do
-    target = pointer(environment.documents[base], path)
+    target = pointer(environment.documents[base], path, environment.documents)
     if target && environment.strict, do: check_annotation_tree!(target)
     target
   end
@@ -705,9 +691,10 @@ defmodule Tacit.Schema do
        else: target
   end
 
-  defp pointer(nil, _), do: nil
+  defp pointer(nil, _, _), do: nil
 
-  defp pointer(root, path), do: pointer_location(root, pointer_segments(path))
+  defp pointer(root, path, documents),
+    do: pointer_location(root, pointer_segments(path), documents)
 
   defp pointer_segments(path) do
     path
@@ -715,15 +702,24 @@ defmodule Tacit.Schema do
     |> Enum.map(&(&1 |> String.replace("~1", "/") |> String.replace("~0", "~")))
   end
 
-  defp pointer_location(root, segments) do
-    Enum.reduce(segments, root, fn
-      _, nil ->
-        nil
+  defp pointer_location(current, [], _), do: current
 
-      key, current ->
-        node = dereference(current.node, key)
-        child(current, node, [key])
-    end)
+  defp pointer_location(current, [key], _) do
+    child(current, dereference(current.node, key), [key])
+  end
+
+  defp pointer_location(current, [key | rest], documents) do
+    node = dereference(current.node, key)
+    location = child(current, node, [key])
+
+    # An intermediate map establishes scope only if the schema walk or an
+    # explicit reference selected it as a resource.
+    scope =
+      if documents[location.base] == location,
+        do: location,
+        else: %{current | node: node, path: location.path}
+
+    pointer_location(scope, rest, documents)
   end
 
   defp dereference(list, key) when is_list(list) do

@@ -300,7 +300,6 @@ module Tacit
   # Anything unknown or unresolvable degrades to {} (= any type), which can
   # represent every value, so round-trips stay lossless.
   module SchemaUtil
-    SKIP_WALK = %w[enum const default examples].freeze
     ALL_TYPES = GeneratedSyntax::SCHEMA_TYPES
 
     def init_schema(schema, registry = [], draft = nil, strict: false)
@@ -346,12 +345,11 @@ module Tacit
         name, target = entry.map { |ref| join_uri(@root_base, ref).sub(/#.*\z/, "") }
         register_schema(name, @docs[target]) if @docs.key?(target)
       end
+      roots = [schema, *registry.map { |entry| entry.is_a?(Array) ? entry[1] : entry }]
+      discover_references(roots)
       install_profile(schema) if @profile
       visited = {}.compare_by_identity
-      check_references(schema, [], visited, strict: strict)
-      registry.each do |entry|
-        check_references(entry.is_a?(Array) ? entry[1] : entry, [], visited, strict: strict)
-      end
+      roots.each { |node| check_references(node, [], visited, strict: strict) }
     end
 
     SCHEMA_MAPS = %w[properties patternProperties $defs definitions dependentSchemas dependencies].freeze
@@ -557,11 +555,7 @@ module Tacit
           end
         end
         @base[node] = base
-        if @profile
-          each_schema_child(node) { |child, segments| index(child, base, draft, path + segments) }
-        else
-          node.each { |k, v| index(v, base, draft, path + [k]) unless SKIP_WALK.include?(k) }
-        end
+        each_schema_child(node) { |child, segments| index(child, base, draft, path + segments) }
       when Array
         node.each_with_index { |v, i| index(v, base, draft, path + [i.to_s]) }
       end
@@ -574,11 +568,21 @@ module Tacit
       ref
     end
 
-    def check_references(node, path, visited, strict:)
+    def discover_references(roots)
+      loop do
+        indexed = @base.size
+        visited = {}.compare_by_identity
+        roots.each { |node| check_references(node, [], visited, strict: false, discover: true) }
+        break if @base.size == indexed
+      end
+    end
+
+    def check_references(node, path, visited, strict:, discover: false)
       return unless node.is_a?(Hash) && !visited.key?(node)
 
       visited[node] = true
-      if (patterns = node["patternProperties"]).is_a?(Hash)
+      check_annotations(node, path) if strict
+      if !discover && (patterns = node["patternProperties"]).is_a?(Hash)
         patterns.each_key { |name| compile_pattern(name, path + ["patternProperties", name]) }
       end
       %w[$ref $dynamicRef].each do |keyword|
@@ -589,10 +593,10 @@ module Tacit
         if strict && ref.start_with?("#") && !target.is_a?(Hash) && target != true && target != false
           raise SchemaError.new(schema_pointer(path + [keyword]), "unresolved local schema reference #{JSON.generate(ref)}")
         end
-        check_references(target, @schema_paths.fetch(target, []), visited, strict: strict)
+        check_references(target, @schema_paths.fetch(target, []), visited, strict: strict, discover: discover)
       end
       each_schema_child(node) do |child, segments|
-        check_references(child, path + segments, visited, strict: strict)
+        check_references(child, path + segments, visited, strict: strict, discover: discover)
       end
     end
 
@@ -614,34 +618,22 @@ module Tacit
       return @anchors["#{doc_uri}##{frag}"] unless frag.start_with?("/")
       segments = pointer_segments(frag)
       target = segments.reduce(doc) { |node, key| pointer_child(node, key) }
-      if target.is_a?(Hash)
-        index_pointer_target(doc, segments, target)
-        check_annotations(target, @schema_paths.fetch(target, [])) if @checked_annotations
-      end
+      index_pointer_target(doc, segments, target) if target.is_a?(Hash)
       target
     end
 
-    # A pointer can select a schema below an unindexed embedded resource.
-    # Index resource roots along the path before assigning the target's scope.
+    # Only a known schema node can establish scope on the path to a target.
     def index_pointer_target(document, segments, target)
       return if @base.key?(target)
 
       context = document
-      node = document
-      path = @schema_paths.fetch(document, []).dup
-      segments.each do |key|
-        path << key
-        node = pointer_child(node, key)
-        next unless node.is_a?(Hash)
-
-        unless @base.key?(node)
-          draft = @draft[context]
-          draft = detect_draft(node["$schema"]) || draft if node["$schema"].is_a?(String)
-          id = node[draft && draft <= 4 ? "id" : "$id"]
-          index(node, @base.fetch(context, ""), @draft[context], path.dup) if node.equal?(target) || id.is_a?(String)
-        end
-        context = node if @base.key?(node)
+      segments.reduce(document) do |node, key|
+        child = pointer_child(node, key)
+        context = child if @base.key?(child)
+        child
       end
+      path = @schema_paths.fetch(document, []) + segments
+      index(target, @base.fetch(context, ""), @draft[context], path)
     end
 
     def resolve(s)

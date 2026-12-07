@@ -4,6 +4,7 @@ priv struct SchemaLocation {
   node : Value
   resource : String
   path : String
+  document : String
   draft : Int32
 }
 
@@ -11,6 +12,7 @@ priv struct SchemaLocation {
 priv struct SchemaContext {
   root : SchemaLocation
   resources : Map[String, SchemaLocation]
+  locations : Map[(String, String), SchemaLocation]
   anchors : Map[String, SchemaLocation]
   dynamic_root : String
   overlays : Map[String, (Value, String)]
@@ -68,7 +70,7 @@ fn SchemaLocation::child(
       !id.has_prefix("#") => same_resource(resolve_uri(self.resource, id))
     _ => self.resource
   }
-  { node, resource, path: self.path + path, draft, }
+  { node, resource, path: self.path + path, document: self.document, draft, }
 }
 
 ///|
@@ -135,6 +137,7 @@ fn index_resources(
   parent_resource : String,
   top : Bool,
 ) -> Unit raise TacitError {
+  context.locations[(location.document, location.path)] = location
   let base = location.resource
   if top || base != parent_resource {
     register_resource(context, base, location)
@@ -178,12 +181,14 @@ fn schema_context(
     node: Null,
     resource: retrieval,
     path: "",
+    document: retrieval,
     draft: draft_version(draft, 0),
   }
   let root = initial.child(root, "")
   let context = SchemaContext::{
     root,
     resources: {},
+    locations: {},
     anchors: {},
     dynamic_root: root.resource,
     overlays: {},
@@ -200,7 +205,9 @@ fn schema_context(
         let located = if document == root.node {
           root
         } else {
-          { ..initial, resource: address, }.child(document, "")
+          { ..initial, resource: address, document: address, }.child(
+            document, "",
+          )
         }
         if located != root {
           index_resources(context, located, "", true)
@@ -212,10 +219,8 @@ fn schema_context(
         )
       }
       None => {
-        let start = {
-          ..initial,
-          resource: "tacit-internal://schema/registry/" + index.to_string(),
-        }
+        let document = "tacit-internal://schema/registry/" + index.to_string()
+        let start = { ..initial, resource: document, document, }
         index_resources(context, start.child(entry, ""), "", true)
       }
     }
@@ -248,21 +253,30 @@ fn pointer_child(node : Value, key : String) -> Value {
 }
 
 ///|
-fn pointer_locations(
+fn pointer_target(
+  context : SchemaContext,
   root : SchemaLocation,
   fragment : String,
-) -> Array[SchemaLocation] {
-  let mut current = root
-  let locations = []
+) -> SchemaLocation {
+  let mut location = root
+  let mut node = root.node
+  let mut path = root.path
   let segments = fragment.split("/").map(piece => piece.to_owned()).collect()
   for i in 1..<segments.length() {
     let key = segments[i]
       .replace_all(old="~1", new="/")
       .replace_all(old="~0", new="~")
-    current = current.child(pointer_child(current.node, key), "/" + segments[i])
-    locations.push(current)
+    node = pointer_child(node, key)
+    path += "/" + segments[i]
+    if context.locations.get((root.document, path)) is Some(known) {
+      // Only indexed schema locations can affect the scope of later segments.
+      location = known
+    } else if i == segments.length() - 1 {
+      let tail = path[location.path.length():].to_owned()
+      location = location.child(node, tail)
+    }
   }
-  locations
+  location
 }
 
 ///|
@@ -284,7 +298,7 @@ fn schema_reference(
   match fragment {
     Some(fragment) if fragment.has_prefix("/") => {
       guard context.resources.get(uri) is Some(root) else { return None }
-      let target = pointer_locations(root, fragment).last().unwrap_or(root)
+      let target = pointer_target(context, root, fragment)
       if target.node is Object(_) || target.node is Bool(_) {
         Some(target)
       } else {
@@ -478,41 +492,17 @@ fn index_explicit_schema_targets(
         is Some(target) {
         let identity = target.resource + "#" + target.path
         if !visited.contains(identity) {
-          index_pointer_resources(context, source, reference)
+          let document = same_resource(resolve_uri(source.resource, reference))
+          let inherited = context.resources.get(target.resource)
+          if inherited is None {
+            index_resources(context, target, document, false)
+          } else {
+            index_resources(context, target, target.resource, false)
+          }
           pending.push(target)
         }
       }
     }
-  }
-}
-
-///|
-fn index_pointer_resources(
-  context : SchemaContext,
-  source : SchemaLocation,
-  reference : String,
-) -> Unit raise TacitError {
-  let (uri, encoded) = split_uri_part(
-    resolve_uri(source.resource, reference),
-    '#',
-  )
-  guard encoded is Some(encoded) &&
-    decode_uri_fragment(encoded) is Some(fragment) &&
-    fragment.has_prefix("/") &&
-    context.resources.get(uri) is Some(root) else {
-    return
-  }
-  let mut prior = root.resource
-  for location in pointer_locations(root, fragment) {
-    if location.resource != prior {
-      index_resources(context, location, prior, false)
-      prior = location.resource
-    }
-  }
-  // An explicitly referenced schema can declare anchors even when it shares
-  // its containing resource's ID.
-  if schema_reference(context, source, reference, false) is Some(target) {
-    index_resources(context, target, target.resource, false)
   }
 }
 

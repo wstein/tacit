@@ -352,10 +352,10 @@ export class Resolver {
   }
 
   private discoverPointerTargets(documents: Schema[]): void {
-    const visited = new WeakSet<JsonObject>();
-    let pending = documents;
-    while (pending.length) {
-      const pointers: { source: JsonObject; reference: string; depth: number }[] = [];
+    const roots = new Set(documents);
+    while (true) {
+      const visited = new WeakSet<JsonObject>();
+      const pointers: { source: JsonObject; reference: string; depth: number; defer: boolean }[] = [];
       const collect = (node: Schema) => {
         if (!(node instanceof Map) || visited.has(node)) return;
         visited.add(node);
@@ -363,20 +363,27 @@ export class Resolver {
           const reference = node.get(keyword);
           if (typeof reference !== "string") continue;
           const destination = this.pointerTarget(reference, node);
-          if (destination) pointers.push({ source: node, reference, depth: destination.path.length });
+          if (destination?.node instanceof Map && !this.context.has(destination.node)) {
+            pointers.push({ source: node, reference, depth: destination.path.length, defer: destination.unknownAncestor });
+          }
         }
         for (const [child] of schemaChildren(node)) collect(child);
       };
-      for (const document of pending) collect(document);
-      // A reference to an ancestor makes it a schema location. Establish its
-      // scope before following references into the same subtree.
+      for (const document of roots) collect(document);
+      if (!pointers.length) return;
       pointers.sort((left, right) => left.depth - right.depth);
-      pending = pointers.map(({ reference, source }) => this.target(reference, source, false));
+      // An indirect reference can still establish the scope of an ancestor.
+      // First discover targets independent of unknown resource boundaries.
+      const independent = pointers.filter(candidate => !candidate.defer);
+      for (const { source, reference } of independent.length ? independent : pointers.slice(0, 1)) {
+        const target = this.target(reference, source, false);
+        if (target instanceof Map) roots.add(target);
+      }
     }
   }
 
   private pointerTarget(reference: string, from: JsonObject): {
-    node: Schema; base: string; draft?: number; path: string[];
+    node: Schema; base: string; draft?: number; path: string[]; unknownAncestor: boolean;
   } | undefined {
     const [document, encoded = ""] = uri(this.context.get(from)?.base ?? this.rootBase, reference).split("#", 2);
     let fragment: string;
@@ -387,11 +394,21 @@ export class Resolver {
     const resource = node instanceof Map ? this.context.get(node) : undefined;
     const segments = pointerSegments(fragment);
     let context = resource;
-    for (const key of segments) {
-      node = pointerChild(node, key);
-      if (node instanceof Map) context = this.context.get(node) ?? context;
+    let unknownAncestor = false;
+    for (const [index, key] of segments.entries()) {
+      const child = pointerChild(node, key);
+      node = child;
+      if (!(child instanceof Map)) continue;
+      const known = this.context.get(child);
+      if (known) {
+        context = known;
+        unknownAncestor = false;
+      } else if (index + 1 < segments.length &&
+          ["$id", "id", "$schema"].some(keyword => typeof child.get(keyword) === "string")) {
+        unknownAncestor = true;
+      }
     }
-    return { node, base: context?.base ?? document, draft: context?.draft, path: [...(resource?.path ?? []), ...segments] };
+    return { node, base: context?.base ?? document, draft: context?.draft, path: [...(resource?.path ?? []), ...segments], unknownAncestor };
   }
 
   private checkReferences(node: Schema, visited: WeakSet<JsonObject>): void {

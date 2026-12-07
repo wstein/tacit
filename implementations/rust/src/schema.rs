@@ -273,43 +273,57 @@ impl<'a> Context<'a> {
             let mut pointers = Vec::new();
             for scope in &scopes {
                 for keyword in ["$ref", "$dynamicRef"] {
-                    if let Some(reference) = text(scope.node, keyword) {
-                        let Some((id, fragment)) = reference.split_once('#') else {
-                            continue;
-                        };
-                        let Some(fragment) = decode_fragment(fragment) else {
-                            continue;
-                        };
-                        if fragment.starts_with('/')
-                            && self
-                                .resource(&uri::resolve(Some(&scope.base), id))
-                                .is_some()
-                            && visited.insert((ptr::from_ref(scope.node), keyword))
-                        {
-                            pointers.push((
-                                fragment.bytes().filter(|&b| b == b'/').count(),
-                                scope,
-                                reference,
-                            ));
+                    let key = (ptr::from_ref(scope.node), keyword);
+                    if visited.contains(&key) {
+                        continue;
+                    }
+                    let Some(reference) = text(scope.node, keyword) else {
+                        continue;
+                    };
+                    let Some((id, fragment)) = reference.split_once('#') else {
+                        continue;
+                    };
+                    let Some(fragment) = decode_fragment(fragment) else {
+                        continue;
+                    };
+                    if !fragment.starts_with('/') {
+                        continue;
+                    }
+                    let Some(resource) = self.resource(&uri::resolve(Some(&scope.base), id)) else {
+                        continue;
+                    };
+                    let mut depth = 1;
+                    let mut deferred = false;
+                    for (end, _) in fragment.match_indices('/').skip(1) {
+                        depth += 1;
+                        if let Some(ancestor) = pointer(resource.node, &fragment[..end]) {
+                            if self.scope(ancestor).is_none()
+                                && (ptr::eq(resource.child(ancestor).resource, ancestor)
+                                    || text(ancestor, "$schema").is_some())
+                            {
+                                deferred = true;
+                            }
                         }
                     }
+                    pointers.push(((deferred, depth, &scope.base, reference), key, scope));
                 }
             }
             if pointers.is_empty() {
                 break;
             }
-            // Index schema-bearing ancestors before caching descendant references.
-            pointers.sort_by(
-                |(depth, scope, reference), (other_depth, other_scope, other_reference)| {
-                    (depth, &scope.base, reference).cmp(&(
-                        other_depth,
-                        &other_scope.base,
-                        other_reference,
-                    ))
-                },
-            );
-            for (_, scope, reference) in pointers {
+            // Discover ready targets first. An unresolved candidate resource
+            // ancestor may be selected by a later link in a reference chain.
+            pointers.sort_by_key(|(priority, ..)| *priority);
+            let has_ready = !pointers[0].0.0;
+            for ((deferred, _, _, reference), key, scope) in pointers {
+                if deferred && has_ready {
+                    break;
+                }
+                visited.insert(key);
                 self.resolve(scope, reference, false);
+                if deferred {
+                    break;
+                }
             }
         }
     }
