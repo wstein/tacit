@@ -7,7 +7,8 @@ import { createPlayground, loadConformanceCase, PlaygroundSchemaError } from "..
 const readable = new FormatConfig(parseJson(JSON.stringify(readablePreset)));
 const runPlayground = createPlayground(readable, parseJson(JSON.stringify(metaLightSchema)));
 
-self.addEventListener("message", ({ data: { id, kind, cursor, json, slug, ...request } }) => {
+self.addEventListener("message", ({ data: { id, kind, cursor, json, slug, layoutField, layoutValue, showSchemaLayout, ...request } }) => {
+  let layoutInfo;
   try {
     if (kind === "load-case") {
       self.postMessage({ id, loadedCase: loadConformanceCase(json, slug) });
@@ -17,10 +18,16 @@ self.addEventListener("message", ({ data: { id, kind, cursor, json, slug, ...req
       self.postMessage({ id, suggestions: runPlayground.complete(request, cursor) });
       return;
     }
-    self.postMessage({ id, ...runPlayground.inspect(request) });
+    if (kind === "edit-layout") {
+      const schema = runPlayground.editSchemaLayout(request.schema, request.schemaSyntax, layoutField, layoutValue);
+      self.postMessage({ id, schema });
+      return;
+    }
+    if (showSchemaLayout) layoutInfo = { schemaLayout: runPlayground.schemaLayout(request.schema, request.schemaSyntax) };
+    self.postMessage({ id, ...layoutInfo, ...runPlayground.inspect(request) });
   } catch (error) {
     self.postMessage({
-      id, error: error instanceof Error ? error.message : String(error),
+      id, ...layoutInfo, error: error instanceof Error ? error.message : String(error),
       ...((error instanceof PlaygroundSchemaError || error instanceof SchemaError) && { schemaError: true }),
       ...(error instanceof SchemaError && { schemaPointer: error.schemaPointer }),
       ...(error instanceof TacitError && error.line !== undefined && { line: error.line }),
