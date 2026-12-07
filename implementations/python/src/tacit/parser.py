@@ -169,7 +169,7 @@ def inline_list(text: str, line: int, parts: list[str] | None = None) -> list[st
             or token.startswith(",")
             or token.endswith(",")
             or opening(token)
-            or (len(comma) > 1 and ('"' in token or edge_space(token)))
+            or (len(comma) > 1 and ('"' in token or ", " in token or edge_space(token)))
         ):
             raise syntax(line, "invalid bare inline list item")
     return tokens

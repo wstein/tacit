@@ -255,5 +255,52 @@
       "kind": "syntax",
       "line": 1
     }
+  },
+  {
+    "name": "Reject nested comma-space in a bare comma-separated positional phrase",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "object",
+          "properties": {
+            "zip": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "x-tacit-positional": [
+            "zip",
+            "city"
+          ]
+        }
+      }
+    },
+    "input": "address 10115, North (east, west)\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
+  },
+  {
+    "name": "Reject a bare parenthesized item in a space-separated scalar list",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "input": "tags on (two)\n",
+    "diagnostic": {
+      "kind": "syntax",
+      "line": 1
+    }
   }
 ]

@@ -6,7 +6,7 @@ import { bracketedContainer, bracketedEnd, controlCharacter, edgeWhitespace, pro
 export const simpleListWord = (text: string) =>
   text.length > 0 && !text.startsWith('"') && !bracketedContainer(text) && !text.includes(" ") && !controlCharacter.test(text);
 
-export function simpleListTokens(text: string, line: number, allowBracketedContainers = false): string[] | undefined {
+export function simpleListTokens(text: string, line: number, allowBracketedContainers = false, rejectBracketed = false): string[] | undefined {
   const tokens: string[] = [];
   let start = 0;
   while (start < text.length) {
@@ -24,7 +24,11 @@ export function simpleListTokens(text: string, line: number, allowBracketedConta
     } else {
       const space = text.indexOf(" ", start);
       end = space < 0 ? text.length : space;
-      if (!simpleListWord(text.slice(start, end))) return;
+      const word = text.slice(start, end);
+      if (rejectBracketed && bracketedContainer(word)) {
+        throw new TacitError("invalid bare inline list item", line);
+      }
+      if (!simpleListWord(word)) return;
     }
     tokens.push(text.slice(start, end));
     start = end;
@@ -83,7 +87,7 @@ function commaSeparatedTokens(text: string, line: number, positional = false): s
 export function inlineListTokens(text: string, line: number): string[] | undefined {
   const comma = commaSeparatedTokens(text, line);
   if (comma) return comma;
-  const words = simpleListTokens(text, line);
+  const words = simpleListTokens(text, line, false, true);
   if (words?.some(word => word.startsWith(",") || word.endsWith(","))) {
     throw new TacitError("leading or trailing comma in inline list item", line);
   }

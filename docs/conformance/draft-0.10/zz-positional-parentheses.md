@@ -2,7 +2,7 @@
 
 # zz-positional-parentheses
 
-9 cases · [Source JSON](../../../conformance/draft-0.10/zz-positional-parentheses.json)
+11 cases · [Source JSON](../../../conformance/draft-0.10/zz-positional-parentheses.json)
 
 **Visible characters:** `␠` significant space, `␉` tab, `␍` carriage return, `⍽` non-breaking space, `[U+XXXX]` control or other invisible character, `⏎̸` missing final LF.
 
@@ -359,6 +359,67 @@ address 10115, "(a, b)"
 
 ```tacit
 tags one, (two)
+```
+
+**Diagnostic** `syntax, line 1`
+
+## Reject nested comma-space in a bare comma-separated positional phrase
+
+**Schema**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "address": {
+      "type": "object",
+      "properties": {
+        "zip": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        }
+      },
+      "x-tacit-positional": [
+        "zip",
+        "city"
+      ]
+    }
+  }
+}
+```
+
+**Input**
+
+```tacit
+address 10115, North (east, west)
+```
+
+**Diagnostic** `syntax, line 1`
+
+## Reject a bare parenthesized item in a space-separated scalar list
+
+**Schema**
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
+```
+
+**Input**
+
+```tacit
+tags on (two)
 ```
 
 **Diagnostic** `syntax, line 1`

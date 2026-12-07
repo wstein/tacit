@@ -182,14 +182,14 @@ module Tacit
     def inline_list_tokens(text, line)
       comma = comma_separated_tokens(text, line)
       return comma if comma
-      tokens = simple_list_tokens(text, line)
+      tokens = simple_list_tokens(text, line, reject_bracketed: true)
       if tokens&.any? { |word| word.start_with?(",") || word.end_with?(",") }
         raise Error, "line #{line.no}: leading or trailing comma in inline list item"
       end
       tokens
     end
 
-    def simple_list_tokens(text, line, allow_bracketed_containers: false)
+    def simple_list_tokens(text, line, allow_bracketed_containers: false, reject_bracketed: false)
       words = []
       until text.empty?
         if text.start_with?('"')
@@ -202,7 +202,11 @@ module Tacit
           return unless length && (length == text.length || text[length] == " ")
         else
           length = text.index(" ") || text.length
-          return unless simple_list_word?(text[0, length])
+          word = text[0, length]
+          if reject_bracketed && word.start_with?("[", "{", "(")
+            raise Error, "line #{line.no}: invalid bare inline list item"
+          end
+          return unless simple_list_word?(word)
         end
         words << text[0, length]
         text = text[length..].sub(/\A +/, "")

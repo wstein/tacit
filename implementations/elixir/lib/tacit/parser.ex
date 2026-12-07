@@ -222,7 +222,7 @@ defmodule Tacit.Parser do
              do: Error.syntax!(line, "invalid bare inline list item")
 
           if offsets != [] and
-               (String.contains?(token, "\"") or
+               (String.contains?(token, ["\"", ", "]) or
                   Chars.space_at_edge?(token)),
              do: Error.syntax!(line, "invalid comma-separated list item")
       end

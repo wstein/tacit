@@ -37,4 +37,4 @@ Readable views of the shared JSON corpus. See the [conformance guide](../../conf
 | [draft-0.10/zz-missing-scalar-value](draft-0.10/zz-missing-scalar-value.md) | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
 | [draft-0.10/zz-root-block-diagnostic](draft-0.10/zz-root-block-diagnostic.md) | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | [draft-0.10/zz-row-and-child-block-diagnostics](draft-0.10/zz-row-and-child-block-diagnostics.md) | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
-| [draft-0.10/zz-positional-parentheses](draft-0.10/zz-positional-parentheses.md) | 9 | 9 | 9 | 3 | 2 | 0 | 0 | 2 | 6 | 0 | 0 | 0 |
+| [draft-0.10/zz-positional-parentheses](draft-0.10/zz-positional-parentheses.md) | 11 | 11 | 11 | 3 | 2 | 0 | 0 | 2 | 8 | 0 | 0 | 0 |

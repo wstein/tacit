@@ -292,7 +292,7 @@ fn inline_tokens(text : String, line : Int32) -> Array[String] raise TacitError 
       token.has_prefix(",") ||
       token.has_suffix(",") ||
       is_open(token) ||
-      (comma.length() > 1 && (token.contains("\"") || edge_space(token))) {
+      (comma.length() > 1 && (token.contains("\"") || token.contains(", ") || edge_space(token))) {
       syntax(line, "invalid bare inline list item")
     }
   }

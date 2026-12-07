@@ -158,7 +158,7 @@ final class Parser {
           || token.startsWith(",")
           || token.endsWith(",")
           || opener(token)
-          || (comma.size() > 1 && (token.contains("\"") || edgeSpace(token)))) {
+          || (comma.size() > 1 && (token.contains("\"") || token.contains(", ") || edgeSpace(token)))) {
         throw syntax(line, "invalid bare inline list item");
       }
     }
