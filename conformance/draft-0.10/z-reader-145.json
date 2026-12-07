@@ -1,0 +1,16 @@
+[
+  {
+    "name": "Prefer explicit schema assignments over reference shorthand",
+    "schema": "meta-light",
+    "input": "dependencies\n  a: $re[f=#/$defs/row\n  b []\n  c false\n",
+    "value": {
+      "dependencies": {
+        "a": {
+          "$re[f": "#/$defs/row"
+        },
+        "b": [],
+        "c": false
+      }
+    }
+  }
+]

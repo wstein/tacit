@@ -163,12 +163,6 @@
   },
   {
     "port": "elixir",
-    "name": "reader fuzz S2-corpus cases/core.json:17 syntax-edit",
-    "sha256": "343383e6b5618b216d3846c51580ca17a69088ba775eac076a9df83bc890b679",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "elixir",
     "name": "reader fuzz S2-corpus cases/core.json:2 syntax-edit",
     "sha256": "30b81e05961b46edd041365f4ffe94055ac2d8954a25bc93b3048fbc42ce44c6",
     "issue": "https://github.com/wstein/tacit/issues/143"
