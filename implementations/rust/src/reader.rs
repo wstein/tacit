@@ -8,7 +8,15 @@ use crate::parser::{
 use crate::schema::{Effective, types::Types};
 use crate::{Error, ErrorKind, Object, Value, typer};
 
-pub(crate) fn read(source: &str, schema: &Value, registry: &[Value]) -> Result<Value, Error> {
+pub(crate) fn read(
+    source: &str,
+    schema: &Value,
+    registry: &[Value],
+    strict: bool,
+) -> Result<Value, Error> {
+    if strict {
+        crate::schema::strict::validate(schema, registry)?;
+    }
     let physical = physical_lines(source)?;
     let logical = logical_lines(&physical);
     let roots = candidates(&logical, &physical);
@@ -253,7 +261,12 @@ impl Reader<'_, '_> {
     ) -> Result<(), Error> {
         for (name, token) in pairs {
             let key = key(name, line)?;
-            let value = inline(token, &schema.property(&key), line)?;
+            let child = schema.property(&key);
+            let value = if child.shorthand() == Some("subschema") {
+                self.member_value(token, &child, line)?
+            } else {
+                inline(token, &child, line)?
+            };
             insert(object, key, value, line)?;
         }
         Ok(())
@@ -271,6 +284,27 @@ impl Reader<'_, '_> {
             if !matches!(literal, Value::String(_)) {
                 return Ok(literal);
             }
+        }
+        match schema.shorthand() {
+            Some("type") => {
+                if let Some(value) = type_words(&cells(value, Separator::Word), line) {
+                    return Ok(value);
+                }
+            }
+            Some("enum") => {
+                let untyped = Effective::root(&Value::Null, &[]);
+                return cells(value, Separator::Word)
+                    .into_iter()
+                    .map(|token| inline(token, &untyped, line))
+                    .collect::<Result<_, _>>()
+                    .map(Value::Array);
+            }
+            Some("subschema") => {
+                if let Some(value) = self.schema_head(value, schema, line)? {
+                    return Ok(value);
+                }
+            }
+            _ => {}
         }
         if types.allows(Types::ARRAY)
             && !types.allows(Types::OBJECT.union(Types::STRING))
@@ -360,6 +394,64 @@ impl Reader<'_, '_> {
         inline(value, schema, line)
     }
 
+    fn schema_head(
+        &self,
+        source: &str,
+        schema: &Effective<'_>,
+        line: u32,
+    ) -> Result<Option<Value>, Error> {
+        let mut object = Object::default();
+        if let Some(rest) = source.strip_prefix("enum ") {
+            let untyped = Effective::root(&Value::Null, &[]);
+            let values = cells(rest.trim_start_matches(' '), Separator::Word)
+                .into_iter()
+                .map(|token| inline(token, &untyped, line))
+                .collect::<Result<Vec<_>, _>>()?;
+            insert(&mut object, "enum".into(), Value::Array(values), line)?;
+            return Ok(Some(Value::Object(object)));
+        }
+        let source = source.strip_prefix("type ").unwrap_or(source);
+        let tokens = cells(source, Separator::Word);
+        let named = tokens
+            .iter()
+            .position(|token| assignment(token).is_some())
+            .unwrap_or(tokens.len());
+        let head = if tokens[named..]
+            .iter()
+            .all(|token| assignment(token).is_some())
+        {
+            named
+        } else {
+            tokens.len()
+        };
+        let words = &tokens[..head];
+        let value = if let Some(ty) = type_words(words, line) {
+            ("type", ty)
+        } else if let [word] = words {
+            if !opens(word) && !word.starts_with('"') && word.contains(['#', '/', ':']) {
+                ("$ref", Value::String((*word).into()))
+            } else if head < tokens.len() {
+                return Err(error(
+                    ErrorKind::Syntax,
+                    line,
+                    "unrecognized JSON Schema type",
+                ));
+            } else {
+                return Ok(None);
+            }
+        } else {
+            return Ok(None);
+        };
+        insert(&mut object, value.0.into(), value.1, line)?;
+        self.pairs(
+            tokens[head..].iter().filter_map(|token| assignment(token)),
+            schema,
+            &mut object,
+            line,
+        )?;
+        Ok(Some(Value::Object(object)))
+    }
+
     fn array(&self, nodes: &[Candidate], item: &Effective<'_>) -> Result<Value, Error> {
         let mut values = Vec::new();
         let marked = marker(self.text(&nodes[0]));
@@ -382,6 +474,26 @@ impl Reader<'_, '_> {
                 let payload = text[1..].trim_start_matches(' ');
                 let value = if payload.is_empty() {
                     self.block(&node.children, item, line)?
+                } else if !opens(payload)
+                    && !payload.starts_with('"')
+                    && item.shorthand() == Some("subschema")
+                    && !typer::bare(payload, item_type, line)
+                        .is_ok_and(|value| !matches!(value, Value::String(_)))
+                {
+                    if let Some(Value::Object(mut object)) =
+                        self.schema_head(payload, item, line)?
+                    {
+                        self.members(&node.children, item, &mut object)?;
+                        Value::Object(object)
+                    } else {
+                        let head = key_line(payload).map_or(payload, |(key, _)| key);
+                        if !item.has_named_property(head) && assignment(head).is_none() {
+                            return Err(error(ErrorKind::Syntax, line, "unknown schema keyword"));
+                        }
+                        let mut record = Object::default();
+                        self.member(payload, node, item, &mut record, true)?;
+                        Value::Object(record)
+                    }
                 } else if item_type == Types::OBJECT && !opens(payload) && !payload.starts_with('"')
                 {
                     let mut record = Object::default();
@@ -531,6 +643,26 @@ fn inline(text: &str, schema: &Effective<'_>, line: u32) -> Result<Value, Error>
     typer::bare(text, types, line)
 }
 
+fn type_words(words: &[&str], line: u32) -> Option<Value> {
+    if words.is_empty() || (words.len() == 1 && words[0].starts_with('"')) {
+        return None;
+    }
+    let names = words
+        .iter()
+        .map(|word| {
+            let name = key(word, line).ok()?;
+            crate::generated::syntax::SCHEMA_TYPES
+                .contains(&name.as_str())
+                .then_some(Value::String(name))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    if names.len() == 1 {
+        names.into_iter().next()
+    } else {
+        Some(Value::Array(names))
+    }
+}
+
 fn opens(text: &str) -> bool {
     text.starts_with(['[', '{', '('])
 }
@@ -604,7 +736,7 @@ mod tests {
         )
         .unwrap();
         let source = "$schema person.schema.tacit\nname Anna Schmidt\nage 34.0\ntags admin, on call\naddress\n  zip 01234\n";
-        let result = read(source, &schema, &[]).unwrap();
+        let result = read(source, &schema, &[], false).unwrap();
         assert_eq!(
             result.to_json(),
             r#"{"name":"Anna Schmidt","age":34.0,"tags":["admin","on call"],"address":{"zip":"01234"}}"#
@@ -615,28 +747,47 @@ mod tests {
     fn reads_markers_and_folded_bracket_values() {
         let source = "- [\n  1,\n  2\n]\n- k=v\n";
         let typed = Value::parse_json(r#"{"type":"array","items":{"type":"array"}}"#).unwrap();
-        let error = read(source, &typed, &[]).unwrap_err();
+        let error = read(source, &typed, &[], false).unwrap_err();
         assert_eq!(error.line, 5);
-        let value = read("- [\n  1,\n  2\n]\n- \"x\"\n", &Value::Null, &[]).unwrap();
+        let value = read("- [\n  1,\n  2\n]\n- \"x\"\n", &Value::Null, &[], false).unwrap();
         assert_eq!(value.to_json(), r#"[[1,2],"x"]"#);
     }
 
     #[test]
     fn reports_duplicate_and_tab_positions() {
-        let duplicate = read("a 1\na 2\n", &Value::Null, &[]).unwrap_err();
+        let duplicate = read("a 1\na 2\n", &Value::Null, &[], false).unwrap_err();
         assert_eq!((duplicate.kind, duplicate.line), (ErrorKind::Syntax, 2));
-        let tab = read("# skip\tthis\né\tx\n", &Value::Null, &[]).unwrap_err();
+        let tab = read("# skip\tthis\né\tx\n", &Value::Null, &[], false).unwrap_err();
         assert_eq!((tab.line, tab.column), (2, Some(2)));
     }
 
     #[test]
     fn folds_multiline_bare_entries_only_inside_containers() {
-        let value = read("[one,\n  two\n  words\n]\n", &Value::Null, &[]).unwrap();
+        let value = read("[one,\n  two\n  words\n]\n", &Value::Null, &[], false).unwrap();
         assert_eq!(value.to_json(), r#"["one","two words"]"#);
         let schema =
             Value::parse_json(r#"{"type":"object","properties":{"note":{"type":"string"}}}"#)
                 .unwrap();
-        let err = read("note before [\n  nested\n] after\n", &schema, &[]).unwrap_err();
+        let err = read("note before [\n  nested\n] after\n", &schema, &[], false).unwrap_err();
         assert_eq!((err.kind, err.line), (ErrorKind::Syntax, 1));
+    }
+
+    #[test]
+    fn checks_strict_schema_before_reading_any_value() {
+        let schema =
+            Value::parse_json(r##"{"type":"object","$defs":{"x":{"$ref":"#missing"}}}"##).unwrap();
+        let err = read("", &schema, &[], true).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Schema);
+        assert_eq!(err.schema_pointer.as_deref(), Some("/$defs/x/$ref"));
+        assert!(read("", &schema, &[], false).is_ok());
+    }
+
+    #[test]
+    fn decodes_schema_shorthand_and_named_keywords() {
+        let schema = Value::parse_json(r#"{"type":"object","properties":{
+            "x":{"type":"object","x-tacit-schema-syntax":"subschema","properties":{"minimum":{"type":"number"}}}
+        }}"#).unwrap();
+        let result = read("x integer minimum=1\n", &schema, &[], false).unwrap();
+        assert_eq!(result.to_json(), r#"{"x":{"type":"integer","minimum":1}}"#);
     }
 }

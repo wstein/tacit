@@ -222,7 +222,7 @@ export const elixir: Renderer = ({ annotations, format, syntax }) => {
   ];
 };
 
-export const rust: Renderer = ({ format, syntax }) => {
+export const rust: Renderer = ({ annotations, format, syntax }) => {
   const name = (key: string) => key[0].toUpperCase() + key.slice(1);
   const variant = (value: string) => value.split("-").map(name).join("");
   const snake = (key: string) => key.replace(/[A-Z]/g, letter => "_" + letter.toLowerCase());
@@ -274,6 +274,7 @@ export const rust: Renderer = ({ format, syntax }) => {
       predicate("conditional_separator", points(syntax.conditionalSeparators)),
       "",
       `pub(crate) const SCHEMA_TYPES: &[&str] = &${json(syntax.schemaTypes).replaceAll(",", ", ")};`,
+      `pub(crate) const SCHEMA_ANNOTATIONS: &[&str] = &${json(Object.keys(annotations)).replaceAll(",", ", ")};`,
       `pub(crate) const SCHEMA_FORMS: &[&str] = &${json(syntax.schemaForms).replaceAll(",", ", ")};`,
     ].join("\n") },
     { path: "implementations/rust/resources/format-options.json", text: JSON.stringify(format, null, 2) },

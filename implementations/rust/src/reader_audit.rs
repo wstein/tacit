@@ -45,7 +45,9 @@ fn rc1_reader_audit() {
                     },
                     _ => &[],
                 };
-                let actual = read(source, schema, registry);
+                let strict = matches!(fixture.get("options"), Some(Value::Object(options))
+                    if options.get("strict") == Some(&Value::Bool(true)));
+                let actual = read(source, schema, registry, strict);
                 total += 1;
                 let matches = match (fixture.get("diagnostic"), actual) {
                     (None, Ok(value)) => fixture.get("value") == Some(&value),

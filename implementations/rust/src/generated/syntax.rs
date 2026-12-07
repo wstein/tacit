@@ -21,4 +21,5 @@ pub(crate) const fn conditional_separator(ch: char) -> bool {
 }
 
 pub(crate) const SCHEMA_TYPES: &[&str] = &["null", "boolean", "object", "array", "number", "string", "integer"];
+pub(crate) const SCHEMA_ANNOTATIONS: &[&str] = &["x-tacit-positional", "x-tacit-profile", "x-tacit-schema-syntax", "x-tacit-format"];
 pub(crate) const SCHEMA_FORMS: &[&str] = &["subschema", "type", "enum"];

@@ -96,6 +96,7 @@ mod tests {
     }
 }
 
+pub(crate) mod strict;
 pub(crate) mod types;
 mod uri;
 
@@ -134,7 +135,12 @@ impl<'a> Scope<'a> {
             }
             result
         };
-        let node = fragment_pointer(resource, fragment)?;
+        let decoded = decode_fragment(fragment)?;
+        let node = if decoded.is_empty() || decoded.starts_with('/') {
+            fragment_pointer(resource, fragment)?
+        } else {
+            strict::anchor(resource, &decoded)?
+        };
         Some(Self { resource, node })
     }
 }
@@ -267,6 +273,22 @@ impl<'a> Effective<'a> {
             nodes: result,
             registry: self.registry,
         }
+    }
+
+    pub(crate) fn shorthand(&self) -> Option<&'a str> {
+        self.lineage(types::Types::OBJECT)
+            .into_iter()
+            .find_map(|scope| {
+                let Value::Object(object) = scope.node else {
+                    return None;
+                };
+                let Value::String(name) = object.get("x-tacit-schema-syntax")? else {
+                    return None;
+                };
+                crate::generated::syntax::SCHEMA_FORMS
+                    .contains(&name.as_str())
+                    .then_some(name.as_str())
+            })
     }
 
     pub(crate) fn has_named_property(&self, name: &str) -> bool {

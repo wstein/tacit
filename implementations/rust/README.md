@@ -16,14 +16,15 @@ The internal reader now selects several native forms, including scalar
 lists, marked lists, named fields, bracket trees, grouped objects, tables,
 and positional fields. It resolves local pointers and registry IDs,
 including relative references, and combines effective type constraints.
-The public codec API, full resource and draft evaluation, strict schema
-diagnostics, and Core writer remain pending.
+The reader also checks strict annotations and local references and expands
+Meta-Light shorthand. The public codec API, complete resource and draft
+evaluation, profiles, and Core writer remain pending.
 
 Run the work-in-progress reader audit with
 `cargo test rc1_reader_audit -- --ignored --nocapture`. It evaluates all
 reader fixtures and reports any mismatches. Registry values are supplied
-from the fixture options. Draft and strict-mode selection are still
-pending. The audit fails until all reader fixtures match.
+from the fixture options, as is the strict-mode flag. Full draft selection
+is still pending. The audit fails until all reader fixtures match.
 
 The formatter follows once the Core tier passes the shared corpus and is
 merged. Optional Serde conversions and crate publication remain open.
