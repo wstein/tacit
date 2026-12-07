@@ -168,8 +168,17 @@ node implementations/typescript/dist/cli.js decode examples/readme/person.tacit
 - [Product catalog](examples/catalog/catalog.tacit) for a complete example with tables and comments
 - [Draft 2020-12 meta-schema registry](examples/json-schema-2020-12/README.md) for schemas in Tacit
 - [CLI and Prettier guide](docs/command-line.md) for formatting and editor setup
-- [TypeScript](implementations/typescript/README.md) and [Ruby](implementations/ruby/README.md) implementations. The [Elixir port](implementations/elixir/README.md) runs the shared decoder and round-trip cases.
 - [Draft 0.10 specification](spec/tacit-0.10.md), [archived Draft 0.8 specification](spec/tacit-0.8.md), [conformance cases](docs/conformance/index.md), and [contributing to Tacit](CONTRIBUTING.md)
+
+## Implementations
+
+- [TypeScript](implementations/typescript/README.md)
+- [Ruby](implementations/ruby/README.md)
+- [Elixir](implementations/elixir/README.md)
+- [Java](implementations/java/README.md)
+- [MoonBit](implementations/moonbit/README.md)
+- [Python](implementations/python/README.md)
+- [Rust](implementations/rust/README.md)
 
 ## Licensing
 
