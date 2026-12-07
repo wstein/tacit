@@ -255,11 +255,11 @@ const defaultTacitSchema = await readFile(new URL("../site/public/examples/readm
 const defaultTacitInput = await readFile(new URL("../site/public/examples/readme/person.tacit", import.meta.url), "utf8");
 const defaultPerson = JSON.parse(await readFile(new URL("../site/public/examples/readme/person.json", import.meta.url), "utf8"));
 assert.match(page, /<option value="decode" selected>/);
-assert.match(page, /<option value="person-readme" selected>/);
+assert.match(page, /<option value="person-readme" selected>Person \(compact\)<\/option>/);
 const exampleOptions = /<select id="playground-example">([\s\S]*?)<\/select>/.exec(page)[1];
 assert.deepEqual(
   Array.from(exampleOptions.matchAll(/<option value="([^"]+)"/g), match => match[1]),
-  ["person-readme", "address-d7", "catalog"],
+  ["person-readme", "person-expanded", "person-multiline", "address-d7", "catalog"],
 );
 assert.ok(page.includes(defaultTacitInput));
 assert.ok(page.includes(defaultTacitSchema));
@@ -402,6 +402,15 @@ onMessage({ data: {
 } });
 assert.equal(response.error, undefined);
 assert.deepEqual(JSON.parse(response.result), defaultPerson);
+
+for (const variant of ["expanded", "multiline"]) {
+  const input = await readFile(new URL(`../site/public/examples/readme/person.${variant}.tacit`, import.meta.url), "utf8");
+  onMessage({ data: {
+    ...common, id: 1001, mode: "decode", input, schema: defaultTacitSchema, schemaSyntax: "tacit",
+  } });
+  assert.equal(response.error, undefined);
+  assert.deepEqual(JSON.parse(response.result), defaultPerson);
+}
 
 const caseElements = await loadBuiltPlaygroundPage(
   "?case=draft-0.10/profiles#reading-profile-writes-a-positional-address",
