@@ -13,11 +13,13 @@ mod parser;
 mod reader;
 #[cfg(test)]
 mod reader_audit;
+mod render;
 mod schema;
 mod typer;
 mod value;
+mod writer;
 
-pub use api::{DecodeOptions, Schema, SchemaOptions, decode};
+pub use api::{DecodeOptions, Schema, SchemaOptions, decode, encode};
 pub use error::{Error, ErrorKind};
 pub use generated::options::{BooleanStyle, EncodeOptions, KeyColon, ListSeparator};
 pub use value::{Number, Object, Value};

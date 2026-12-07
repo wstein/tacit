@@ -71,3 +71,18 @@ pub fn decode(source: &str, schema: &Schema, options: &DecodeOptions) -> Result<
         options.strict,
     )
 }
+
+/// Write a value using the Core layout and the supplied schema and options.
+pub fn encode(
+    value: &Value,
+    schema: &Schema,
+    options: &crate::EncodeOptions,
+) -> Result<String, Error> {
+    crate::writer::write(
+        value,
+        &schema.root,
+        &schema.options.registry,
+        schema.options.draft.as_deref(),
+        options,
+    )
+}
