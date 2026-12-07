@@ -303,13 +303,34 @@ fn portable_pattern(pattern : String) -> String raise PatternError {
   let source = PatternSource::{ chars, cursor: 0, }
   let out = StringBuilder::new()
   let mut depth = 0
+  let mut can_quantify = false
   while source.peek() is Some(_) {
     let ch = source.next()
+    let previous_can_quantify = can_quantify
+    can_quantify = true
     match ch {
       '[' => source.write_class(out)
       '.' => out.write_string("[^\\n\\r\\u{2028}\\u{2029}]")
-      '{' => source.write_repeat(out)
+      '^' | '$' | '|' => {
+        out.write_char(ch)
+        can_quantify = false
+      }
+      '*' | '+' | '?' | '{' => {
+        if !previous_can_quantify {
+          raise InvalidPattern
+        }
+        if ch == '{' {
+          source.write_repeat(out)
+        } else {
+          out.write_char(ch)
+        }
+        if source.take('?') {
+          out.write_char('?')
+        }
+        can_quantify = false
+      }
       '(' => {
+        can_quantify = false
         depth += 1
         if depth > 64 {
           raise UnsupportedPattern("group nesting exceeds 64 levels")
@@ -343,6 +364,7 @@ fn portable_pattern(pattern : String) -> String raise PatternError {
           }
           None =>
             if escaped == 'b' || escaped == 'B' {
+              can_quantify = false
               out.write_char('\\')
               out.write_char(escaped)
             } else {

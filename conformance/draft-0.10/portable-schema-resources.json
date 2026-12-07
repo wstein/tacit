@@ -200,5 +200,23 @@
       "kind": "schema",
       "schemaPointer": "/properties/unused/patternProperties/~0~1["
     }
+  },
+  {
+    "name": "a regex word boundary cannot be quantified",
+    "schema": {
+      "patternProperties": {
+        "\\b?": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "x true\n",
+    "options": {
+      "strict": true
+    },
+    "diagnostic": {
+      "kind": "schema",
+      "schemaPointer": "/patternProperties/\\b?"
+    }
   }
 ]
