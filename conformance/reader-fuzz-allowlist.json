@@ -25,12 +25,6 @@
   },
   {
     "port": "elixir",
-    "name": "reader fuzz S1-corpus draft-0.10/multiline-containers.json:12 syntax-edit",
-    "sha256": "8a965982cadea3d6e94e28896ede1f64bfa751b0fd213bc0d591283268800a97",
-    "issue": "https://github.com/wstein/tacit/issues/143"
-  },
-  {
-    "port": "elixir",
     "name": "reader fuzz S1-corpus draft-0.10/d7.json:40 syntax-edit",
     "sha256": "f099bb69d73e7fbcf15df19e0db32753e87889cc7c7b881b66d89e011d9aff9f",
     "issue": "https://github.com/wstein/tacit/issues/143"
