@@ -7,7 +7,9 @@ vulnerabilities.
 
 See the [contributor guide](docs/contributing.md) for build and test commands.
 For format changes, update the specification and shared conformance cases
-together. Run the relevant tests before opening a pull request.
+together. Edit conformance cases in JSON and run
+`node scripts/generate-fixture-docs.ts --write` before committing.
+Run the relevant tests before opening a pull request.
 
 Follow the [Code of Conduct](CODE_OF_CONDUCT.md). The [licensing
 section](README.md#licensing) explains the license split. By submitting a
