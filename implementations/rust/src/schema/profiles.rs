@@ -34,7 +34,7 @@ pub(super) fn check_selection(supplied: &Value, selected: Option<&Value>) -> Res
     Ok(())
 }
 
-pub(crate) fn prepare<'a>(context: &Rc<Context<'a>>) -> Result<(), Error> {
+pub(crate) fn prepare(context: &Rc<Context<'_>>) -> Result<(), Error> {
     let root = context.root.node;
     if !is_profile(root) {
         return Ok(());

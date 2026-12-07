@@ -1,6 +1,6 @@
 use crate::parser::line::{Separator, cells};
 use crate::render::*;
-use crate::schema::{Context as SchemaContext, Effective, types::Types};
+use crate::schema::{Context as SchemaContext, Effective, profiles, types::Types};
 use crate::{EncodeOptions, Error, ErrorKind, KeyColon, ListSeparator, Value};
 use std::rc::Rc;
 
@@ -12,6 +12,7 @@ pub(crate) fn write(
     options: &EncodeOptions,
 ) -> Result<String, Error> {
     let context = Rc::new(SchemaContext::new(schema, registry, draft));
+    profiles::prepare(&context)?;
     let root = context.root.clone();
     let schema = Effective::from_scope(context, root);
     validate(value, &schema)?;

@@ -45,6 +45,15 @@ impl Fixture {
         }
     }
 
+    pub(crate) fn draft(&self) -> Option<String> {
+        match self.option("draft") {
+            Some(Value::String(value)) => Some(value.clone()),
+            Some(Value::Number(value)) => Some(value.as_str().to_owned()),
+            None => None,
+            _ => self.fail("invalid draft option"),
+        }
+    }
+
     pub(crate) fn strict(&self) -> bool {
         match self.option("strict") {
             Some(Value::Bool(value)) => *value,

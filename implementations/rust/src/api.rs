@@ -64,11 +64,12 @@ impl Schema {
 
 /// Read Tacit text using the supplied schema and options.
 pub fn decode(source: &str, schema: &Schema, options: &DecodeOptions) -> Result<Value, Error> {
-    crate::reader::read(
+    crate::reader::read_with_draft(
         source,
         &schema.root,
         &schema.options.registry,
         options.strict,
+        schema.options.draft.as_deref(),
     )
 }
 

@@ -9,6 +9,7 @@ use crate::schema::{Context, Effective, profiles, types::Types};
 use crate::{Error, ErrorKind, Object, Value, typer};
 use std::rc::Rc;
 
+#[cfg(test)]
 pub(crate) fn read(
     source: &str,
     schema: &Value,
