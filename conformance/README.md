@@ -1,5 +1,10 @@
 # Tacit conformance cases
 
+Browse the [generated conformance cases](../docs/conformance/index.md).
+The Markdown uses `␠` for significant spaces, `␉` for tabs, `␍` for CR,
+`⍽` for NBSP, `[U+XXXX]` for other invisible characters, and `⏎̸` for a
+missing final LF. These symbols describe the JSON fixtures and are for display only.
+
 The [Draft 0.10 specification](../spec/tacit-0.10.md) defines the current
 format. This language-neutral corpus is the executable reference for its
 rules. If a fixture disagrees with the specification, follow the

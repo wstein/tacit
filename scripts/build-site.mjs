@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { generated, outputRoot, sections, slug } from "./generate-fixture-docs.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const site = join(root, "site");
@@ -36,6 +37,51 @@ const fixtureFiles = readdirSync(join(root, fixtureRoot), { recursive: true, wit
 
 for (const file of fixtureFiles) {
   routes.set(file, "fixtures/" + file.slice(fixtureRoot.length + 1, -3));
+}
+
+const conformanceRoute = "conformance/cases";
+const conformancePages = new Map();
+routes.set(outputRoot + "/index.md", conformanceRoute);
+for (const section of sections) {
+  for (const file of readdirSync(join(root, outputRoot, section)).sort()) {
+    if (!file.endsWith(".md")) continue;
+    const markdown = `${outputRoot}/${section}/${file}`;
+    const route = `${conformanceRoute}/${section}/${file.slice(0, -3)}`;
+    routes.set(markdown, route);
+    conformancePages.set(markdown, `conformance/${section}/${file.slice(0, -3)}.json`);
+  }
+}
+const revision = process.env.GITHUB_SHA ?? (spawnSync("git", ["rev-parse", "HEAD"], {
+  cwd: root, encoding: "utf8",
+}).stdout?.trim() || "main");
+
+function conformanceHeadings(markdown, transform) {
+  // Leave heading-like lines in code fences untouched.
+  return markdown.replace(/^(`{3,})[^\n]*\n[\s\S]*?^\1$|^## (.+)$/gm, (line, fence, heading) =>
+    fence ? line : transform(line, slug(heading.replace(/\\(.)/g, "$1"))));
+}
+
+function verifyConformance() {
+  const markers = new Set(["␠", "␉", "␍", "⍽", "[U+0001]", "⏎̸"]);
+  for (const [file, jsonSource] of conformancePages) {
+    const route = routes.get(file);
+    const html = readFileSync(join(site, "public", route, "index.html"), "utf8");
+    const markdown = readFileSync(join(root, file), "utf8");
+    conformanceHeadings(markdown, (line, anchor) => {
+      if (!html.includes(`id="${anchor}"`)) throw new Error(`Missing conformance anchor /${route}/#${anchor}`);
+      return line;
+    });
+    if (!html.includes(`/blob/${revision}/${jsonSource}`)) throw new Error(`Missing fixture source link for ${file}`);
+    const blocks = [...html.matchAll(/<code[^>]*class="language-tacit"[^>]*>([\s\S]*?)<\/code>/g)];
+    for (const marker of markers) if (blocks.some(block => block[1].replaceAll("&#43;", "+").includes(marker))) markers.delete(marker);
+  }
+  if (markers.size) throw new Error(`Conformance pages did not render markers: ${[...markers].join(", ")}`);
+  for (const file of ["README.md", currentSpecification, "conformance/README.md"]) {
+    const route = routes.get(file);
+    const html = readFileSync(join(site, "public", route, "index.html"), "utf8");
+    const href = relative(route, conformanceRoute) + "/";
+    if (!html.includes(`href="${href}"`)) throw new Error(`Missing conformance index link on /${route}/`);
+  }
 }
 
 function rewriteLinks(markdown, source, route) {
@@ -107,11 +153,24 @@ try {
   });
 
   page(project, "fixtures/", "Formatting fixtures",
-    "Executable examples from the Prettier test suite, grouped by the rule they exercise. See the [fixture guide](../fixture-guide/) for the format and test commands.");
+    "Executable examples from the Prettier test suite, grouped by the rule they exercise. See the [fixture guide](../fixture-guide/) for the format and test commands. See also the [shared conformance cases](../conformance/cases/).");
+  for (const section of sections) page(project, `${conformanceRoute}/${section}/`, section, "");
   const fixtureCategories = new Set();
   for (const [file, route] of routes) {
     const source = readFileSync(join(root, file), "utf8");
-    if (file.startsWith(fixtureRoot + "/")) {
+    if (file === outputRoot + "/index.md" || conformancePages.has(file)) {
+      if (!source.startsWith(generated + "\n\n# ")) throw new Error(`Missing generated header in ${file}`);
+      const [heading, ...lines] = source.slice(generated.length + 2).split("\n");
+      if (conformancePages.has(file)) {
+        const [count] = lines[1].split(" · ");
+        lines[1] = `${count} · [Source JSON](https://github.com/wstein/tacit/blob/${revision}/${conformancePages.get(file)})`;
+        const body = conformanceHeadings(lines.join("\n"), (line, anchor) => `${line} {#${anchor}}`);
+        page(project, route, heading.slice(2), body);
+      } else {
+        const index = lines.join("\n") + "\n\nSee also the [formatting fixtures](../../fixtures/).";
+        page(project, route + "/", heading.slice(2), rewriteLinks(index, file, route));
+      }
+    } else if (file.startsWith(fixtureRoot + "/")) {
       const match = /^---\n([\s\S]+?)\n---\n/.exec(source);
       if (!match) throw new Error(`Missing fixture metadata in ${file}`);
       const metadata = JSON.parse(match[1]);
@@ -143,7 +202,8 @@ try {
           draftNotice + body.replace(specificationAnchor, "$2 {#$1}"), metadata);
       } else {
         const title = file === "README.md" ? "Using Tacit" : source.slice(0, newline).replace(/^# /, "");
-        page(project, route, title, unwrapDetails(body), { source: file });
+        const contentRoute = file === "conformance/README.md" ? route + "/" : route;
+        page(project, contentRoute, title, unwrapDetails(body), { source: file });
       }
     }
   }
@@ -153,7 +213,10 @@ try {
   ], { stdio: "inherit" });
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;
-  if (result.status === 0) verifySpecification();
+  if (result.status === 0) {
+    verifySpecification();
+    verifyConformance();
+  }
 } finally {
   rmSync(project, { recursive: true, force: true });
 }

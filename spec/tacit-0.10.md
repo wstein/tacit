@@ -26,7 +26,7 @@ There are also two words: null, where the schema allows it, and the $schema head
 
 Section links use `section-` followed by all components of the section number joined with hyphens, such as `section-5-8` or `section-5-8-1` for a deeper subsection. Unnumbered headings use a fixed name after their parent section number, such as `section-4-bracketed-containers`.
 
-Status: Draft 0.10. This proposal keeps the stable section anchors used by Draft 0.8. The released Draft 0.8 text remains archived at [spec/tacit-0.8.md](tacit-0.8.md); its URL and rules match the `v0.8.0` tag. The [shared conformance corpus](../conformance/README.md) exercises the current draft, including the post-release changes described here. The decision tables summarize how those rules apply to representative inputs.
+Status: Draft 0.10. This proposal keeps the stable section anchors used by Draft 0.8. The released Draft 0.8 text remains archived at [spec/tacit-0.8.md](tacit-0.8.md); its URL and rules match the `v0.8.0` tag. The [shared conformance corpus](../docs/conformance/index.md) exercises the current draft, including the post-release changes described here. The decision tables summarize how those rules apply to representative inputs.
 
 Goal: For every schema S and every JSON value v that the encoder accepts under S, decode(encode(v, S), S) = v. Equality means identical types, values and key order.
 
