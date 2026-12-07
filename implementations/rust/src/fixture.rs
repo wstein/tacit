@@ -115,9 +115,6 @@ impl Fixture {
     }
 
     pub(crate) fn core_bytes(&self, settings: &Object) -> Option<&str> {
-        if self.data.get("diagnostic").is_some() {
-            return None;
-        }
         let mut formatter = match string(self.data.get("writerTier")) {
             None | Some("core") => false,
             Some("formatter") => true,
@@ -137,7 +134,7 @@ impl Fixture {
         if base.is_some() && string(self.data.get("baseTextReason")).is_none_or(str::is_empty) {
             self.fail("baseText requires a reason");
         }
-        if formatter {
+        if formatter || self.data.get("diagnostic").is_some() {
             None
         } else {
             base.or_else(|| string(self.data.get("text")))
