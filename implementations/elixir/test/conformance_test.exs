@@ -65,7 +65,9 @@ defmodule Tacit.ConformanceTest do
         assert error.kind == :schema
         assert is_binary(pointer = Object.get(diagnosis, "schemaPointer", nil))
         assert error.schema_pointer == pointer
-        assert Exception.message(error) =~ Object.get(diagnosis, "includes", nil)
+
+        if includes = Object.get(diagnosis, "includes", nil),
+          do: assert(Exception.message(error) =~ includes)
 
       _ ->
         error = assert_raise Error, fn -> Tacit.decode!(input, schema, schema_options) end

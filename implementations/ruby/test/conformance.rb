@@ -32,7 +32,7 @@ class Conformance < Minitest::Test
           if kind == "schema"
             error = assert_raises(Tacit::SchemaError) { Tacit.load(input, schema, **decode_opts) }
             assert_equal diagnostic.fetch("schemaPointer"), error.schema_pointer
-            assert_includes error.message, diagnostic.fetch("includes")
+            assert_includes(error.message, diagnostic["includes"]) if diagnostic.key?("includes")
             next
           end
           line = diagnostic.fetch("line")

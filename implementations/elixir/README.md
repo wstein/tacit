@@ -65,9 +65,11 @@ kind and line (plus column when specified), exact Base and Core bytes,
 exact formatter bytes, and a cross-port display width contract. See the
 [porting guide](../../docs/porting.md) for the module map and fixture rules.
 
-`patternProperties` uses the OTP regular expression engine. JSON Schema
-patterns are specified in terms of ECMA-262, so engine-specific constructs
-may behave differently. See [the corpus notes](../../conformance/README.md).
+`patternProperties` translates the [portable ECMAScript subset](../../spec/tacit-0.10.md#pattern-properties)
+to the OTP regular expression engine. The engine can reject compiled expressions
+that exceed its size limit even if the source is portable. For example,
+`(?:ab){65535}` exceeds the limit, while `a{65535}` compiles. When the
+engine cannot evaluate a pattern, Tacit reports a schema error at that pattern.
 
 ## Formatter
 

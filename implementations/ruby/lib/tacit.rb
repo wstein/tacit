@@ -304,6 +304,7 @@ module Tacit
     ALL_TYPES = GeneratedSyntax::SCHEMA_TYPES
 
     def init_schema(schema, registry = [], draft = nil, strict: false)
+      @patterns = {}
       @checked_annotations = strict ? {}.compare_by_identity : nil
       ([schema] + registry).each { |document| check_annotations(document, []) } if strict
       @root = schema
@@ -346,12 +347,10 @@ module Tacit
         register_schema(name, @docs[target]) if @docs.key?(target)
       end
       install_profile(schema) if @profile
-      if strict
-        visited = {}.compare_by_identity
-        check_references(schema, [], visited)
-        registry.each do |entry|
-          check_references(entry.is_a?(Array) ? entry[1] : entry, [], visited)
-        end
+      visited = {}.compare_by_identity
+      check_references(schema, [], visited, strict: strict)
+      registry.each do |entry|
+        check_references(entry.is_a?(Array) ? entry[1] : entry, [], visited, strict: strict)
       end
     end
 
@@ -580,21 +579,26 @@ module Tacit
       ref
     end
 
-    def check_references(node, path, visited)
+    def check_references(node, path, visited, strict:)
       return unless node.is_a?(Hash) && !visited.key?(node)
 
       visited[node] = true
+      if (patterns = node["patternProperties"]).is_a?(Hash)
+        patterns.each_key { |name| compile_pattern(name, path + ["patternProperties", name]) }
+      end
       %w[$ref $dynamicRef].each do |keyword|
         ref = node[keyword]
         next unless ref.is_a?(String)
 
         target = lookup_reference(ref, node)
-        if ref.start_with?("#") && !target.is_a?(Hash) && target != true && target != false
+        if strict && ref.start_with?("#") && !target.is_a?(Hash) && target != true && target != false
           raise SchemaError.new(schema_pointer(path + [keyword]), "unresolved local schema reference #{JSON.generate(ref)}")
         end
-        check_references(target, @schema_paths.fetch(target, []), visited)
+        check_references(target, @schema_paths.fetch(target, []), visited, strict: strict)
       end
-      each_schema_child(node) { |child, segments| check_references(child, path + segments, visited) }
+      each_schema_child(node) do |child, segments|
+        check_references(child, path + segments, visited, strict: strict)
+      end
     end
 
     def deref(ref, from)
@@ -615,11 +619,13 @@ module Tacit
       return @anchors["#{doc_uri}##{frag}"] unless frag.start_with?("/")
       segments = pointer_segments(frag)
       target = segments.reduce(doc) { |node, key| pointer_child(node, key) }
-      if @checked_annotations && target.is_a?(Hash)
+      if target.is_a?(Hash)
         path = @schema_paths.fetch(doc, []) + segments
         @schema_paths[target] ||= path
-        @base[target] ||= doc_uri.to_s
-        check_annotations(target, path)
+        if @checked_annotations
+          @base[target] ||= doc_uri.to_s
+          check_annotations(target, path)
+        end
       end
       target
     end
@@ -658,6 +664,10 @@ module Tacit
     # The schema's own keywords, with anyOf/oneOf folded in.
     def own_part(s)
       part = s.slice("properties", "patternProperties", "additionalProperties", "items", "prefixItems")
+      if part["patternProperties"].is_a?(Hash)
+        parent = @schema_paths.fetch(s, []) + ["patternProperties"]
+        part["patternPaths"] = part["patternProperties"].to_h { |pattern, _| [pattern, parent + [pattern]] }
+      end
       %w[title description].each { |k| part[k] = s[k] if s[k].is_a?(String) }
       syntax = s["x-tacit-schema-syntax"]
       part["x-tacit-schema-syntax"] = syntax if GeneratedSyntax::SCHEMA_FORMS.include?(syntax)
@@ -734,6 +744,7 @@ module Tacit
           next unless p[kw].is_a?(Hash)
           out[kw] = out[kw] ? { "allOf" => [out[kw], p[kw]] } : p[kw]
         end
+        out["patternPaths"] = p["patternPaths"].merge(out.fetch("patternPaths", {})) if p["patternPaths"]
         out["prefixItems"] = true if p.key?("prefixItems")
         %w[title description x-tacit-positional x-tacit-schema-syntax positionalOutput positionalSeparator localFormatError].each do |key|
           out[key] = p[key] if !out.key?(key) && p.key?(key) # own first, then references, then allOf
@@ -753,7 +764,7 @@ module Tacit
       end
       typed = branches.map { |b| b["type"] }
       out["type"] = typed.flatten.uniq if typed.none?(&:nil?)
-      { "object" => %w[properties patternProperties additionalProperties],
+      { "object" => %w[properties patternProperties patternPaths additionalProperties],
         "array" => %w[items prefixItems] }.each do |t, kws|
         cands = branches.select { |b| allows?(b, t) } # must be the only branch of that shape
         cands.first.slice(*kws).each { |k, v| out[k] = v } if cands.size == 1
@@ -782,15 +793,18 @@ module Tacit
       %w[object array string].find { |t| allows?(s, t) }
     end
 
+    def compile_pattern(pattern, path)
+      @patterns[pattern] ||= PatternProperties.compile(pattern, schema_pointer(path))
+    end
+
     def prop_schema(s, key)
       props = s["properties"]
       return resolve(props[key]) if props.is_a?(Hash) && props.key?(key)
       pats = s["patternProperties"]
       if pats.is_a?(Hash)
         pats.each do |re, ps|
-          return resolve(ps) if Regexp.new(re).match?(key)
-        rescue RegexpError
-          next
+          path = s.fetch("patternPaths", {}).fetch(re, ["patternProperties", re])
+          return resolve(ps) if compile_pattern(re, path).match?(key)
         end
       end
       ap = s["additionalProperties"]

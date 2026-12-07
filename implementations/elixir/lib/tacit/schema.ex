@@ -1,6 +1,6 @@
 defmodule Tacit.Schema do
   @moduledoc false
-  alias Tacit.{Number, Object}
+  alias Tacit.{Number, Object, PatternProperties}
 
   defmodule Location do
     @moduledoc false
@@ -106,22 +106,23 @@ defmodule Tacit.Schema do
 
     schema = if profile?, do: install_profile(schema, root), else: schema
 
-    if schema.strict do
-      {schema, _visited} =
-        Enum.reduce(
-          [root | Enum.reverse(registry_roots)],
-          {schema, MapSet.new()},
-          &check_references!/2
-        )
+    {schema, _visited} =
+      Enum.reduce(
+        [root | Enum.reverse(registry_roots)],
+        {schema, MapSet.new()},
+        &index_reference_targets/2
+      )
 
-      schema
-    else
-      schema
-    end
+    schema
   end
 
   defp index(location, {documents, anchors}, strict, profile?) do
     if strict, do: check_annotations!(location)
+
+    location.node
+    |> Object.get("patternProperties", nil)
+    |> object_entries()
+    |> Enum.each(fn {pattern, _} -> compile_pattern(location, pattern) end)
 
     {documents, anchors} =
       case identifier(location) do
@@ -610,27 +611,27 @@ defmodule Tacit.Schema do
     end
   end
 
-  defp check_references!(location, {schema, visited} = state) do
+  defp index_reference_targets(location, {schema, visited} = state) do
     if MapSet.member?(visited, location) do
       state
     else
       state =
         Enum.reduce(["$ref", "$dynamicRef"], {schema, MapSet.put(visited, location)}, fn
-          keyword, state -> check_reference!(location, keyword, state)
+          keyword, state -> index_reference_target(location, keyword, state)
         end)
 
       Enum.reduce(children(location.node), state, fn {segments, node}, result ->
-        check_references!(child(location, node, segments), result)
+        index_reference_targets(child(location, node, segments), result)
       end)
     end
   end
 
-  defp check_reference!(location, keyword, {schema, visited} = state) do
+  defp index_reference_target(location, keyword, {schema, visited} = state) do
     case Object.get(location.node, keyword, nil) do
       reference when is_binary(reference) ->
         target = reference_target(schema, location, reference, keyword == "$dynamicRef")
 
-        if String.starts_with?(reference, "#") and
+        if schema.strict == true and String.starts_with?(reference, "#") and
              (is_nil(target) or not (object_node?(target.node) or is_boolean(target.node))) do
           Tacit.Error.schema!(
             schema_pointer(location.path ++ [keyword]),
@@ -640,8 +641,14 @@ defmodule Tacit.Schema do
 
         if target && not MapSet.member?(visited, target) do
           profile? = schema.overlays != nil
-          {documents, anchors} = index(target, {schema.documents, schema.anchors}, true, profile?)
-          check_references!(target, {%{schema | documents: documents, anchors: anchors}, visited})
+
+          {documents, anchors} =
+            index(target, {schema.documents, schema.anchors}, schema.strict, profile?)
+
+          index_reference_targets(
+            target,
+            {%{schema | documents: documents, anchors: anchors}, visited}
+          )
         else
           state
         end
@@ -825,7 +832,8 @@ defmodule Tacit.Schema do
 
     declared =
       for source <- sources,
-          node = Object.get(Object.get(source.node, "properties", nil), key, nil),
+          node = Object.get(Object.get(source.node, "properties", nil), key, :absent),
+          node != :absent,
           do: child(source, node, ["properties", key])
 
     matching = if declared == [], do: pattern_property(sources, key), else: []
@@ -840,25 +848,29 @@ defmodule Tacit.Schema do
   end
 
   defp pattern_property(sources, key) do
-    Enum.find_value(sources, [], fn source ->
-      case Object.get(source.node, "patternProperties", nil) do
-        %Object{entries: entries} ->
-          Enum.find_value(entries, fn {pattern, value} ->
-            case Regex.compile(pattern, "u") do
-              {:ok, expression} ->
-                if Regex.match?(expression, key),
-                  do: [child(source, value, ["patternProperties", pattern])]
+    matching =
+      Enum.find_value(sources, fn source ->
+        source.node
+        |> Object.get("patternProperties", nil)
+        |> object_entries()
+        |> Enum.find_value(fn {pattern, _} ->
+          if PatternProperties.match?(pattern, pattern_pointer(source, pattern), key), do: pattern
+        end)
+      end)
 
-              _ ->
-                nil
-            end
-          end)
-
-        _ ->
-          nil
-      end
-    end)
+    for source <- sources,
+        matching != nil,
+        node = Object.get(Object.get(source.node, "patternProperties", nil), matching, :absent),
+        node != :absent,
+        do: child(source, node, ["patternProperties", matching])
   end
+
+  defp compile_pattern(source, pattern) do
+    PatternProperties.compile!(pattern, pattern_pointer(source, pattern))
+  end
+
+  defp pattern_pointer(source, pattern),
+    do: schema_pointer(source.path ++ ["patternProperties", pattern])
 
   def item(%__MODULE__{} = schema) do
     sources = structural_sources(schema, "array")

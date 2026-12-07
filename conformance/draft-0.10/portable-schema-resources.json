@@ -181,5 +181,24 @@
       "kind": "schema",
       "schemaPointer": "/patternProperties/(x)\\1"
     }
+  },
+  {
+    "name": "invalid patterns in unused schemas report an escaped pointer",
+    "schema": {
+      "properties": {
+        "unused": {
+          "patternProperties": {
+            "~/[": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "input": "{}\n",
+    "diagnostic": {
+      "kind": "schema",
+      "schemaPointer": "/properties/unused/patternProperties/~0~1["
+    }
   }
 ]
