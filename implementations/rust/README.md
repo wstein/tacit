@@ -32,9 +32,9 @@ fn main() -> Result<(), tacit::Error> {
   escapes, and bounded or unbounded quantifiers. Matching uses Unicode scalar
   values. Backreferences, lookaround, named groups, Unicode property escapes,
   and surrogate code-unit escapes are unsupported and produce a schema
-  diagnostic at the pattern. Invalid expressions that can be identified as
-  malformed are skipped, as in the other ports. Patterns are limited to
-  4,096 characters and 64 levels of group nesting.
+  diagnostic at the pattern. Invalid patterns also raise a schema
+  diagnostic. Patterns are limited to 4,096 characters and 64 levels of
+  group nesting.
 
 The shared corpus checks decoded values, diagnostics, round trips, and Core
 writer bytes. Formatter fixtures participate in the reader and round-trip

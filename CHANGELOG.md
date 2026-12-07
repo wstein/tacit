@@ -1,18 +1,20 @@
 # Changelog
 
-## Unreleased
+## v0.10.0-rc2
+
+See the [Draft 0.10 specification](spec/tacit-0.10.md) and the
+[v0.8.0 to 0.10 migration guide](docs/migration-0.8-to-0.10.md).
 
 ### Migration
 
 - ASCII spaces immediately after a list marker are now padding. Quote the
   item to preserve leading spaces, for example `- "  x y"`.
 
-### Changes
+### Changed
 
 - Define portable ECMAScript Unicode matching for schema property names.
   Invalid patterns and patterns outside the portable subset raise a schema
   error in both standard and strict modes.
-
 - Reject unpaired Unicode surrogate escapes in quoted keys and values.
   Valid surrogate pairs still decode to the corresponding Unicode character.
 - Commas inside bracketed named assignments no longer select comma mode
@@ -21,15 +23,28 @@
 - All reference ports preserve a lone `:` as a block or inline map key.
   For example, `: hello` reads as `{":":"hello"}`.
 
+- Readers agree on seeded syntax mutations of the shared corpus, including
+  bracket boundaries, packed record boundaries, and source diagnostics.
+  CI runs the reader comparison across all seven ports with an empty
+  allowlist. (#142, #143, #154, #169–#171)
+
+### Added
+
+- Add a dependency-free Rust Core port with schema resolution, reading
+  profiles, exact numbers, and a WebAssembly build. (#135)
 - Add Python and Java reference ports. Python, Java, and MoonBit now
   include full formatters with schema and path options, display-width
   alignment, and source comment preservation. (#120, #121, #124–#126)
-- Align formatter output across the six ports. Empty root objects use
+- Align formatter output across the six full formatter ports. Empty root objects use
   an empty line when implicit output applies. Packed records indent
   continuation fields, and marked empty objects use `- {}`. (#127)
 - Check formatter byte parity with seeded scalar mutations. (#128)
 - Quote bracket-leading strings at the start of a root scalar list so
   they can be read back as data.
+
+- Publish the conformance and formatting fixtures on the documentation
+  site with links that load the examples in the Playground. The Playground
+  starts with the README Person example in Tacit-to-JSON mode.
 
 ## v0.10.0-rc1
 
