@@ -89,7 +89,7 @@ defmodule Tacit.Typer do
           do: Error.syntax!(line, "invalid or unclosed multiline container")
 
         if not Schema.container?(schema) and not Schema.allows?(schema, "string"),
-          do: Error.syntax!(line, "block not allowed for this schema")
+          do: Error.syntax!(line, "block is not a valid " <> Enum.join(Schema.types(schema), "|"))
 
         block(content, schema)
     end
