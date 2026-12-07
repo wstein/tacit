@@ -67,12 +67,11 @@ fn Reader::fold(
       return (parts.join("\n"), i + 1)
     }
   }
-  raise Diagnostic(
-    Syntax,
-    line.number,
-    None,
-    "invalid or unclosed multiline container",
-  )
+  if text.to_array().get(0).map(opening).unwrap_or(false) {
+    syntax(line.number, "invalid or unclosed multiline container")
+  }
+  // A failed continuation is tentative until the typer selects a value form.
+  (text, index + 1)
 }
 
 ///|

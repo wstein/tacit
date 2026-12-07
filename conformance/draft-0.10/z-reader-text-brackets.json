@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Preserve an unmatched opening brace inside an untyped scalar",
+    "schema": {},
+    "input": "x a {b\n",
+    "value": {"x": "a {b"}
+  },
+  {
+    "name": "Preserve an unmatched opening square bracket inside an untyped scalar",
+    "schema": {},
+    "input": "x 10115 [Berlin\n",
+    "value": {"x": "10115 [Berlin"}
+  }
+]
