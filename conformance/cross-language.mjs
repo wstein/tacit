@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { metaLight } from "../implementations/typescript/dist/schema-files.js";
 import { decode, encode, FormatConfig, parseJson, stringifyJson } from "../implementations/typescript/dist/index.js";
 
 const seeds = process.argv.length > 2 ? process.argv.slice(2).map(Number) : [42, 8128];
@@ -272,7 +273,7 @@ if (!coreDriver) {
   assert.equal(draftReplies.length, draftCases.length);
   for (const [index, fixture] of draftCases.entries()) {
     const name = fixture.get("name");
-    const schema = fixture.get("schema");
+    const schema = fixture.get("schema") === "meta-light" ? metaLight() : fixture.get("schema");
     const reply = draftReplies[index];
     const settings = fixture.get("options");
     const options = { registry: settings?.get("registry"), draft: settings?.get("draft"), strict: settings?.get("strict") };
