@@ -843,7 +843,9 @@ arguments. Positional tokens fill the declared positions from the left; at
 least one is required, trailing positions may be omitted, and none may be
 skipped. Tokens follow the rules for inline simple lists ([Section 5.5](#section-5-5)),
 including JSON-quoted strings. Decode each token under the property schema
-of that position. After the first key=value assignment ([Section 5.6](#section-5-6)), only
+of that position. Quote a string position starting with `[` or `{`.
+An unquoted token containing `=` must be a well-formed assignment.
+After the first key=value assignment ([Section 5.6](#section-5-6)), only
 assignments may follow; a bare token after an assignment is an error.
 Indented members may continue the object. Preserve the order of positional,
 named and indented members, and reject duplicate keys, including a named
